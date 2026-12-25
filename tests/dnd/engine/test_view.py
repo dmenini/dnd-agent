@@ -1,0 +1,104 @@
+import json
+from collections.abc import Callable
+
+import pytest
+
+from dnd.engine.choices import PendingChoice, SimpleOption
+from dnd.engine.state import ActiveCondition, GameState
+from dnd.engine.view import HealthState, health_state, party_view
+
+Arena = Callable[..., tuple[GameState, list]]
+
+ROWS = ["#######", "#..#..#", "#######"]
+ARIA = ("hero", "aria", "character", "aria", (1, 1))
+BRAM = ("hero", "bram", "character", "bram", (4, 1))
+WOLF = ("foe", "wolf", "monster", "wolf", (5, 1))
+
+
+@pytest.mark.parametrize(
+    ("hp", "max_hp", "dead", "health"),
+    [
+        (28, 28, False, "unhurt"),
+        (20, 28, False, "hurt"),
+        (14, 28, False, "bloodied"),
+        (7, 28, False, "near_death"),
+        (0, 28, False, "down"),
+        (5, 28, True, "down"),
+    ],
+)
+def test_health_state(hp: int, max_hp: int, dead: bool, health: HealthState) -> None:
+    assert health_state(hp, max_hp, dead=dead) == health
+
+
+def _foe_ids(view_creatures: list) -> list[str]:
+    return [creature.id for creature in view_creatures if creature.party == "foe"]
+
+
+def test_enemy_behind_wall_is_hidden(arena: Arena) -> None:
+    state, _ = arena(ROWS, [ARIA, WOLF])
+    view = party_view(state, "hero")
+    assert _foe_ids(view.creatures) == []
+    assert (1, 1) in view.visible_cells
+    assert (5, 1) not in view.visible_cells
+    assert view.walls == sorted(state.grid.walls, key=lambda cell: (cell[1], cell[0]))
+
+
+def test_fog_is_union_of_conscious_members(arena: Arena) -> None:
+    state, _ = arena(ROWS, [ARIA, BRAM, WOLF])
+    view = party_view(state, "hero")
+    assert _foe_ids(view.creatures) == ["wolf"]
+    assert view.visible_cells == sorted(view.visible_cells, key=lambda cell: (cell[1], cell[0]))
+
+
+def test_unconscious_member_does_not_see(arena: Arena) -> None:
+    state, _ = arena(ROWS, [ARIA, BRAM, WOLF])
+    bram = state.creatures["bram"]
+    bram.hp = 0
+    bram.conditions.append(ActiveCondition(condition="unconscious", source="test", expires="never"))
+    view = party_view(state, "hero")
+    assert _foe_ids(view.creatures) == []
+    assert (4, 1) not in view.visible_cells
+    own = {creature.id: creature for creature in view.creatures}
+    assert own["bram"].health == "down"
+    assert "prone" in own["bram"].conditions
+
+
+def test_enemy_details_hidden_unless_debug(arena: Arena) -> None:
+    state, _ = arena(ROWS, [ARIA, BRAM, WOLF])
+    view = party_view(state, "hero")
+    by_id = {creature.id: creature for creature in view.creatures}
+    assert by_id["wolf"].details is None
+    assert by_id["aria"].details is not None
+    assert by_id["aria"].details.max_hp == state.creatures["aria"].max_hp
+    assert by_id["aria"].details.attacks
+
+    debug = party_view(party_state := arena(ROWS, [ARIA, WOLF])[0], "hero", debug=True)
+    debug_by_id = {creature.id: creature for creature in debug.creatures}
+    assert debug_by_id["wolf"].details is not None
+    assert (5, 1) in debug.visible_cells
+    assert len(debug.visible_cells) == len(list(_floor(party_state)))
+
+
+def _floor(state: GameState) -> list[tuple[int, int]]:
+    return [(x, y) for y in range(state.grid.height) for x in range(state.grid.width) if state.grid.is_floor((x, y))]
+
+
+def test_pending_only_for_own_party(arena: Arena) -> None:
+    state, _ = arena(ROWS, [ARIA, BRAM, WOLF])
+    actor = state.creatures[state.turn_order[state.turn_index]]
+    state.pending = PendingChoice(actor=actor.id, kind="turn", options=[SimpleOption(type="end_turn", label="End")])
+    own = party_view(state, actor.party)
+    other_party = "foe" if actor.party == "hero" else "hero"
+    other = party_view(state, other_party)
+    assert own.pending is not None
+    assert own.active_actor == actor.id
+    assert other.pending is None
+    assert other.active_actor == actor.id
+
+
+def test_party_view_does_not_mutate_state_and_serializes(arena: Arena) -> None:
+    state, _ = arena(ROWS, [ARIA, BRAM, WOLF])
+    before = state.model_dump()
+    view = party_view(state, "hero", debug=True)
+    assert state.model_dump() == before
+    json.loads(view.model_dump_json())
