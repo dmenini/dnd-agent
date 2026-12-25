@@ -50,6 +50,17 @@ def test_aria_attack_outcomes_vs_wolf(arena: Arena, d20: int, hit: bool, crit: b
     assert not any(isinstance(option, AttackOption) for option in state.pending.options)  # type: ignore[union-attr]
 
 
+@pytest.mark.parametrize(("d20", "ac", "hit"), [(1, 5, False), (20, 30, True)])
+def test_natural_rolls_ignore_armor_class(arena: Arena, content: ContentDB, d20: int, ac: int, hit: bool) -> None:
+    dummy = content.monsters["wolf"].model_copy(update={"id": "dummy", "hp": 30, "ac": ac})
+    members = [MELEE[0], ("b", "dummy", "monster", "dummy", (3, 2))]
+    state, _ = arena(ROWS, members, forced_rolls=[*HERO_FIRST, d20, 2, 2], monsters={"dummy": dummy})
+    _, events = apply(state, AttackChoice(attack="longsword", target="dummy"))
+    rolled = _only(events, AttackRolled)
+    assert (rolled.total >= rolled.target_ac) is not hit
+    assert (rolled.target_ac, rolled.hit) == (ac, hit)
+
+
 def test_crit_doubles_damage_dice(arena: Arena) -> None:
     state, _ = arena(ROWS, MELEE, forced_rolls=[*HERO_FIRST, 20, 4, 6])
     _, events = apply(state, AttackChoice(attack="longsword", target="wolf"))
