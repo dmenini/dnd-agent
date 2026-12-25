@@ -47,7 +47,7 @@ def new_game(
         conditions=dict(content.conditions),
         consumables=dict(content.consumables),
         pending=None,
-    )
+    ).model_copy(deep=True)  # the state owns its defs: nothing it holds is shared with the content
     events: list[Event] = [
         InitiativeRolled(order=[InitiativeEntry(actor=entry[3], roll=entry[4], total=entry[0]) for entry in entries])
     ]

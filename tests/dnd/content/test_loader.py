@@ -1,8 +1,9 @@
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 
-from dnd.content import ContentDB, ContentError, WeaponDef, load_content
+from dnd.content import ContentDB, ContentError, WeaponDef, default_content, load_content
 
 CLUB = WeaponDef(id="club", name="Club", category="simple", kind="melee", damage="1d4", damage_type="bludgeoning")
 WEAPON_PREFIX = "- id: x\n  name: X\n  category: simple\n  kind: melee\n  damage: 1d4\n"
@@ -44,3 +45,18 @@ def test_missing_files_are_empty_collections(tmp_path: Path) -> None:
     content = load_content(tmp_path)
     assert content.weapons.keys() == {"x"}
     assert content.monsters == {}
+
+
+@pytest.mark.parametrize(
+    ("collection", "entry_id", "field", "value"),
+    [("monsters", "wolf", "hp", 1), ("weapons", "longsword", "damage", "1d12"), ("characters", "aria", "level", 5)],
+)
+def test_default_content_defs_are_frozen(collection: str, entry_id: str, field: str, value: object) -> None:
+    entry = getattr(default_content(), collection)[entry_id]
+    with pytest.raises(ValidationError, match="frozen"):
+        setattr(entry, field, value)
+
+
+def test_content_db_is_frozen(content: ContentDB) -> None:
+    with pytest.raises(ValidationError, match="frozen"):
+        content.version = "other"

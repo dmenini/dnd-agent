@@ -37,6 +37,6 @@ Cell = tuple[int, int]
 
 
 class ContentModel(BaseModel):
-    """Base for all content models: unknown fields are errors."""
+    """Base for all content models: unknown fields are errors and instances are immutable."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", frozen=True)

@@ -53,3 +53,12 @@ def test_arena_builds_custom_game(arena: Callable[..., tuple[GameState, list[Eve
     assert state.parties == {"a": "a", "b": "b"}
     assert state.creatures["wolf"].position == (3, 1)
     assert state.grid.width == 4
+
+
+def test_new_game_does_not_share_defs_with_content(content: ContentDB) -> None:
+    state, _ = new_game(content, "wolf_ambush", seed=1)
+    aria = state.creatures["aria"]
+    assert aria.weapons[0] == content.weapons[aria.weapons[0].id]
+    assert aria.weapons[0] is not content.weapons[aria.weapons[0].id]
+    assert state.creatures["wolf_1"].attacks[0] is not content.monsters["wolf"].attacks[0]
+    assert state.conditions["prone"] is not content.conditions["prone"]

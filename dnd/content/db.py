@@ -35,7 +35,7 @@ class ContentDB(ContentModel):
 
     @model_validator(mode="after")
     def _compute_version(self) -> Self:
-        self.version = self._content_hash()
+        object.__setattr__(self, "version", self._content_hash())  # the model is frozen
         return self
 
     def _content_hash(self) -> str:
