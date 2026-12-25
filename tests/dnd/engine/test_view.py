@@ -85,7 +85,7 @@ def _floor(state: GameState) -> list[tuple[int, int]]:
 
 def test_pending_only_for_own_party(arena: Arena) -> None:
     state, _ = arena(ROWS, [ARIA, BRAM, WOLF])
-    actor = state.creatures[state.turn_order[state.turn_index]]
+    actor = state.creatures["bram"]
     state.pending = PendingChoice(actor=actor.id, kind="turn", options=[SimpleOption(type="end_turn", label="End")])
     own = party_view(state, actor.party)
     other_party = "foe" if actor.party == "hero" else "hero"
@@ -102,3 +102,11 @@ def test_party_view_does_not_mutate_state_and_serializes(arena: Arena) -> None:
     view = party_view(state, "hero", debug=True)
     assert state.model_dump() == before
     json.loads(view.model_dump_json())
+
+
+def test_hidden_pending_actor_is_not_revealed(arena: Arena) -> None:
+    state, _ = arena(ROWS, [ARIA, WOLF])
+    state.pending = PendingChoice(actor="wolf", kind="turn", options=[SimpleOption(type="end_turn", label="End")])
+    assert party_view(state, "hero").active_actor is None
+    assert party_view(state, "hero", debug=True).active_actor == "wolf"
+    assert party_view(state, "foe").active_actor == "wolf"

@@ -123,11 +123,13 @@ def party_view(state: GameState, party: str, *, debug: bool = False) -> PartyVie
         if debug or creature.party == party or creature.position in visible_set
     ]
     pending = scratch.pending
+    actor = scratch.creatures[pending.actor] if pending is not None else None
+    actor_known = actor is not None and (debug or actor.party == party or actor.position in visible_set)
     own_pending = pending if pending is not None and scratch.creatures[pending.actor].party == party else None
     return PartyView(
         party=party,
         round=scratch.round,
-        active_actor=pending.actor if pending is not None else None,
+        active_actor=actor.id if actor is not None and actor_known else None,
         width=grid.width,
         height=grid.height,
         walls=sorted(grid.walls, key=_row_major),
