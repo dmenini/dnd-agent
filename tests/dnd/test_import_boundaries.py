@@ -6,15 +6,24 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
-def _imported_modules(package_directory: Path) -> set[str]:
+def _imported_modules(package_directory: Path, root: Path) -> set[str]:
+    assert package_directory.is_dir(), f"{package_directory} does not exist"
     modules: set[str] = set()
     for source_file in package_directory.rglob("*.py"):
+        package_parts = source_file.relative_to(root).with_suffix("").parts[:-1]
         for node in ast.walk(ast.parse(source_file.read_text())):
             if isinstance(node, ast.Import):
                 modules.update(alias.name for alias in node.names)
-            elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
-                modules.add(node.module)
+            elif isinstance(node, ast.ImportFrom):
+                base_parts = package_parts[: len(package_parts) - (node.level - 1)] if node.level else ()
+                module = ".".join([*base_parts, *([node.module] if node.module else [])])
+                modules.add(module)
+                modules.update(f"{module}.{alias.name}" for alias in node.names)
     return modules
+
+
+def _violations(imported: set[str], forbidden: tuple[str, ...]) -> set[str]:
+    return {name for name in imported for banned in forbidden if name == banned or name.startswith(f"{banned}.")}
 
 
 @pytest.mark.parametrize(
@@ -26,6 +35,32 @@ def _imported_modules(package_directory: Path) -> set[str]:
     ],
 )
 def test_package_does_not_import(package: str, forbidden: tuple[str, ...]) -> None:
-    imported = _imported_modules(REPO_ROOT / package)
-    violations = {name for name in imported for banned in forbidden if name == banned or name.startswith(f"{banned}.")}
-    assert not violations
+    assert not _violations(_imported_modules(REPO_ROOT / package, REPO_ROOT), forbidden)
+
+
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        ("from dnd import server", "dnd.server"),
+        ("from ..agents import x", "dnd.agents.x"),
+        ("from . import sibling", "dnd.engine.sibling"),
+        ("import agent.models", "agent.models"),
+    ],
+)
+def test_checker_catches_bypasses(tmp_path: Path, source: str, expected: str) -> None:
+    package = tmp_path / "dnd" / "engine"
+    package.mkdir(parents=True)
+    (package / "module.py").write_text(source)
+    assert expected in _imported_modules(package, tmp_path)
+
+
+def test_checker_flags_forbidden_from_import(tmp_path: Path) -> None:
+    package = tmp_path / "dnd" / "engine"
+    package.mkdir(parents=True)
+    (package / "module.py").write_text("from dnd import server")
+    assert _violations(_imported_modules(package, tmp_path), ("dnd.server",)) == {"dnd.server"}
+
+
+def test_checker_rejects_missing_directory(tmp_path: Path) -> None:
+    with pytest.raises(AssertionError, match="does not exist"):
+        _imported_modules(tmp_path / "missing", tmp_path)
