@@ -1,0 +1,165 @@
+"""Events describing everything that happens in a game."""
+
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from dnd.content import Ability, Cell, DamageType
+from dnd.engine.dice import D20Result
+
+
+class _Model(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class Contribution(_Model):
+    source: str
+    kind: Literal["add", "advantage", "disadvantage", "set", "auto_fail", "auto_crit"]
+    value: int | None = None
+    dice: list[int] = Field(default_factory=list)
+
+
+class InitiativeEntry(_Model):
+    actor: str
+    roll: int
+    total: int
+
+
+class InitiativeRolled(_Model):
+    type: Literal["initiative_rolled"] = "initiative_rolled"
+    order: list[InitiativeEntry]
+
+
+class TurnStarted(_Model):
+    type: Literal["turn_started"] = "turn_started"
+    actor: str
+    round: int
+
+
+class Moved(_Model):
+    type: Literal["moved"] = "moved"
+    actor: str
+    path: list[Cell]
+    feet: int
+
+
+class ActionTaken(_Model):
+    type: Literal["action_taken"] = "action_taken"
+    actor: str
+    action: str
+
+
+class AttackRolled(_Model):
+    type: Literal["attack_rolled"] = "attack_rolled"
+    actor: str
+    target: str
+    attack: str
+    d20: D20Result
+    contributions: list[Contribution]
+    total: int
+    target_ac: int
+    hit: bool
+    crit: bool
+
+
+class SavingThrowRolled(_Model):
+    type: Literal["saving_throw_rolled"] = "saving_throw_rolled"
+    actor: str
+    ability: Ability
+    dc: int
+    d20: D20Result
+    contributions: list[Contribution]
+    total: int
+    success: bool
+
+
+class DamageDealt(_Model):
+    type: Literal["damage_dealt"] = "damage_dealt"
+    target: str
+    source: str
+    amount: int
+    damage_type: DamageType
+    dice: list[int]
+    contributions: list[Contribution]
+    adjustment: Literal["none", "resisted", "vulnerable", "immune"]
+
+
+class Healed(_Model):
+    type: Literal["healed"] = "healed"
+    target: str
+    source: str
+    amount: int
+    dice: list[int]
+
+
+class ConditionAdded(_Model):
+    type: Literal["condition_added"] = "condition_added"
+    target: str
+    condition: str
+
+
+class ConditionRemoved(_Model):
+    type: Literal["condition_removed"] = "condition_removed"
+    target: str
+    condition: str
+
+
+class ResourceSpent(_Model):
+    type: Literal["resource_spent"] = "resource_spent"
+    actor: str
+    resource: str
+    remaining: int
+
+
+class ReactionOffered(_Model):
+    type: Literal["reaction_offered"] = "reaction_offered"
+    actor: str
+    trigger: Literal["opportunity_attack"]
+    against: str
+
+
+class CreatureDowned(_Model):
+    type: Literal["creature_downed"] = "creature_downed"
+    target: str
+    dead: bool
+
+
+class DeathSaveRolled(_Model):
+    type: Literal["death_save_rolled"] = "death_save_rolled"
+    actor: str
+    roll: int
+    successes: int
+    failures: int
+    outcome: Literal["continue", "stable", "dead", "revived"]
+
+
+class TurnEnded(_Model):
+    type: Literal["turn_ended"] = "turn_ended"
+    actor: str
+
+
+class EncounterEnded(_Model):
+    type: Literal["encounter_ended"] = "encounter_ended"
+    winner: str
+    round: int
+
+
+Event = Annotated[
+    InitiativeRolled
+    | TurnStarted
+    | Moved
+    | ActionTaken
+    | AttackRolled
+    | SavingThrowRolled
+    | DamageDealt
+    | Healed
+    | ConditionAdded
+    | ConditionRemoved
+    | ResourceSpent
+    | ReactionOffered
+    | CreatureDowned
+    | DeathSaveRolled
+    | TurnEnded
+    | EncounterEnded,
+    Field(discriminator="type"),
+]

@@ -1,0 +1,159 @@
+"""Build a new game from content."""
+
+from collections.abc import Sequence
+
+from dnd.content import CharacterDef, ContentDB, EncounterDef, FeatureDef, MemberDef, MonsterDef, ResourceDef
+from dnd.engine.dice import Dice
+from dnd.engine.events import Event, InitiativeEntry, InitiativeRolled
+from dnd.engine.expressions import evaluate
+from dnd.engine.geometry import GridMap
+from dnd.engine.state import Creature, GameState, SourcedRule
+from dnd.engine.stats import ability_mod, proficiency_bonus
+from dnd.engine.turns import start_turn
+
+
+def new_game(
+    content: ContentDB,
+    encounter: EncounterDef | str,
+    seed: int,
+    *,
+    forced_rolls: Sequence[int] = (),
+) -> tuple[GameState, list[Event]]:
+    encounter_def = content.encounters[encounter] if isinstance(encounter, str) else encounter
+    dice = Dice(seed=seed, forced=list(forced_rolls))
+    creatures: dict[str, Creature] = {}
+    for party in encounter_def.parties:
+        for member in party.members:
+            creatures[member.id] = _build_creature(content, member, party.id)
+
+    entries = []
+    for member_order, creature in enumerate(creatures.values()):
+        roll = dice.d20("normal").kept
+        total = roll + ability_mod(creature.abilities["dex"])
+        entries.append((total, creature.abilities["dex"], member_order, creature.id, roll))
+    entries.sort(key=lambda entry: (-entry[0], -entry[1], entry[2]))
+
+    state = GameState(
+        encounter=encounter_def.id,
+        content_version=content.version,
+        seed=seed,
+        dice=dice,
+        grid=GridMap.from_rows(content.maps[encounter_def.map].rows),
+        round=1,
+        turn_order=[entry[3] for entry in entries],
+        turn_index=0,
+        creatures=creatures,
+        parties={party.id: party.name for party in encounter_def.parties},
+        conditions=dict(content.conditions),
+        consumables=dict(content.consumables),
+        pending=None,
+    )
+    events: list[Event] = [
+        InitiativeRolled(order=[InitiativeEntry(actor=entry[3], roll=entry[4], total=entry[0]) for entry in entries])
+    ]
+    start_turn(state, events)
+    return state, events
+
+
+def _build_creature(content: ContentDB, member: MemberDef, party_id: str) -> Creature:
+    if member.kind == "character":
+        return _build_character(content, member, party_id)
+    return _build_monster(content.monsters[member.ref], member, party_id)
+
+
+def _selected_features(features: list[FeatureDef], level: int, choices: dict[str, str]) -> list[tuple[str, FeatureDef]]:
+    """Return (source id, feature) pairs; a feature with options also yields its chosen option."""
+    selected: list[tuple[str, FeatureDef]] = []
+    for feature in features:
+        if feature.level > level:
+            continue
+        selected.append((feature.id, feature))
+        if feature.options:
+            chosen = choices.get(feature.id)
+            selected.extend((option.id, option) for option in feature.options if option.id == chosen)
+    return selected
+
+
+def _build_character(content: ContentDB, member: MemberDef, party_id: str) -> Creature:
+    definition: CharacterDef = content.characters[member.ref]
+    class_def = content.classes[definition.class_id]
+    features = list(class_def.features)
+    if definition.subclass_id is not None:
+        features.extend(content.subclasses[definition.subclass_id].features)
+    selected = _selected_features(features, definition.level, definition.choices)
+
+    bonus = proficiency_bonus(definition.level)
+    variables = {"level": definition.level, "proficiency_bonus": bonus}
+    variables.update({f"{ability}_mod": ability_mod(score) for ability, score in definition.abilities.items()})
+    con_mod = variables["con_mod"]
+    max_hp = class_def.hit_die + con_mod + (definition.level - 1) * (class_def.hit_die // 2 + 1 + con_mod)
+
+    rules = [SourcedRule(source=source, rule=rule) for source, feature in selected for rule in feature.rules]
+    actions = [action for _, feature in selected for action in feature.actions]
+    resource_defs: list[ResourceDef] = [resource for _, feature in selected for resource in feature.resources]
+    actions.extend(
+        content.consumables[item_id].use.model_copy(update={"id": item_id})
+        for item_id, count in definition.items.items()
+        if count > 0
+    )
+    return Creature(
+        id=member.id,
+        name=definition.name,
+        party=party_id,
+        kind="character",
+        ref=definition.id,
+        level=definition.level,
+        abilities=definition.abilities,
+        proficiency_bonus=bonus,
+        saves=list(class_def.saves),
+        max_hp=max_hp,
+        hp=max_hp,
+        speed_ft=definition.speed_ft,
+        position=member.at,
+        base_ac=None,
+        armor=content.armor[definition.armor] if definition.armor else None,
+        shield=content.armor[definition.shield] if definition.shield else None,
+        weapons=[content.weapons[weapon_id] for weapon_id in definition.weapons],
+        weapon_proficiencies=list(class_def.weapon_proficiencies),
+        armor_proficiencies=list(class_def.armor_proficiencies),
+        attacks=[],
+        rules=rules,
+        actions=actions,
+        resources={resource.id: evaluate(resource.max, variables).total for resource in resource_defs},
+        items=dict(definition.items),
+        resistances=[],
+        immunities=[],
+        vulnerabilities=[],
+    )
+
+
+def _build_monster(definition: MonsterDef, member: MemberDef, party_id: str) -> Creature:
+    return Creature(
+        id=member.id,
+        name=definition.name,
+        party=party_id,
+        kind="monster",
+        ref=definition.id,
+        level=0,
+        abilities=definition.abilities,
+        proficiency_bonus=definition.proficiency_bonus,
+        saves=list(definition.saves),
+        max_hp=definition.hp,
+        hp=definition.hp,
+        speed_ft=definition.speed_ft,
+        position=member.at,
+        base_ac=definition.ac,
+        armor=None,
+        shield=None,
+        weapons=[],
+        weapon_proficiencies=[],
+        armor_proficiencies=[],
+        attacks=list(definition.attacks),
+        rules=[SourcedRule(source=trait.id, rule=rule) for trait in definition.traits for rule in trait.rules],
+        actions=[],
+        resources={},
+        items={},
+        resistances=list(definition.resistances),
+        immunities=list(definition.immunities),
+        vulnerabilities=list(definition.vulnerabilities),
+    )

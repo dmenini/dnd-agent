@@ -1,0 +1,126 @@
+"""The complete, serializable state of a game."""
+
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from dnd.content import (
+    Ability,
+    ActionDef,
+    ArmorDef,
+    AttackDef,
+    Cell,
+    ConditionDef,
+    ConsumableDef,
+    DamageType,
+    Rule,
+    WeaponDef,
+)
+from dnd.engine.choices import Choice, PendingChoice
+from dnd.engine.dice import Dice
+from dnd.engine.geometry import GridMap
+
+
+class _Model(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class ActiveCondition(_Model):
+    condition: str
+    source: str
+    expires: Literal["start_of_turn", "never"]
+
+
+class TurnBudget(_Model):
+    actions: int = 1
+    bonus_actions: int = 1
+    reaction_available: bool = True
+    movement_left_ft: int = 0
+    disengaged: bool = False
+
+
+class DeathSaves(_Model):
+    successes: int = 0
+    failures: int = 0
+    stable: bool = False
+
+
+class SourcedRule(_Model):
+    source: str
+    rule: Rule
+
+
+class Creature(_Model):
+    id: str
+    name: str
+    party: str
+    kind: Literal["character", "monster"]
+    ref: str
+    level: int
+    abilities: dict[Ability, int]
+    proficiency_bonus: int
+    saves: list[Ability]
+    max_hp: int
+    hp: int
+    speed_ft: int
+    position: Cell
+    base_ac: int | None
+    armor: ArmorDef | None
+    shield: ArmorDef | None
+    weapons: list[WeaponDef]
+    weapon_proficiencies: list[str]
+    armor_proficiencies: list[str]
+    attacks: list[AttackDef]
+    rules: list[SourcedRule]
+    actions: list[ActionDef]
+    resources: dict[str, int]
+    items: dict[str, int]
+    resistances: list[DamageType]
+    immunities: list[DamageType]
+    vulnerabilities: list[DamageType]
+    conditions: list[ActiveCondition] = Field(default_factory=list)
+    budget: TurnBudget = Field(default_factory=TurnBudget)
+    death_saves: DeathSaves = Field(default_factory=DeathSaves)
+    dead: bool = False
+
+    @property
+    def is_conscious(self) -> bool:
+        return not self.dead and self.hp > 0
+
+    @property
+    def is_alive(self) -> bool:
+        return not self.dead
+
+
+class MoveInProgress(_Model):
+    actor: str
+    remaining: list[Cell]
+    cost_per_step: list[int]
+
+
+class Outcome(_Model):
+    winner: str
+    round: int
+
+
+class GameState(_Model):
+    encounter: str
+    content_version: str
+    seed: int
+    dice: Dice
+    grid: GridMap
+    round: int
+    turn_order: list[str]
+    turn_index: int
+    creatures: dict[str, Creature]
+    parties: dict[str, str]
+    conditions: dict[str, ConditionDef]
+    consumables: dict[str, ConsumableDef]
+    pending: PendingChoice | None
+    move_in_progress: MoveInProgress | None = None
+    outcome: Outcome | None = None
+    history: list[Choice] = Field(default_factory=list)
+
+    @property
+    def current_actor(self) -> Creature:
+        return self.creatures[self.turn_order[self.turn_index]]
