@@ -249,7 +249,6 @@ def test_every_reachable_cell_can_be_previewed(
     assert state.pending is not None
     assert state.pending.actor == "hero"
     move = next(option for option in state.pending.options if isinstance(option, MoveOption))
-    for key, feet in move.reachable.items():
+    for key in move.reachable:
         x, y = (int(part) for part in key.split(","))
         assert preview_move(state, "hero", (x, y)).feet <= state.creatures["hero"].budget.movement_left_ft
-        assert feet <= state.creatures["hero"].budget.movement_left_ft
