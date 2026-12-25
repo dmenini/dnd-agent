@@ -4,8 +4,10 @@ import pytest
 
 from dnd.content import ContentDB, EncounterDef, MapDef, MemberDef, PartyDef
 from dnd.engine import apply
-from dnd.engine.choices import AttackChoice, AttackOption, IllegalChoice, UseChoice, UseOption
+from dnd.engine.choices import AttackChoice, AttackOption, IllegalChoice, PendingChoice, UseChoice, UseOption
 from dnd.engine.events import ActionTaken, AttackRolled, DamageDealt, Event, Healed, ResourceSpent
+from dnd.engine.options import turn_options
+from dnd.engine.profiles import attack_profiles
 from dnd.engine.setup import new_game
 from dnd.engine.state import GameState
 from dnd.engine.stats import armor_class
@@ -72,17 +74,24 @@ def test_second_wind_heals_and_spends_bonus_action(arena: Arena) -> None:
     assert _uses(state, "second_wind") == []
 
 
+def _spend_second_wind_resource(state: GameState) -> None:
+    """Leave the bonus action available and only empty the resource, then rebuild the options."""
+    hero = state.creatures["hero"]
+    hero.resources["second_wind"] = 0
+    assert hero.budget.bonus_actions == 1
+    state.pending = PendingChoice(actor="hero", kind="turn", options=turn_options(state, hero))
+
+
 def test_second_wind_not_offered_when_spent(arena: Arena) -> None:
-    state, _ = arena(ROWS, MELEE, forced_rolls=[*HERO_FIRST, 6])
-    state, _ = apply(state, UseChoice(action="second_wind", target="hero"))
-    state.creatures["hero"].budget.bonus_actions = 1
-    assert state.pending is not None
+    state, _ = arena(ROWS, MELEE, forced_rolls=HERO_FIRST)
+    assert len(_uses(state, "second_wind")) == 1
+    _spend_second_wind_resource(state)
     assert _uses(state, "second_wind") == []
 
 
 def test_spent_second_wind_choice_is_illegal(arena: Arena) -> None:
-    state, _ = arena(ROWS, MELEE, forced_rolls=[*HERO_FIRST, 6])
-    state, _ = apply(state, UseChoice(action="second_wind", target="hero"))
+    state, _ = arena(ROWS, MELEE, forced_rolls=HERO_FIRST)
+    _spend_second_wind_resource(state)
     before = state.model_dump()
     with pytest.raises(IllegalChoice):
         apply(state, UseChoice(action="second_wind", target="hero"))
@@ -160,7 +169,14 @@ def test_dueling_not_applied_to_two_handed_versatile_grip(content: ContentDB) ->
     )
     _, events = apply(state, AttackChoice(attack="longsword", target="wolf"))
     dealt = _only(events, DamageDealt)
-    assert dealt.amount == 3 + 3  # 1d10 grip, no dueling bonus
+    assert dealt.amount == 3 + 3  # no dueling bonus
+    assert dealt.contributions == []
+    assert attack_profiles(state.creatures["hero"])[0].damage == "1d10 + 3"
+
+
+def test_longsword_uses_one_handed_dice_with_shield(content: ContentDB) -> None:
+    state, _ = _custom_game(content)
+    assert attack_profiles(state.creatures["hero"])[0].damage == "1d8 + 3"
 
 
 def test_improved_critical_on_19(arena: Arena, content: ContentDB) -> None:
