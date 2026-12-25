@@ -32,6 +32,7 @@ def _violations(imported: set[str], forbidden: tuple[str, ...]) -> set[str]:
         ("dnd/engine", ("dnd.agents", "dnd.server", "agent")),
         ("dnd/content", ("dnd.engine", "dnd.agents", "dnd.server", "agent")),
         ("dnd/agents", ("dnd.server", "agent")),
+        ("dnd/server", ("agent",)),
     ],
 )
 def test_package_does_not_import(package: str, forbidden: tuple[str, ...]) -> None:
