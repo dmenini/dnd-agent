@@ -1,5 +1,6 @@
 """Evaluation of rule predicates against a query's actor and target."""
 
+from dnd.content import WeaponDef
 from dnd.content.schema.predicates import (
     AllOf,
     AllyAdjacentToTarget,
@@ -50,6 +51,13 @@ def is_incapacitated(state: GameState, creature: Creature) -> bool:
     )
 
 
+def _is_one_handed_melee(actor: Creature, weapon: WeaponDef) -> bool:
+    if weapon.kind != "melee" or "two_handed" in weapon.properties:
+        return False
+    two_handed_grip = weapon.versatile_damage is not None and actor.shield is None
+    return not two_handed_grip
+
+
 def evaluate_predicate(  # noqa: C901, PLR0911
     state: GameState,
     predicate: Predicate,
@@ -70,11 +78,7 @@ def evaluate_predicate(  # noqa: C901, PLR0911
         case AttackIsRanged():
             return attack is not None and attack.kind == "ranged"
         case WieldingOneHandedMeleeOnly():
-            return (
-                len(actor.weapons) == 1
-                and actor.weapons[0].kind == "melee"
-                and "two_handed" not in actor.weapons[0].properties
-            )
+            return len(actor.weapons) == 1 and _is_one_handed_melee(actor, actor.weapons[0])
         case SelfHasCondition(condition=condition):
             return condition in condition_ids(state, actor)
         case TargetHasCondition(condition=condition):

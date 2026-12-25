@@ -19,7 +19,9 @@ def armor_class(state: GameState, creature: Creature) -> tuple[int, list[Contrib
         if creature.armor is None:
             base = [Contribution(source="unarmored", kind="add", value=10)]
         else:
-            if creature.armor.dex_cap is not None:
+            if creature.armor.category == "heavy":
+                dex_mod = 0
+            elif creature.armor.dex_cap is not None:
                 dex_mod = min(dex_mod, creature.armor.dex_cap)
             base = [Contribution(source=creature.armor.id, kind="add", value=creature.armor.base_ac)]
         base.append(Contribution(source="dex_mod", kind="add", value=dex_mod))
