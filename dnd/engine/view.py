@@ -6,11 +6,11 @@ from pydantic import BaseModel, ConfigDict
 
 from dnd.content import Ability, ActionDef, Cell
 from dnd.engine.choices import PendingChoice
-from dnd.engine.geometry import line_of_sight
 from dnd.engine.predicates import condition_ids
 from dnd.engine.profiles import AttackProfile, attack_profiles
 from dnd.engine.state import Creature, DeathSaves, GameState, Outcome
 from dnd.engine.stats import armor_class, speed_ft
+from dnd.engine.visibility import sees
 
 HealthState = Literal["unhurt", "hurt", "bloodied", "near_death", "down"]
 
@@ -107,14 +107,8 @@ def party_view(state: GameState, party: str, *, debug: bool = False) -> PartyVie
     """Build the view for one party. The state is never mutated: derived stats run on a deep copy."""
     scratch = state.model_copy(deep=True)
     grid = scratch.grid
-    watchers = [
-        creature for creature in scratch.creatures.values() if creature.party == party and creature.is_conscious
-    ]
     floor = [(x, y) for y in range(grid.height) for x in range(grid.width) if grid.is_floor((x, y))]
-    if debug:
-        visible = floor
-    else:
-        visible = [cell for cell in floor if any(line_of_sight(grid, w.position, cell) for w in watchers)]
+    visible = floor if debug else [cell for cell in floor if sees(scratch, party, cell)]
     visible_set = set(visible)
 
     creatures = [

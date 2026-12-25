@@ -11,6 +11,7 @@ from dnd.engine.geometry import FEET_PER_SQUARE, StepCost, distance_ft, find_pat
 from dnd.engine.predicates import condition_ids, is_incapacitated
 from dnd.engine.profiles import AttackProfile, attack_profiles
 from dnd.engine.state import Creature, GameState, MoveInProgress
+from dnd.engine.visibility import knows
 
 PRONE_STEP_FT = 2 * FEET_PER_SQUARE
 
@@ -31,17 +32,29 @@ def occupied_cells(state: GameState, ignoring: str) -> set[Cell]:
     return {c.position for c in state.creatures.values() if c.is_alive and c.id != ignoring}
 
 
+def _known_occupied_cells(state: GameState, mover: Creature) -> set[Cell]:
+    """Cells the mover's party knows to be occupied by another living creature."""
+    return {
+        c.position for c in state.creatures.values() if c.is_alive and c.id != mover.id and knows(state, mover.party, c)
+    }
+
+
 def first_melee_profile(creature: Creature) -> AttackProfile | None:
     return next((profile for profile in attack_profiles(creature) if profile.kind == "melee"), None)
 
 
-def _threats(state: GameState, mover: Creature) -> list[_Threat]:
-    """Creatures that could take an opportunity attack against the mover, in id order."""
+def _threats(state: GameState, mover: Creature, *, known_only: bool = False) -> list[_Threat]:
+    """Creatures that could take an opportunity attack against the mover, in id order.
+
+    With `known_only`, only creatures the mover's party can see count: planning must not reveal hidden enemies.
+    """
     if mover.budget.disengaged:
         return []
     threats = []
     for creature in sorted(state.creatures.values(), key=lambda c: c.id):
         if creature.party == mover.party or not creature.budget.reaction_available:
+            continue
+        if known_only and not knows(state, mover.party, creature):
             continue
         if is_incapacitated(state, creature):
             continue
@@ -64,14 +77,23 @@ def step_feet(state: GameState, actor: Creature) -> int:
     return PRONE_STEP_FT if "prone" in condition_ids(state, actor) else FEET_PER_SQUARE
 
 
-def step_cost_for(state: GameState, actor: Creature) -> StepCost:
-    """Step cost for the actor: enemies block, allies can be passed, prone movement costs double.
+def _enemy_cells(state: GameState, actor: Creature) -> set[Cell]:
+    return {c.position for c in state.creatures.values() if c.is_alive and c.party != actor.party}
 
-    Provocations count the opportunity attacks a step would trigger.
+
+def step_cost_for(state: GameState, actor: Creature) -> StepCost:
+    """Step cost for planning: enemies the actor's party sees block, allies can be passed, prone costs double.
+
+    Provocations count the opportunity attacks of seen enemies a step would trigger. Hidden enemies are ignored, so
+    plans never reveal them; the walk stops when it bumps into one.
     """
     feet = step_feet(state, actor)
-    blocked = {c.position for c in state.creatures.values() if c.is_alive and c.party != actor.party}
-    threats = _threats(state, actor)
+    blocked = {
+        c.position
+        for c in state.creatures.values()
+        if c.is_alive and c.party != actor.party and knows(state, actor.party, c)
+    }
+    threats = _threats(state, actor, known_only=True)
 
     def step_cost(from_cell: Cell, to_cell: Cell) -> tuple[int, int] | None:
         if to_cell in blocked:
@@ -84,7 +106,7 @@ def step_cost_for(state: GameState, actor: Creature) -> StepCost:
 def reachable_for(state: GameState, actor: Creature) -> dict[Cell, int]:
     """Cells the actor can end a move on with its remaining movement."""
     cells = reachable_cells(state.grid, actor.position, actor.budget.movement_left_ft, step_cost_for(state, actor))
-    occupied = occupied_cells(state, actor.id)
+    occupied = _known_occupied_cells(state, actor)
     return {cell: feet for cell, feet in cells.items() if cell not in occupied}
 
 
@@ -103,14 +125,14 @@ def preview_move(state: GameState, actor_id: str, to: Cell, via: Sequence[Cell] 
         path.extend(leg[0])
         feet += leg[2]
         position = waypoint
-    if to in occupied_cells(state, actor_id):
+    if to in _known_occupied_cells(state, actor):
         msg = f"Cell {to} is occupied"
         raise IllegalChoice(msg)
     return MovePreview(path=path, feet=feet, provokes=_provokers_along(state, actor, path))
 
 
 def _provokers_along(state: GameState, actor: Creature, path: list[Cell]) -> list[str]:
-    threats = _threats(state, actor)
+    threats = _threats(state, actor, known_only=True)
     provokes: dict[str, None] = {}
     position = actor.position
     for cell in path:
@@ -159,10 +181,15 @@ def continue_move(state: GameState, events: list[Event]) -> bool:
 
 
 def _fit_to_budget(state: GameState, move: MoveInProgress, mover: Creature) -> None:
-    """Recompute step costs and cut the path to the longest affordable prefix that ends on an unoccupied cell."""
+    """Recompute step costs and cut the path to the longest affordable prefix that ends on an unoccupied cell.
+
+    The path also stops before the first cell held by an enemy: a hidden enemy the plan could not see.
+    """
     feet = step_feet(state, mover)
     occupied = occupied_cells(state, mover.id)
-    affordable = min(len(move.remaining), mover.budget.movement_left_ft // feet)
+    enemies = _enemy_cells(state, mover)
+    open_steps = next((index for index, cell in enumerate(move.remaining) if cell in enemies), len(move.remaining))
+    affordable = min(open_steps, mover.budget.movement_left_ft // feet)
     steps = next((count for count in range(affordable, 0, -1) if move.remaining[count - 1] not in occupied), 0)
     move.remaining = move.remaining[:steps]
     move.cost_per_step = [feet] * steps
