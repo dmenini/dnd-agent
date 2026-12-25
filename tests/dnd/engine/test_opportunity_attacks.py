@@ -1,7 +1,16 @@
 from collections.abc import Callable
 
+import pytest
+
 from dnd.engine import apply, preview_move
-from dnd.engine.choices import MoveChoice, OpportunityAttackChoice, OpportunityAttackOption, SimpleChoice, SimpleOption
+from dnd.engine.choices import (
+    MoveChoice,
+    MoveOption,
+    OpportunityAttackChoice,
+    OpportunityAttackOption,
+    SimpleChoice,
+    SimpleOption,
+)
 from dnd.engine.events import AttackRolled, CreatureDowned, Event, Moved, ReactionOffered, TurnStarted
 from dnd.engine.state import GameState, MoveInProgress
 
@@ -181,3 +190,41 @@ def test_prone_mover_stops_before_ally_cell_it_cannot_pass(arena: Arena) -> None
     assert (hero.position, hero.budget.movement_left_ft) == ((3, 1), 10)
     assert _moves(events) == [([(4, 1), (3, 1)], 20)]
     assert state.move_in_progress is None
+
+
+def test_provoking_route_used_when_detour_exceeds_budget(arena: Arena) -> None:
+    state, _ = arena(ROOM, _duel((1, 1), (3, 2)), forced_rolls=HERO_FIRST)
+    preview = preview_move(state, "hero", (5, 1))
+    assert (preview.feet, preview.provokes) == (20, ["wolf"])
+    state, _ = apply(state, MoveChoice(to=(5, 1)))
+    assert state.pending is not None
+    assert state.pending.actor == "wolf"
+
+
+@pytest.mark.parametrize(
+    ("rows", "members"),
+    [
+        (ROOM, [("a", "hero", "character", "aria", (1, 1)), ("b", "wolf", "monster", "wolf", (3, 2))]),
+        (ROWS, [("a", "hero", "character", "aria", (3, 2)), ("b", "wolf", "monster", "wolf", (4, 2))]),
+        (
+            WIDE,
+            [
+                ("a", "hero", "character", "aria", (1, 2)),
+                ("b", "zed", "monster", "wolf", (3, 1)),
+                ("b", "alpha", "monster", "wolf", (6, 1)),
+                ("a", "friend", "character", "bram", (2, 3)),
+            ],
+        ),
+    ],
+)
+def test_every_reachable_cell_can_be_previewed(
+    arena: Arena, rows: list[str], members: list[tuple[str, str, str, str, tuple[int, int]]]
+) -> None:
+    state, _ = arena(rows, members, forced_rolls=[20] + [1] * (len(members) - 1))
+    assert state.pending is not None
+    assert state.pending.actor == "hero"
+    move = next(option for option in state.pending.options if isinstance(option, MoveOption))
+    for key, feet in move.reachable.items():
+        x, y = (int(part) for part in key.split(","))
+        assert preview_move(state, "hero", (x, y)).feet <= state.creatures["hero"].budget.movement_left_ft
+        assert feet <= state.creatures["hero"].budget.movement_left_ft

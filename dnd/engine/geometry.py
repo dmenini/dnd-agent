@@ -80,23 +80,28 @@ def _can_step(grid: GridMap, from_cell: Cell, to_cell: Cell) -> bool:
     return True
 
 
-def find_path(grid: GridMap, start: Cell, goal: Cell, step_cost: StepCost) -> tuple[list[Cell], int, int] | None:
-    """Dijkstra minimising (provocations, feet) lexicographically. Returns (path without start, provocations, feet)."""
+def find_path(
+    grid: GridMap, start: Cell, goal: Cell, step_cost: StepCost, budget_ft: int | None = None
+) -> tuple[list[Cell], int, int] | None:
+    """Dijkstra minimising (provocations, feet) lexicographically over paths costing at most `budget_ft`.
+
+    Labels are (cell, feet spent), so a cheaper but more provoking route survives when the detour does not fit the
+    budget. Labels are popped in (provocations, feet) order, so a label is dominated, and skipped, when its cell was
+    already settled with no more feet. Returns (path without start, provocations, feet).
+    """
     counter = itertools.count()
-    best: dict[Cell, tuple[int, int]] = {start: (0, 0)}
-    previous: dict[Cell, Cell] = {}
-    heap: list[tuple[int, int, int, Cell]] = [(0, 0, next(counter), start)]
+    least_feet: dict[Cell, int] = {}
+    settled: list[tuple[Cell, int]] = []  # (cell, index of the parent label, -1 for start)
+    heap: list[tuple[int, int, int, Cell, int]] = [(0, 0, next(counter), start, -1)]
     while heap:
-        provocations, feet, _, cell = heapq.heappop(heap)
-        if best.get(cell) != (provocations, feet):
+        provocations, feet, _, cell, parent = heapq.heappop(heap)
+        if least_feet.get(cell, feet + 1) <= feet:
             continue
+        least_feet[cell] = feet
+        settled.append((cell, parent))
         if cell == goal:
-            path: list[Cell] = []
-            while cell != start:
-                path.append(cell)
-                cell = previous[cell]
-            path.reverse()
-            return path, provocations, feet
+            return _trace(settled, len(settled) - 1), provocations, feet
+        label = len(settled) - 1
         for offset_x, offset_y in NEIGHBOR_ORDER:
             neighbor = (cell[0] + offset_x, cell[1] + offset_y)
             if not _can_step(grid, cell, neighbor):
@@ -104,12 +109,22 @@ def find_path(grid: GridMap, start: Cell, goal: Cell, step_cost: StepCost) -> tu
             cost = step_cost(cell, neighbor)
             if cost is None:
                 continue
-            candidate = (provocations + cost[0], feet + cost[1])
-            if neighbor not in best or candidate < best[neighbor]:
-                best[neighbor] = candidate
-                previous[neighbor] = cell
-                heapq.heappush(heap, (candidate[0], candidate[1], next(counter), neighbor))
+            candidate_feet = feet + cost[1]
+            if budget_ft is not None and candidate_feet > budget_ft:
+                continue
+            if least_feet.get(neighbor, candidate_feet + 1) <= candidate_feet:
+                continue
+            heapq.heappush(heap, (provocations + cost[0], candidate_feet, next(counter), neighbor, label))
     return None
+
+
+def _trace(settled: list[tuple[Cell, int]], label: int) -> list[Cell]:
+    path: list[Cell] = []
+    while settled[label][1] != -1:
+        path.append(settled[label][0])
+        label = settled[label][1]
+    path.reverse()
+    return path
 
 
 def reachable_cells(grid: GridMap, start: Cell, budget_ft: int, step_cost: StepCost) -> dict[Cell, int]:

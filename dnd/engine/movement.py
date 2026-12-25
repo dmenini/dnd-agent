@@ -95,16 +95,14 @@ def preview_move(state: GameState, actor_id: str, to: Cell, via: Sequence[Cell] 
     feet = 0
     position = actor.position
     for waypoint in (*via, to):
-        leg = find_path(state.grid, position, waypoint, step_cost)
+        budget_ft = actor.budget.movement_left_ft - feet
+        leg = find_path(state.grid, position, waypoint, step_cost, budget_ft)
         if leg is None or not leg[0]:
-            msg = f"No path from {position} to {waypoint}"
+            msg = f"No path from {position} to {waypoint} within {budget_ft} ft"
             raise IllegalChoice(msg)
         path.extend(leg[0])
         feet += leg[2]
         position = waypoint
-    if feet > actor.budget.movement_left_ft:
-        msg = f"Move costs {feet} ft but only {actor.budget.movement_left_ft} ft left"
-        raise IllegalChoice(msg)
     if to in occupied_cells(state, actor_id):
         msg = f"Cell {to} is occupied"
         raise IllegalChoice(msg)

@@ -62,6 +62,19 @@ def test_path_prefers_fewer_provocations() -> None:
     assert (2, 1) not in path
 
 
+@pytest.mark.parametrize(
+    ("budget_ft", "expected"), [(None, (0, 20)), (20, (0, 20)), (15, (1, 10)), (10, (1, 10)), (5, None)]
+)
+def test_budget_trades_provocations_for_feet(budget_ft: int | None, expected: tuple[int, int] | None) -> None:
+    grid = GridMap.from_rows(["#####", "#...#", "#...#", "#...#", "#####"])
+
+    def cost(from_cell: Cell, to_cell: Cell) -> tuple[int, int] | None:
+        return (1 if to_cell in {(2, 1), (2, 2)} else 0, 5)
+
+    result = find_path(grid, (1, 1), (3, 1), cost, budget_ft=budget_ft)
+    assert (result[1:] if result else None) == expected
+
+
 def test_path_to_self_is_empty() -> None:
     grid = GridMap.from_rows(ROWS)
     assert find_path(grid, (1, 1), (1, 1), flat_cost) == ([], 0, 0)
