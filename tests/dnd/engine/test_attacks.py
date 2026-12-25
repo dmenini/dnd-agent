@@ -54,8 +54,9 @@ def test_crit_doubles_damage_dice(arena: Arena) -> None:
     state, _ = arena(ROWS, MELEE, forced_rolls=[*HERO_FIRST, 20, 4, 6])
     _, events = apply(state, AttackChoice(attack="longsword", target="wolf"))
     dealt = _only(events, DamageDealt)
-    assert (dealt.amount, dealt.dice, dealt.adjustment) == (13, [4, 6], "none")
+    assert (dealt.amount, dealt.raw_amount, dealt.dice, dealt.adjustment) == (13, 13, [4, 6], "none")
     assert (dealt.source, dealt.damage_type) == ("hero", "slashing")
+    assert dealt.contributions == [Contribution(source="str_mod", kind="add", value=3)]
 
 
 def test_attack_options_list_targets_in_reach(arena: Arena) -> None:
@@ -118,7 +119,7 @@ def test_damage_adjustments(arena: Arena, content: ContentDB, field: str, amount
     state, _ = arena(ROWS, members, forced_rolls=[*HERO_FIRST, 15, 4], monsters={"dummy": dummy})
     state, events = apply(state, AttackChoice(attack="longsword", target="dummy"))
     dealt = _only(events, DamageDealt)
-    assert (dealt.amount, dealt.adjustment) == (amount, adjustment)
+    assert (dealt.amount, dealt.raw_amount, dealt.adjustment) == (amount, 7, adjustment)
     assert state.creatures["dummy"].hp == 30 - amount
 
 

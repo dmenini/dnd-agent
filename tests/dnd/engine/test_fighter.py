@@ -5,7 +5,7 @@ import pytest
 from dnd.content import ContentDB, EncounterDef, MapDef, MemberDef, PartyDef
 from dnd.engine import apply
 from dnd.engine.choices import AttackChoice, AttackOption, IllegalChoice, PendingChoice, UseChoice, UseOption
-from dnd.engine.events import ActionTaken, AttackRolled, DamageDealt, Event, Healed, ResourceSpent
+from dnd.engine.events import ActionTaken, AttackRolled, Contribution, DamageDealt, Event, Healed, ResourceSpent
 from dnd.engine.options import turn_options
 from dnd.engine.profiles import attack_profiles
 from dnd.engine.setup import new_game
@@ -161,6 +161,7 @@ def test_dueling_adds_two_to_one_handed_melee(content: ContentDB, weapons: list[
     _, events = apply(state, AttackChoice(attack="longsword", target="wolf"))
     dealt = _only(events, DamageDealt)
     assert dealt.amount == 3 + 3 + add
+    assert [item.source for item in dealt.contributions] == ["str_mod", *(["dueling"] if add else [])]
 
 
 def test_dueling_not_applied_to_two_handed_versatile_grip(content: ContentDB) -> None:
@@ -170,7 +171,7 @@ def test_dueling_not_applied_to_two_handed_versatile_grip(content: ContentDB) ->
     _, events = apply(state, AttackChoice(attack="longsword", target="wolf"))
     dealt = _only(events, DamageDealt)
     assert dealt.amount == 3 + 3  # no dueling bonus
-    assert dealt.contributions == []
+    assert dealt.contributions == [Contribution(source="str_mod", kind="add", value=3)]
     assert attack_profiles(state.creatures["hero"])[0].damage == "1d10 + 3"
 
 

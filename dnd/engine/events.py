@@ -78,6 +78,7 @@ class DamageDealt(_Model):
     target: str
     source: str
     amount: int
+    raw_amount: int
     damage_type: DamageType
     dice: list[int]
     contributions: list[Contribution]

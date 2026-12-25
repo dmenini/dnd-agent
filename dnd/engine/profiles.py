@@ -23,6 +23,7 @@ class AttackProfile(BaseModel):
     normal_range_ft: int | None
     long_range_ft: int | None
     damage: str
+    damage_parts: list[Contribution]
     damage_type: DamageType
     on_hit: list[Effect]
     weapon: WeaponDef | None
@@ -41,6 +42,7 @@ def attack_profiles(creature: Creature) -> list[AttackProfile]:
                 normal_range_ft=attack.normal_range_ft,
                 long_range_ft=attack.long_range_ft,
                 damage=str(attack.damage),
+                damage_parts=[],
                 damage_type=attack.damage_type,
                 on_hit=attack.on_hit,
                 weapon=None,
@@ -69,6 +71,7 @@ def _weapon_profile(creature: Creature, weapon: WeaponDef) -> AttackProfile:
         normal_range_ft=weapon.normal_range_ft,
         long_range_ft=weapon.long_range_ft,
         damage=f"{dice} {sign} {abs(modifier)}",
+        damage_parts=[Contribution(source=f"{ability}_mod", kind="add", value=modifier)],
         damage_type=weapon.damage_type,
         on_hit=[],
         weapon=weapon,

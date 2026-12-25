@@ -112,15 +112,17 @@ def resolve_attack(
         return
     rolled = evaluate(profile.damage, variables_for(attacker), state.dice, crit=crit)
     bonus = query(state, Query(kind="damage_roll", actor=attacker.id, target=target.id, attack=profile))
-    amount, adjustment = _adjust(target, profile.damage_type, max(0, rolled.total + bonus.add))
+    raw_amount = max(0, rolled.total + bonus.add)
+    amount, adjustment = _adjust(target, profile.damage_type, raw_amount)
     events.append(
         DamageDealt(
             target=target.id,
             source=attacker.id,
             amount=amount,
+            raw_amount=raw_amount,
             damage_type=profile.damage_type,
             dice=rolled.dice,
-            contributions=bonus.contributions,
+            contributions=[*profile.damage_parts, *bonus.contributions],
             adjustment=adjustment,
         )
     )
@@ -223,12 +225,14 @@ def apply_effects(
         match effect:
             case DamageEffect():
                 rolled = evaluate(effect.amount, variables_for(source), state.dice)
-                amount, adjustment = _adjust(target, effect.damage_type, max(0, rolled.total))
+                raw_amount = max(0, rolled.total)
+                amount, adjustment = _adjust(target, effect.damage_type, raw_amount)
                 events.append(
                     DamageDealt(
                         target=target.id,
                         source=source.id,
                         amount=amount,
+                        raw_amount=raw_amount,
                         damage_type=effect.damage_type,
                         dice=rolled.dice,
                         contributions=[],
