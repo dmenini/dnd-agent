@@ -1,5 +1,7 @@
 """Attack profiles: what a creature can attack with, and how well."""
 
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict
 
 from dnd.content import Ability, DamageType, Effect, WeaponDef
@@ -16,7 +18,7 @@ class AttackProfile(BaseModel):
 
     id: str
     name: str
-    kind: str
+    kind: Literal["melee", "ranged"]
     to_hit: int
     to_hit_parts: list[Contribution]
     reach_ft: int
