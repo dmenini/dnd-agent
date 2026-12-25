@@ -239,3 +239,31 @@ def test_use_spends_resource_and_is_not_offered_again(arena: Arena) -> None:
         ActionTaken(actor="aria", action="action_surge"),
     ]
     assert _use_option(state, "action_surge") is None
+
+
+def test_damage_to_stable_creature_restarts_death_saves(arena: Arena) -> None:
+    state, _ = arena(ROWS, PARTY, forced_rolls=[*WOLF_THEN_ARIA, 10, 10, 10, 5])
+    _drop(state, "aria")
+    for _ in range(3):
+        state, _ = apply(state, SimpleChoice(type="end_turn"))
+        state, _ = apply(state, SimpleChoice(type="end_turn"))
+    aria = state.creatures["aria"]
+    assert aria.death_saves.stable
+    take_damage(state, aria, 1, False, [])
+    state, events = apply(state, SimpleChoice(type="end_turn"))
+    assert _of(events, DeathSaveRolled) == [
+        DeathSaveRolled(actor="aria", roll=5, successes=0, failures=2, outcome="continue")
+    ]
+    saves = state.creatures["aria"].death_saves
+    assert (saves.stable, saves.successes, saves.failures) == (False, 0, 2)
+
+
+def test_massive_damage_while_down_kills(arena: Arena) -> None:
+    state, _ = arena(ROWS, PARTY, forced_rolls=WOLF_THEN_ARIA)
+    _drop(state, "aria")
+    aria = state.creatures["aria"]
+    assert aria.max_hp == 28
+    events: list[Event] = []
+    take_damage(state, aria, 28, False, events)
+    assert aria.dead
+    assert events == [CreatureDowned(target="aria", dead=True)]

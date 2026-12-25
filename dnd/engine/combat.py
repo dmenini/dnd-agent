@@ -134,7 +134,7 @@ def take_damage(state: GameState, target: Creature, amount: int, crit: bool, eve
     if target.dead or amount <= 0:
         return
     if target.hp == 0:
-        _damage_while_down(target, crit, events)
+        _damage_while_down(target, amount, crit, events)
         return
     previous_hp = target.hp
     target.hp = max(0, target.hp - amount)
@@ -149,11 +149,13 @@ def take_damage(state: GameState, target: Creature, amount: int, crit: bool, eve
     events.append(CreatureDowned(target=target.id, dead=target.dead))
 
 
-def _damage_while_down(target: Creature, crit: bool, events: list[Event]) -> None:  # noqa: FBT001
+def _damage_while_down(target: Creature, amount: int, crit: bool, events: list[Event]) -> None:  # noqa: FBT001
+    """Damage at 0 HP: massive damage kills; otherwise add failures, restarting the saves of a stable creature."""
+    if target.death_saves.stable:
+        target.death_saves = DeathSaves()
     saves = target.death_saves
-    saves.stable = False
     saves.failures = min(DEATH_SAVES_NEEDED, saves.failures + (2 if crit else 1))
-    if saves.failures >= DEATH_SAVES_NEEDED:
+    if amount >= target.max_hp or saves.failures >= DEATH_SAVES_NEEDED:
         target.dead = True
         events.append(CreatureDowned(target=target.id, dead=True))
 
