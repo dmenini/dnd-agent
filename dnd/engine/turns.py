@@ -1,10 +1,68 @@
-"""Turn flow."""
+"""Turn flow, death saves and the end of the encounter."""
+
+from typing import Literal
 
 from dnd.engine.choices import PendingChoice
-from dnd.engine.events import ConditionRemoved, Event, TurnEnded, TurnStarted
+from dnd.engine.combat import DEATH_SAVES_NEEDED, remove_unconscious
+from dnd.engine.events import (
+    ConditionRemoved,
+    CreatureDowned,
+    DeathSaveRolled,
+    EncounterEnded,
+    Event,
+    TurnEnded,
+    TurnStarted,
+)
 from dnd.engine.options import turn_options
-from dnd.engine.state import GameState, TurnBudget
+from dnd.engine.state import Creature, GameState, Outcome, TurnBudget
 from dnd.engine.stats import speed_ft
+
+DeathSaveOutcome = Literal["continue", "stable", "dead"]
+
+_CRITICAL_FAIL = 1
+_SAVE_DC = 10
+_REVIVE = 20
+
+
+def check_encounter_end(state: GameState, events: list[Event]) -> bool:
+    """End the encounter once a party has no conscious member. Return True if the encounter is over."""
+    if state.outcome is not None:
+        return True
+    for party in state.parties:
+        if any(c.is_conscious for c in state.creatures.values() if c.party == party):
+            continue
+        winner = next(other for other in state.parties if other != party)
+        state.outcome = Outcome(winner=winner, round=state.round)
+        state.pending = None
+        state.move_in_progress = None
+        events.append(EncounterEnded(winner=winner, round=state.round))
+        return True
+    return False
+
+
+def _death_save(state: GameState, actor: Creature, events: list[Event]) -> bool:
+    """Roll a death save. Return True if the actor was revived and takes its turn."""
+    roll = state.dice.d20("normal").kept
+    saves = actor.death_saves
+    if roll == _REVIVE:
+        actor.hp = 1
+        saves.successes = saves.failures = 0
+        events.append(DeathSaveRolled(actor=actor.id, roll=roll, successes=0, failures=0, outcome="revived"))
+        remove_unconscious(actor, events)
+        return True
+    if roll >= _SAVE_DC:
+        saves.successes += 1
+    else:
+        saves.failures = min(DEATH_SAVES_NEEDED, saves.failures + (2 if roll == _CRITICAL_FAIL else 1))
+    saves.stable = saves.successes >= DEATH_SAVES_NEEDED
+    actor.dead = saves.failures >= DEATH_SAVES_NEEDED
+    outcome: DeathSaveOutcome = "dead" if actor.dead else "stable" if saves.stable else "continue"
+    events.append(
+        DeathSaveRolled(actor=actor.id, roll=roll, successes=saves.successes, failures=saves.failures, outcome=outcome)
+    )
+    if actor.dead:
+        events.append(CreatureDowned(target=actor.id, dead=True))
+    return False
 
 
 def _begin_turn(state: GameState, events: list[Event]) -> bool:
@@ -14,9 +72,11 @@ def _begin_turn(state: GameState, events: list[Event]) -> bool:
     for active in [c for c in actor.conditions if c.expires == "start_of_turn"]:
         actor.conditions.remove(active)
         events.append(ConditionRemoved(target=actor.id, condition=active.condition))
-    actor.budget = TurnBudget(movement_left_ft=speed_ft(state, actor))
     if actor.dead or actor.death_saves.stable:
         return False
+    if actor.hp == 0 and not _death_save(state, actor, events):
+        return False
+    actor.budget = TurnBudget(movement_left_ft=speed_ft(state, actor))
     state.pending = PendingChoice(actor=actor.id, kind="turn", options=turn_options(state, actor))
     return True
 
@@ -30,6 +90,8 @@ def _advance(state: GameState) -> None:
 
 def start_turn(state: GameState, events: list[Event]) -> None:
     for _ in state.turn_order:
+        if check_encounter_end(state, events):
+            return
         if _begin_turn(state, events):
             return
         events.append(TurnEnded(actor=state.current_actor.id))

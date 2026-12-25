@@ -15,18 +15,21 @@ from dnd.engine.choices import (
     UseChoice,
     UseOption,
 )
-from dnd.engine.combat import resolve_attack
-from dnd.engine.events import ActionTaken, ConditionAdded, ConditionRemoved, Event
+from dnd.engine.combat import apply_effects, resolve_attack
+from dnd.engine.events import ActionTaken, ConditionAdded, ConditionRemoved, Event, ResourceSpent
 from dnd.engine.movement import continue_move, preview_move, walk
 from dnd.engine.options import turn_options
 from dnd.engine.profiles import AttackProfile, attack_profiles
 from dnd.engine.state import ActiveCondition, Creature, GameState
 from dnd.engine.stats import speed_ft
-from dnd.engine.turns import end_turn
+from dnd.engine.turns import check_encounter_end, end_turn
 
 
 def apply(state: GameState, choice: Choice) -> tuple[GameState, list[Event]]:
     """Apply a choice to a copy of the state. The input state is never touched."""
+    if state.outcome is not None:
+        msg = "encounter is over"
+        raise IllegalChoice(msg)
     working = state.model_copy(deep=True)
     pending = working.pending
     if pending is None:
@@ -92,13 +95,19 @@ def _dispatch(state: GameState, pending: PendingChoice, choice: Choice, events: 
             _resume_move(state, events)
             return
         case UseChoice():
-            msg = f"Choice {choice.type} is not supported yet"
-            raise IllegalChoice(msg)
-    _offer_turn(state)
+            _use(state, actor, choice, events)
+    _offer_turn(state, events)
 
 
-def _offer_turn(state: GameState) -> None:
+def _offer_turn(state: GameState, events: list[Event]) -> None:
+    """Offer the current actor its turn options, unless the encounter is over or the actor is down."""
+    if check_encounter_end(state, events):
+        return
     actor = state.current_actor
+    if not actor.is_conscious:
+        state.move_in_progress = None
+        end_turn(state, events)
+        return
     state.pending = PendingChoice(actor=actor.id, kind="turn", options=turn_options(state, actor))
 
 
@@ -107,21 +116,42 @@ def _profile(actor: Creature, attack_id: str) -> AttackProfile:
 
 
 def _resume_move(state: GameState, events: list[Event]) -> None:
-    """Continue the interrupted move after a reaction, unless the reaction dropped the mover."""
+    """Continue the interrupted move after a reaction, unless the reaction ended the encounter or dropped the mover."""
     move = state.move_in_progress
     if move is None:
         msg = "No move in progress"
         raise IllegalChoice(msg)
-    mover = state.creatures[move.actor]
-    if mover.is_conscious:
+    if check_encounter_end(state, events):
+        return
+    if state.creatures[move.actor].is_conscious:
         if continue_move(state, events):
             return
     else:
         state.move_in_progress = None
-        if mover.dead and mover.id == state.current_actor.id:
-            end_turn(state, events)
-            return
-    _offer_turn(state)
+    _offer_turn(state, events)
+
+
+def _use(state: GameState, actor: Creature, choice: UseChoice, events: list[Event]) -> None:
+    action = next(action for action in actor.actions if action.id == choice.action)
+    budget = actor.budget
+    match action.cost:
+        case "action":
+            budget.actions -= 1
+        case "bonus_action":
+            budget.bonus_actions -= 1
+        case "reaction":
+            budget.reaction_available = False
+        case "free":
+            pass
+    if action.uses is not None:
+        actor.resources[action.uses] -= 1
+        events.append(ResourceSpent(actor=actor.id, resource=action.uses, remaining=actor.resources[action.uses]))
+    if action.id in state.consumables:
+        actor.items[action.id] -= 1
+        if actor.items[action.id] == 0:
+            del actor.items[action.id]
+    events.append(ActionTaken(actor=actor.id, action=action.id))
+    apply_effects(state, actor, state.creatures[choice.target], action.effects, action.id, events)
 
 
 def _simple_action(state: GameState, actor: Creature, choice: SimpleChoice, events: list[Event]) -> None:

@@ -7,7 +7,6 @@ from dnd.engine.choices import AttackChoice, Choice, IllegalChoice, MoveChoice, 
 from dnd.engine.events import ConditionAdded, ConditionRemoved, Event, Moved, TurnEnded, TurnStarted
 from dnd.engine.options import turn_options
 from dnd.engine.state import ActiveCondition, GameState
-from dnd.engine.turns import end_turn
 
 Arena = Callable[..., tuple[GameState, list[Event]]]
 
@@ -58,7 +57,7 @@ def test_illegal_choices_raise(arena: Arena, choice: Choice) -> None:
 
 def test_turn_start_options_and_budget(arena: Arena) -> None:
     state, events = arena(ROWS, DUEL, forced_rolls=[20, 1])
-    assert _option_types(state) == ["move", "dash", "disengage", "dodge", "end_turn"]
+    assert _option_types(state) == ["move", "dash", "disengage", "dodge", "use", "use", "end_turn"]
     assert state.creatures["hero"].budget.movement_left_ft == 30
     assert any(isinstance(event, TurnStarted) and event.actor == "hero" for event in events)
     move = state.pending.options[0]  # type: ignore[union-attr]
@@ -193,12 +192,13 @@ def test_preview_move_with_waypoint(arena: Arena) -> None:
     assert detour.provokes == []
 
 
-def test_all_creatures_skipped_stops_without_pending(arena: Arena) -> None:
-    state, _ = arena(ROWS, DUEL, forced_rolls=[20, 1])
+def test_dead_creature_turn_is_skipped(arena: Arena) -> None:
+    members = [*DUEL, ("b", "spare", "monster", "wolf", (6, 1))]
+    state, _ = arena(ROWS, members, forced_rolls=[20, 10, 1])
     state.creatures["wolf"].dead = True
-    state, _ = apply(state, SimpleChoice(type="end_turn"))
-    assert state.current_actor.id == "hero"
-    state.creatures["hero"].dead = True
-    state.creatures["wolf"].dead = True
-    end_turn(state, [])
-    assert state.pending is None
+    state, events = apply(state, SimpleChoice(type="end_turn"))
+    assert state.current_actor.id == "spare"
+    assert TurnStarted(actor="wolf", round=1) in events
+    assert TurnEnded(actor="wolf") in events
+    assert state.pending is not None
+    assert state.pending.actor == "spare"

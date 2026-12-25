@@ -11,7 +11,7 @@ from dnd.engine.choices import (
     SimpleChoice,
     SimpleOption,
 )
-from dnd.engine.events import AttackRolled, CreatureDowned, Event, Moved, ReactionOffered, TurnStarted
+from dnd.engine.events import AttackRolled, CreatureDowned, Event, Moved, ReactionOffered, TurnEnded, TurnStarted
 from dnd.engine.state import GameState, MoveInProgress
 
 Arena = Callable[..., tuple[GameState, list[Event]]]
@@ -156,8 +156,12 @@ def test_zero_provocation_detour_beats_shorter_provoking_route(arena: Arena) -> 
 
 
 def test_opportunity_attack_drop_stops_movement(arena: Arena) -> None:
-    members = [("a", "guard", "monster", "bandit", (1, 2)), ("b", "wolf", "monster", "wolf", (2, 2))]
-    state, _ = arena(ROWS, members, forced_rolls=[1, 20, 15, 3])
+    members = [
+        ("a", "guard", "monster", "bandit", (1, 2)),
+        ("b", "wolf", "monster", "wolf", (2, 2)),
+        ("b", "spare", "monster", "wolf", (6, 3)),
+    ]
+    state, _ = arena(ROWS, members, forced_rolls=[3, 20, 1, 15, 3])
     state.creatures["wolf"].hp = 1
     state, _ = apply(state, MoveChoice(to=(5, 2)))
     assert state.pending is not None
@@ -171,6 +175,27 @@ def test_opportunity_attack_drop_stops_movement(arena: Arena) -> None:
     assert TurnStarted(actor="guard", round=1) in events
     assert state.pending is not None
     assert (state.pending.kind, state.pending.actor) == ("turn", "guard")
+
+
+def test_opportunity_attack_dropping_pc_mover_ends_its_turn(arena: Arena) -> None:
+    members = [
+        ("a", "hero", "character", "aria", (3, 2)),
+        ("a", "friend", "character", "bram", (1, 1)),
+        ("b", "wolf", "monster", "wolf", (4, 2)),
+    ]
+    state, _ = arena(ROWS, members, forced_rolls=[20, 1, 1, 15, 1, 1, 1])
+    state.creatures["hero"].hp = 1
+    state, _ = apply(state, MoveChoice(to=(1, 2)))
+    state, events = apply(state, OpportunityAttackChoice(attack="bite", target="hero"))
+    hero = state.creatures["hero"]
+    assert (hero.hp, hero.dead, hero.position) == (0, False, (3, 2))
+    assert "unconscious" in [c.condition for c in hero.conditions]
+    assert CreatureDowned(target="hero", dead=False) in events
+    assert state.move_in_progress is None
+    assert _moves(events) == []
+    assert TurnEnded(actor="hero") in events
+    assert state.pending is not None
+    assert (state.pending.kind, state.pending.actor) == ("turn", "friend")
 
 
 def test_prone_mover_stops_before_ally_cell_it_cannot_pass(arena: Arena) -> None:

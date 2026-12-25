@@ -156,7 +156,7 @@ def test_character_at_zero_hp_is_not_dead(arena: Arena) -> None:
     state, events = apply(state, AttackChoice(attack="bite", target="hero"))
     hero = state.creatures["hero"]
     assert (hero.hp, hero.dead) == (0, False)
-    assert not any(isinstance(event, CreatureDowned) for event in events)
+    assert CreatureDowned(target="hero", dead=False) in events
 
 
 def test_auto_fail_save_still_rolls(arena: Arena) -> None:

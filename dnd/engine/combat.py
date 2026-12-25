@@ -15,6 +15,7 @@ from dnd.engine.dice import RollMode
 from dnd.engine.events import (
     AttackRolled,
     ConditionAdded,
+    ConditionRemoved,
     Contribution,
     CreatureDowned,
     DamageDealt,
@@ -27,13 +28,14 @@ from dnd.engine.geometry import distance_ft
 from dnd.engine.modifiers import Query, query
 from dnd.engine.predicates import ADJACENT_FT, condition_ids, is_incapacitated
 from dnd.engine.profiles import AttackProfile
-from dnd.engine.state import ActiveCondition, Creature, GameState
+from dnd.engine.state import ActiveCondition, Creature, DeathSaves, GameState
 from dnd.engine.stats import armor_class, crit_threshold
 
 Adjustment = Literal["none", "resisted", "vulnerable", "immune"]
 
 _NATURAL_MISS = 1
 _NATURAL_HIT = 20
+DEATH_SAVES_NEEDED = 3
 
 
 def _mode(contributions: list[Contribution]) -> RollMode:
@@ -128,11 +130,66 @@ def resolve_attack(
 
 
 def take_damage(state: GameState, target: Creature, amount: int, crit: bool, events: list[Event]) -> None:  # noqa: ARG001, FBT001
-    """Reduce hit points. Monsters at 0 die; the full 0-HP rules for characters come later."""
+    """Reduce hit points and apply the 0-HP rules: monsters die, characters fall unconscious or die."""
+    if target.dead or amount <= 0:
+        return
+    if target.hp == 0:
+        _damage_while_down(target, crit, events)
+        return
+    previous_hp = target.hp
     target.hp = max(0, target.hp - amount)
-    if target.hp == 0 and target.kind == "monster" and not target.dead:
+    if target.hp > 0:
+        return
+    if target.kind == "monster" or amount - previous_hp >= target.max_hp:
+        target.dead = True
+    else:
+        _add_dying_condition(target, "unconscious", events)
+        _add_dying_condition(target, "prone", events)
+        target.death_saves = DeathSaves()
+    events.append(CreatureDowned(target=target.id, dead=target.dead))
+
+
+def _damage_while_down(target: Creature, crit: bool, events: list[Event]) -> None:  # noqa: FBT001
+    saves = target.death_saves
+    saves.stable = False
+    saves.failures = min(DEATH_SAVES_NEEDED, saves.failures + (2 if crit else 1))
+    if saves.failures >= DEATH_SAVES_NEEDED:
         target.dead = True
         events.append(CreatureDowned(target=target.id, dead=True))
+
+
+def _add_dying_condition(target: Creature, condition: str, events: list[Event]) -> None:
+    if any(active.condition == condition for active in target.conditions):
+        return
+    target.conditions.append(ActiveCondition(condition=condition, source="dying", expires="never"))
+    events.append(ConditionAdded(target=target.id, condition=condition))
+
+
+def heal(
+    state: GameState,  # noqa: ARG001
+    target: Creature,
+    amount: int,
+    events: list[Event],
+    *,
+    source: str,
+    dice: list[int] | None = None,
+) -> None:
+    """Restore hit points up to the maximum. Healing from 0 removes unconscious (prone stays). Dead: no effect."""
+    if target.dead:
+        return
+    was_down = target.hp == 0
+    target.hp = min(target.max_hp, target.hp + amount)
+    events.append(Healed(target=target.id, source=source, amount=amount, dice=dice or []))
+    if was_down and target.hp > 0:
+        target.death_saves = DeathSaves()
+        remove_unconscious(target, events)
+
+
+def remove_unconscious(target: Creature, events: list[Event]) -> None:
+    if not any(active.condition == "unconscious" for active in target.conditions):
+        return
+    target.conditions = [active for active in target.conditions if active.condition != "unconscious"]
+    events.append(ConditionRemoved(target=target.id, condition="unconscious"))
 
 
 def saving_throw(state: GameState, creature: Creature, ability: Ability, dc: int, events: list[Event]) -> bool:
@@ -179,8 +236,7 @@ def apply_effects(
                 take_damage(state, target, amount, False, events)  # noqa: FBT003
             case HealEffect():
                 rolled = evaluate(effect.amount, variables_for(source), state.dice)
-                target.hp = min(target.max_hp, target.hp + rolled.total)
-                events.append(Healed(target=target.id, source=source.id, amount=rolled.total, dice=rolled.dice))
+                heal(state, target, rolled.total, events, source=source.id, dice=rolled.dice)
             case ApplyConditionEffect():
                 if effect.condition in condition_ids(state, target):
                     continue
