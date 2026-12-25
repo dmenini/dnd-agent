@@ -1,0 +1,74 @@
+"""Effects, actions and monster attacks."""
+
+from typing import Annotated, Literal, Self
+
+from pydantic import Field, model_validator
+
+from dnd.content.schema.common import Ability, ContentModel, DamageType, Expr
+
+
+class DamageEffect(ContentModel):
+    type: Literal["damage"] = Field(description="Deals damage")
+    amount: Expr = Field(description="Damage expression")
+    damage_type: DamageType = Field(description="Damage type")
+
+
+class HealEffect(ContentModel):
+    type: Literal["heal"] = Field(description="Restores hit points")
+    amount: Expr = Field(description="Healing expression")
+
+
+class ApplyConditionEffect(ContentModel):
+    type: Literal["apply_condition"] = Field(description="Applies a condition")
+    condition: str = Field(description="Condition id")
+    expires: Literal["start_of_turn", "never"] = Field(default="never", description="When the condition ends")
+
+
+class GrantActionEffect(ContentModel):
+    type: Literal["grant_action"] = Field(description="Grants one extra action this turn")
+
+
+class SaveEffect(ContentModel):
+    type: Literal["save"] = Field(description="Target makes a saving throw")
+    ability: Ability = Field(description="Save ability")
+    dc: Expr = Field(description="Difficulty class")
+    on_failure: list["Effect"] = Field(description="Effects on a failed save")
+    on_success: list["Effect"] = Field(default=[], description="Effects on a successful save")
+
+
+Effect = Annotated[
+    DamageEffect | HealEffect | ApplyConditionEffect | GrantActionEffect | SaveEffect,
+    Field(discriminator="type"),
+]
+
+SaveEffect.model_rebuild()
+
+
+class ActionDef(ContentModel):
+    id: str = Field(description="Action id")
+    name: str = Field(description="Display name")
+    description: str = Field(description="Rules text")
+    cost: Literal["action", "bonus_action", "reaction", "free"] = Field(description="Action economy cost")
+    uses: str | None = Field(default=None, description="Resource id spent on use")
+    target: Literal["self", "self_or_adjacent"] = Field(description="Who can be targeted")
+    effects: list[Effect] = Field(description="Effects applied on use")
+
+
+class AttackDef(ContentModel):
+    id: str = Field(description="Attack id")
+    name: str = Field(description="Display name")
+    kind: Literal["melee", "ranged"] = Field(description="Melee or ranged")
+    to_hit: int = Field(description="Attack bonus")
+    reach_ft: int = Field(default=5, description="Reach in feet (melee)")
+    normal_range_ft: int | None = Field(default=None, description="Normal range in feet (ranged)")
+    long_range_ft: int | None = Field(default=None, description="Long range in feet (ranged)")
+    damage: Expr = Field(description="Damage expression")
+    damage_type: DamageType = Field(description="Damage type")
+    on_hit: list[Effect] = Field(default=[], description="Extra effects on a hit")
+
+    @model_validator(mode="after")
+    def _ranged_needs_ranges(self) -> Self:
+        if self.kind == "ranged" and (self.normal_range_ft is None or self.long_range_ft is None):
+            msg = "ranged attacks require normal_range_ft and long_range_ft"
+            raise ValueError(msg)
+        return self

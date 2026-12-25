@@ -1,0 +1,46 @@
+from pathlib import Path
+
+import pytest
+
+from dnd.content import ContentDB, ContentError, WeaponDef, load_content
+
+CLUB = WeaponDef(id="club", name="Club", category="simple", kind="melee", damage="1d4", damage_type="bludgeoning")
+WEAPON_PREFIX = "- id: x\n  name: X\n  category: simple\n  kind: melee\n  damage: 1d4\n"
+
+
+def test_default_content_loads_slice(content: ContentDB) -> None:
+    assert {"aria", "bram"} <= content.characters.keys()
+    assert {"wolf", "bandit"} <= content.monsters.keys()
+    assert content.encounters["wolf_ambush"].map == "crossroads"
+    assert len(content.version) == 12
+
+
+def test_version_changes_with_content(content: ContentDB) -> None:
+    changed = content.extend(weapons={"club": CLUB})
+    assert changed.version != content.version
+    assert "club" not in content.weapons
+
+
+def test_version_is_stable(content: ContentDB) -> None:
+    assert content.extend().version == content.version
+
+
+@pytest.mark.parametrize(
+    ("yaml_text", "message_part"),
+    [
+        (WEAPON_PREFIX + "  damage_type: wet\n", "weapons.yaml"),
+        (WEAPON_PREFIX + "  damage_type: fire\n" + WEAPON_PREFIX + "  damage_type: fire\n", "duplicate id 'x'"),
+        (WEAPON_PREFIX + "  damage_type: fire\n  damage: [\n", "weapons.yaml: invalid YAML"),
+    ],
+)
+def test_invalid_files_raise_content_error(tmp_path: Path, yaml_text: str, message_part: str) -> None:
+    (tmp_path / "weapons.yaml").write_text(yaml_text)
+    with pytest.raises(ContentError, match=message_part):
+        load_content(tmp_path)
+
+
+def test_missing_files_are_empty_collections(tmp_path: Path) -> None:
+    (tmp_path / "weapons.yaml").write_text(WEAPON_PREFIX + "  damage_type: fire\n")
+    content = load_content(tmp_path)
+    assert content.weapons.keys() == {"x"}
+    assert content.monsters == {}

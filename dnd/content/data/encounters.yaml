@@ -1,0 +1,15 @@
+- id: wolf_ambush
+  map: crossroads
+  parties:
+    - id: heroes
+      name: Heroes
+      members:
+        - {id: aria, kind: character, ref: aria, at: [2, 4]}
+        - {id: bram, kind: character, ref: bram, at: [1, 6]}
+    - id: raiders
+      name: Raiders
+      members:
+        - {id: wolf_1, kind: monster, ref: wolf, at: [12, 2]}
+        - {id: wolf_2, kind: monster, ref: wolf, at: [13, 7]}
+        - {id: bandit_1, kind: monster, ref: bandit, at: [14, 4]}
+        - {id: bandit_2, kind: monster, ref: bandit, at: [13, 5]}

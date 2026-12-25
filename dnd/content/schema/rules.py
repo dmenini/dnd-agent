@@ -1,0 +1,26 @@
+"""Rules modify engine queries (armor class, rolls, speed)."""
+
+from typing import Literal
+
+from pydantic import Field
+
+from dnd.content.schema.common import Ability, ContentModel, Expr
+from dnd.content.schema.predicates import Predicate
+
+QueryKind = Literal["armor_class", "attack_roll", "damage_roll", "crit_threshold", "saving_throw", "speed"]
+
+
+class Rule(ContentModel):
+    affects: QueryKind = Field(description="Which query this rule modifies")
+    scope: Literal["self", "incoming"] = Field(
+        default="self",
+        description="`self`: the owner is the query's actor. `incoming`: the owner is the query's target",
+    )
+    when: Predicate | None = Field(default=None, description="Predicate evaluated against the query's actor and target")
+    ability: Ability | None = Field(default=None, description="For saving_throw only: restrict to this ability")
+    add: Expr | None = Field(default=None, description="Value added to the result")
+    advantage: bool = Field(default=False, description="Grants advantage")
+    disadvantage: bool = Field(default=False, description="Imposes disadvantage")
+    set: int | None = Field(default=None, description="Overrides the result with this value")
+    auto_fail: bool = Field(default=False, description="Automatically fails (saving throws)")
+    auto_crit: bool = Field(default=False, description="Hits are automatic critical hits")

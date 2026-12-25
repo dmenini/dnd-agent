@@ -1,0 +1,85 @@
+"""Conditions under which a rule applies. Evaluated against the query's actor and target."""
+
+from typing import Annotated, Literal
+
+from pydantic import Field
+
+from dnd.content.schema.common import ContentModel
+
+
+class WearingArmor(ContentModel):
+    type: Literal["wearing_armor"] = Field(description="Actor wears non-shield armor")
+
+
+class WieldingShield(ContentModel):
+    type: Literal["wielding_shield"] = Field(description="Actor wields a shield")
+
+
+class AttackIsMelee(ContentModel):
+    type: Literal["attack_is_melee"] = Field(description="The attack is a melee attack")
+
+
+class AttackIsRanged(ContentModel):
+    type: Literal["attack_is_ranged"] = Field(description="The attack is a ranged attack")
+
+
+class WieldingOneHandedMeleeOnly(ContentModel):
+    type: Literal["wielding_one_handed_melee_only"] = Field(
+        description="Exactly one weapon in hand, melee and not two-handed (a shield is allowed)"
+    )
+
+
+class SelfHasCondition(ContentModel):
+    type: Literal["self_has_condition"] = Field(description="Actor has the condition")
+    condition: str = Field(description="Condition id")
+
+
+class TargetHasCondition(ContentModel):
+    type: Literal["target_has_condition"] = Field(description="Target has the condition")
+    condition: str = Field(description="Condition id")
+
+
+class AllyAdjacentToTarget(ContentModel):
+    type: Literal["ally_adjacent_to_target"] = Field(
+        description="An ally of the actor, not incapacitated, is within 5 ft of the target"
+    )
+
+
+class TargetWithin(ContentModel):
+    type: Literal["target_within"] = Field(description="Distance from actor to target is at most `feet`")
+    feet: int = Field(description="Maximum distance in feet")
+
+
+class AllOf(ContentModel):
+    type: Literal["all"] = Field(description="All sub-predicates hold")
+    of: list["Predicate"] = Field(description="Sub-predicates")
+
+
+class AnyOf(ContentModel):
+    type: Literal["any"] = Field(description="Any sub-predicate holds")
+    of: list["Predicate"] = Field(description="Sub-predicates")
+
+
+class Not(ContentModel):
+    type: Literal["not"] = Field(description="The sub-predicate does not hold")
+    of: "Predicate" = Field(description="Sub-predicate")
+
+
+Predicate = Annotated[
+    WearingArmor
+    | WieldingShield
+    | AttackIsMelee
+    | AttackIsRanged
+    | WieldingOneHandedMeleeOnly
+    | SelfHasCondition
+    | TargetHasCondition
+    | AllyAdjacentToTarget
+    | TargetWithin
+    | AllOf
+    | AnyOf
+    | Not,
+    Field(discriminator="type"),
+]
+
+for _model in (AllOf, AnyOf, Not):
+    _model.model_rebuild()

@@ -1,0 +1,24 @@
+- id: prone
+  name: Prone
+  description: Disadvantage on own attack rolls. Attacks against it have advantage within 5 ft and disadvantage otherwise.
+  rules:
+    - {affects: attack_roll, scope: self, disadvantage: true}
+    - {affects: attack_roll, scope: incoming, advantage: true, when: {type: target_within, feet: 5}}
+    - {affects: attack_roll, scope: incoming, disadvantage: true, when: {type: not, of: {type: target_within, feet: 5}}}
+- id: dodging
+  name: Dodging
+  description: Attacks against it have disadvantage. It has advantage on Dexterity saving throws.
+  rules:
+    - {affects: attack_roll, scope: incoming, disadvantage: true}
+    - {affects: saving_throw, scope: self, ability: dex, advantage: true}
+- id: unconscious
+  name: Unconscious
+  description: Incapacitated and prone. Fails Strength and Dexterity saves. Attacks have advantage, and hits within 5 ft are critical hits.
+  incapacitated: true
+  also_apply: [prone]
+  rules:
+    - {affects: speed, scope: self, set: 0}
+    - {affects: saving_throw, scope: self, ability: str, auto_fail: true}
+    - {affects: saving_throw, scope: self, ability: dex, auto_fail: true}
+    - {affects: attack_roll, scope: incoming, advantage: true}
+    - {affects: attack_roll, scope: incoming, auto_crit: true, when: {type: target_within, feet: 5}}

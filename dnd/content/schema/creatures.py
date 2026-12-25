@@ -1,0 +1,96 @@
+"""Classes, features, characters and monsters."""
+
+from typing import Literal, Self
+
+from pydantic import Field, model_validator
+
+from dnd.content.schema.common import Ability, ContentModel, DamageType, Expr
+from dnd.content.schema.effects import ActionDef, AttackDef
+from dnd.content.schema.rules import Rule
+
+ABILITIES: tuple[str, ...] = ("str", "dex", "con", "int", "wis", "cha")
+
+
+def check_all_abilities(abilities: dict[Ability, int]) -> None:
+    if set(abilities) != set(ABILITIES):
+        msg = "abilities must contain exactly str, dex, con, int, wis and cha"
+        raise ValueError(msg)
+
+
+class ResourceDef(ContentModel):
+    id: str = Field(description="Resource id")
+    max: Expr = Field(description="Maximum uses")
+    recharge: Literal["short_rest", "long_rest"] = Field(description="When the resource refills")
+
+
+class FeatureDef(ContentModel):
+    id: str = Field(description="Feature id")
+    name: str = Field(description="Display name")
+    description: str = Field(description="Rules text")
+    level: int = Field(default=1, description="Level at which the feature is gained")
+    rules: list[Rule] = Field(default=[], description="Passive rules")
+    actions: list[ActionDef] = Field(default=[], description="Granted actions")
+    resources: list[ResourceDef] = Field(default=[], description="Granted resources")
+    options: list["FeatureDef"] = Field(default=[], description="A choice among options, e.g. fighting style")
+
+
+FeatureDef.model_rebuild()
+
+
+class ClassDef(ContentModel):
+    id: str = Field(description="Class id")
+    name: str = Field(description="Display name")
+    hit_die: int = Field(description="Hit die sides")
+    saves: list[Ability] = Field(description="Saving throw proficiencies")
+    armor_proficiencies: list[Literal["light", "medium", "heavy", "shield"]] = Field(description="Armor proficiencies")
+    weapon_proficiencies: list[Literal["simple", "martial"]] = Field(description="Weapon proficiencies")
+    features: list[FeatureDef] = Field(description="Class features")
+    subclass_level: int = Field(description="Level at which a subclass is chosen")
+
+
+class SubclassDef(ContentModel):
+    id: str = Field(description="Subclass id")
+    class_id: str = Field(description="Parent class id")
+    name: str = Field(description="Display name")
+    features: list[FeatureDef] = Field(description="Subclass features")
+
+
+class CharacterDef(ContentModel):
+    id: str = Field(description="Character id")
+    name: str = Field(description="Display name")
+    class_id: str = Field(description="Class id")
+    subclass_id: str | None = Field(description="Subclass id")
+    level: int = Field(ge=1, le=20, description="Character level")
+    abilities: dict[Ability, int] = Field(description="Ability scores (all six)")
+    armor: str | None = Field(description="Worn armor id")
+    shield: str | None = Field(description="Shield id")
+    weapons: list[str] = Field(description="Weapon ids")
+    items: dict[str, int] = Field(default={}, description="Consumable id to count")
+    choices: dict[str, str] = Field(default={}, description="Feature id to chosen option id")
+    speed_ft: int = Field(default=30, description="Walking speed in feet")
+
+    @model_validator(mode="after")
+    def _all_abilities(self) -> Self:
+        check_all_abilities(self.abilities)
+        return self
+
+
+class MonsterDef(ContentModel):
+    id: str = Field(description="Monster id")
+    name: str = Field(description="Display name")
+    ac: int = Field(description="Armor class")
+    hp: int = Field(description="Hit points")
+    speed_ft: int = Field(description="Walking speed in feet")
+    abilities: dict[Ability, int] = Field(description="Ability scores (all six)")
+    proficiency_bonus: int = Field(description="Proficiency bonus")
+    saves: list[Ability] = Field(default=[], description="Saving throw proficiencies")
+    resistances: list[DamageType] = Field(default=[], description="Resisted damage types")
+    immunities: list[DamageType] = Field(default=[], description="Immune damage types")
+    vulnerabilities: list[DamageType] = Field(default=[], description="Vulnerable damage types")
+    traits: list[FeatureDef] = Field(default=[], description="Passive traits")
+    attacks: list[AttackDef] = Field(description="Attacks")
+
+    @model_validator(mode="after")
+    def _all_abilities(self) -> Self:
+        check_all_abilities(self.abilities)
+        return self

@@ -1,0 +1,15 @@
+"""Conditions such as prone or unconscious."""
+
+from pydantic import Field
+
+from dnd.content.schema.common import ContentModel
+from dnd.content.schema.rules import Rule
+
+
+class ConditionDef(ContentModel):
+    id: str = Field(description="Condition id")
+    name: str = Field(description="Display name")
+    description: str = Field(description="Rules text")
+    incapacitated: bool = Field(default=False, description="Bearer cannot take actions or reactions")
+    rules: list[Rule] = Field(default=[], description="Rules active while the condition lasts")
+    also_apply: list[str] = Field(default=[], description="Condition ids applied together with this one")

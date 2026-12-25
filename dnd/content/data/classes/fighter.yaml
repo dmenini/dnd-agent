@@ -1,0 +1,74 @@
+class:
+  id: fighter
+  name: Fighter
+  hit_die: 10
+  saves: [str, con]
+  armor_proficiencies: [light, medium, heavy, shield]
+  weapon_proficiencies: [simple, martial]
+  subclass_level: 3
+  features:
+    - id: fighting_style
+      name: Fighting Style
+      description: Adopt a style of fighting as your specialty.
+      level: 1
+      options:
+        - id: defense
+          name: Defense
+          description: +1 bonus to AC while wearing armor.
+          rules:
+            - {affects: armor_class, add: 1, when: {type: wearing_armor}}
+        - id: archery
+          name: Archery
+          description: +2 bonus to attack rolls with ranged weapons.
+          rules:
+            - {affects: attack_roll, add: 2, when: {type: attack_is_ranged}}
+        - id: dueling
+          name: Dueling
+          description: +2 damage with a one-handed melee weapon and no other weapon.
+          rules:
+            - affects: damage_roll
+              add: 2
+              when:
+                type: all
+                of: [{type: attack_is_melee}, {type: wielding_one_handed_melee_only}]
+    - id: second_wind
+      name: Second Wind
+      description: Regain 1d10 + fighter level hit points as a bonus action.
+      level: 1
+      resources:
+        - {id: second_wind, max: 1, recharge: short_rest}
+      actions:
+        - id: second_wind
+          name: Second Wind
+          description: Regain 1d10 + fighter level hit points.
+          cost: bonus_action
+          uses: second_wind
+          target: self
+          effects:
+            - {type: heal, amount: "1d10 + level"}
+    - id: action_surge
+      name: Action Surge
+      description: Take one additional action on your turn.
+      level: 2
+      resources:
+        - {id: action_surge, max: 1, recharge: short_rest}
+      actions:
+        - id: action_surge
+          name: Action Surge
+          description: Take one additional action this turn.
+          cost: free
+          uses: action_surge
+          target: self
+          effects:
+            - {type: grant_action}
+subclasses:
+  - id: champion
+    class_id: fighter
+    name: Champion
+    features:
+      - id: improved_critical
+        name: Improved Critical
+        description: Weapon attacks score a critical hit on a roll of 19 or 20.
+        level: 3
+        rules:
+          - {affects: crit_threshold, set: 19}

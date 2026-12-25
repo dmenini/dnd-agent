@@ -1,0 +1,168 @@
+"""The content database: all collections, reference validation and a content version."""
+
+import hashlib
+import json
+from collections.abc import Iterator, Mapping
+from typing import Any, Self
+
+from pydantic import BaseModel, Field, model_validator
+
+from dnd.content.schema.common import ContentModel
+from dnd.content.schema.conditions import ConditionDef
+from dnd.content.schema.creatures import CharacterDef, ClassDef, MonsterDef, SubclassDef
+from dnd.content.schema.encounters import EncounterDef, MapDef
+from dnd.content.schema.items import ArmorDef, ConsumableDef, WeaponDef
+
+CONDITION_REFERENCE_TYPES = ("self_has_condition", "target_has_condition", "apply_condition")
+
+
+class ContentError(ValueError):
+    """Raised for invalid content files or broken references."""
+
+
+class ContentDB(ContentModel):
+    weapons: dict[str, WeaponDef] = Field(default={}, description="Weapons by id")
+    armor: dict[str, ArmorDef] = Field(default={}, description="Armor and shields by id")
+    consumables: dict[str, ConsumableDef] = Field(default={}, description="Consumables by id")
+    conditions: dict[str, ConditionDef] = Field(default={}, description="Conditions by id")
+    monsters: dict[str, MonsterDef] = Field(default={}, description="Monsters by id")
+    classes: dict[str, ClassDef] = Field(default={}, description="Classes by id")
+    subclasses: dict[str, SubclassDef] = Field(default={}, description="Subclasses by id")
+    characters: dict[str, CharacterDef] = Field(default={}, description="Premade characters by id")
+    maps: dict[str, MapDef] = Field(default={}, description="Maps by id")
+    encounters: dict[str, EncounterDef] = Field(default={}, description="Encounters by id")
+    version: str = Field(default="", description="First 12 hex chars of the sha256 of all collections")
+
+    @model_validator(mode="after")
+    def _compute_version(self) -> Self:
+        self.version = self._content_hash()
+        return self
+
+    def _content_hash(self) -> str:
+        dump = self.model_dump(mode="json", exclude={"version"})
+        canonical = json.dumps(dump, sort_keys=True, separators=(",", ":"))
+        return hashlib.sha256(canonical.encode()).hexdigest()[:12]
+
+    def extend(self, **collections: Mapping[str, BaseModel]) -> Self:
+        """Return a new DB with entries added or replaced. The result is validated."""
+        merged: dict[str, Any] = {name: dict(getattr(self, name)) for name in self._collection_names()}
+        for name, entries in collections.items():
+            if name not in merged:
+                msg = f"unknown collection '{name}'"
+                raise ContentError(msg)
+            merged[name].update(entries)
+        extended = type(self)(**merged)
+        extended.validate_references()
+        return extended
+
+    @classmethod
+    def _collection_names(cls) -> list[str]:
+        return [name for name in cls.model_fields if name != "version"]
+
+    def validate_references(self) -> None:
+        problems = list(self._problems())
+        if problems:
+            raise ContentError("\n".join(problems))
+
+    def _problems(self) -> Iterator[str]:
+        yield from self._condition_problems()
+        yield from self._character_problems()
+        yield from self._subclass_problems()
+        yield from self._encounter_problems()
+
+    def _condition_problems(self) -> Iterator[str]:
+        for name in self._collection_names():
+            for entry_id, entry in getattr(self, name).items():
+                dumped = entry.model_dump(mode="json")
+                for path, reference in _condition_references(dumped, ""):
+                    if reference not in self.conditions:
+                        yield f"{name}.{entry_id}: {path}: unknown condition '{reference}'"
+
+    def _character_problems(self) -> Iterator[str]:
+        for character in self.characters.values():
+            yield from self._single_character_problems(character)
+
+    def _single_character_problems(self, character: CharacterDef) -> Iterator[str]:
+        prefix = f"characters.{character.id}"
+        class_def = self.classes.get(character.class_id)
+        if class_def is None:
+            yield f"{prefix}: class_id: unknown class '{character.class_id}'"
+        subclass = self.subclasses.get(character.subclass_id) if character.subclass_id else None
+        if character.subclass_id and subclass is None:
+            yield f"{prefix}: subclass_id: unknown subclass '{character.subclass_id}'"
+        if character.armor and character.armor not in self.armor:
+            yield f"{prefix}: armor: unknown armor '{character.armor}'"
+        if character.shield and character.shield not in self.armor:
+            yield f"{prefix}: shield: unknown armor '{character.shield}'"
+        for index, weapon_id in enumerate(character.weapons):
+            if weapon_id not in self.weapons:
+                yield f"{prefix}: weapons.{index}: unknown weapon '{weapon_id}'"
+        for item_id in character.items:
+            if item_id not in self.consumables:
+                yield f"{prefix}: items.{item_id}: unknown consumable '{item_id}'"
+        yield from self._choice_problems(character, class_def, subclass)
+
+    def _choice_problems(
+        self, character: CharacterDef, class_def: ClassDef | None, subclass: SubclassDef | None
+    ) -> Iterator[str]:
+        prefix = f"characters.{character.id}"
+        features = [*(class_def.features if class_def else []), *(subclass.features if subclass else [])]
+        options = {feature.id: {option.id for option in feature.options} for feature in features if feature.options}
+        for feature_id, option_id in character.choices.items():
+            if feature_id not in options:
+                yield f"{prefix}: choices.{feature_id}: unknown feature '{feature_id}'"
+            elif option_id not in options[feature_id]:
+                yield f"{prefix}: choices.{feature_id}: unknown option '{option_id}'"
+
+    def _subclass_problems(self) -> Iterator[str]:
+        for subclass in self.subclasses.values():
+            if subclass.class_id not in self.classes:
+                yield f"subclasses.{subclass.id}: class_id: unknown class '{subclass.class_id}'"
+
+    def _encounter_problems(self) -> Iterator[str]:
+        for encounter in self.encounters.values():
+            prefix = f"encounters.{encounter.id}"
+            map_def = self.maps.get(encounter.map)
+            if map_def is None:
+                yield f"{prefix}: map: unknown map '{encounter.map}'"
+            seen_ids: set[str] = set()
+            seen_cells: set[tuple[int, int]] = set()
+            for party_index, party in enumerate(encounter.parties):
+                for member_index, member in enumerate(party.members):
+                    path = f"parties.{party_index}.members.{member_index}"
+                    pool = self.characters if member.kind == "character" else self.monsters
+                    if member.ref not in pool:
+                        yield f"{prefix}: {path}.ref: unknown {member.kind} '{member.ref}'"
+                    if member.id in seen_ids:
+                        yield f"{prefix}: {path}.id: duplicate member id '{member.id}'"
+                    seen_ids.add(member.id)
+                    if map_def is not None and not _is_floor(map_def, member.at):
+                        yield f"{prefix}: {path}.at: {member.at} is not a floor cell"
+                    if member.at in seen_cells:
+                        yield f"{prefix}: {path}.at: {member.at} is shared with another member"
+                    seen_cells.add(member.at)
+
+
+def _is_floor(map_def: MapDef, cell: tuple[int, int]) -> bool:
+    x, y = cell
+    return 0 <= y < len(map_def.rows) and 0 <= x < len(map_def.rows[y]) and map_def.rows[y][x] == "."
+
+
+def _condition_references(node: object, path: str) -> Iterator[tuple[str, str]]:
+    """Yield (path, condition id) for every condition id found in a dumped model."""
+    if isinstance(node, dict):
+        if node.get("type") in CONDITION_REFERENCE_TYPES:
+            yield f"{path}.condition".lstrip("."), node["condition"]
+        for key, value in node.items():
+            child = f"{path}.{key}".lstrip(".")
+            if key == "also_apply":
+                for index, condition_id in enumerate(value):
+                    yield f"{child}.{index}", condition_id
+            else:
+                yield from _condition_references(value, child)
+    elif isinstance(node, list):
+        for index, value in enumerate(node):
+            yield from _condition_references(value, f"{path}.{index}".lstrip("."))
+
+
+__all__ = ["ContentDB", "ContentError"]

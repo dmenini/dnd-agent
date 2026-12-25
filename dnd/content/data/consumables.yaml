@@ -1,0 +1,11 @@
+- id: potion_of_healing
+  name: Potion of Healing
+  description: Restores 2d4 + 2 hit points.
+  use:
+    id: drink_potion_of_healing
+    name: Drink Potion of Healing
+    description: Drink the potion to regain 2d4 + 2 hit points.
+    cost: action
+    target: self_or_adjacent
+    effects:
+      - {type: heal, amount: "2d4+2"}

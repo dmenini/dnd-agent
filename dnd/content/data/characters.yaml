@@ -1,0 +1,21 @@
+- id: aria
+  name: Aria
+  class_id: fighter
+  subclass_id: champion
+  level: 3
+  abilities: {str: 16, dex: 12, con: 14, int: 8, wis: 12, cha: 10}
+  armor: chain_mail
+  shield: shield
+  weapons: [longsword]
+  choices: {fighting_style: defense}
+- id: bram
+  name: Bram
+  class_id: fighter
+  subclass_id: champion
+  level: 3
+  abilities: {str: 12, dex: 16, con: 14, int: 10, wis: 12, cha: 8}
+  armor: leather
+  shield: null
+  weapons: [longbow, shortsword]
+  items: {potion_of_healing: 1}
+  choices: {fighting_style: archery}
