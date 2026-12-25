@@ -6,7 +6,15 @@ from collections.abc import Mapping
 
 from pydantic import BaseModel
 
-from dnd.content.expressions import DICE_TERM, VARIABLE_NAMES, ExpressionError, parse_expression, validate_expression
+from dnd.content.expressions import (
+    DICE_TERM,
+    VARIABLE_NAMES,
+    ExpressionError,
+    check_dice_term,
+    check_length,
+    parse_expression,
+    validate_expression,
+)
 from dnd.engine.dice import Dice
 
 __all__ = ["VARIABLE_NAMES", "Evaluated", "ExpressionError", "evaluate", "validate_expression"]
@@ -26,6 +34,7 @@ def evaluate(
 ) -> Evaluated:
     if isinstance(expression, int):
         return Evaluated(total=expression, dice=[])
+    check_length(expression)
     rolled: list[int] = []
 
     def roll_term(match: re.Match[str]) -> str:
@@ -34,9 +43,7 @@ def evaluate(
             raise ExpressionError(msg)
         count = int(match[1]) * (2 if crit else 1)
         sides = int(match[2])
-        if sides < 1:
-            msg = f"invalid die in expression {expression!r}"
-            raise ExpressionError(msg)
+        check_dice_term(int(match[1]), sides, expression)
         values = [dice.die(sides) for _ in range(count)]
         rolled.extend(values)
         return str(sum(values))

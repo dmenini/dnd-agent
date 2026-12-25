@@ -68,3 +68,24 @@ def test_validate_expression(expression: int | str, valid: bool) -> None:
     else:
         with pytest.raises(ExpressionError):
             validate_expression(expression)
+
+
+@pytest.mark.parametrize(
+    "expression",
+    [
+        "101d6",
+        "1d1001",
+        "1d0",
+        "3000000d6",
+        "1 + " * 60 + "1",
+        "-" * 100000 + "1",
+        "1+" * 50000 + "1",
+        "-" * 190 + "1 + 1d1001",
+        "(" * 150 + "1" + ")" * 150,
+    ],
+)
+def test_rejects_oversized_expressions(expression: str) -> None:
+    with pytest.raises(ExpressionError):
+        validate_expression(expression)
+    with pytest.raises(ExpressionError):
+        evaluate(expression, VARIABLES, Dice(seed=0))
