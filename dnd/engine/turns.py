@@ -65,20 +65,28 @@ def _death_save(state: GameState, actor: Creature, events: list[Event]) -> bool:
     return False
 
 
+def _skips_turn(actor: Creature) -> bool:
+    """Dead and stable creatures have no turn: no turn events, no choice."""
+    return actor.dead or actor.death_saves.stable
+
+
 def _begin_turn(state: GameState, events: list[Event]) -> bool:
-    """Run start-of-turn effects. Return True if the actor must choose, False if its turn is skipped."""
+    """Run start-of-turn effects. Return True if the actor must choose, False if its turn is skipped or over.
+
+    Every creature's per-turn budget is restored at the start of its turn, even when the turn is skipped.
+    """
     actor = state.current_actor
-    events.append(TurnStarted(actor=actor.id, round=state.round))
+    skipped = _skips_turn(actor)
+    if not skipped:
+        events.append(TurnStarted(actor=actor.id, round=state.round))
     for active in [c for c in actor.conditions if c.expires == "start_of_turn"]:
         actor.conditions.remove(active)
         events.append(ConditionRemoved(target=actor.id, condition=active.condition))
-    if actor.dead or actor.death_saves.stable:
-        return False
-    if actor.hp == 0 and not _death_save(state, actor, events):
-        return False
+    choosing = not skipped and (actor.hp > 0 or _death_save(state, actor, events))
     actor.budget = TurnBudget(movement_left_ft=speed_ft(state, actor))
-    state.pending = PendingChoice(actor=actor.id, kind="turn", options=turn_options(state, actor))
-    return True
+    if choosing:
+        state.pending = PendingChoice(actor=actor.id, kind="turn", options=turn_options(state, actor))
+    return choosing
 
 
 def _advance(state: GameState) -> None:
@@ -92,9 +100,11 @@ def start_turn(state: GameState, events: list[Event]) -> None:
     for _ in state.turn_order:
         if check_encounter_end(state, events):
             return
+        skipped = _skips_turn(state.current_actor)
         if _begin_turn(state, events):
             return
-        events.append(TurnEnded(actor=state.current_actor.id))
+        if not skipped:
+            events.append(TurnEnded(actor=state.current_actor.id))
         _advance(state)
     state.pending = None
 

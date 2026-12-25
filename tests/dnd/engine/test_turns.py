@@ -195,10 +195,14 @@ def test_preview_move_with_waypoint(arena: Arena) -> None:
 def test_dead_creature_turn_is_skipped(arena: Arena) -> None:
     members = [*DUEL, ("b", "spare", "monster", "wolf", (6, 1))]
     state, _ = arena(ROWS, members, forced_rolls=[20, 10, 1])
-    state.creatures["wolf"].dead = True
+    wolf = state.creatures["wolf"]
+    wolf.dead = True
+    wolf.budget.reaction_available = False
     state, events = apply(state, SimpleChoice(type="end_turn"))
     assert state.current_actor.id == "spare"
-    assert TurnStarted(actor="wolf", round=1) in events
-    assert TurnEnded(actor="wolf") in events
+    assert TurnStarted(actor="wolf", round=1) not in events
+    assert TurnEnded(actor="wolf") not in events
+    assert [type(event) for event in events if isinstance(event, TurnEnded | TurnStarted)] == [TurnEnded, TurnStarted]
+    assert state.creatures["wolf"].budget.reaction_available is True
     assert state.pending is not None
     assert state.pending.actor == "spare"

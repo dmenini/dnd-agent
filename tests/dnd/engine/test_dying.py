@@ -15,6 +15,7 @@ from dnd.engine.events import (
     Healed,
     ResourceSpent,
     TurnEnded,
+    TurnStarted,
 )
 from dnd.engine.options import turn_options
 from dnd.engine.state import GameState
@@ -121,8 +122,11 @@ def test_three_successes_stabilise_and_stop_rolling(arena: Arena) -> None:
     assert outcomes == ["continue", "continue", "stable"]
     aria = state.creatures["aria"]
     assert (aria.death_saves.stable, aria.hp, aria.dead) == (True, 0, False)
+    aria.budget.reaction_available = False
     state, events = apply(state, SimpleChoice(type="end_turn"))
     assert _of(events, DeathSaveRolled) == []
+    assert not any(isinstance(event, TurnStarted | TurnEnded) and event.actor == "aria" for event in events)
+    assert state.creatures["aria"].budget.reaction_available is True
     assert state.pending is not None
     assert state.pending.actor == "bram"
 
