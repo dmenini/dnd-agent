@@ -1,4 +1,4 @@
-PACKAGE_NAME=agent
+PACKAGE_NAME=agent dnd
 UV=uv
 
 VERSION=dev
