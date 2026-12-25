@@ -26,6 +26,16 @@ def test_aria_armor_class_breakdown(content: ContentDB) -> None:
     ]
 
 
+def test_shield_bonus_comes_from_content(content: ContentDB) -> None:
+    state, _ = new_game(content, "wolf_ambush", seed=1)
+    aria = state.creatures["aria"]
+    assert aria.shield is not None
+    aria.shield = aria.shield.model_copy(update={"base_ac": 3})
+    total, contributions = armor_class(state, aria)
+    assert total == 20
+    assert ("shield", 3) in [(item.source, item.value) for item in contributions]
+
+
 def test_attack_profiles_of_bram(content: ContentDB) -> None:
     state, _ = new_game(content, "wolf_ambush", seed=1)
     longbow, shortsword = attack_profiles(state.creatures["bram"])

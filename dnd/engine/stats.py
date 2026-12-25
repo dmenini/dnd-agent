@@ -7,7 +7,6 @@ from dnd.engine.state import Creature, GameState
 
 __all__ = ["ability_mod", "armor_class", "crit_threshold", "proficiency_bonus", "speed_ft", "variables_for"]
 
-_SHIELD_BONUS = 2
 _BASE_CRIT_THRESHOLD = 20
 
 
@@ -26,7 +25,7 @@ def armor_class(state: GameState, creature: Creature) -> tuple[int, list[Contrib
             base = [Contribution(source=creature.armor.id, kind="add", value=creature.armor.base_ac)]
         base.append(Contribution(source="dex_mod", kind="add", value=dex_mod))
         if creature.shield is not None:
-            base.append(Contribution(source="shield", kind="add", value=_SHIELD_BONUS))
+            base.append(Contribution(source="shield", kind="add", value=creature.shield.base_ac))
     result = query(state, Query(kind="armor_class", actor=creature.id))
     contributions = [*base, *result.contributions]
     total = sum(item.value or 0 for item in base) + result.add
