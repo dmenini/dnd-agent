@@ -162,3 +162,22 @@ def test_opportunity_attack_drop_stops_movement(arena: Arena) -> None:
     assert TurnStarted(actor="guard", round=1) in events
     assert state.pending is not None
     assert (state.pending.kind, state.pending.actor) == ("turn", "guard")
+
+
+def test_prone_mover_stops_before_ally_cell_it_cannot_pass(arena: Arena) -> None:
+    corridor = ["########", "#......#", "########"]
+    members = [
+        ("a", "hero", "character", "aria", (5, 1)),
+        ("a", "friend", "character", "bram", (2, 1)),
+        ("b", "wolf", "monster", "wolf", (6, 1)),
+    ]
+    state, _ = arena(corridor, members, forced_rolls=[20, 1, 1, 15, 1, 1, 2])
+    state, _ = apply(state, MoveChoice(to=(1, 1)))
+    assert state.pending is not None
+    assert state.pending.actor == "wolf"
+    state, events = apply(state, OpportunityAttackChoice(attack="bite", target="hero"))
+    hero = state.creatures["hero"]
+    assert "prone" in [c.condition for c in hero.conditions]
+    assert (hero.position, hero.budget.movement_left_ft) == ((3, 1), 10)
+    assert _moves(events) == [([(4, 1), (3, 1)], 20)]
+    assert state.move_in_progress is None

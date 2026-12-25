@@ -131,17 +131,17 @@ def continue_move(state: GameState, events: list[Event]) -> bool:
     """Walk the move in progress one step at a time, spending feet per step.
 
     Before a step that provokes, offer the reaction to the next provoker (id order) and return True; the mover stays
-    in its cell. When the path is done, or the next step is no longer affordable, clear the move and return False.
+    in its cell. When the path is done, clear the move and return False.
     """
     move = state.move_in_progress
     if move is None:
         msg = "No move in progress"
         raise IllegalChoice(msg)
     mover = state.creatures[move.actor]
-    move.cost_per_step = [step_feet(state, mover)] * len(move.remaining)
+    _fit_to_budget(state, move, mover)
     segment: list[Cell] = []
     spent = 0
-    while move.remaining and move.cost_per_step[0] <= mover.budget.movement_left_ft:
+    while move.remaining:
         cell = move.remaining[0]
         waiting = [c for c in _provoked(_threats(state, mover), mover.position, cell) if c not in move.offered]
         if waiting:
@@ -158,6 +158,16 @@ def continue_move(state: GameState, events: list[Event]) -> bool:
     _end_segment(mover, segment, spent, events)
     state.move_in_progress = None
     return False
+
+
+def _fit_to_budget(state: GameState, move: MoveInProgress, mover: Creature) -> None:
+    """Recompute step costs and cut the path to the longest affordable prefix that ends on an unoccupied cell."""
+    feet = step_feet(state, mover)
+    occupied = occupied_cells(state, mover.id)
+    affordable = min(len(move.remaining), mover.budget.movement_left_ft // feet)
+    steps = next((count for count in range(affordable, 0, -1) if move.remaining[count - 1] not in occupied), 0)
+    move.remaining = move.remaining[:steps]
+    move.cost_per_step = [feet] * steps
 
 
 def _end_segment(mover: Creature, segment: list[Cell], spent: int, events: list[Event]) -> None:
