@@ -2,8 +2,8 @@ import pytest
 
 from dnd.agents import BasicPolicy, Controller, ScriptedController, ScriptExhausted
 from dnd.content import ContentDB
-from dnd.engine import load_game, new_game, save_game
-from dnd.engine.choices import SimpleChoice
+from dnd.engine import SaveFile, load_game, new_game, save_game
+from dnd.engine.choices import AttackChoice, MoveChoice, SimpleChoice
 from dnd.engine.events import Event
 from dnd.engine.state import GameState
 from dnd.server.session import SessionStalled, run_session
@@ -32,6 +32,15 @@ async def test_full_slice_encounter_finishes_deterministically(content: ContentD
 async def test_replay_of_session_matches(content: ContentDB) -> None:
     final, _ = await _play(content, 11)
     assert load_game(save_game(final), content).model_dump() == final.model_dump()
+
+
+@pytest.mark.asyncio
+async def test_session_save_survives_json(content: ContentDB) -> None:
+    final, _ = await _play(content, 11)
+    assert any(isinstance(choice, MoveChoice) for choice in final.history)
+    assert any(isinstance(choice, AttackChoice) for choice in final.history)
+    restored = SaveFile.model_validate_json(save_game(final).model_dump_json())
+    assert load_game(restored, content).model_dump() == final.model_dump()
 
 
 @pytest.mark.asyncio
