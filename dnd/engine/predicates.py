@@ -1,0 +1,98 @@
+"""Evaluation of rule predicates against a query's actor and target."""
+
+from dnd.content.schema.predicates import (
+    AllOf,
+    AllyAdjacentToTarget,
+    AnyOf,
+    AttackIsMelee,
+    AttackIsRanged,
+    Not,
+    Predicate,
+    SelfHasCondition,
+    TargetHasCondition,
+    TargetWithin,
+    WearingArmor,
+    WieldingOneHandedMeleeOnly,
+    WieldingShield,
+)
+from dnd.engine.geometry import distance_ft
+from dnd.engine.profiles import AttackProfile
+from dnd.engine.state import Creature, GameState
+
+ADJACENT_FT = 5
+
+
+def condition_ids(state: GameState, creature: Creature) -> list[str]:
+    """Active condition ids plus those they also apply, recursively, deduplicated in first-seen order."""
+    found: dict[str, None] = {}
+
+    def visit(condition_id: str) -> None:
+        if condition_id in found:
+            return
+        found[condition_id] = None
+        definition = state.conditions.get(condition_id)
+        if definition is not None:
+            for extra in definition.also_apply:
+                visit(extra)
+
+    for active in creature.conditions:
+        visit(active.condition)
+    return list(found)
+
+
+def is_incapacitated(state: GameState, creature: Creature) -> bool:
+    if not creature.is_conscious:
+        return True
+    return any(
+        state.conditions[condition_id].incapacitated
+        for condition_id in condition_ids(state, creature)
+        if condition_id in state.conditions
+    )
+
+
+def evaluate_predicate(  # noqa: C901, PLR0911
+    state: GameState,
+    predicate: Predicate,
+    actor: Creature,
+    target: Creature | None,
+    attack: AttackProfile | None,
+) -> bool:
+    def check(inner: Predicate) -> bool:
+        return evaluate_predicate(state, inner, actor, target, attack)
+
+    match predicate:
+        case WearingArmor():
+            return actor.armor is not None
+        case WieldingShield():
+            return actor.shield is not None
+        case AttackIsMelee():
+            return attack is not None and attack.kind == "melee"
+        case AttackIsRanged():
+            return attack is not None and attack.kind == "ranged"
+        case WieldingOneHandedMeleeOnly():
+            return (
+                len(actor.weapons) == 1
+                and actor.weapons[0].kind == "melee"
+                and "two_handed" not in actor.weapons[0].properties
+            )
+        case SelfHasCondition(condition=condition):
+            return condition in condition_ids(state, actor)
+        case TargetHasCondition(condition=condition):
+            return target is not None and condition in condition_ids(state, target)
+        case AllyAdjacentToTarget():
+            return target is not None and any(
+                ally.id not in (actor.id, target.id)
+                and ally.party == actor.party
+                and not is_incapacitated(state, ally)
+                and distance_ft(ally.position, target.position) <= ADJACENT_FT
+                for ally in state.creatures.values()
+            )
+        case TargetWithin(feet=feet):
+            return target is not None and distance_ft(actor.position, target.position) <= feet
+        case AllOf(of=parts):
+            return all(check(part) for part in parts)
+        case AnyOf(of=parts):
+            return any(check(part) for part in parts)
+        case Not(of=inner):
+            return not check(inner)
+    return False

@@ -1,0 +1,94 @@
+"""The single modifier pipeline: every rule that changes a roll or a stat goes through `query`."""
+
+from pydantic import BaseModel, ConfigDict
+
+from dnd.content import Ability, QueryKind, Rule
+from dnd.engine.abilities import variables_for
+from dnd.engine.dice import RollMode
+from dnd.engine.events import Contribution
+from dnd.engine.expressions import evaluate
+from dnd.engine.predicates import condition_ids, evaluate_predicate
+from dnd.engine.profiles import AttackProfile
+from dnd.engine.state import Creature, GameState
+
+
+class Query(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    kind: QueryKind
+    actor: str
+    target: str | None = None
+    attack: AttackProfile | None = None
+    ability: Ability | None = None
+
+
+class QueryResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    contributions: list[Contribution]
+    add: int
+    mode: RollMode
+    set_value: int | None
+    auto_fail: bool
+    auto_crit: bool
+
+
+def _rules_of(state: GameState, creature: Creature) -> list[tuple[str, Rule]]:
+    rules = [(sourced.source, sourced.rule) for sourced in creature.rules]
+    for condition_id in condition_ids(state, creature):
+        definition = state.conditions.get(condition_id)
+        if definition is not None:
+            rules.extend((condition_id, rule) for rule in definition.rules)
+    return rules
+
+
+def query(state: GameState, request: Query) -> QueryResult:
+    actor = state.creatures[request.actor]
+    target = state.creatures[request.target] if request.target is not None else None
+    owners: list[tuple[Creature, str]] = [(actor, "self")]
+    if target is not None:
+        owners.append((target, "incoming"))
+
+    contributions: list[Contribution] = []
+    for owner, scope in owners:
+        for source, rule in _rules_of(state, owner):
+            if rule.affects != request.kind or rule.scope != scope:
+                continue
+            if request.kind == "saving_throw" and rule.ability is not None and rule.ability != request.ability:
+                continue
+            if rule.when is not None and not evaluate_predicate(state, rule.when, actor, target, request.attack):
+                continue
+            contributions.extend(_contributions(state, owner, source, rule))
+
+    has_advantage = any(item.kind == "advantage" for item in contributions)
+    has_disadvantage = any(item.kind == "disadvantage" for item in contributions)
+    mode: RollMode = "normal"
+    if has_advantage != has_disadvantage:
+        mode = "advantage" if has_advantage else "disadvantage"
+    set_values = [item.value for item in contributions if item.kind == "set" and item.value is not None]
+    return QueryResult(
+        contributions=contributions,
+        add=sum(item.value or 0 for item in contributions if item.kind == "add"),
+        mode=mode,
+        set_value=max(set_values) if set_values else None,
+        auto_fail=any(item.kind == "auto_fail" for item in contributions),
+        auto_crit=any(item.kind == "auto_crit" for item in contributions),
+    )
+
+
+def _contributions(state: GameState, owner: Creature, source: str, rule: Rule) -> list[Contribution]:
+    found: list[Contribution] = []
+    if rule.add is not None:
+        evaluated = evaluate(rule.add, variables_for(owner), state.dice)
+        found.append(Contribution(source=source, kind="add", value=evaluated.total, dice=evaluated.dice))
+    if rule.advantage:
+        found.append(Contribution(source=source, kind="advantage"))
+    if rule.disadvantage:
+        found.append(Contribution(source=source, kind="disadvantage"))
+    if rule.set is not None:
+        found.append(Contribution(source=source, kind="set", value=rule.set))
+    if rule.auto_fail:
+        found.append(Contribution(source=source, kind="auto_fail"))
+    if rule.auto_crit:
+        found.append(Contribution(source=source, kind="auto_crit"))
+    return found
