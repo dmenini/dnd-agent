@@ -89,7 +89,8 @@ class Healed(_Model):
     type: Literal["healed"] = "healed"
     target: str
     source: str
-    amount: int
+    amount: int = Field(description="Hit points actually gained, after the max HP cap")
+    rolled: int = Field(description="Rolled healing before the cap")
     dice: list[int]
 
 

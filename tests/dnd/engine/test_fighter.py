@@ -69,7 +69,7 @@ def test_second_wind_heals_and_spends_bonus_action(arena: Arena) -> None:
     assert events == [
         ResourceSpent(actor="hero", resource="second_wind", remaining=0),
         ActionTaken(actor="hero", action="second_wind"),
-        Healed(target="hero", source="hero", amount=9, dice=[6]),
+        Healed(target="hero", source="hero", amount=9, rolled=9, dice=[6]),
     ]
     assert _uses(state, "second_wind") == []
 

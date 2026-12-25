@@ -173,7 +173,7 @@ def test_potion_wakes_unconscious_ally(arena: Arena) -> None:
     assert bram.budget.actions == 0
     assert events == [
         ActionTaken(actor="bram", action="potion_of_healing"),
-        Healed(target="aria", source="bram", amount=4, dice=[1, 1]),
+        Healed(target="aria", source="bram", amount=4, rolled=4, dice=[1, 1]),
         ConditionRemoved(target="aria", condition="unconscious"),
     ]
     assert _use_option(state, "potion_of_healing") is None
@@ -205,7 +205,7 @@ def test_heal_caps_at_max_hp(arena: Arena) -> None:
     events: list[Event] = []
     heal(state, aria, 5, events, source="bram", dice=[3])
     assert aria.hp == aria.max_hp
-    assert events == [Healed(target="aria", source="bram", amount=5, dice=[3])]
+    assert events == [Healed(target="aria", source="bram", amount=2, rolled=5, dice=[3])]
 
 
 @pytest.mark.parametrize(

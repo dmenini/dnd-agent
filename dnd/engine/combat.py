@@ -182,8 +182,11 @@ def heal(
     if target.dead:
         return
     was_down = target.hp == 0
+    previous_hp = target.hp
     target.hp = min(target.max_hp, target.hp + amount)
-    events.append(Healed(target=target.id, source=source, amount=amount, dice=dice or []))
+    events.append(
+        Healed(target=target.id, source=source, amount=target.hp - previous_hp, rolled=amount, dice=dice or [])
+    )
     if was_down and target.hp > 0:
         target.death_saves = DeathSaves()
         remove_unconscious(target, events)
