@@ -96,6 +96,7 @@ class MoveInProgress(_Model):
     actor: str
     remaining: list[Cell]
     cost_per_step: list[int]
+    offered: list[str] = Field(default_factory=list)  # creatures already offered a reaction for the next step
 
 
 class Outcome(_Model):

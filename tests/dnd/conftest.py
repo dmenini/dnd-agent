@@ -1,8 +1,8 @@
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 
 import pytest
 
-from dnd.content import Cell, ContentDB, EncounterDef, MapDef, MemberDef, PartyDef, default_content
+from dnd.content import Cell, ContentDB, EncounterDef, MapDef, MemberDef, MonsterDef, PartyDef, default_content
 from dnd.engine.events import Event
 from dnd.engine.setup import new_game
 from dnd.engine.state import GameState
@@ -15,13 +15,14 @@ def content() -> ContentDB:
 
 @pytest.fixture
 def arena(content: ContentDB) -> Callable[..., tuple[GameState, list[Event]]]:
-    """Build a game on a custom map. Members are (party_id, member_id, kind, ref, at)."""
+    """Build a game on a custom map. Members are (party_id, member_id, kind, ref, at); `monsters` adds content."""
 
     def build(
         rows: list[str],
         members: list[tuple[str, str, str, str, Cell]],
         seed: int = 1,
         forced_rolls: Sequence[int] = (),
+        monsters: Mapping[str, MonsterDef] | None = None,
     ) -> tuple[GameState, list[Event]]:
         party_ids = list(dict.fromkeys(party_id for party_id, *_ in members))
         parties = [
@@ -37,6 +38,7 @@ def arena(content: ContentDB) -> Callable[..., tuple[GameState, list[Event]]]:
             for party_id in party_ids
         ]
         extended = content.extend(
+            monsters=monsters or {},
             maps={"arena": MapDef(id="arena", rows=rows)},
             encounters={"arena": EncounterDef(id="arena", map="arena", parties=parties)},
         )

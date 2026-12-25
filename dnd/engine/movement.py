@@ -1,15 +1,16 @@
-"""Movement: step costs, path previews and step-by-step walking."""
+"""Movement: step costs, path previews, opportunity-attack triggers and resumable step-by-step walking."""
 
 from collections.abc import Sequence
 
 from pydantic import BaseModel
 
 from dnd.content import Cell
-from dnd.engine.choices import IllegalChoice
-from dnd.engine.events import Event, Moved
-from dnd.engine.geometry import FEET_PER_SQUARE, StepCost, find_path, reachable_cells
-from dnd.engine.predicates import condition_ids
-from dnd.engine.state import Creature, GameState
+from dnd.engine.choices import IllegalChoice, OpportunityAttackOption, PendingChoice, SimpleOption
+from dnd.engine.events import Event, Moved, ReactionOffered
+from dnd.engine.geometry import FEET_PER_SQUARE, StepCost, distance_ft, find_path, reachable_cells
+from dnd.engine.predicates import condition_ids, is_incapacitated
+from dnd.engine.profiles import AttackProfile, attack_profiles
+from dnd.engine.state import Creature, GameState, MoveInProgress
 
 PRONE_STEP_FT = 2 * FEET_PER_SQUARE
 
@@ -20,19 +21,62 @@ class MovePreview(BaseModel):
     provokes: list[str]
 
 
+class _Threat(BaseModel):
+    creature: str
+    position: Cell
+    reach_ft: int
+
+
 def occupied_cells(state: GameState, ignoring: str) -> set[Cell]:
     return {c.position for c in state.creatures.values() if c.is_alive and c.id != ignoring}
 
 
-def step_cost_for(state: GameState, actor: Creature) -> StepCost:
-    """Step cost for the actor: enemies block, allies can be passed, prone movement costs double."""
-    feet = PRONE_STEP_FT if "prone" in condition_ids(state, actor) else FEET_PER_SQUARE
-    blocked = {c.position for c in state.creatures.values() if c.is_alive and c.party != actor.party}
+def first_melee_profile(creature: Creature) -> AttackProfile | None:
+    return next((profile for profile in attack_profiles(creature) if profile.kind == "melee"), None)
 
-    def step_cost(from_cell: Cell, to_cell: Cell) -> tuple[int, int] | None:  # noqa: ARG001
+
+def _threats(state: GameState, mover: Creature) -> list[_Threat]:
+    """Creatures that could take an opportunity attack against the mover, in id order."""
+    if mover.budget.disengaged:
+        return []
+    threats = []
+    for creature in sorted(state.creatures.values(), key=lambda c: c.id):
+        if creature.party == mover.party or not creature.budget.reaction_available:
+            continue
+        if is_incapacitated(state, creature):
+            continue
+        profile = first_melee_profile(creature)
+        if profile is not None:
+            threats.append(_Threat(creature=creature.id, position=creature.position, reach_ft=profile.reach_ft))
+    return threats
+
+
+def _provoked(threats: list[_Threat], from_cell: Cell, to_cell: Cell) -> list[str]:
+    """Threats whose reach contains `from_cell` but not `to_cell`."""
+    return [
+        threat.creature
+        for threat in threats
+        if distance_ft(from_cell, threat.position) <= threat.reach_ft < distance_ft(to_cell, threat.position)
+    ]
+
+
+def step_feet(state: GameState, actor: Creature) -> int:
+    return PRONE_STEP_FT if "prone" in condition_ids(state, actor) else FEET_PER_SQUARE
+
+
+def step_cost_for(state: GameState, actor: Creature) -> StepCost:
+    """Step cost for the actor: enemies block, allies can be passed, prone movement costs double.
+
+    Provocations count the opportunity attacks a step would trigger.
+    """
+    feet = step_feet(state, actor)
+    blocked = {c.position for c in state.creatures.values() if c.is_alive and c.party != actor.party}
+    threats = _threats(state, actor)
+
+    def step_cost(from_cell: Cell, to_cell: Cell) -> tuple[int, int] | None:
         if to_cell in blocked:
             return None
-        return 0, feet
+        return len(_provoked(threats, from_cell, to_cell)), feet
 
     return step_cost
 
@@ -64,20 +108,81 @@ def preview_move(state: GameState, actor_id: str, to: Cell, via: Sequence[Cell] 
     if to in occupied_cells(state, actor_id):
         msg = f"Cell {to} is occupied"
         raise IllegalChoice(msg)
-    return MovePreview(path=path, feet=feet, provokes=[])
+    return MovePreview(path=path, feet=feet, provokes=_provokers_along(state, actor, path))
 
 
-def walk(state: GameState, actor_id: str, path: list[Cell], events: list[Event]) -> None:
-    """Move the actor one cell at a time, spending feet per step."""
-    actor = state.creatures[actor_id]
-    step_cost = step_cost_for(state, actor)
-    spent = 0
+def _provokers_along(state: GameState, actor: Creature, path: list[Cell]) -> list[str]:
+    threats = _threats(state, actor)
+    provokes: dict[str, None] = {}
+    position = actor.position
     for cell in path:
-        cost = step_cost(actor.position, cell)
-        if cost is None:  # pragma: no cover - preview_move already validated the path
-            msg = f"Cannot step to {cell}"
-            raise IllegalChoice(msg)
-        actor.budget.movement_left_ft -= cost[1]
-        spent += cost[1]
-        actor.position = cell
-    events.append(Moved(actor=actor_id, path=path, feet=spent))
+        provokes.update(dict.fromkeys(_provoked(threats, position, cell)))
+        position = cell
+    return list(provokes)
+
+
+def walk(state: GameState, actor_id: str, path: list[Cell], events: list[Event]) -> bool:
+    """Start walking the path. Return True if it stopped to offer a reaction."""
+    state.move_in_progress = MoveInProgress(actor=actor_id, remaining=list(path), cost_per_step=[])
+    return continue_move(state, events)
+
+
+def continue_move(state: GameState, events: list[Event]) -> bool:
+    """Walk the move in progress one step at a time, spending feet per step.
+
+    Before a step that provokes, offer the reaction to the next provoker (id order) and return True; the mover stays
+    in its cell. When the path is done, or the next step is no longer affordable, clear the move and return False.
+    """
+    move = state.move_in_progress
+    if move is None:
+        msg = "No move in progress"
+        raise IllegalChoice(msg)
+    mover = state.creatures[move.actor]
+    move.cost_per_step = [step_feet(state, mover)] * len(move.remaining)
+    segment: list[Cell] = []
+    spent = 0
+    while move.remaining and move.cost_per_step[0] <= mover.budget.movement_left_ft:
+        cell = move.remaining[0]
+        waiting = [c for c in _provoked(_threats(state, mover), mover.position, cell) if c not in move.offered]
+        if waiting:
+            _end_segment(mover, segment, spent, events)
+            _offer_reaction(state, move, mover, state.creatures[waiting[0]], events)
+            return True
+        feet = move.cost_per_step.pop(0)
+        move.remaining.pop(0)
+        move.offered = []
+        mover.position = cell
+        mover.budget.movement_left_ft -= feet
+        spent += feet
+        segment.append(cell)
+    _end_segment(mover, segment, spent, events)
+    state.move_in_progress = None
+    return False
+
+
+def _end_segment(mover: Creature, segment: list[Cell], spent: int, events: list[Event]) -> None:
+    if segment:
+        events.append(Moved(actor=mover.id, path=segment, feet=spent))
+
+
+def _offer_reaction(
+    state: GameState, move: MoveInProgress, mover: Creature, reactor: Creature, events: list[Event]
+) -> None:
+    profile = first_melee_profile(reactor)
+    if profile is None:  # pragma: no cover - threats only include creatures with a melee profile
+        msg = f"{reactor.id} has no melee attack"
+        raise IllegalChoice(msg)
+    move.offered.append(reactor.id)
+    events.append(ReactionOffered(actor=reactor.id, trigger="opportunity_attack", against=mover.id))
+    state.pending = PendingChoice(
+        actor=reactor.id,
+        kind="reaction",
+        options=[
+            OpportunityAttackOption(
+                label=f"Opportunity attack with {profile.name} against {mover.name}",
+                attack=profile.id,
+                target=mover.id,
+            ),
+            SimpleOption(type="decline", label="Decline"),
+        ],
+    )
