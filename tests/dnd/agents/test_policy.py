@@ -4,9 +4,18 @@ import pytest
 
 from dnd.agents import BasicPolicy
 from dnd.engine import apply, party_view
-from dnd.engine.choices import AttackChoice, MoveChoice, OpportunityAttackChoice, SimpleChoice
-from dnd.engine.events import Event
-from dnd.engine.state import GameState
+from dnd.engine.choices import (
+    AttackChoice,
+    Choice,
+    MoveChoice,
+    OpportunityAttackChoice,
+    PendingChoice,
+    SimpleChoice,
+)
+from dnd.engine.events import AttackRolled, Event
+from dnd.engine.state import GameState, Sighting
+from dnd.engine.view import PartyView
+from dnd.server.session import run_session
 
 Arena = Callable[..., tuple[GameState, list[Event]]]
 
@@ -60,3 +69,62 @@ async def test_policy_takes_opportunity_attack(arena: Arena) -> None:
     assert state.pending.kind == "reaction"
     choice = await _decide(state)
     assert choice == OpportunityAttackChoice(attack="bite", target="hero")
+
+
+# Column x=8 is a full wall: the right side (x 9-10) is out of sight from the left.
+WALLED_ROWS = ["############", "#.......#..#", "#.......#..#", "#.......#..#", "############"]
+
+
+@pytest.mark.parametrize(
+    ("sightings", "expected"),
+    [
+        ([Sighting(creature="wolf", cell=(6, 1), round=1)], (6, 1)),
+        (
+            [Sighting(creature="wolf", cell=(6, 1), round=1), Sighting(creature="wolf2", cell=(6, 3), round=2)],
+            (6, 3),
+        ),
+    ],
+    ids=["one sighting", "newest sighting wins"],
+)
+@pytest.mark.asyncio
+async def test_policy_moves_toward_last_sighting(
+    arena: Arena, sightings: list[Sighting], expected: tuple[int, int]
+) -> None:
+    members = [*_duel((1, 2), (9, 1)), ("b", "wolf2", "monster", "wolf", (10, 3))]
+    state, _ = arena(WALLED_ROWS, members, forced_rolls=[20, 1, 1])
+    state.sightings["a"] = sightings
+    assert party_view(state, "a").last_seen == sightings
+    assert await _decide(state) == MoveChoice(to=expected)
+
+
+class _HideThenWait:
+    """Walks behind the wall on its first turn, then only ends turns and declines reactions."""
+
+    def __init__(self, hide_at: tuple[int, int]) -> None:
+        self._hide_at: tuple[int, int] | None = hide_at
+
+    async def choose(self, view: PartyView, pending: PendingChoice) -> Choice:
+        if pending.kind == "reaction":
+            return SimpleChoice(type="decline")
+        if self._hide_at is not None:
+            hide_at, self._hide_at = self._hide_at, None
+            return MoveChoice(to=hide_at)
+        return SimpleChoice(type="end_turn")
+
+
+@pytest.mark.asyncio
+async def test_policy_hunts_until_it_finds_the_enemy(arena: Arena) -> None:
+    # The wall at x=7 (rows 2-3) hides (8, 3) from the hero at (1, 3).
+    rows = ["##########", "#........#", "#......#.#", "#......#.#", "##########"]
+    state, _ = arena(rows, _duel((1, 3), (4, 1)), forced_rolls=[1, 20])
+    assert state.pending is not None
+    assert state.pending.actor == "wolf"
+    seen: list[Event] = []
+
+    async def collect(events: list[Event]) -> None:
+        seen.extend(events)
+
+    final = await run_session(state, {"hero": BasicPolicy(), "wolf": _HideThenWait((8, 3))}, collect)
+    assert any(isinstance(event, AttackRolled) and event.actor == "hero" for event in seen)
+    assert final.outcome is not None
+    assert (final.outcome.result, final.outcome.winner) == ("victory", "a")

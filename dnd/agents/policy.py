@@ -1,4 +1,4 @@
-"""A simple deterministic policy: attack the nearest enemy, else close in, else end the turn."""
+"""A simple deterministic policy: attack the nearest enemy, else close in or hunt, else end the turn."""
 
 from dnd.content import Cell
 from dnd.engine.choices import (
@@ -31,11 +31,26 @@ class BasicPolicy:
                     return AttackChoice(attack=option.attack, target=target.id)
 
         move = next((option for option in pending.options if isinstance(option, MoveOption)), None)
-        if move is not None and enemies:
-            destination = self._closing_cell(actor, enemies, move)
+        goal = self._goal(actor, enemies, view)
+        if move is not None and goal is not None:
+            destination = self._closing_cell(actor.position, goal, move)
             if destination is not None:
                 return MoveChoice(to=destination)
         return SimpleChoice(type="end_turn")
+
+    @staticmethod
+    def _goal(actor: CreatureView, enemies: list[CreatureView], view: PartyView) -> Cell | None:
+        """The nearest visible enemy, else the newest sighting (then nearest, then id), else nothing."""
+        if enemies:
+            nearest = min(enemies, key=lambda enemy: (distance_ft(actor.position, enemy.position), enemy.id))
+            return nearest.position
+        if view.last_seen:
+            newest = min(
+                view.last_seen,
+                key=lambda sighting: (-sighting.round, distance_ft(actor.position, sighting.cell), sighting.creature),
+            )
+            return newest.cell
+        return None
 
     @staticmethod
     def _reaction(pending: PendingChoice) -> Choice:
@@ -45,13 +60,13 @@ class BasicPolicy:
         return SimpleChoice(type="decline")
 
     @staticmethod
-    def _closing_cell(actor: CreatureView, enemies: list[CreatureView], move: MoveOption) -> Cell | None:
-        nearest = min(enemies, key=lambda enemy: (distance_ft(actor.position, enemy.position), enemy.id))
-        current = distance_ft(actor.position, nearest.position)
+    def _closing_cell(origin: Cell, goal: Cell, move: MoveOption) -> Cell | None:
+        """The reachable cell nearest to `goal` (ties: feet, y, x), if it is nearer than `origin`."""
+        current = distance_ft(origin, goal)
         best: tuple[int, int, int, int] | None = None
         for key, feet in move.reachable.items():
             x, y = (int(part) for part in key.split(","))
-            rank = (distance_ft((x, y), nearest.position), feet, y, x)
+            rank = (distance_ft((x, y), goal), feet, y, x)
             if rank[0] < current and (best is None or rank < best):
                 best = rank
         return None if best is None else (best[3], best[2])
