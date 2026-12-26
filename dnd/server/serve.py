@@ -22,7 +22,8 @@ def main() -> None:
     args = parser.parse_args()
     npcs: NpcFactory = basic_npcs if args.npc == "basic" else llm_npcs(StrandsPlanner(NpcLlmSettings()))
     registry = GameRegistry(default_content(), npcs, debug_view=args.debug_view)
-    uvicorn.run(create_app(registry, STATIC_DIR), host=args.host, port=args.port)
+    allowed_origins = {f"http://127.0.0.1:{args.port}", f"http://localhost:{args.port}"}
+    uvicorn.run(create_app(registry, STATIC_DIR, allowed_origins), host=args.host, port=args.port)
 
 
 if __name__ == "__main__":

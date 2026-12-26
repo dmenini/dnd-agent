@@ -32,6 +32,9 @@ GARBAGE = [
 ]
 
 
+ALLOWED_ORIGINS = {"http://127.0.0.1:8000", "http://localhost:8000"}
+
+
 @pytest.fixture
 def client() -> Iterator[TestClient]:
     registry = GameRegistry(default_content(), basic_npcs)
@@ -197,3 +200,33 @@ def test_unexpected_error_is_logged_and_closes_socket(
         with pytest.raises(WebSocketDisconnect):
             socket.receive_text()
     assert "websocket handler failed" in caplog.text
+
+
+@pytest.mark.parametrize("headers", [{}, {"origin": "http://127.0.0.1:8000"}, {"origin": "http://localhost:8000"}])
+def test_local_or_missing_origin_is_accepted(headers: dict[str, str]) -> None:
+    registry = GameRegistry(default_content(), basic_npcs)
+    with (
+        TestClient(create_app(registry, allowed_origins=ALLOWED_ORIGINS)) as test_client,
+        test_client.websocket_connect("/ws", headers=headers) as socket,
+    ):
+        socket.send_text(f'{{"type": "new_game", "seed": {SEED}}}')
+        assert isinstance(receive(socket), Joined)
+
+
+@pytest.mark.parametrize(
+    ("allowed_origins", "origin"),
+    [
+        (ALLOWED_ORIGINS, "https://evil.example"),
+        (ALLOWED_ORIGINS, "http://127.0.0.1:9000"),
+        (None, "http://127.0.0.1:8000"),
+    ],
+)
+def test_foreign_origin_is_refused(allowed_origins: set[str] | None, origin: str) -> None:
+    registry = GameRegistry(default_content(), basic_npcs)
+    with (
+        TestClient(create_app(registry, allowed_origins=allowed_origins)) as test_client,
+        pytest.raises(WebSocketDisconnect) as refused,
+        test_client.websocket_connect("/ws", headers={"origin": origin}),
+    ):
+        pass
+    assert refused.value.code == 1008

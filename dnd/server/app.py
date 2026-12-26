@@ -125,7 +125,15 @@ async def _serve_socket(websocket: WebSocket, registry: GameRegistry) -> None:
             game.detach(connection)
 
 
-def create_app(registry: GameRegistry, static_dir: Path | None = None) -> FastAPI:
+POLICY_VIOLATION_CODE = 1008
+
+
+def create_app(
+    registry: GameRegistry, static_dir: Path | None = None, allowed_origins: set[str] | None = None
+) -> FastAPI:
+    """`allowed_origins` are the browser origins that may open `/ws`; a socket without an `Origin` is always allowed."""
+    origins = frozenset(allowed_origins or ())
+
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:  # noqa: ARG001
         yield
@@ -135,6 +143,11 @@ def create_app(registry: GameRegistry, static_dir: Path | None = None) -> FastAP
 
     @app.websocket("/ws")
     async def websocket_endpoint(websocket: WebSocket) -> None:
+        # Refuse other web pages in the user's browser; the terminal client sends no Origin.
+        origin = websocket.headers.get("origin")
+        if origin is not None and origin not in origins:
+            await websocket.close(code=POLICY_VIOLATION_CODE)
+            return
         await _serve_socket(websocket, registry)
 
     if static_dir is not None and static_dir.is_dir():
