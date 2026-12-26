@@ -8,7 +8,7 @@ from dnd.content import Ability, ActionDef, Cell
 from dnd.engine.choices import PendingChoice
 from dnd.engine.predicates import condition_ids
 from dnd.engine.profiles import AttackProfile, attack_profiles
-from dnd.engine.state import Creature, DeathSaves, GameState, Outcome
+from dnd.engine.state import Creature, DeathSaves, GameState, Outcome, Sighting
 from dnd.engine.stats import armor_class, speed_ft
 from dnd.engine.visibility import sees
 
@@ -55,6 +55,7 @@ class PartyView(_Model):
     creatures: list[CreatureView]
     pending: PendingChoice | None
     outcome: Outcome | None
+    last_seen: list[Sighting]  # the party's sightings of enemies it does not see now
 
 
 def health_state(hp: int, max_hp: int, *, dead: bool) -> HealthState:
@@ -131,4 +132,9 @@ def party_view(state: GameState, party: str, *, debug: bool = False) -> PartyVie
         creatures=creatures,
         pending=own_pending,
         outcome=scratch.outcome,
+        last_seen=[
+            sighting
+            for sighting in scratch.sightings.get(party, [])
+            if sighting.creature not in {creature.id for creature in creatures}
+        ],
     )

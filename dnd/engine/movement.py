@@ -10,6 +10,7 @@ from dnd.engine.events import Event, Moved, ReactionOffered
 from dnd.engine.geometry import FEET_PER_SQUARE, StepCost, distance_ft, find_path, find_paths, reachable_cells
 from dnd.engine.predicates import condition_ids, is_incapacitated
 from dnd.engine.profiles import AttackProfile, attack_profiles
+from dnd.engine.sightings import update_sightings
 from dnd.engine.state import Creature, GameState, MoveInProgress
 from dnd.engine.visibility import knows
 
@@ -195,6 +196,7 @@ def continue_move(state: GameState, events: list[Event]) -> bool:
         move.remaining.pop(0)
         move.offered = []
         mover.position = cell
+        update_sightings(state)
         mover.budget.movement_left_ft -= feet
         spent += feet
         segment.append(cell)

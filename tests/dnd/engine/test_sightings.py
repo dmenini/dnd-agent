@@ -1,0 +1,108 @@
+from collections.abc import Callable
+
+import pytest
+
+from dnd.engine import apply, party_view
+from dnd.engine.choices import MoveChoice
+from dnd.engine.events import Event, Moved
+from dnd.engine.sightings import update_sightings
+from dnd.engine.state import GameState, Sighting
+from dnd.engine.visibility import sees
+
+Arena = Callable[..., tuple[GameState, list[Event]]]
+
+# The pillar at (5, 2) hides (6, 2) and (7, 2) from a hero at (1, 2).
+PILLAR_ROWS = ["#########", "#.......#", "#....#..#", "#.......#", "#########"]
+HIDDEN: tuple[int, int] = (7, 2)
+SEEN: tuple[int, int] = (3, 1)
+HERO_FIRST = [20, 1]
+WOLF_FIRST = [1, 20]
+
+
+def _duel(arena: Arena, wolf_at: tuple[int, int], forced_rolls: list[int] = HERO_FIRST) -> GameState:
+    state, _ = arena(
+        PILLAR_ROWS,
+        [("heroes", "hero", "character", "aria", (1, 2)), ("foes", "wolf", "monster", "wolf", wolf_at)],
+        forced_rolls=forced_rolls,
+    )
+    return state
+
+
+def test_parties_out_of_sight_have_no_contact(arena: Arena) -> None:
+    state = _duel(arena, HIDDEN)
+    view = party_view(state, "heroes")
+    assert "wolf" not in {creature.id for creature in view.creatures}
+    assert view.last_seen == []
+    assert state.last_contact_round == 0
+
+
+def test_visible_enemy_is_not_in_last_seen(arena: Arena) -> None:
+    state = _duel(arena, SEEN)
+    view = party_view(state, "heroes")
+    assert "wolf" in {creature.id for creature in view.creatures}
+    assert view.last_seen == []
+    assert state.sightings["heroes"] == [Sighting(creature="wolf", cell=SEEN, round=1)]
+    assert state.last_contact_round == 1
+
+
+def test_sighting_kept_after_enemy_hides(arena: Arena) -> None:
+    state = _duel(arena, SEEN)
+    state.creatures["wolf"].position = HIDDEN
+    update_sightings(state)
+    assert party_view(state, "heroes").last_seen == [Sighting(creature="wolf", cell=SEEN, round=1)]
+
+
+def test_empty_sighting_is_dropped(arena: Arena) -> None:
+    state = _duel(arena, SEEN)
+    state.creatures["wolf"].position = HIDDEN
+    update_sightings(state)
+    state.creatures["hero"].position = (3, 2)  # next to the sighting; the pillar still hides the wolf
+    update_sightings(state)
+    assert party_view(state, "heroes").last_seen == []
+
+
+def test_dead_enemy_sighting_is_dropped(arena: Arena) -> None:
+    state = _duel(arena, SEEN)
+    wolf = state.creatures["wolf"]
+    wolf.hp, wolf.dead = 0, True
+    update_sightings(state)
+    assert state.sightings.get("heroes", []) == []
+
+
+@pytest.mark.parametrize(("dead", "contact"), [(False, True), (True, False)])
+def test_contact_counts_living_enemies_only(arena: Arena, dead: bool, contact: bool) -> None:
+    state = _duel(arena, HIDDEN)
+    state.round = 2
+    wolf = state.creatures["wolf"]
+    wolf.position, wolf.hp, wolf.dead = SEEN, 0, dead
+    update_sightings(state)
+    assert (state.last_contact_round == 2) is contact
+
+
+def test_view_lists_only_unseen_sightings(arena: Arena) -> None:
+    state = _duel(arena, SEEN)
+    state.creatures["wolf"].position = HIDDEN
+    update_sightings(state)
+    assert party_view(state, "heroes", debug=True).last_seen == []
+
+
+def test_update_sightings_is_idempotent(arena: Arena) -> None:
+    state = _duel(arena, SEEN)
+    state.creatures["wolf"].position = HIDDEN
+    update_sightings(state)
+    once = state.model_dump()
+    update_sightings(state)
+    assert state.model_dump() == once
+
+
+def test_sighting_follows_enemy_until_it_leaves_sight(arena: Arena) -> None:
+    state = _duel(arena, SEEN, forced_rolls=WOLF_FIRST)
+    assert state.pending is not None
+    assert state.pending.actor == "wolf"
+    before = state.model_dump()
+    moved, events = apply(state, MoveChoice(to=HIDDEN))
+    assert state.model_dump() == before  # apply never touches its input
+    path = next(event for event in events if isinstance(event, Moved)).path
+    last_visible = [cell for cell in path if sees(moved, "heroes", cell)][-1]
+    assert last_visible != SEEN
+    assert party_view(moved, "heroes").last_seen == [Sighting(creature="wolf", cell=last_visible, round=1)]

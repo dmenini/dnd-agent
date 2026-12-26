@@ -99,6 +99,14 @@ class MoveInProgress(_Model):
     offered: list[str] = Field(default_factory=list)  # creatures already offered a reaction for the next step
 
 
+class Sighting(_Model):
+    """Where and when a party last knew where an enemy was."""
+
+    creature: str
+    cell: Cell
+    round: int
+
+
 class Outcome(_Model):
     winner: str
     round: int
@@ -120,6 +128,8 @@ class GameState(_Model):
     pending: PendingChoice | None
     move_in_progress: MoveInProgress | None = None
     outcome: Outcome | None = None
+    sightings: dict[str, list[Sighting]] = Field(default_factory=dict)  # party id -> sightings by creature id
+    last_contact_round: int = 0  # last round in which any party knew where a living enemy was
     history: list[Choice] = Field(default_factory=list)
 
     @property

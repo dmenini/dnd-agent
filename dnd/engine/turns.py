@@ -14,6 +14,7 @@ from dnd.engine.events import (
     TurnStarted,
 )
 from dnd.engine.options import turn_options
+from dnd.engine.sightings import update_sightings
 from dnd.engine.state import Creature, GameState, Outcome, TurnBudget
 from dnd.engine.stats import speed_ft
 
@@ -28,6 +29,7 @@ def check_encounter_end(state: GameState, events: list[Event]) -> bool:
     """End the encounter once a party has no conscious member. Return True if the encounter is over."""
     if state.outcome is not None:
         return True
+    update_sightings(state)
     for party in state.parties:
         if any(c.is_conscious for c in state.creatures.values() if c.party == party):
             continue

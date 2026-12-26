@@ -20,6 +20,7 @@ from dnd.engine.events import ActionTaken, ConditionAdded, ConditionRemoved, Eve
 from dnd.engine.movement import continue_move, preview_move, walk
 from dnd.engine.options import turn_options
 from dnd.engine.profiles import AttackProfile, attack_profiles
+from dnd.engine.sightings import update_sightings
 from dnd.engine.state import ActiveCondition, Creature, GameState
 from dnd.engine.stats import speed_ft
 from dnd.engine.turns import check_encounter_end, end_turn
@@ -39,6 +40,7 @@ def apply(state: GameState, choice: Choice) -> tuple[GameState, list[Event]]:
     working.history.append(choice)
     events: list[Event] = []
     _dispatch(working, pending, choice, events)
+    update_sightings(working)
     return working, events
 
 

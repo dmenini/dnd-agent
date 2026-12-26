@@ -8,7 +8,7 @@ from dnd.engine.choices import Choice
 from dnd.engine.setup import new_game
 from dnd.engine.state import GameState
 
-ENGINE_VERSION = "0.1.0"
+ENGINE_VERSION = "0.2.0"
 
 
 class IncompatibleSave(ValueError):  # noqa: N818
