@@ -109,9 +109,10 @@ def candidate_cells(view: PartyView, pending: PendingChoice, actor_id: str) -> l
 
         retreat = min(reachable, key=lambda cell: (-nearest(cell), reachable[cell], *_row_major(cell)))
 
-    attack_cells = list(generated_for)[: MAX_CANDIDATES - 1 - (retreat is not None and retreat not in generated_for)]
+    attack_cells = [cell for cell in generated_for if cell != retreat]
+    attack_cells = attack_cells[: MAX_CANDIDATES - 1 - (retreat is not None)]
     ordered: list[Cell] = [actor.position, *attack_cells]
-    if retreat is not None and retreat not in ordered:
+    if retreat is not None:
         ordered.append(retreat)
 
     candidates: list[Candidate] = []

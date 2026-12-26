@@ -82,3 +82,21 @@ def test_provokes_match_preview_move(arena: Arena, cell: Cell) -> None:
     key = f"{cell[0]},{cell[1]}"
     tactics = _move_option(state, "hero").tactics.get(key)
     assert (tactics.provokes if tactics else []) == preview_move(state, "hero", cell).provokes
+
+
+def test_current_cell_has_attack_modes(arena: Arena) -> None:
+    state, _ = arena(
+        OPEN_ROWS,
+        [
+            ("a", "hero", "character", "aria", (1, 1)),
+            ("b", "wolf_1", "monster", "wolf", (6, 3)),
+            ("b", "wolf_2", "monster", "wolf", (2, 2)),
+        ],
+        forced_rolls=[1, 20, 1],
+    )
+    assert state.pending is not None
+    assert state.pending.actor == "wolf_1"
+    state.creatures["wolf_1"].position = (1, 2)
+    entry = _move_option(state, "wolf_1").tactics["1,2"]
+    assert AttackMode(attack="bite", target="hero", mode="advantage") in entry.attack_modes
+    assert entry.provokes == []

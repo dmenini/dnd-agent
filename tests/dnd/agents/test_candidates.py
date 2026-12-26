@@ -84,17 +84,30 @@ def test_ranged_attack_needs_line_of_sight(arena: Arena) -> None:
 
 
 def test_candidates_capped_and_unique(arena: Arena) -> None:
+    rows = ["#" * 22, *["#" + "." * 20 + "#"] * 10, "#" * 22]
     members = [
-        ("a", "hero", "character", "aria", (10, 2)),
-        ("b", "wolf_1", "monster", "wolf", (2, 1)),
-        ("b", "wolf_2", "monster", "wolf", (18, 1)),
-        ("b", "wolf_3", "monster", "wolf", (2, 2)),
-        ("b", "wolf_4", "monster", "wolf", (18, 2)),
+        ("a", "hero", "character", "aria", (10, 5)),
+        ("b", "wolf_1", "monster", "wolf", (6, 2)),
+        ("b", "wolf_2", "monster", "wolf", (14, 2)),
+        ("b", "wolf_3", "monster", "wolf", (6, 8)),
+        ("b", "wolf_4", "monster", "wolf", (14, 8)),
     ]
-    state, _ = arena(WIDE_ROWS, members, forced_rolls=HERO_FIRST)
+    state, _ = arena(rows, members, forced_rolls=HERO_FIRST)
     candidates = _candidates(state)
     cells = [candidate.cell for candidate in candidates]
-    assert len(candidates) <= MAX_CANDIDATES
+    assert len(candidates) == MAX_CANDIDATES
     assert len(set(cells)) == len(cells)
     assert [candidate.id for candidate in candidates] == [f"P{index}" for index in range(len(candidates))]
-    assert any("retreat" in candidate.tags for candidate in candidates)
+    assert "retreat" in candidates[-1].tags
+
+
+def test_retreat_cell_that_is_also_an_attack_cell_is_merged(arena: Arena) -> None:
+    rows = ["#" * 9, "#.......#", "#" * 9]
+    members = [("a", "hero", "character", "aria", (7, 1)), ("b", "bandit", "monster", "bandit", (1, 1))]
+    state, _ = arena(rows, members, forced_rolls=MONSTER_FIRST)
+    candidates = _candidates(state)
+    retreats = [candidate for candidate in candidates if "retreat" in candidate.tags]
+    assert [candidate.id for candidate in retreats] == [candidates[-1].id]
+    assert "in range of hero with light_crossbow" in retreats[0].tags
+    cells = [candidate.cell for candidate in candidates]
+    assert len(set(cells)) == len(cells)

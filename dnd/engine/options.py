@@ -45,7 +45,7 @@ def turn_options(state: GameState, actor: Creature) -> list[Option]:
 
 
 def _move_tactics(state: GameState, actor: Creature, cells: list[Cell]) -> dict[str, CellTactics]:
-    """Per reachable cell: known enemies that get an opportunity attack, and attacks that roll with (dis)advantage."""
+    """Per reachable and current cell: enemies that get an opportunity attack, attacks that roll with (dis)advantage."""
     provokers = provokers_by_cell(state, actor, cells)
     profiles = attack_profiles(actor) if actor.budget.actions >= 1 else []
     targets = [
@@ -55,7 +55,7 @@ def _move_tactics(state: GameState, actor: Creature, cells: list[Cell]) -> dict[
     ]
     scratch = state.model_copy(deep=True) if profiles and targets else None
     tactics: dict[str, CellTactics] = {}
-    for cell in cells:
+    for cell in [actor.position, *cells]:
         modes = [] if scratch is None else _attack_modes(scratch, actor.id, cell, [t.id for t in targets], profiles)
         entry = CellTactics(provokes=provokers.get(cell, []), attack_modes=modes)
         if entry.provokes or entry.attack_modes:

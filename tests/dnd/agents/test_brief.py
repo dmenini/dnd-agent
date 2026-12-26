@@ -52,6 +52,7 @@ def test_brief_lists_candidates_and_memory(arena: Arena) -> None:
     assert "Tactics: Protect the weak" in brief
     assert "P0 (2,2): 0 ft" in brief
     assert "stay" in brief
+    assert "Movement: Move (up to 30 ft)" in brief
     assert "adjacent to wolf" in brief
     assert brief.index(MEMORY[0]) < brief.index(MEMORY[1])
     assert brief.rstrip().endswith("intent.")

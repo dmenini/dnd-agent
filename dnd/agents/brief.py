@@ -44,7 +44,7 @@ def _you_section(actor: CreatureView, persona: Persona, pending: PendingChoice) 
         lines.append(f"HP: {actor.details.hp}/{actor.details.max_hp}, AC: {actor.details.ac}")
     lines.append(f"Conditions: {', '.join(actor.conditions) or 'none'}")
     move = next((option for option in pending.options if isinstance(option, MoveOption)), None)
-    lines.append(f"Movement left: {max(move.reachable.values(), default=0) if move is not None else 0} ft")
+    lines.append(f"Movement: {move.label if move is not None else 'no movement left'}")
     lines.append("Attacks:")
     attacks = actor.details.attacks if actor.details is not None else []
     lines.extend(_attack_line(profile) for profile in attacks)
