@@ -3,9 +3,10 @@ import pytest
 from dnd.agents import BasicPolicy, Controller, ScriptedController, ScriptExhausted
 from dnd.content import ContentDB
 from dnd.engine import SaveFile, load_game, new_game, save_game
-from dnd.engine.choices import AttackChoice, MoveChoice, SimpleChoice
-from dnd.engine.events import Event
+from dnd.engine.choices import AttackChoice, Choice, MoveChoice, PendingChoice, SimpleChoice
+from dnd.engine.events import Event, InitiativeRolled
 from dnd.engine.state import GameState
+from dnd.engine.view import PartyView
 from dnd.server.session import SessionStalled, run_session
 
 
@@ -85,3 +86,53 @@ async def test_runaway_session_is_stopped(content: ContentDB) -> None:
 
     with pytest.raises(SessionStalled):
         await run_session(state, dict.fromkeys(state.creatures, policy), emit, max_choices=2)
+
+
+class _Recorder:
+    """A policy that records every observation it receives."""
+
+    def __init__(self) -> None:
+        self.policy = BasicPolicy()
+        self.observations: list[tuple[PartyView, list[Event]]] = []
+
+    async def choose(self, view: PartyView, pending: PendingChoice) -> Choice:
+        return await self.policy.choose(view, pending)
+
+    def observe(self, view: PartyView, events: list[Event]) -> None:
+        self.observations.append((view, events))
+
+
+@pytest.mark.asyncio
+async def test_observers_get_filtered_events(content: ContentDB) -> None:
+    state, initial = new_game(content, "wolf_ambush", seed=11)
+    recorder = _Recorder()
+    raiders = next(creature.party for creature in state.creatures.values() if creature.kind != "character")
+    controllers: dict[str, Controller] = {
+        creature_id: recorder if creature.party == raiders else BasicPolicy()
+        for creature_id, creature in state.creatures.items()
+    }
+    raw: list[Event] = list(initial)
+
+    async def emit(batch: list[Event]) -> None:
+        raw.extend(batch)
+
+    await run_session(state, controllers, emit, initial_events=initial)
+    seen = [event for _, batch in recorder.observations for event in batch]
+    assert isinstance(seen[0], InitiativeRolled)
+    assert len(recorder.observations) > 1
+    assert seen != raw
+    assert all(view.party == raiders for view, _ in recorder.observations)
+
+
+@pytest.mark.asyncio
+async def test_shared_observer_called_once_per_batch(content: ContentDB) -> None:
+    state, _ = new_game(content, "wolf_ambush", seed=11)
+    recorder = _Recorder()
+    batches: list[list[Event]] = []
+
+    async def emit(batch: list[Event]) -> None:
+        batches.append(batch)
+
+    await run_session(state, dict.fromkeys(state.creatures, recorder), emit)
+    # One call before the loop (no initial events) plus one per applied choice.
+    assert len(recorder.observations) == len(batches) + 1
