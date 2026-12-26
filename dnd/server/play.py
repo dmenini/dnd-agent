@@ -11,7 +11,7 @@ from collections.abc import Awaitable, Callable
 
 from dnd.agents import BasicPolicy, Controller, Planner, TurnPlan, describe_event
 from dnd.agents.llm import NpcLlmSettings, StrandsPlanner
-from dnd.agents.plan import AttackStep, EndTurnStep, MoveStep, SimpleStep, UseStep
+from dnd.agents.plan import AttackStep, EndTurnStep, MoveStep, PlanStep, SimpleStep, UseStep
 from dnd.agents.wiring import npc_controllers
 from dnd.content import default_content
 from dnd.engine import new_game
@@ -24,7 +24,7 @@ RAIDERS = "raiders"
 DEFAULT_MAX_ROUNDS = 20
 
 
-def _describe_step(step: object) -> str:
+def _describe_step(step: PlanStep) -> str:
     match step:
         case MoveStep():
             return f"move {step.cell}"
@@ -36,8 +36,6 @@ def _describe_step(step: object) -> str:
             return f"simple {step.type}"
         case EndTurnStep():
             return "end turn"
-        case _:
-            return repr(step)
 
 
 class InspectingPlanner:

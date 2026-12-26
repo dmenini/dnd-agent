@@ -1,7 +1,9 @@
 """Builds one NPC controller per creature of a party."""
 
-from typing import Any
+from collections.abc import Callable
+from typing import TypedDict, Unpack
 
+from dnd.agents.base import Controller
 from dnd.agents.brief import Persona
 from dnd.agents.npc import NpcController
 from dnd.agents.plan import Planner
@@ -16,8 +18,17 @@ def _persona(creature: Creature, content: ContentDB) -> Persona:
     return Persona(name=creature.name)
 
 
+class ControllerOptions(TypedDict, total=False):
+    """Keyword options passed to every `NpcController`."""
+
+    fallback: Controller | None
+    memory_rounds: int
+    plan_timeout_s: float
+    on_narration: Callable[[str, str], None] | None
+
+
 def npc_controllers(
-    state: GameState, content: ContentDB, party: str, planner: Planner, **controller_options: Any
+    state: GameState, content: ContentDB, party: str, planner: Planner, **controller_options: Unpack[ControllerOptions]
 ) -> dict[str, NpcController]:
     """One controller per creature of `party`. `state` is read here only and never reaches a controller."""
     return {
