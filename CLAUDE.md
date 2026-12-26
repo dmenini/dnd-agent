@@ -84,6 +84,10 @@ describe the old `agent/` package.
 - **NPC controllers.** `NpcController` plans a turn with one LLM call (Strands, Bedrock Sonnet 5.5) and falls back to
   `BasicPolicy`. `run_session` feeds party-filtered events (`party_events`) to controllers that implement `observe`.
   `make play-npc` runs a live headless encounter.
+- **Game server.** `make serve` starts a FastAPI WebSocket server (`--npc basic|llm`, `--debug-view`). Games live in a
+  `GameRegistry` by id and keep running when a client disconnects, so a client can reconnect. A client only gets
+  hero-party views and events, never the raw state. Try it with `uv run python -m dnd.server.client` (`--game ID` to
+  rejoin, `--url`, `--seed`).
 
 ## Architecture
 
