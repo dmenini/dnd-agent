@@ -1,0 +1,142 @@
+import asyncio
+from collections.abc import Iterator
+
+import pytest
+from fastapi.testclient import TestClient
+from pydantic import TypeAdapter
+from starlette.testclient import WebSocketTestSession
+
+from dnd.agents import BasicPolicy
+from dnd.content import default_content
+from dnd.engine.events import EncounterEnded
+from dnd.server.app import create_app
+from dnd.server.games import GameRegistry, basic_npcs
+from dnd.server.protocol import Error, Events, Joined, Log, Prompt, Saved, ServerMessage, Snapshot
+
+SEED = 6
+SERVER_MESSAGE = TypeAdapter[ServerMessage](ServerMessage)
+GARBAGE = [
+    "not json",
+    "[]",
+    "{}",
+    '{"type": "nope"}',
+    '{"type": "say", "text": 5}',
+    '{"type": "say", "text": "' + "x" * 501 + '"}',
+    '{"type": "join"}',
+    '{"type": "new_game", "extra": 1}',
+]
+
+
+@pytest.fixture
+def client() -> Iterator[TestClient]:
+    registry = GameRegistry(default_content(), basic_npcs)
+    with TestClient(create_app(registry)) as test_client:
+        yield test_client
+
+
+def receive(socket: WebSocketTestSession) -> ServerMessage:
+    return SERVER_MESSAGE.validate_json(socket.receive_text())
+
+
+def receive_until[T: ServerMessage](socket: WebSocketTestSession, kind: type[T]) -> T:
+    while True:
+        message = receive(socket)
+        if isinstance(message, kind):
+            return message
+
+
+@pytest.mark.parametrize(
+    "raw", ['{"type": "choose", "choice": {"type": "end_turn"}}', '{"type": "say", "text": "hi"}', '{"type": "save"}']
+)
+def test_message_before_game_is_no_game(client: TestClient, raw: str) -> None:
+    with client.websocket_connect("/ws") as socket:
+        socket.send_text(raw)
+        message = receive(socket)
+    assert isinstance(message, Error)
+    assert message.code == "no_game"
+
+
+@pytest.mark.parametrize("raw", GARBAGE)
+def test_bad_messages_keep_socket_open(client: TestClient, raw: str) -> None:
+    with client.websocket_connect("/ws") as socket:
+        socket.send_text(raw)
+        message = receive(socket)
+        assert isinstance(message, Error)
+        assert message.code == "bad_message"
+        socket.send_text(f'{{"type": "new_game", "seed": {SEED}}}')
+        assert isinstance(receive(socket), Joined)
+
+
+def test_unknown_encounter_is_bad_message(client: TestClient) -> None:
+    with client.websocket_connect("/ws") as socket:
+        socket.send_text('{"type": "new_game", "encounter": "nowhere"}')
+        message = receive(socket)
+    assert isinstance(message, Error)
+    assert message.code == "bad_message"
+
+
+def test_new_game_then_join_from_second_socket(client: TestClient) -> None:
+    with client.websocket_connect("/ws") as first, client.websocket_connect("/ws") as second:
+        first.send_text(f'{{"type": "new_game", "seed": {SEED}}}')
+        joined = receive(first)
+        assert isinstance(joined, Joined)
+        second.send_text(f'{{"type": "join", "game_id": "{joined.game_id}"}}')
+        second_joined = receive(second)
+        assert isinstance(second_joined, Joined)
+        assert second_joined.game_id == joined.game_id
+        closed = first.receive()
+        while closed["type"] != "websocket.close":
+            closed = first.receive()
+        assert closed["code"] == 4000
+
+
+def test_new_game_on_joined_socket_switches_game(client: TestClient) -> None:
+    with client.websocket_connect("/ws") as socket:
+        socket.send_text(f'{{"type": "new_game", "seed": {SEED}}}')
+        old = receive(socket)
+        assert isinstance(old, Joined)
+        receive_until(socket, Prompt)
+        socket.send_text(f'{{"type": "new_game", "seed": {SEED + 1}}}')
+        new = receive_until(socket, Joined)
+        assert new.game_id != old.game_id
+        socket.send_text(f'{{"type": "join", "game_id": "{old.game_id}"}}')
+        assert receive_until(socket, Joined).game_id == old.game_id
+
+
+def test_scripted_game_plays_to_the_end(client: TestClient) -> None:
+    policy = BasicPolicy()
+    with client.websocket_connect("/ws") as socket:
+        socket.send_text(f'{{"type": "new_game", "seed": {SEED}}}')
+        snapshot: Snapshot | None = None
+        ended = False
+        while not ended:
+            message = receive(socket)
+            if isinstance(message, Snapshot):
+                snapshot = message
+            elif isinstance(message, Events):
+                ended = any(isinstance(event, EncounterEnded) for event in message.events)
+            elif isinstance(message, Prompt) and not ended:
+                assert snapshot is not None
+                choice = asyncio.run(policy.choose(snapshot.view, message.pending))
+                socket.send_text(f'{{"type": "choose", "choice": {choice.model_dump_json()}}}')
+        socket.send_text('{"type": "choose", "choice": {"type": "end_turn"}}')
+        error = receive_until(socket, Error)
+    assert error.code == "game_over"
+
+
+def test_save_then_load(client: TestClient) -> None:
+    with client.websocket_connect("/ws") as socket:
+        socket.send_text(f'{{"type": "new_game", "seed": {SEED}}}')
+        joined = receive(socket)
+        assert isinstance(joined, Joined)
+        receive_until(socket, Prompt)
+        socket.send_text('{"type": "save"}')
+        saved = receive_until(socket, Saved)
+        socket.send_text(f'{{"type": "join", "game_id": "{joined.game_id}"}}')
+        receive_until(socket, Joined)
+        original_log = receive_until(socket, Log)
+        socket.send_text(f'{{"type": "load", "save": {saved.save.model_dump_json()}}}')
+        loaded = receive_until(socket, Joined)
+        loaded_log = receive_until(socket, Log)
+    assert loaded.game_id != joined.game_id
+    assert loaded_log == original_log

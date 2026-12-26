@@ -53,6 +53,9 @@ run:
 play-npc:
 	$(UV) run python -m dnd.server.play
 
+serve:
+	$(UV) run python -m dnd.server.serve
+
 start-qdrant:
 	docker run -d -p 6333:6333 -p 6334:6334 \
 		-v "$(pwd)/qdrant_storage:/qdrant/storage:z" \
@@ -61,4 +64,4 @@ start-qdrant:
 stop-qdrant:
 	docker stop qdrant
 
-.PHONY: install clean-install test lint format test-lint test-coverage test-format unit-test build run play-npc start-qdrant
+.PHONY: install clean-install test lint format test-lint test-coverage test-format unit-test build run play-npc serve start-qdrant
