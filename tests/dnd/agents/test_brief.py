@@ -1,0 +1,57 @@
+from collections.abc import Callable
+
+from dnd.agents.brief import Persona, render_brief
+from dnd.agents.candidates import candidate_cells
+from dnd.content import ContentDB
+from dnd.engine import party_view
+from dnd.engine.events import Event
+from dnd.engine.state import GameState
+
+Arena = Callable[..., tuple[GameState, list[Event]]]
+
+ROWS = ["#########", "#.......#", "#.......#", "#.......#", "#########"]
+BRUTE_HP = 77
+BRUTE_AC = 23
+PERSONA = Persona(name="Aria", tactics="Protect the weak")
+MEMORY = ["wolf bit aria for 4", "aria missed wolf"]
+
+
+def _brief(state: GameState, *, debug: bool = False, memory: list[str] | None = None) -> str:
+    assert state.pending is not None
+    actor = state.creatures[state.pending.actor]
+    view = party_view(state, actor.party, debug=debug)
+    candidates = candidate_cells(view, state.pending, actor.id)
+    return render_brief(view, state.pending, actor.id, PERSONA, candidates, memory or [])
+
+
+def test_brief_hides_enemy_details(arena: Arena, content: ContentDB) -> None:
+    brute = content.monsters["bandit"].model_copy(update={"id": "brute", "hp": BRUTE_HP, "ac": BRUTE_AC})
+    members = [("a", "hero", "character", "aria", (2, 2)), ("b", "brute", "monster", "brute", (4, 2))]
+    state, _ = arena(ROWS, members, forced_rolls=[20, 1], monsters={"brute": brute})
+    view = party_view(state, "a", debug=True)
+    enemy = next(creature for creature in view.creatures if creature.id == "brute")
+    assert enemy.details is not None
+    assert enemy.details.hp == BRUTE_HP
+    hero = state.creatures["hero"]
+    brief = _brief(state, debug=True)
+    assert str(BRUTE_HP) not in brief
+    assert str(BRUTE_AC) not in brief
+    assert f"HP: {hero.hp}/{hero.max_hp}" in brief
+    assert "# Enemies you can see" in brief
+    assert "brute" in brief
+
+
+def test_brief_lists_candidates_and_memory(arena: Arena) -> None:
+    members = [("a", "hero", "character", "aria", (2, 2)), ("b", "wolf", "monster", "wolf", (4, 2))]
+    state, _ = arena(ROWS, members, forced_rolls=[20, 1])
+    brief = _brief(state, memory=MEMORY)
+    sections = ["# You", "# Allies", "# Enemies you can see", "# Options now", "# Where you can move"]
+    sections.append("# What happened recently")
+    positions = [brief.index(section) for section in sections]
+    assert positions == sorted(positions)
+    assert "Tactics: Protect the weak" in brief
+    assert "P0 (2,2): 0 ft" in brief
+    assert "stay" in brief
+    assert "adjacent to wolf" in brief
+    assert brief.index(MEMORY[0]) < brief.index(MEMORY[1])
+    assert brief.rstrip().endswith("intent.")
