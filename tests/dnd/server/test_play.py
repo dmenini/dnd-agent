@@ -54,12 +54,14 @@ async def test_inspecting_planner_shows_brief_only_when_asked(show_brief: bool) 
 
 
 @pytest.mark.asyncio
-async def test_inspecting_planner_reports_and_reraises_failure() -> None:
+@pytest.mark.parametrize("show_brief", [True, False])
+async def test_inspecting_planner_reports_and_reraises_failure(show_brief: bool) -> None:
     lines: list[str] = []
     error = PlannerError("boom")
     with pytest.raises(PlannerError) as raised:
-        await InspectingPlanner(_FakePlanner(error), lines.append).plan(BRIEF)
+        await InspectingPlanner(_FakePlanner(error), lines.append, show_brief=show_brief).plan(BRIEF)
     assert raised.value is error
+    assert (BRIEF in lines) is show_brief
     assert any(line.startswith("  planner failed:") for line in lines)
 
 

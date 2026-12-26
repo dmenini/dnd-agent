@@ -49,6 +49,10 @@ class InspectingPlanner:
         self._show_brief = show_brief
 
     async def plan(self, brief: str) -> TurnPlan:
+        if self._show_brief:
+            self._out("--- brief ---")
+            self._out(brief)
+            self._out("--- end brief ---")
         started = time.perf_counter()
         try:
             plan = await self._inner.plan(brief)
@@ -56,10 +60,6 @@ class InspectingPlanner:
             self._out(f"  planner failed: {exc!r}")
             raise
         seconds = time.perf_counter() - started
-        if self._show_brief:
-            self._out("--- brief ---")
-            self._out(brief)
-            self._out("--- end brief ---")
         for number, step in enumerate(plan.steps, start=1):
             self._out(f"  {number}. {_describe_step(step)}")
         self._out(f"  intent: {plan.intent}")
@@ -112,6 +112,7 @@ async def main() -> None:
     controllers.update(npc_controllers(state, content, RAIDERS, planner, on_narration=_narrate))
     emit = _make_emitter(names, args.max_rounds)
     try:
+        await emit(events)
         final = await run_session(state, controllers, emit, initial_events=events)
     except _RoundCapReached:
         print(f"stopped: round cap {args.max_rounds} reached (no winner)")
