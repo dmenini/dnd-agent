@@ -111,6 +111,8 @@ class Game:
         self.status: Literal["running", "finished", "crashed"] = "running"
         self._debug_view = debug_view
         self._human = HumanController(self._on_prompt)
+        self._prompt_count = 0
+        self._open_prompt: Prompt | None = None
         self._controllers: dict[str, Controller] = {
             creature.id: self._human for creature in state.creatures.values() if creature.party == HERO_PARTY
         } | npcs(state, content, self._on_narration)
@@ -132,8 +134,8 @@ class Game:
         queue.put_nowait(Snapshot(view=self._view()))
         if self.status == "crashed":
             queue.put_nowait(Error(code="game_crashed", message=CRASHED_MESSAGE))
-        if (pending := self._human.current_prompt) is not None:
-            queue.put_nowait(Prompt(pending=pending))
+        if self._open_prompt is not None:
+            queue.put_nowait(self._open_prompt)
         self._connection, self._queue = connection, queue
         self._pump = asyncio.create_task(self._send_all(connection, queue))
         if old_connection is None or old_queue is None or old_pump is None:
@@ -152,15 +154,24 @@ class Game:
         _drop(self._queue)
         self._connection = self._queue = self._pump = None
 
-    def choose(self, choice: Choice) -> None:
+    @property
+    def open_prompt(self) -> Prompt | None:
+        """The hero prompt that waits for a choice, if any."""
+        return self._open_prompt
+
+    def choose(self, choice: Choice, prompt_id: int) -> None:
         if self.status == "finished":
             raise GameError("game_over", "the encounter is over")
         if self.status == "crashed":
             raise GameError("game_crashed", CRASHED_MESSAGE)
+        if self._open_prompt is None or self._open_prompt.prompt_id != prompt_id:
+            msg = f"prompt {prompt_id} is not the open prompt"
+            raise GameError("not_your_turn", msg)
         try:
             self._human.submit(choice)
         except NotYourTurn as error:
             raise GameError("not_your_turn", str(error)) from error
+        self._open_prompt = None
         self._settled.clear()
 
     def preview_move(self, to: Cell, via: list[Cell]) -> MovePreview:
@@ -240,7 +251,9 @@ class Game:
         self._send(Snapshot(view=self._view()))
 
     async def _on_prompt(self, pending: PendingChoice) -> None:
-        self._send(Prompt(pending=pending))
+        self._prompt_count += 1
+        self._open_prompt = Prompt(prompt_id=self._prompt_count, pending=pending)
+        self._send(self._open_prompt)
         self._settled.set()
 
     async def _on_illegal(self, actor_id: str, choice: Choice, error: IllegalChoice) -> None:  # noqa: ARG002

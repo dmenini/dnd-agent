@@ -46,8 +46,8 @@ class WebSocketConnection:
 async def _act(message: ClientMessage, game: Game, connection: WebSocketConnection) -> None:
     """Handle a message that works on the game this socket has joined."""
     match message:
-        case Choose(choice=choice):
-            game.choose(choice)
+        case Choose(choice=choice, prompt_id=prompt_id):
+            game.choose(choice, prompt_id)
         case PreviewMove(to=destination, via=via):
             preview = game.preview_move(destination, via)
             await connection.send(MovePreviewMessage(path=preview.path, feet=preview.feet, provokes=preview.provokes))

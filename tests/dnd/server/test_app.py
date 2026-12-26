@@ -10,12 +10,14 @@ from starlette.websockets import WebSocketDisconnect
 
 from dnd.agents import BasicPolicy
 from dnd.content import default_content
+from dnd.engine.choices import SimpleChoice
 from dnd.engine.events import EncounterEnded
 from dnd.server.app import create_app
 from dnd.server.games import GameRegistry, basic_npcs
-from dnd.server.protocol import Error, Events, Joined, Log, Prompt, Saved, ServerMessage, Snapshot
+from dnd.server.protocol import Choose, Error, Events, Joined, Log, Prompt, Saved, ServerMessage, Snapshot
 
-SEED = 6
+SEED = 6  # wolf_ambush: four raiders act, then Bram, then Aria
+END_TURN = SimpleChoice(type="end_turn")
 SERVER_MESSAGE = TypeAdapter[ServerMessage](ServerMessage)
 GARBAGE = [
     "not json",
@@ -49,7 +51,12 @@ def receive_until[T: ServerMessage](socket: WebSocketTestSession, kind: type[T])
 
 
 @pytest.mark.parametrize(
-    "raw", ['{"type": "choose", "choice": {"type": "end_turn"}}', '{"type": "say", "text": "hi"}', '{"type": "save"}']
+    "raw",
+    [
+        '{"type": "choose", "choice": {"type": "end_turn"}, "prompt_id": 1}',
+        '{"type": "say", "text": "hi"}',
+        '{"type": "save"}',
+    ],
 )
 def test_message_before_game_is_no_game(client: TestClient, raw: str) -> None:
     with client.websocket_connect("/ws") as socket:
@@ -121,10 +128,36 @@ def test_scripted_game_plays_to_the_end(client: TestClient) -> None:
             elif isinstance(message, Prompt) and not ended:
                 assert snapshot is not None
                 choice = asyncio.run(policy.choose(snapshot.view, message.pending))
-                socket.send_text(f'{{"type": "choose", "choice": {choice.model_dump_json()}}}')
-        socket.send_text('{"type": "choose", "choice": {"type": "end_turn"}}')
+                socket.send_text(Choose(choice=choice, prompt_id=message.prompt_id).model_dump_json())
+        socket.send_text('{"type": "choose", "choice": {"type": "end_turn"}, "prompt_id": 0}')
         error = receive_until(socket, Error)
     assert error.code == "game_over"
+
+
+def test_second_choose_for_the_same_prompt_is_not_your_turn(client: TestClient) -> None:
+    with client.websocket_connect("/ws") as socket:
+        socket.send_text(f'{{"type": "new_game", "seed": {SEED}}}')
+        bram = receive_until(socket, Prompt)
+        assert bram.pending.actor == "bram"
+        socket.send_text('{"type": "save"}')
+        before = receive_until(socket, Saved).save
+        end_turn = Choose(choice=END_TURN, prompt_id=bram.prompt_id).model_dump_json()
+        socket.send_text(end_turn)
+        socket.send_text(end_turn)
+        error: Error | None = None
+        aria: Prompt | None = None
+        while error is None or aria is None:
+            message = receive(socket)
+            if isinstance(message, Error):
+                error = message
+            elif isinstance(message, Prompt):
+                aria = message
+        socket.send_text('{"type": "save"}')
+        after = receive_until(socket, Saved).save
+    assert error.code == "not_your_turn"
+    assert aria.pending.actor == "aria"
+    assert aria.prompt_id > bram.prompt_id
+    assert after.choices == [*before.choices, END_TURN]
 
 
 def test_save_then_load(client: TestClient) -> None:

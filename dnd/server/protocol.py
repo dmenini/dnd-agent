@@ -33,6 +33,7 @@ class Join(_Model):
 class Choose(_Model):
     type: Literal["choose"] = "choose"
     choice: Choice
+    prompt_id: int  # the `Prompt` this choice answers
 
 
 class PreviewMove(_Model):
@@ -109,6 +110,7 @@ class Events(_Model):
 
 class Prompt(_Model):
     type: Literal["prompt"] = "prompt"
+    prompt_id: int  # increases with every prompt of the game, also with a re-prompt after an illegal choice
     pending: PendingChoice
 
 

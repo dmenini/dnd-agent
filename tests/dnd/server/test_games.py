@@ -139,6 +139,12 @@ def _prompt(connection: FakeConnection) -> PendingChoice:
     return last.pending
 
 
+def _choose(game: Game, choice: Choice = END_TURN) -> None:
+    """Answer the open prompt, or send a choice with no valid prompt id when none is open."""
+    prompt = game.open_prompt
+    game.choose(choice, -1 if prompt is None else prompt.prompt_id)
+
+
 def _hero_steps(game: Game, content: ContentDB) -> list[list[Event]]:
     """The non-empty hero events of every step, recomputed from the save."""
     steps = (party_events(step.before, step.after, HERO_PARTY, step.events) for step in replay(game.save(), content))
@@ -169,7 +175,7 @@ async def test_events_are_party_filtered(make_registry: RegistryMaker, arena_con
     await game.attach(connection)
     for _ in range(3):
         await game.settled()
-        game.choose(END_TURN)
+        _choose(game)
     await game.settled()
     sent = _sent_events(connection)
     flat = [event for events in sent for event in events]
@@ -189,7 +195,7 @@ async def test_hidden_npc_narration_is_dropped(
     await game.attach(connection)
     for _ in range(3):
         await game.settled()
-        game.choose(END_TURN)
+        _choose(game)
     await game.settled()
     narrations = [message for message in connection.messages if isinstance(message, Narration)]
     assert narrations
@@ -220,7 +226,7 @@ async def test_debug_view_sends_hidden_narration(
     game = registry.create(encounter="arena", seed=SEED)
     for _ in range(3):
         await game.settled()
-        game.choose(END_TURN)
+        _choose(game)
     await game.settled()
     assert {entry.actor for entry in game.log if isinstance(entry, NarrationEntry)} == {"biter", "lurker"}
 
@@ -242,6 +248,7 @@ async def test_attach_sends_join_messages_in_order(make_registry: RegistryMaker)
     assert snapshot.view == party_view(game.state, HERO_PARTY)
     assert isinstance(prompt, Prompt)
     assert prompt.pending == game.state.pending
+    assert prompt == game.open_prompt
 
 
 @pytest.mark.asyncio
@@ -252,7 +259,7 @@ async def test_attach_replaces_old_connection(make_registry: RegistryMaker) -> N
     await game.settled()
     await game.attach(new)
     received = len(old.messages)
-    game.choose(END_TURN)
+    _choose(game)
     await game.settled()
     assert old.closed == (4000, "replaced")
     assert len(old.messages) == received
@@ -268,9 +275,9 @@ async def test_detached_game_keeps_playing_npc_turns(make_registry: RegistryMake
     await game.settled()
     game.detach(first)
     choices_before = len(game.state.history)
-    game.choose(END_TURN)
+    _choose(game)
     await game.settled()
-    game.choose(END_TURN)
+    _choose(game)
     await game.settled()
     assert game.state.round == 2
     assert len(game.state.history) > choices_before + 2
@@ -301,7 +308,7 @@ async def test_failed_send_detaches_connection(make_registry: RegistryMaker) -> 
     game = make_registry().create(seed=SEED)
     await game.attach(BrokenConnection())
     await game.settled()
-    game.choose(END_TURN)
+    _choose(game)
     await game.settled()
     connection = FakeConnection()
     await game.attach(connection)
@@ -339,17 +346,22 @@ async def test_choose_without_open_prompt_is_not_your_turn(make_registry: Regist
     game = make_registry().create(seed=SEED)
     initial = game.state
     with pytest.raises(GameError) as early:
-        game.choose(END_TURN)
+        game.choose(END_TURN, 0)
     assert early.value.code == "not_your_turn"
     assert game.state is initial
     await game.settled()
-    game.choose(END_TURN)
+    bram_prompt = game.open_prompt
+    assert bram_prompt is not None
+    game.choose(END_TURN, bram_prompt.prompt_id)
     with pytest.raises(GameError) as twice:
-        game.choose(END_TURN)
+        game.choose(END_TURN, bram_prompt.prompt_id)
     assert twice.value.code == "not_your_turn"
     await game.settled()
-    assert game.state.history.count(END_TURN) >= 1
     assert game.state.pending is not None
+    assert game.state.pending.actor == "aria"
+    with pytest.raises(GameError) as stale:
+        game.choose(END_TURN, bram_prompt.prompt_id)
+    assert stale.value.code == "not_your_turn"
     assert game.state.pending.actor == "aria"
 
 
@@ -360,14 +372,17 @@ async def test_illegal_choice_sends_error_and_reprompts(make_registry: RegistryM
     await game.attach(connection)
     await game.settled()
     pending = _prompt(connection)
+    first = connection.messages[-1]
+    assert isinstance(first, Prompt)
     state = game.state
-    game.choose(AttackChoice(attack="longsword", target="nobody"))
+    _choose(game, AttackChoice(attack="longsword", target="nobody"))
     await game.settled()
     error, prompt = connection.messages[-2:]
     assert isinstance(error, Error)
     assert error.code == "illegal_choice"
     assert isinstance(prompt, Prompt)
     assert prompt.pending == pending
+    assert prompt.prompt_id > first.prompt_id
     assert game.state is state
 
 
@@ -378,7 +393,7 @@ async def test_reaction_waits_for_human(make_registry: RegistryMaker, arena_cont
     game = make_registry(runner, arena_content(OPEN_ROWS, members)).create(encounter="arena", seed=SEED)
     await game.settled()
     if game.state.pending is not None and game.state.pending.actor == "aria":
-        game.choose(END_TURN)
+        _choose(game)
         await game.settled()
     connection = FakeConnection()
     await game.attach(connection)
@@ -431,11 +446,11 @@ async def test_finished_game_refuses_choose(
         await game.settled()
         if game.status != "running":
             break
-        game.choose(END_TURN)
+        _choose(game)
     assert game.status == "finished"
     assert game.state.outcome is not None
     with pytest.raises(GameError) as error:
-        game.choose(END_TURN)
+        _choose(game)
     assert error.value.code == "game_over"
 
 
@@ -452,7 +467,7 @@ async def test_crash_is_reported(make_registry: RegistryMaker, caplog: pytest.Lo
     assert last.code == "game_crashed"
     assert any(record.exc_info for record in caplog.records)
     with pytest.raises(GameError) as error:
-        game.choose(END_TURN)
+        _choose(game)
     assert error.value.code == "game_crashed"
 
 
@@ -462,7 +477,7 @@ async def test_save_and_load_rebuild_log(make_registry: RegistryMaker) -> None:
     game = registry.create(seed=SEED)
     for _ in range(3):
         await game.settled()
-        game.choose(END_TURN)
+        _choose(game)
     await game.settled()
     loaded = registry.load(game.save())
     assert loaded.id != game.id

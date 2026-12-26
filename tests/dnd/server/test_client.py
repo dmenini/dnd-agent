@@ -87,4 +87,4 @@ def test_render_error() -> None:
 
 def test_render_prompt() -> None:
     pending = PendingChoice(actor="hero", kind="turn", options=[SIMPLE])
-    assert render_message(Prompt(pending=pending), NAMES) == ["Aldric:", "1. Dodge"]
+    assert render_message(Prompt(prompt_id=1, pending=pending), NAMES) == ["Aldric:", "1. Dodge"]

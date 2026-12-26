@@ -30,7 +30,10 @@ VALID_MESSAGES = [
     ({"type": "new_game"}, NewGame),
     ({"type": "new_game", "encounter": "wolf_ambush", "seed": 7}, NewGame),
     ({"type": "join", "game_id": "abc"}, Join),
-    ({"type": "choose", "choice": {"type": "attack", "attack": "bite", "target": "wolf_1"}}, Choose),
+    (
+        {"type": "choose", "choice": {"type": "attack", "attack": "bite", "target": "wolf_1"}, "prompt_id": 3},
+        Choose,
+    ),
     ({"type": "preview_move", "to": [1, 2], "via": [[1, 1]]}, PreviewMove),
     ({"type": "say", "text": "hello"}, Say),
     ({"type": "save"}, Save),
@@ -41,7 +44,8 @@ INVALID_MESSAGES = [
     "not json",
     json.dumps({"type": "nope"}),
     json.dumps({"type": "join"}),
-    json.dumps({"type": "choose", "choice": {"type": "dance"}}),
+    json.dumps({"type": "choose", "choice": {"type": "dance"}, "prompt_id": 1}),
+    json.dumps({"type": "choose", "choice": {"type": "end_turn"}}),
     json.dumps({"type": "preview_move", "to": [0, 0], "via": [[0, 1]] * 11}),
     json.dumps({"type": "say", "text": "x" * 501}),
 ]

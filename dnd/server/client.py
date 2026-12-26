@@ -204,7 +204,7 @@ async def main() -> None:
                 print(line)
             if isinstance(message, Prompt):
                 choice = await _ask_choice(message.pending, input)
-                await socket.send(Choose(choice=choice).model_dump_json())
+                await socket.send(Choose(choice=choice, prompt_id=message.prompt_id).model_dump_json())
 
 
 if __name__ == "__main__":
