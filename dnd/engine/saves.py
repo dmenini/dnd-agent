@@ -61,5 +61,6 @@ def replay(save: SaveFile, content: ContentDB) -> Iterator[ReplayStep]:
 
 
 def load_game(save: SaveFile, content: ContentDB) -> GameState:
-    *_, last = replay(save, content)
-    return last.after
+    for step in replay(save, content):
+        state = step.after
+    return state
