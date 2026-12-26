@@ -137,7 +137,7 @@ class GameState(_Model):
     outcome: Outcome | None = None
     sightings: dict[str, list[Sighting]] = Field(default_factory=dict)  # party id -> sightings by creature id
     disengage_after_rounds: int = 3  # end as disengaged after this many full rounds without contact
-    last_contact_round: int = 0  # last round in which any party knew where a living enemy was
+    last_contact_round: int = 0  # last round in which any party knew where a conscious enemy was
     history: list[Choice] = Field(default_factory=list)
 
     @property

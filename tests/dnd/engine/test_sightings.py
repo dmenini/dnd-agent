@@ -69,14 +69,16 @@ def test_dead_enemy_sighting_is_dropped(arena: Arena) -> None:
     assert state.sightings.get("heroes", []) == []
 
 
-@pytest.mark.parametrize(("dead", "contact"), [(False, True), (True, False)])
-def test_contact_counts_living_enemies_only(arena: Arena, dead: bool, contact: bool) -> None:
+@pytest.mark.parametrize(
+    ("hp", "dead", "contact"), [(5, False, True), (0, False, False), (0, True, False)], ids=["up", "downed", "dead"]
+)
+def test_contact_counts_conscious_enemies_only(arena: Arena, hp: int, dead: bool, contact: bool) -> None:
     state = _duel(arena, HIDDEN)
     state.round = 2
     wolf = state.creatures["wolf"]
-    wolf.position, wolf.hp, wolf.dead = SEEN, 0, dead
+    wolf.position, wolf.hp, wolf.dead = SEEN, hp, dead
     update_sightings(state)
-    assert (state.last_contact_round == 2) is contact
+    assert (state.last_contact_round == 2) is contact  # noqa: PLR2004
 
 
 def test_view_lists_only_unseen_sightings(arena: Arena) -> None:

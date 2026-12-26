@@ -19,7 +19,8 @@ def update_sightings(state: GameState) -> None:
                     current.pop(enemy.id, None)
                     continue
                 current[enemy.id] = Sighting(creature=enemy.id, cell=enemy.position, round=state.round)
-                state.last_contact_round = state.round
+                if enemy.is_conscious:  # a downed enemy is no threat, so it does not keep contact open
+                    state.last_contact_round = state.round
             elif enemy.id in current and _searched(members, current[enemy.id]):
                 del current[enemy.id]
         state.sightings[party] = [current[creature_id] for creature_id in sorted(current)]
