@@ -87,8 +87,8 @@ describe the old `agent/` package.
 - **Game server.** `make serve` starts a FastAPI WebSocket server with the defaults (`--npc llm`, which needs AWS
   credentials). For other flags, run `uv run python -m dnd.server.serve --npc basic` (or `--debug-view`). Games live in a
   `GameRegistry` by id and keep running when a client disconnects, so a client can reconnect. A client only gets
-  hero-party views and events, never the raw state. Try it with `uv run python -m dnd.server.client` (`--game ID` to
-  rejoin, `--url`, `--seed`).
+  hero-party views and events, never the raw state, except in a saved file. Try it with
+  `uv run python -m dnd.server.client` (`--game ID` to rejoin, `--url`, `--seed`).
 
 ## Architecture
 
