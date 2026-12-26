@@ -38,7 +38,7 @@ class Verbosity:
 
 
 class LogEvent(BaseModel):
-    id: str = Field(default_factory=lambda: uuid.uuid4().hex.lower())  # Compatible with DOM element id
+    id: str = Field(default_factory=lambda: uuid.uuid4().hex.lower())  # noqa: PLW0108 - Compatible with DOM element id
     actor_id: str | None = None
     icon: str | None = "⚙️"
     message: str

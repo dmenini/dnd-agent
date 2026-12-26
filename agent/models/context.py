@@ -1,7 +1,6 @@
 from collections.abc import Sequence
 
-from anthropic import BaseModel
-from pydantic import Field
+from pydantic import BaseModel, Field
 
 from agent.character.character import Character
 from agent.mechanics.dice_roller import DiceRoll

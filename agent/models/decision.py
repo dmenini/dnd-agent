@@ -191,8 +191,10 @@ class DecisionResult(BaseModel):
         if not (0 <= pos.x < game_map.width and 0 <= pos.y < game_map.height):
             return (
                 False,
-                f"Target position ({pos.x}, {pos.y}) is out of map bounds "
-                f"(0-{game_map.width - 1}, 0-{game_map.height - 1}).",
+                (
+                    f"Target position ({pos.x}, {pos.y}) is out of map bounds "
+                    f"(0-{game_map.width - 1}, 0-{game_map.height - 1})."
+                ),
             )
 
         # For movement, we use distance measured on the map with pathfinding algo
@@ -206,8 +208,10 @@ class DecisionResult(BaseModel):
         if dist > max_dist:
             return (
                 False,
-                f"Position {pos} is too far ({dist:.1f}m > {max_dist}m). "
-                f"Please, select a closer position within {max_dist}m.",
+                (
+                    f"Position {pos} is too far ({dist:.1f}m > {max_dist}m). "
+                    f"Please, select a closer position within {max_dist}m."
+                ),
             )
 
         occupied_positions = [v for k, v in game_map.characters.items() if k != actor.id]

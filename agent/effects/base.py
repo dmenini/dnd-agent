@@ -3,8 +3,7 @@ import json
 from collections.abc import Callable
 from typing import Any, Literal
 
-from anthropic import BaseModel
-from pydantic import Field
+from pydantic import BaseModel, Field
 
 from agent.character.modifier import Modifier
 from agent.effects.condition import Condition

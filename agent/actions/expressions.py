@@ -54,7 +54,7 @@ class ExpressionEvaluator:
         "max": max,
         "abs": abs,
         "ceil": lambda x: int(x) if x == int(x) else int(x) + 1,
-        "floor": lambda x: int(x),
+        "floor": int,
     }
 
     @classmethod

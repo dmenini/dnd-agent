@@ -222,7 +222,7 @@ def test_validate_movement_same_position(
     action.range = 10
     game_map.characters = {actor.id: Position(x=0, y=0)}
     base_decision.target_position = Position(x=0, y=0)
-    ok, msg = base_decision.validate_movement(actor, action, game_map=game_map)
+    ok, _msg = base_decision.validate_movement(actor, action, game_map=game_map)
     assert ok is True
 
 
