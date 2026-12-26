@@ -55,6 +55,31 @@ make test-format
 make format
 ```
 
+## New core: `dnd/` package
+
+`dnd/` is the rewrite of the game core. It sits next to `agent/` and does not import it. The sections after this one
+describe the old `agent/` package.
+
+- **Layers:** `dnd/content` (data) → `dnd/engine` (rules) → `dnd/agents` (controllers) → `dnd/server` (sessions).
+  A layer never imports a layer to its right, and no layer imports `agent`. `tests/dnd/test_import_boundaries.py`
+  checks this.
+- **Content is data.** Classes, monsters, items, conditions, maps and encounters are YAML files in
+  `dnd/content/data/`, validated by Pydantic schemas in `dnd/content/schema/` (`extra="forbid"`, string IDs).
+  `default_content()` loads them into a frozen `ContentDB` with cross-reference checks and a content version.
+  Expressions such as `1d8 + str_mod` are parsed with an AST whitelist, never `eval`.
+- **The engine is pure.** `new_game(content, encounter, seed)` returns the first `GameState` and its events.
+  `apply(state, choice) -> (state, events)` returns a new state and never changes its input. It raises
+  `IllegalChoice` for an invalid choice. `state.pending` says which creature must choose next and what it can choose.
+- **One modifier pipeline.** Every bonus, advantage or auto-crit comes from content `Rule`s through
+  `query()` in `dnd/engine/modifiers.py`. Add new rule effects there, not as special cases in combat code.
+- **Determinism.** Dice are seeded per draw. A save is the seed plus the list of choices, and it replays exactly.
+  `load_game` refuses a save from another engine or content version.
+- **Fog of war.** `party_view(state, party)` is what a controller or client may see: the union of what conscious
+  party members see, with enemy stats hidden (`debug=True` shows them). Never give a controller the raw `GameState`.
+- **Geometry.** 5 ft squares, Chebyshev distance (not Manhattan), no corner cutting.
+- **Controllers.** `async choose(view, pending) -> Choice`. `run_session` in `dnd/server/session.py` drives a game
+  with one controller per party.
+
 ## Architecture
 
 ### Game Flow

@@ -44,7 +44,7 @@ def _conditions(state: GameState, creature_id: str) -> list[str]:
 def _drop(state: GameState, creature_id: str) -> list[Event]:
     creature = state.creatures[creature_id]
     events: list[Event] = []
-    take_damage(state, creature, creature.hp, False, events)
+    take_damage(creature, creature.hp, False, events)
     return events
 
 
@@ -79,7 +79,7 @@ def test_massive_damage_kills_outright(arena: Arena) -> None:
     aria = state.creatures["aria"]
     aria.hp = 5
     events: list[Event] = []
-    take_damage(state, aria, 5 + aria.max_hp, False, events)
+    take_damage(aria, 5 + aria.max_hp, False, events)
     assert (aria.hp, aria.dead) == (0, True)
     assert aria.conditions == []
     assert events == [CreatureDowned(target="aria", dead=True)]
@@ -150,12 +150,12 @@ def test_damage_while_down_adds_failures_crit_adds_two(arena: Arena) -> None:
     aria = state.creatures["aria"]
     aria.death_saves.stable = True
     events: list[Event] = []
-    take_damage(state, aria, 0, True, events)
+    take_damage(aria, 0, True, events)
     assert (aria.death_saves.failures, aria.death_saves.stable) == (0, True)
-    take_damage(state, aria, 3, False, events)
+    take_damage(aria, 3, False, events)
     assert (aria.death_saves.failures, aria.death_saves.stable, aria.dead) == (1, False, False)
     assert events == []
-    take_damage(state, aria, 3, True, events)
+    take_damage(aria, 3, True, events)
     assert (aria.death_saves.failures, aria.dead) == (3, True)
     assert events == [CreatureDowned(target="aria", dead=True)]
 
@@ -198,7 +198,7 @@ def test_cannot_heal_dead(arena: Arena) -> None:
     aria.hp = 0
     aria.dead = True
     events: list[Event] = []
-    heal(state, aria, 5, events, source="bram")
+    heal(aria, 5, events, source="bram")
     assert (aria.hp, events) == (0, [])
 
 
@@ -207,7 +207,7 @@ def test_heal_caps_at_max_hp(arena: Arena) -> None:
     aria = state.creatures["aria"]
     aria.hp = aria.max_hp - 2
     events: list[Event] = []
-    heal(state, aria, 5, events, source="bram", dice=[3])
+    heal(aria, 5, events, source="bram", dice=[3])
     assert aria.hp == aria.max_hp
     assert events == [Healed(target="aria", source="bram", amount=2, rolled=5, dice=[3])]
 
@@ -253,7 +253,7 @@ def test_damage_to_stable_creature_restarts_death_saves(arena: Arena) -> None:
         state, _ = apply(state, SimpleChoice(type="end_turn"))
     aria = state.creatures["aria"]
     assert aria.death_saves.stable
-    take_damage(state, aria, 1, False, [])
+    take_damage(aria, 1, False, [])
     state, events = apply(state, SimpleChoice(type="end_turn"))
     assert _of(events, DeathSaveRolled) == [
         DeathSaveRolled(actor="aria", roll=5, successes=0, failures=2, outcome="continue")
@@ -268,6 +268,6 @@ def test_massive_damage_while_down_kills(arena: Arena) -> None:
     aria = state.creatures["aria"]
     assert aria.max_hp == 28
     events: list[Event] = []
-    take_damage(state, aria, 28, False, events)
+    take_damage(aria, 28, False, events)
     assert aria.dead
     assert events == [CreatureDowned(target="aria", dead=True)]

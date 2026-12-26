@@ -1,6 +1,6 @@
 """Ability modifiers and the variables available to content expressions."""
 
-from dnd.engine.expressions import VARIABLE_NAMES
+from dnd.content.expressions import VARIABLE_NAMES
 from dnd.engine.state import Creature
 
 

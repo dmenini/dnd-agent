@@ -1,8 +1,8 @@
 import pytest
 
-from dnd.content.expressions import validate_expression
+from dnd.content.expressions import ExpressionError, validate_expression
 from dnd.engine.dice import Dice
-from dnd.engine.expressions import ExpressionError, evaluate
+from dnd.engine.expressions import evaluate
 
 VARIABLES = {
     "level": 3,

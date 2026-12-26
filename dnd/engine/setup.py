@@ -3,12 +3,12 @@
 from collections.abc import Sequence
 
 from dnd.content import CharacterDef, ContentDB, EncounterDef, FeatureDef, MemberDef, MonsterDef, ResourceDef
+from dnd.engine.abilities import ability_mod, proficiency_bonus
 from dnd.engine.dice import Dice
 from dnd.engine.events import Event, InitiativeEntry, InitiativeRolled
 from dnd.engine.expressions import evaluate
 from dnd.engine.geometry import GridMap
 from dnd.engine.state import Creature, GameState, SourcedRule
-from dnd.engine.stats import ability_mod, proficiency_bonus
 from dnd.engine.turns import start_turn
 
 

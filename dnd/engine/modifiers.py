@@ -12,6 +12,15 @@ from dnd.engine.profiles import AttackProfile
 from dnd.engine.state import Creature, GameState
 
 
+def roll_mode(contributions: list[Contribution]) -> RollMode:
+    """Advantage and disadvantage cancel each other, however many sources each has."""
+    has_advantage = any(item.kind == "advantage" for item in contributions)
+    has_disadvantage = any(item.kind == "disadvantage" for item in contributions)
+    if has_advantage == has_disadvantage:
+        return "normal"
+    return "advantage" if has_advantage else "disadvantage"
+
+
 class Query(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -60,16 +69,11 @@ def query(state: GameState, request: Query) -> QueryResult:
                 continue
             contributions.extend(_contributions(state, owner, source, rule))
 
-    has_advantage = any(item.kind == "advantage" for item in contributions)
-    has_disadvantage = any(item.kind == "disadvantage" for item in contributions)
-    mode: RollMode = "normal"
-    if has_advantage != has_disadvantage:
-        mode = "advantage" if has_advantage else "disadvantage"
     set_values = [item.value for item in contributions if item.kind == "set" and item.value is not None]
     return QueryResult(
         contributions=contributions,
         add=sum(item.value or 0 for item in contributions if item.kind == "add"),
-        mode=mode,
+        mode=roll_mode(contributions),
         set_value=max(set_values) if set_values else None,
         auto_fail=any(item.kind == "auto_fail" for item in contributions),
         auto_crit=any(item.kind == "auto_crit" for item in contributions),

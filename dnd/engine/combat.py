@@ -11,7 +11,6 @@ from dnd.content.schema.effects import (
     SaveEffect,
 )
 from dnd.engine.abilities import ability_mod, variables_for
-from dnd.engine.dice import RollMode
 from dnd.engine.events import (
     AttackRolled,
     ConditionAdded,
@@ -25,7 +24,7 @@ from dnd.engine.events import (
 )
 from dnd.engine.expressions import evaluate
 from dnd.engine.geometry import distance_ft
-from dnd.engine.modifiers import Query, query
+from dnd.engine.modifiers import Query, query, roll_mode
 from dnd.engine.predicates import ADJACENT_FT, condition_ids, is_incapacitated
 from dnd.engine.profiles import AttackProfile
 from dnd.engine.state import ActiveCondition, Creature, DeathSaves, GameState
@@ -36,14 +35,6 @@ Adjustment = Literal["none", "resisted", "vulnerable", "immune"]
 _NATURAL_MISS = 1
 _NATURAL_HIT = 20
 DEATH_SAVES_NEEDED = 3
-
-
-def _mode(contributions: list[Contribution]) -> RollMode:
-    has_advantage = any(item.kind == "advantage" for item in contributions)
-    has_disadvantage = any(item.kind == "disadvantage" for item in contributions)
-    if has_advantage == has_disadvantage:
-        return "normal"
-    return "advantage" if has_advantage else "disadvantage"
 
 
 def _ranged_penalties(state: GameState, attacker: Creature, target: Creature, profile: AttackProfile) -> list[str]:
@@ -84,7 +75,7 @@ def resolve_attack(
         for source in _ranged_penalties(state, attacker, target, profile)
     ]
     rule_contributions = [*result.contributions, *penalties]
-    d20 = state.dice.d20(_mode(rule_contributions))
+    d20 = state.dice.d20(roll_mode(rule_contributions))
     target_ac, _ = armor_class(state, target)
     total = d20.kept + profile.to_hit + result.add
     threshold_crit = d20.kept >= crit_threshold(state, attacker)
@@ -126,12 +117,12 @@ def resolve_attack(
             adjustment=adjustment,
         )
     )
-    take_damage(state, target, amount, crit, events)
+    take_damage(target, amount, crit, events)
     if target.is_alive:
         apply_effects(state, attacker, target, profile.on_hit, profile.id, events)
 
 
-def take_damage(state: GameState, target: Creature, amount: int, crit: bool, events: list[Event]) -> None:  # noqa: ARG001, FBT001
+def take_damage(target: Creature, amount: int, crit: bool, events: list[Event]) -> None:  # noqa: FBT001
     """Reduce hit points and apply the 0-HP rules: monsters die, characters fall unconscious or die."""
     if target.dead or amount <= 0:
         return
@@ -170,7 +161,6 @@ def _add_dying_condition(target: Creature, condition: str, events: list[Event]) 
 
 
 def heal(
-    state: GameState,  # noqa: ARG001
     target: Creature,
     amount: int,
     events: list[Event],
@@ -242,10 +232,10 @@ def apply_effects(
                         adjustment=adjustment,
                     )
                 )
-                take_damage(state, target, amount, False, events)  # noqa: FBT003
+                take_damage(target, amount, False, events)  # noqa: FBT003
             case HealEffect():
                 rolled = evaluate(effect.amount, variables_for(source), state.dice)
-                heal(state, target, rolled.total, events, source=source.id, dice=rolled.dice)
+                heal(target, rolled.total, events, source=source.id, dice=rolled.dice)
             case ApplyConditionEffect():
                 if effect.condition in condition_ids(state, target):
                     continue
