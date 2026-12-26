@@ -78,7 +78,7 @@ def test_contact_counts_conscious_enemies_only(arena: Arena, hp: int, dead: bool
     wolf = state.creatures["wolf"]
     wolf.position, wolf.hp, wolf.dead = SEEN, hp, dead
     update_sightings(state)
-    assert (state.last_contact_round == 2) is contact  # noqa: PLR2004
+    assert (state.last_contact_round == 2) is contact
 
 
 def test_view_lists_only_unseen_sightings(arena: Arena) -> None:
