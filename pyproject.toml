@@ -20,6 +20,9 @@ dependencies = [
     "textual>=8.2.8",
     "strands-agents==1.71.0",
     "tcod==21.2.5",
+    "fastapi==0.168.5",
+    "uvicorn[standard]==0.58.0",
+    "websockets==17.4",
 ]
 
 [dependency-groups]
