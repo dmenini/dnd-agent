@@ -86,6 +86,17 @@ class GatedController:
         return await self._policy.choose(view, pending)
 
 
+class RecordingController:
+    """Keeps every view it is asked to choose from, and ends its turn."""
+
+    def __init__(self) -> None:
+        self.views: list[PartyView] = []
+
+    async def choose(self, view: PartyView, pending: PendingChoice) -> Choice:
+        self.views.append(view)
+        return END_TURN
+
+
 class CrashingController:
     async def choose(self, view: PartyView, pending: PendingChoice) -> Choice:
         msg = "boom"
@@ -229,6 +240,22 @@ async def test_debug_view_sends_hidden_narration(
         _choose(game)
     await game.settled()
     assert {entry.actor for entry in game.log if isinstance(entry, NarrationEntry)} == {"biter", "lurker"}
+
+
+@pytest.mark.asyncio
+async def test_debug_view_does_not_reach_npcs(
+    make_registry: RegistryMaker, arena_content: Callable[..., ContentDB]
+) -> None:
+    recorder = RecordingController()
+    registry = make_registry(
+        _factory(lambda actor_id, say: recorder), arena_content(FOG_ROWS, FOG_MEMBERS), debug_view=True
+    )
+    game = registry.create(encounter="arena", seed=SEED)
+    await game.settled()
+    assert recorder.views
+    heroes = [creature for view in recorder.views for creature in view.creatures if creature.party == HERO_PARTY]
+    assert heroes
+    assert all(creature.details is None for creature in heroes)
 
 
 @pytest.mark.asyncio

@@ -208,7 +208,6 @@ class Game:
                 self._controllers,
                 self._emit,
                 initial_events=initial_events,
-                debug_view=self._debug_view,
                 on_illegal=self._on_illegal,
             )
         except asyncio.CancelledError:
