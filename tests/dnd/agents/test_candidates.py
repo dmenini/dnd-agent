@@ -6,7 +6,7 @@ from dnd.agents.candidates import MAX_CANDIDATES, Candidate, candidate_cells
 from dnd.engine import party_view
 from dnd.engine.events import Event
 from dnd.engine.geometry import GridMap, line_of_sight
-from dnd.engine.state import GameState
+from dnd.engine.state import GameState, Sighting
 
 Arena = Callable[..., tuple[GameState, list[Event]]]
 
@@ -111,3 +111,39 @@ def test_retreat_cell_that_is_also_an_attack_cell_is_merged(arena: Arena) -> Non
     assert "in range of hero with light_crossbow" in retreats[0].tags
     cells = [candidate.cell for candidate in candidates]
     assert len(set(cells)) == len(cells)
+
+
+def test_candidate_toward_last_sighting(arena: Arena) -> None:
+    rows = ["#########", "#...#...#", "#...#...#", "#########"]
+    members = [("a", "hero", "character", "aria", (1, 1)), ("b", "wolf", "monster", "wolf", (7, 1))]
+    state, _ = arena(rows, members, forced_rolls=HERO_FIRST)
+    state.sightings["a"] = [Sighting(creature="wolf", cell=(3, 2), round=1)]
+    hunting = [candidate for candidate in _candidates(state) if "toward last seen wolf" in candidate.tags]
+    assert [candidate.cell for candidate in hunting] == [(3, 2)]
+
+
+def test_candidates_stay_within_cap_with_sightings(arena: Arena) -> None:
+    # The bottom row (y=12) is sealed off from the main room, so wolf_5 and wolf_6 are out of sight.
+    rows = ["#" * 22, *["#" + "." * 20 + "#"] * 10, "#" * 22, "#" + "." * 20 + "#", "#" * 22]
+    members = [
+        ("a", "hero", "character", "aria", (10, 5)),
+        ("b", "wolf_1", "monster", "wolf", (6, 2)),
+        ("b", "wolf_2", "monster", "wolf", (14, 2)),
+        ("b", "wolf_3", "monster", "wolf", (6, 8)),
+        ("b", "wolf_4", "monster", "wolf", (14, 8)),
+        ("b", "wolf_5", "monster", "wolf", (1, 12)),
+        ("b", "wolf_6", "monster", "wolf", (20, 12)),
+    ]
+    state, _ = arena(rows, members, forced_rolls=HERO_FIRST)
+    state.sightings["a"] = [
+        Sighting(creature="wolf_5", cell=(2, 10), round=1),
+        Sighting(creature="wolf_6", cell=(18, 10), round=1),
+    ]
+    candidates = _candidates(state)
+    cells = [candidate.cell for candidate in candidates]
+    assert len(candidates) == MAX_CANDIDATES
+    assert len(set(cells)) == len(cells)
+    tags = [tag for candidate in candidates for tag in candidate.tags]
+    assert "toward last seen wolf_5" in tags
+    assert "toward last seen wolf_6" in tags
+    assert "retreat" in candidates[-1].tags

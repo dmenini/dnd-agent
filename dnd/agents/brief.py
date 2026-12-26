@@ -6,6 +6,7 @@ from dnd.agents.candidates import Candidate
 from dnd.engine.choices import AttackOption, MoveOption, PendingChoice, SimpleOption, UseOption
 from dnd.engine.geometry import distance_ft
 from dnd.engine.profiles import AttackProfile
+from dnd.engine.state import Sighting
 from dnd.engine.view import CreatureView, PartyView
 
 
@@ -33,6 +34,11 @@ def _creature_line(creature: CreatureView, origin: CreatureView) -> str:
         f"- {creature.id} ({creature.name}) at {creature.position}: {creature.health}, "
         f"conditions: {conditions}, {distance} ft away"
     )
+
+
+def _sighting_line(sighting: Sighting, origin: CreatureView) -> str:
+    distance = distance_ft(origin.position, sighting.cell)
+    return f"- {sighting.creature} last seen at {sighting.cell} in round {sighting.round}, {distance} ft away"
 
 
 def _you_section(actor: CreatureView, persona: Persona, pending: PendingChoice) -> list[str]:
@@ -77,6 +83,7 @@ def render_brief(
     lines = _you_section(actor, persona, pending)
     lines += ["", "# Allies", *(_creature_line(ally, actor) for ally in allies)]
     lines += ["", "# Enemies you can see", *(_creature_line(enemy, actor) for enemy in enemies)]
+    lines += ["", "# Enemies last seen", *(_sighting_line(sighting, actor) for sighting in view.last_seen)]
     lines += ["", *_options_section(pending)]
     lines += ["", "# Where you can move"]
     lines += [f"{item.id} ({item.cell[0]},{item.cell[1]}): {', '.join(item.tags)}" for item in candidates]

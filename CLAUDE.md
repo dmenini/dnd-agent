@@ -76,6 +76,8 @@ describe the old `agent/` package.
   `load_game` refuses a save from another engine or content version.
 - **Fog of war.** `party_view(state, party)` is what a controller or client may see: the union of what conscious
   party members see, with enemy stats hidden (`debug=True` shows them). Never give a controller the raw `GameState`.
+  `PartyView.last_seen` holds where the party last saw enemies it cannot see now. With no contact for
+  `disengage_after_rounds` (default 3) full rounds, the encounter ends as `disengaged`, with no winner.
 - **Geometry.** 5 ft squares, Chebyshev distance (not Manhattan), no corner cutting.
 - **Controllers.** `async choose(view, pending) -> Choice`. `run_session` in `dnd/server/session.py` drives a game
   with one controller per actor id.

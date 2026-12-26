@@ -82,8 +82,19 @@ def _tags(
     return tags
 
 
+def _hunting_cells(view: PartyView, origin: Cell, reachable: dict[Cell, int]) -> dict[Cell, list[str]]:
+    """Per sighting (creature-id order): the reachable cell nearest to it, if nearer than `origin`."""
+    hunting: dict[Cell, list[str]] = {}
+    for sighting in sorted(view.last_seen, key=lambda sighting: sighting.creature):
+        closer = [cell for cell in reachable if distance_ft(cell, sighting.cell) < distance_ft(origin, sighting.cell)]
+        if closer:
+            best = min(closer, key=lambda cell: (distance_ft(cell, sighting.cell), reachable[cell], *_row_major(cell)))
+            hunting.setdefault(best, []).append(sighting.creature)
+    return hunting
+
+
 def candidate_cells(view: PartyView, pending: PendingChoice, actor_id: str) -> list[Candidate]:
-    """P0 is the current cell; the rest are cells to attack from and one retreat cell. Capped at MAX_CANDIDATES."""
+    """P0 is the current cell, then attack cells, cells toward sightings and one retreat. Capped at MAX_CANDIDATES."""
     actor = next(creature for creature in view.creatures if creature.id == actor_id)
     move = next((option for option in pending.options if isinstance(option, MoveOption)), None)
     grid = GridMap(width=view.width, height=view.height, walls=set(view.walls))
@@ -109,15 +120,19 @@ def candidate_cells(view: PartyView, pending: PendingChoice, actor_id: str) -> l
 
         retreat = min(reachable, key=lambda cell: (-nearest(cell), reachable[cell], *_row_major(cell)))
 
-    attack_cells = [cell for cell in generated_for if cell != retreat]
-    attack_cells = attack_cells[: MAX_CANDIDATES - 1 - (retreat is not None)]
-    ordered: list[Cell] = [actor.position, *attack_cells]
+    hunting = _hunting_cells(view, actor.position, reachable)
+    room = MAX_CANDIDATES - 1 - (retreat is not None)
+    hunt_cells = [cell for cell in hunting if cell != retreat][:room]
+    attack_cells = [cell for cell in generated_for if cell != retreat and cell not in hunting]
+    attack_cells = attack_cells[: room - len(hunt_cells)]
+    ordered: list[Cell] = [actor.position, *attack_cells, *hunt_cells]
     if retreat is not None:
         ordered.append(retreat)
 
     candidates: list[Candidate] = []
     for index, cell in enumerate(ordered):
         labels = (["stay"] if index == 0 else []) + (["retreat"] if cell == retreat else [])
+        labels += [f"toward last seen {creature_id}" for creature_id in hunting.get(cell, [])]
         feet = 0 if index == 0 else reachable[cell]
         tags = _tags(cell, feet, grid, profiles, enemies, move, generated_for.get(cell, []), labels)
         candidates.append(Candidate(id=f"P{index}", cell=cell, feet=feet, tags=tags))

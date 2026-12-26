@@ -5,7 +5,7 @@ from dnd.agents.candidates import candidate_cells
 from dnd.content import ContentDB
 from dnd.engine import party_view
 from dnd.engine.events import Event
-from dnd.engine.state import GameState
+from dnd.engine.state import GameState, Sighting
 
 Arena = Callable[..., tuple[GameState, list[Event]]]
 
@@ -72,3 +72,12 @@ def test_fogged_brief_omits_creatures_behind_walls(arena: Arena) -> None:
     assert "wolf" in brief
     assert "lurker" not in brief
     assert "Bandit" not in brief
+
+
+def test_brief_lists_last_seen_enemies(arena: Arena) -> None:
+    members = [("a", "hero", "character", "aria", (1, 2)), ("b", "wolf", "monster", "wolf", (6, 2))]
+    state, _ = arena(WALLED_ROWS, members, forced_rolls=[20, 1])
+    state.sightings["a"] = [Sighting(creature="wolf", cell=(3, 1), round=3)]
+    brief = _brief(state)
+    assert "# Enemies last seen\n- wolf last seen at (3, 1) in round 3, 10 ft away\n" in brief
+    assert brief.index("# Enemies you can see") < brief.index("# Enemies last seen") < brief.index("# Options now")
