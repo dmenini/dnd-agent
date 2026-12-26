@@ -193,7 +193,7 @@ async def test_events_are_party_filtered(make_registry: RegistryMaker, arena_con
     assert any(isinstance(event, AttackRolled) and event.actor == "biter" for event in flat)
     assert all(event.total is None for event in flat if isinstance(event, AttackRolled) and event.actor != "aria")
     assert all(event.raw_amount is None for event in flat if isinstance(event, DamageDealt) and event.source != "aria")
-    assert not any("lurker" in Events(events=events).model_dump_json() for events in sent)
+    assert not any("lurker" in message.model_dump_json() for message in connection.messages)
     assert sent == _hero_steps(game, fog_content)
 
 
