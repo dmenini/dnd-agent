@@ -1,0 +1,211 @@
+"""Plain-text dev client: `uv run python -m dnd.server.client` (server: `--npc basic`)."""
+
+import argparse
+import asyncio
+from collections.abc import Callable
+
+from pydantic import TypeAdapter
+from websockets.asyncio.client import connect
+
+from dnd.agents import describe_event
+from dnd.content import Cell
+from dnd.engine.choices import (
+    AttackChoice,
+    AttackOption,
+    Choice,
+    MoveChoice,
+    MoveOption,
+    OpportunityAttackChoice,
+    OpportunityAttackOption,
+    Option,
+    PendingChoice,
+    SimpleChoice,
+    SimpleOption,
+    UseChoice,
+    UseOption,
+)
+from dnd.engine.events import Event, TurnStarted
+from dnd.server.protocol import (
+    Choose,
+    Error,
+    Events,
+    EventsEntry,
+    Join,
+    Joined,
+    Log,
+    LogEntry,
+    MovePreviewMessage,
+    Narration,
+    NarrationEntry,
+    NewGame,
+    Prompt,
+    Saved,
+    SayEntry,
+    ServerMessage,
+    Snapshot,
+)
+
+DEFAULT_URL = "ws://127.0.0.1:8000/ws"
+_SERVER_MESSAGE_ADAPTER: TypeAdapter[ServerMessage] = TypeAdapter(ServerMessage)
+
+
+def _target_names(targets: list[str], names: dict[str, str]) -> str:
+    return " ".join(f"{number}) {names.get(target, target)}" for number, target in enumerate(targets, start=1))
+
+
+def option_lines(pending: PendingChoice, names: dict[str, str]) -> list[str]:
+    lines = []
+    for number, option in enumerate(pending.options, start=1):
+        line = f"{number}. {option.label}"
+        if isinstance(option, AttackOption | UseOption):
+            line += f" -> {_target_names(option.targets, names)}"
+        elif isinstance(option, OpportunityAttackOption):
+            line += f" -> {names.get(option.target, option.target)}"
+        elif isinstance(option, MoveOption):
+            line += " (answer: x,y [x,y ...], last cell is the destination)"
+        lines.append(line)
+    return lines
+
+
+def _pick_target(targets: list[str], answer: str) -> str:
+    text = answer.strip()
+    if not text and len(targets) == 1:
+        return targets[0]
+    try:
+        number = int(text)
+    except ValueError:
+        msg = f"enter a target number from 1 to {len(targets)}"
+        raise ValueError(msg) from None
+    if not 1 <= number <= len(targets):
+        msg = f"target number must be from 1 to {len(targets)}"
+        raise ValueError(msg)
+    return targets[number - 1]
+
+
+def _parse_cell(text: str) -> Cell:
+    try:
+        x_text, y_text = text.split(",")
+        return int(x_text), int(y_text)
+    except ValueError:
+        msg = f"bad cell {text!r}, use x,y"
+        raise ValueError(msg) from None
+
+
+def build_choice(option: Option, answer: str) -> Choice:
+    """Turn the player's answer for one option into a choice. Raises `ValueError` for bad input."""
+    match option:
+        case AttackOption():
+            return AttackChoice(attack=option.attack, target=_pick_target(option.targets, answer))
+        case UseOption():
+            return UseChoice(action=option.action, target=_pick_target(option.targets, answer))
+        case OpportunityAttackOption():
+            return OpportunityAttackChoice(attack=option.attack, target=_pick_target([option.target], answer))
+        case MoveOption():
+            cells = [_parse_cell(part) for part in answer.split()]
+            if not cells:
+                msg = "enter x,y"
+                raise ValueError(msg)
+            return MoveChoice(to=cells[-1], via=cells[:-1])
+        case SimpleOption():
+            if answer.strip():
+                msg = "this option needs no answer"
+                raise ValueError(msg)
+            return SimpleChoice(type=option.type)
+
+
+def _event_lines(events: list[Event], names: dict[str, str]) -> list[str]:
+    lines = []
+    for event in events:
+        if isinstance(event, TurnStarted):
+            lines.append(f"== Round {event.round}: {names.get(event.actor, event.actor)}'s turn ==")
+        elif (line := describe_event(names, event)) is not None:
+            lines.append(line)
+    return lines
+
+
+def _entry_lines(entry: LogEntry, names: dict[str, str]) -> list[str]:
+    match entry:
+        case EventsEntry():
+            return _event_lines(entry.events, names)
+        case NarrationEntry():
+            return [f"  » {entry.text}"]
+        case SayEntry():
+            return [f"  you: {entry.text}"]
+
+
+def render_message(message: ServerMessage, names: dict[str, str]) -> list[str]:  # noqa: PLR0911
+    """Lines to print for one server message."""
+    match message:
+        case Events():
+            return _event_lines(message.events, names)
+        case Log():
+            return [line for entry in message.entries for line in _entry_lines(entry, names)]
+        case Narration():
+            return [f"  » {message.text}"]
+        case Error():
+            return [f"! {message.code}: {message.message}"]
+        case Joined():
+            return [f"game {message.game_id}"]
+        case Snapshot():
+            heroes = ", ".join(
+                f"{creature.name} {creature.details.hp}/{creature.details.max_hp}"
+                for creature in message.view.creatures
+                if creature.details is not None
+            )
+            return [f"[round {message.view.round}] {heroes}"]
+        case Prompt():
+            name = names.get(message.pending.actor, message.pending.actor)
+            return [f"{name}:", *option_lines(message.pending, names)]
+        case Saved():
+            return ["saved"]
+        case MovePreviewMessage():
+            return [f"move preview: {len(message.path)} cells, {message.feet} ft"]
+
+
+async def _ask_choice(pending: PendingChoice, read: Callable[[str], str]) -> Choice:
+    while True:
+        text = await asyncio.to_thread(read, "> option: ")
+        if not text.strip().isdigit() or not 1 <= int(text) <= len(pending.options):
+            print("! enter an option number")
+            continue
+        option = pending.options[int(text) - 1]
+        needs_answer = isinstance(option, MoveOption) or (
+            isinstance(option, AttackOption | UseOption) and len(option.targets) > 1
+        )
+        answer = await asyncio.to_thread(read, "> answer: ") if needs_answer else ""
+        try:
+            return build_choice(option, answer)
+        except ValueError as exc:
+            print(f"! {exc}")
+
+
+async def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--url", default=DEFAULT_URL)
+    parser.add_argument("--game", help="join this game id instead of starting a new game")
+    parser.add_argument("--seed", type=int)
+    args = parser.parse_args()
+    names: dict[str, str] = {}
+    held_logs: list[Log] = []  # the server sends the log before the first snapshot, which has the names
+    async with connect(args.url) as socket:
+        first = Join(game_id=args.game) if args.game else NewGame(seed=args.seed)
+        await socket.send(first.model_dump_json())
+        async for raw in socket:
+            message = _SERVER_MESSAGE_ADAPTER.validate_json(raw)
+            if isinstance(message, Log) and not names:
+                held_logs.append(message)
+                continue
+            if isinstance(message, Snapshot):
+                names = {creature.id: creature.name for creature in message.view.creatures}
+                for log in held_logs:
+                    print(*render_message(log, names), sep="\n")
+                held_logs.clear()
+            for line in render_message(message, names):
+                print(line)
+            if isinstance(message, Prompt):
+                choice = await _ask_choice(message.pending, input)
+                await socket.send(Choose(choice=choice).model_dump_json())
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
