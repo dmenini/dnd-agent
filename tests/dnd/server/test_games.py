@@ -1,0 +1,502 @@
+import asyncio
+import logging
+from collections.abc import AsyncIterator, Callable
+
+import pytest
+import pytest_asyncio
+
+from dnd.agents import BasicPolicy, Controller, NpcController, ScriptedController, TurnPlan
+from dnd.content import ContentDB
+from dnd.engine import new_game, party_events, party_view, preview_move, replay
+from dnd.engine.choices import AttackChoice, Choice, MoveChoice, MoveOption, PendingChoice, SimpleChoice
+from dnd.engine.events import AttackRolled, DamageDealt, Event
+from dnd.engine.state import GameState
+from dnd.engine.view import PartyView
+from dnd.server.games import HERO_PARTY, Game, GameError, GameRegistry, NpcFactory, basic_npcs, llm_npcs
+from dnd.server.protocol import (
+    Error,
+    Events,
+    EventsEntry,
+    Joined,
+    Log,
+    Narration,
+    NarrationEntry,
+    Prompt,
+    ServerMessage,
+    Snapshot,
+)
+
+SEED = 6  # wolf_ambush: four raiders act before the first hero
+HERO_IDS = {"aria", "bram"}
+END_TURN = SimpleChoice(type="end_turn")
+# The wall hides the lurker at (4, 3) from the hero at (1, 1); the biter stands next to the hero.
+FOG_ROWS = ["#######", "#.....#", "#.###.#", "#.....#", "#######"]
+FOG_MEMBERS = [
+    ("heroes", "aria", "character", "aria", (1, 1)),
+    ("raiders", "biter", "monster", "wolf", (2, 1)),
+    ("raiders", "lurker", "monster", "wolf", (4, 3)),
+]
+OPEN_ROWS = ["#######", "#.....#", "#.....#", "#######"]
+
+RegistryMaker = Callable[..., GameRegistry]
+
+
+class FakeConnection:
+    def __init__(self) -> None:
+        self.messages: list[ServerMessage] = []
+        self.closed: tuple[int, str] | None = None
+
+    async def send(self, message: ServerMessage) -> None:
+        self.messages.append(message)
+
+    async def close(self, code: int, reason: str) -> None:
+        self.closed = (code, reason)
+
+
+class BrokenConnection(FakeConnection):
+    async def send(self, message: ServerMessage) -> None:
+        msg = "socket is gone"
+        raise ConnectionError(msg)
+
+
+class NarratingController:
+    """Says a line through `on_narration` before each choice of the wrapped controller."""
+
+    def __init__(self, actor_id: str, inner: Controller, on_narration: Callable[[str, str], None]) -> None:
+        self._actor_id = actor_id
+        self._inner = inner
+        self._on_narration = on_narration
+
+    async def choose(self, view: PartyView, pending: PendingChoice) -> Choice:
+        self._on_narration(self._actor_id, f"{self._actor_id} growls")
+        return await self._inner.choose(view, pending)
+
+
+class GatedController:
+    """Waits at its first choice until the test opens the gate."""
+
+    def __init__(self) -> None:
+        self.reached = asyncio.Event()
+        self.gate = asyncio.Event()
+        self._policy = BasicPolicy()
+
+    async def choose(self, view: PartyView, pending: PendingChoice) -> Choice:
+        self.reached.set()
+        await self.gate.wait()
+        return await self._policy.choose(view, pending)
+
+
+class CrashingController:
+    async def choose(self, view: PartyView, pending: PendingChoice) -> Choice:
+        msg = "boom"
+        raise RuntimeError(msg)
+
+
+class FakePlanner:
+    async def plan(self, brief: str) -> TurnPlan:
+        return TurnPlan(steps=[], narration="")
+
+
+def _npc_ids(state: GameState) -> list[str]:
+    return [creature.id for creature in state.creatures.values() if creature.party != HERO_PARTY]
+
+
+def _factory(build: Callable[[str, Callable[[str, str], None]], Controller]) -> NpcFactory:
+    def factory(
+        state: GameState, content: ContentDB, on_narration: Callable[[str, str], None]
+    ) -> dict[str, Controller]:
+        return {creature_id: build(creature_id, on_narration) for creature_id in _npc_ids(state)}
+
+    return factory
+
+
+def _fog_npcs(state: GameState, content: ContentDB, on_narration: Callable[[str, str], None]) -> dict[str, Controller]:
+    return {
+        "biter": NarratingController("biter", BasicPolicy(), on_narration),
+        "lurker": NarratingController("lurker", ScriptedController([END_TURN] * 50), on_narration),
+    }
+
+
+@pytest_asyncio.fixture
+async def make_registry(content: ContentDB) -> AsyncIterator[RegistryMaker]:
+    made: list[GameRegistry] = []
+
+    def build(
+        npcs: NpcFactory = basic_npcs, game_content: ContentDB | None = None, *, debug_view: bool = False
+    ) -> GameRegistry:
+        registry = GameRegistry(game_content or content, npcs, debug_view=debug_view)
+        made.append(registry)
+        return registry
+
+    yield build
+    for registry in made:
+        await registry.close()
+
+
+def _prompt(connection: FakeConnection) -> PendingChoice:
+    last = connection.messages[-1]
+    assert isinstance(last, Prompt)
+    return last.pending
+
+
+def _hero_steps(game: Game, content: ContentDB) -> list[list[Event]]:
+    """The non-empty hero events of every step, recomputed from the save."""
+    steps = (party_events(step.before, step.after, HERO_PARTY, step.events) for step in replay(game.save(), content))
+    return [events for events in steps if events]
+
+
+def _sent_events(connection: FakeConnection) -> list[list[Event]]:
+    return [message.events for message in connection.messages if isinstance(message, Events)]
+
+
+@pytest.mark.asyncio
+async def test_new_game_runs_npcs_until_first_hero_prompt(make_registry: RegistryMaker) -> None:
+    game = make_registry().create(seed=SEED)
+    connection = FakeConnection()
+    await game.attach(connection)
+    await game.settled()
+    assert _prompt(connection).actor == "bram"
+    assert _prompt(connection).kind == "turn"
+    assert len(game.state.history) >= 4
+    assert game.status == "running"
+
+
+@pytest.mark.asyncio
+async def test_events_are_party_filtered(make_registry: RegistryMaker, arena_content: Callable[..., ContentDB]) -> None:
+    fog_content = arena_content(FOG_ROWS, FOG_MEMBERS)
+    game = make_registry(_fog_npcs, fog_content).create(encounter="arena", seed=SEED)
+    connection = FakeConnection()
+    await game.attach(connection)
+    for _ in range(3):
+        await game.settled()
+        game.choose(END_TURN)
+    await game.settled()
+    sent = _sent_events(connection)
+    flat = [event for events in sent for event in events]
+    assert any(isinstance(event, AttackRolled) and event.actor == "biter" for event in flat)
+    assert all(event.total is None for event in flat if isinstance(event, AttackRolled) and event.actor != "aria")
+    assert all(event.raw_amount is None for event in flat if isinstance(event, DamageDealt) and event.source != "aria")
+    assert not any("lurker" in Events(events=events).model_dump_json() for events in sent)
+    assert sent == _hero_steps(game, fog_content)
+
+
+@pytest.mark.asyncio
+async def test_hidden_npc_narration_is_dropped(
+    make_registry: RegistryMaker, arena_content: Callable[..., ContentDB]
+) -> None:
+    game = make_registry(_fog_npcs, arena_content(FOG_ROWS, FOG_MEMBERS)).create(encounter="arena", seed=SEED)
+    connection = FakeConnection()
+    await game.attach(connection)
+    for _ in range(3):
+        await game.settled()
+        game.choose(END_TURN)
+    await game.settled()
+    narrations = [message for message in connection.messages if isinstance(message, Narration)]
+    assert narrations
+    assert {message.actor for message in narrations} == {"biter"}
+    assert {entry.actor for entry in game.log if isinstance(entry, NarrationEntry)} == {"biter"}
+
+
+@pytest.mark.asyncio
+async def test_visible_npc_narration_is_sent_and_logged(make_registry: RegistryMaker) -> None:
+    game = make_registry(_factory(lambda actor_id, say: NarratingController(actor_id, BasicPolicy(), say))).create(
+        seed=SEED
+    )
+    connection = FakeConnection()
+    await game.attach(connection)
+    await game.settled()
+    narrations = [message for message in connection.messages if isinstance(message, Narration)]
+    # wolf_2 acts too, but out of the heroes' sight.
+    assert list(dict.fromkeys(message.actor for message in narrations)) == ["wolf_1", "bandit_1", "bandit_2"]
+    logged = [entry for entry in game.log if isinstance(entry, NarrationEntry)]
+    assert [(entry.actor, entry.text) for entry in logged] == [(message.actor, message.text) for message in narrations]
+
+
+@pytest.mark.asyncio
+async def test_debug_view_sends_hidden_narration(
+    make_registry: RegistryMaker, arena_content: Callable[..., ContentDB]
+) -> None:
+    registry = make_registry(_fog_npcs, arena_content(FOG_ROWS, FOG_MEMBERS), debug_view=True)
+    game = registry.create(encounter="arena", seed=SEED)
+    for _ in range(3):
+        await game.settled()
+        game.choose(END_TURN)
+    await game.settled()
+    assert {entry.actor for entry in game.log if isinstance(entry, NarrationEntry)} == {"biter", "lurker"}
+
+
+@pytest.mark.asyncio
+async def test_attach_sends_join_messages_in_order(make_registry: RegistryMaker) -> None:
+    game = make_registry().create(seed=SEED)
+    await game.settled()
+    connection = FakeConnection()
+    await game.attach(connection)
+    await game.settled()
+    assert [message.type for message in connection.messages] == ["joined", "log", "snapshot", "prompt"]
+    joined, log, snapshot, prompt = connection.messages
+    assert isinstance(joined, Joined)
+    assert joined.game_id == game.id
+    assert isinstance(log, Log)
+    assert log.entries == game.log
+    assert isinstance(snapshot, Snapshot)
+    assert snapshot.view == party_view(game.state, HERO_PARTY)
+    assert isinstance(prompt, Prompt)
+    assert prompt.pending == game.state.pending
+
+
+@pytest.mark.asyncio
+async def test_attach_replaces_old_connection(make_registry: RegistryMaker) -> None:
+    game = make_registry().create(seed=SEED)
+    old, new = FakeConnection(), FakeConnection()
+    await game.attach(old)
+    await game.settled()
+    await game.attach(new)
+    received = len(old.messages)
+    game.choose(END_TURN)
+    await game.settled()
+    assert old.closed == (4000, "replaced")
+    assert len(old.messages) == received
+    assert new.closed is None
+    assert _prompt(new).actor == "aria"
+
+
+@pytest.mark.asyncio
+async def test_detached_game_keeps_playing_npc_turns(make_registry: RegistryMaker) -> None:
+    game = make_registry().create(seed=SEED)
+    first = FakeConnection()
+    await game.attach(first)
+    await game.settled()
+    game.detach(first)
+    choices_before = len(game.state.history)
+    game.choose(END_TURN)
+    await game.settled()
+    game.choose(END_TURN)
+    await game.settled()
+    assert game.state.round == 2
+    assert len(game.state.history) > choices_before + 2
+    first_log = first.messages[1]
+    assert isinstance(first_log, Log)
+    second = FakeConnection()
+    await game.attach(second)
+    await game.settled()
+    second_log = second.messages[1]
+    assert isinstance(second_log, Log)
+    assert second_log.entries == game.log
+    assert len(second_log.entries) > len(first_log.entries)
+
+
+@pytest.mark.asyncio
+async def test_detach_of_replaced_connection_is_ignored(make_registry: RegistryMaker) -> None:
+    game = make_registry().create(seed=SEED)
+    old, new = FakeConnection(), FakeConnection()
+    await game.attach(old)
+    await game.attach(new)
+    game.detach(old)
+    await game.settled()
+    assert _prompt(new).actor == "bram"
+
+
+@pytest.mark.asyncio
+async def test_failed_send_detaches_connection(make_registry: RegistryMaker) -> None:
+    game = make_registry().create(seed=SEED)
+    await game.attach(BrokenConnection())
+    await game.settled()
+    game.choose(END_TURN)
+    await game.settled()
+    connection = FakeConnection()
+    await game.attach(connection)
+    await game.settled()
+    assert connection.closed is None
+    assert _prompt(connection).actor == "aria"
+
+
+@pytest.mark.asyncio
+async def test_join_mid_game_sees_log_then_new_steps_in_order(make_registry: RegistryMaker) -> None:
+    gated = GatedController()
+    policy = BasicPolicy()
+
+    def npcs(state: GameState, content: ContentDB, on_narration: Callable[[str, str], None]) -> dict[str, Controller]:
+        controllers: dict[str, Controller] = dict.fromkeys(_npc_ids(state), policy)
+        return controllers | {"bandit_2": gated}
+
+    registry = make_registry(npcs)
+    game = registry.create(seed=SEED)
+    await game.attach(FakeConnection())
+    await gated.reached.wait()
+    connection = FakeConnection()
+    await game.attach(connection)
+    gated.gate.set()
+    await game.settled()
+    log = connection.messages[1]
+    assert isinstance(log, Log)
+    logged = [entry.events for entry in log.entries if isinstance(entry, EventsEntry)]
+    assert logged
+    assert logged + _sent_events(connection) == _hero_steps(game, registry.content)
+
+
+@pytest.mark.asyncio
+async def test_choose_without_open_prompt_is_not_your_turn(make_registry: RegistryMaker) -> None:
+    game = make_registry().create(seed=SEED)
+    initial = game.state
+    with pytest.raises(GameError) as early:
+        game.choose(END_TURN)
+    assert early.value.code == "not_your_turn"
+    assert game.state is initial
+    await game.settled()
+    game.choose(END_TURN)
+    with pytest.raises(GameError) as twice:
+        game.choose(END_TURN)
+    assert twice.value.code == "not_your_turn"
+    await game.settled()
+    assert game.state.history.count(END_TURN) >= 1
+    assert game.state.pending is not None
+    assert game.state.pending.actor == "aria"
+
+
+@pytest.mark.asyncio
+async def test_illegal_choice_sends_error_and_reprompts(make_registry: RegistryMaker) -> None:
+    game = make_registry().create(seed=SEED)
+    connection = FakeConnection()
+    await game.attach(connection)
+    await game.settled()
+    pending = _prompt(connection)
+    state = game.state
+    game.choose(AttackChoice(attack="longsword", target="nobody"))
+    await game.settled()
+    error, prompt = connection.messages[-2:]
+    assert isinstance(error, Error)
+    assert error.code == "illegal_choice"
+    assert isinstance(prompt, Prompt)
+    assert prompt.pending == pending
+    assert game.state is state
+
+
+@pytest.mark.asyncio
+async def test_reaction_waits_for_human(make_registry: RegistryMaker, arena_content: Callable[..., ContentDB]) -> None:
+    members = [("heroes", "aria", "character", "aria", (1, 1)), ("raiders", "runner", "monster", "wolf", (2, 1))]
+    runner = _factory(lambda actor_id, say: ScriptedController([MoveChoice(to=(5, 2)), END_TURN]))
+    game = make_registry(runner, arena_content(OPEN_ROWS, members)).create(encounter="arena", seed=SEED)
+    await game.settled()
+    if game.state.pending is not None and game.state.pending.actor == "aria":
+        game.choose(END_TURN)
+        await game.settled()
+    connection = FakeConnection()
+    await game.attach(connection)
+    await game.settled()
+    prompt = _prompt(connection)
+    assert prompt.kind == "reaction"
+    assert prompt.actor == "aria"
+    assert game.state.creatures["runner"].position == (2, 1)
+
+
+@pytest.mark.asyncio
+async def test_preview_move_matches_engine(make_registry: RegistryMaker) -> None:
+    game = make_registry().create(seed=SEED)
+    connection = FakeConnection()
+    await game.attach(connection)
+    await game.settled()
+    pending = _prompt(connection)
+    move = next(option for option in pending.options if isinstance(option, MoveOption))
+    x, y = (int(part) for part in max(move.reachable, key=move.reachable.__getitem__).split(","))
+    assert game.preview_move((x, y), []) == preview_move(game.state, pending.actor, (x, y), [])
+
+
+@pytest.mark.asyncio
+async def test_preview_move_out_of_reach_is_illegal_choice(make_registry: RegistryMaker) -> None:
+    game = make_registry().create(seed=SEED)
+    await game.settled()
+    with pytest.raises(GameError) as error:
+        game.preview_move((0, 0), [])
+    assert error.value.code == "illegal_choice"
+
+
+@pytest.mark.asyncio
+async def test_preview_move_off_turn_is_not_your_turn(make_registry: RegistryMaker) -> None:
+    game = make_registry().create(seed=SEED)
+    with pytest.raises(GameError) as error:
+        game.preview_move((2, 4), [])
+    assert error.value.code == "not_your_turn"
+
+
+@pytest.mark.asyncio
+async def test_finished_game_refuses_choose(
+    make_registry: RegistryMaker, arena_content: Callable[..., ContentDB]
+) -> None:
+    members = [FOG_MEMBERS[0], FOG_MEMBERS[2]]
+    lurker = _factory(lambda actor_id, say: ScriptedController([END_TURN] * 10))
+    game = make_registry(lurker, arena_content(FOG_ROWS, members, disengage_after_rounds=1)).create(
+        encounter="arena", seed=SEED
+    )
+    for _ in range(5):
+        await game.settled()
+        if game.status != "running":
+            break
+        game.choose(END_TURN)
+    assert game.status == "finished"
+    assert game.state.outcome is not None
+    with pytest.raises(GameError) as error:
+        game.choose(END_TURN)
+    assert error.value.code == "game_over"
+
+
+@pytest.mark.asyncio
+async def test_crash_is_reported(make_registry: RegistryMaker, caplog: pytest.LogCaptureFixture) -> None:
+    game = make_registry(_factory(lambda actor_id, say: CrashingController())).create(seed=SEED)
+    connection = FakeConnection()
+    await game.attach(connection)
+    with caplog.at_level(logging.ERROR):
+        await game.settled()
+    assert game.status == "crashed"
+    last = connection.messages[-1]
+    assert isinstance(last, Error)
+    assert last.code == "game_crashed"
+    assert any(record.exc_info for record in caplog.records)
+    with pytest.raises(GameError) as error:
+        game.choose(END_TURN)
+    assert error.value.code == "game_crashed"
+
+
+@pytest.mark.asyncio
+async def test_save_and_load_rebuild_log(make_registry: RegistryMaker) -> None:
+    registry = make_registry()
+    game = registry.create(seed=SEED)
+    for _ in range(3):
+        await game.settled()
+        game.choose(END_TURN)
+    await game.settled()
+    loaded = registry.load(game.save())
+    assert loaded.id != game.id
+    assert registry.get(loaded.id) is loaded
+    assert loaded.log == game.log
+    assert loaded.state.model_dump() == game.state.model_dump()
+    connection = FakeConnection()
+    await loaded.attach(connection)
+    await loaded.settled()
+    assert _prompt(connection) == game.state.pending
+
+
+@pytest.mark.asyncio
+async def test_load_incompatible_save(make_registry: RegistryMaker) -> None:
+    registry = make_registry()
+    game = registry.create(seed=SEED)
+    save = game.save().model_copy(update={"engine_version": "0.0.0"})
+    with pytest.raises(GameError) as error:
+        registry.load(save)
+    assert error.value.code == "incompatible_save"
+
+
+@pytest.mark.asyncio
+async def test_get_unknown_game(make_registry: RegistryMaker) -> None:
+    registry = make_registry()
+    game = registry.create()
+    assert registry.get(game.id) is game
+    with pytest.raises(GameError) as error:
+        registry.get("missing")
+    assert error.value.code == "no_game"
+
+
+def test_llm_npcs_control_every_non_hero(content: ContentDB) -> None:
+    state, _ = new_game(content, "wolf_ambush", SEED)
+    controllers = llm_npcs(FakePlanner())(state, content, lambda actor_id, text: None)
+    assert set(controllers) == set(_npc_ids(state))
+    assert all(isinstance(controller, NpcController) for controller in controllers.values())

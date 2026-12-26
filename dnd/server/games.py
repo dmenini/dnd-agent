@@ -1,0 +1,297 @@
+"""Games that run in the background and stream hero-filtered steps to at most one attached connection."""
+
+import asyncio
+import logging
+import secrets
+from collections.abc import Callable, Sequence
+from typing import Literal, Protocol
+from uuid import uuid4
+
+from dnd.agents import BasicPolicy, Controller, HumanController, NotYourTurn, Planner
+from dnd.agents.wiring import npc_controllers
+from dnd.content import Cell, ContentDB
+from dnd.engine import IncompatibleSave, SaveFile, new_game, party_events, party_view, preview_move, replay, save_game
+from dnd.engine.choices import Choice, IllegalChoice, PendingChoice
+from dnd.engine.events import Event
+from dnd.engine.movement import MovePreview
+from dnd.engine.state import GameState
+from dnd.engine.view import PartyView
+from dnd.server.protocol import (
+    Error,
+    ErrorCode,
+    Events,
+    EventsEntry,
+    Joined,
+    Log,
+    LogEntry,
+    Narration,
+    NarrationEntry,
+    Prompt,
+    SayEntry,
+    ServerMessage,
+    Snapshot,
+)
+from dnd.server.session import Step, run_session
+
+HERO_PARTY = "heroes"
+DEFAULT_ENCOUNTER = "wolf_ambush"
+REPLACED_CODE = 4000
+REPLACED_REASON = "replaced"
+
+logger = logging.getLogger(__name__)
+
+NpcFactory = Callable[[GameState, ContentDB, Callable[[str, str], None]], dict[str, Controller]]
+
+
+class Connection(Protocol):
+    async def send(self, message: ServerMessage) -> None: ...
+    async def close(self, code: int, reason: str) -> None: ...
+
+
+class GameError(Exception):
+    """A request the game refuses. `code` is the protocol error code."""
+
+    def __init__(self, code: ErrorCode, message: str) -> None:
+        super().__init__(message)
+        self.code: ErrorCode = code
+        self.message = message
+
+
+def _npc_ids(state: GameState) -> list[str]:
+    return [creature.id for creature in state.creatures.values() if creature.party != HERO_PARTY]
+
+
+def basic_npcs(
+    state: GameState,
+    content: ContentDB,  # noqa: ARG001
+    on_narration: Callable[[str, str], None],  # noqa: ARG001
+) -> dict[str, Controller]:
+    """`BasicPolicy` for every NPC."""
+    return dict.fromkeys(_npc_ids(state), BasicPolicy())
+
+
+def llm_npcs(planner: Planner) -> NpcFactory:
+    """An `NpcController` with `planner` for every NPC, built party by party."""
+
+    def factory(
+        state: GameState, content: ContentDB, on_narration: Callable[[str, str], None]
+    ) -> dict[str, Controller]:
+        parties = dict.fromkeys(creature.party for creature in state.creatures.values() if creature.party != HERO_PARTY)
+        controllers: dict[str, Controller] = {}
+        for party in parties:
+            controllers |= npc_controllers(state, content, party, planner, on_narration=on_narration)
+        return controllers
+
+    return factory
+
+
+def _drop(queue: asyncio.Queue[ServerMessage]) -> None:
+    """Discard unsent messages, so that nobody waits on this queue."""
+    while not queue.empty():
+        queue.get_nowait()
+        queue.task_done()
+
+
+class Game:
+    """One encounter. Its task drives `run_session`; every send goes through the queue of the attached connection."""
+
+    def __init__(
+        self,
+        state: GameState,
+        content: ContentDB,
+        npcs: NpcFactory,
+        *,
+        log: Sequence[LogEntry] = (),
+        debug_view: bool = False,
+    ) -> None:
+        self.id = uuid4().hex
+        self.state = state
+        self.log: list[LogEntry] = list(log)
+        self.status: Literal["running", "finished", "crashed"] = "running"
+        self._debug_view = debug_view
+        self._human = HumanController(self._on_prompt)
+        self._controllers: dict[str, Controller] = {
+            creature.id: self._human for creature in state.creatures.values() if creature.party == HERO_PARTY
+        } | npcs(state, content, self._on_narration)
+        self._settled = asyncio.Event()
+        self._connection: Connection | None = None
+        self._queue: asyncio.Queue[ServerMessage] | None = None
+        self._pump: asyncio.Task[None] | None = None
+        self._task: asyncio.Task[None] | None = None
+
+    def start(self, initial_events: Sequence[Event] = ()) -> None:
+        self._task = asyncio.create_task(self._run(initial_events))
+
+    async def attach(self, connection: Connection) -> None:
+        old_connection, old_queue, old_pump = self._connection, self._queue, self._pump
+        # No await until the new queue is installed: every step lands in the log copy or in a later message.
+        queue: asyncio.Queue[ServerMessage] = asyncio.Queue()
+        queue.put_nowait(Joined(game_id=self.id))
+        queue.put_nowait(Log(entries=list(self.log)))
+        queue.put_nowait(Snapshot(view=self._view()))
+        if (pending := self._human.current_prompt) is not None:
+            queue.put_nowait(Prompt(pending=pending))
+        self._connection, self._queue = connection, queue
+        self._pump = asyncio.create_task(self._send_all(connection, queue))
+        if old_connection is None or old_queue is None or old_pump is None:
+            return
+        old_pump.cancel()
+        _drop(old_queue)
+        try:
+            await old_connection.close(REPLACED_CODE, REPLACED_REASON)
+        except Exception:
+            logger.warning("closing a replaced connection failed", exc_info=True)
+
+    def detach(self, connection: Connection) -> None:
+        if connection is not self._connection or self._queue is None or self._pump is None:
+            return
+        self._pump.cancel()
+        _drop(self._queue)
+        self._connection = self._queue = self._pump = None
+
+    def choose(self, choice: Choice) -> None:
+        if self.status == "finished":
+            raise GameError("game_over", "the encounter is over")
+        if self.status == "crashed":
+            raise GameError("game_crashed", "the game stopped after an internal error")
+        try:
+            self._human.submit(choice)
+        except NotYourTurn as error:
+            raise GameError("not_your_turn", str(error)) from error
+        self._settled.clear()
+
+    def preview_move(self, to: Cell, via: list[Cell]) -> MovePreview:
+        pending = self._human.current_prompt
+        if pending is None or pending.kind != "turn":
+            raise GameError("not_your_turn", "no hero turn is open")
+        try:
+            return preview_move(self.state, pending.actor, to, via)
+        except IllegalChoice as error:
+            raise GameError("illegal_choice", str(error)) from error
+
+    def say(self, text: str) -> None:
+        self.log.append(SayEntry(text=text))
+
+    def save(self) -> SaveFile:
+        return save_game(self.state)
+
+    async def settled(self) -> None:
+        """Wait until a hero prompt is open or the task has ended, and the attached connection got every message."""
+        await self._settled.wait()
+        if self._queue is not None:
+            await self._queue.join()
+
+    async def close(self) -> None:
+        tasks = [task for task in (self._task, self._pump) if task is not None]
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+
+    async def _run(self, initial_events: Sequence[Event]) -> None:
+        try:
+            await run_session(
+                self.state,
+                self._controllers,
+                self._emit,
+                initial_events=initial_events,
+                debug_view=self._debug_view,
+                on_illegal=self._on_illegal,
+            )
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            self.status = "crashed"
+            logger.exception("game %s crashed", self.id)
+            self._send(Error(code="game_crashed", message="the game stopped after an internal error"))
+        else:
+            self.status = "finished"
+        finally:
+            self._settled.set()
+
+    async def _send_all(self, connection: Connection, queue: asyncio.Queue[ServerMessage]) -> None:
+        while True:
+            message = await queue.get()
+            try:
+                await connection.send(message)
+            except Exception:
+                logger.warning("sending to a connection failed; detaching it", exc_info=True)
+                self.detach(connection)
+                return
+            finally:
+                queue.task_done()
+
+    def _send(self, message: ServerMessage) -> None:
+        if self._queue is not None:
+            self._queue.put_nowait(message)
+
+    def _view(self) -> PartyView:
+        return party_view(self.state, HERO_PARTY, debug=self._debug_view)
+
+    async def _emit(self, step: Step) -> None:
+        # No await: the state, the log and the queue change together.
+        self.state = step.after
+        events = party_events(step.before, step.after, HERO_PARTY, step.events, debug=self._debug_view)
+        if events:
+            self.log.append(EventsEntry(events=events))
+            self._send(Events(events=events))
+        self._send(Snapshot(view=self._view()))
+
+    async def _on_prompt(self, pending: PendingChoice) -> None:
+        self._send(Prompt(pending=pending))
+        self._settled.set()
+
+    async def _on_illegal(self, actor_id: str, choice: Choice, error: IllegalChoice) -> None:  # noqa: ARG002
+        self._send(Error(code="illegal_choice", message=str(error)))
+
+    def _on_narration(self, actor_id: str, text: str) -> None:
+        if not self._debug_view and all(
+            creature.id != actor_id for creature in party_view(self.state, HERO_PARTY).creatures
+        ):
+            return
+        self.log.append(NarrationEntry(actor=actor_id, text=text))
+        self._send(Narration(actor=actor_id, text=text))
+
+
+class GameRegistry:
+    """All games of this server process, by id."""
+
+    def __init__(self, content: ContentDB, npcs: NpcFactory, *, debug_view: bool = False) -> None:
+        self.content = content
+        self._npcs = npcs
+        self._debug_view = debug_view
+        self._games: dict[str, Game] = {}
+
+    def create(self, encounter: str | None = None, seed: int | None = None) -> Game:
+        chosen_seed = secrets.randbelow(2**31) if seed is None else seed
+        state, events = new_game(self.content, encounter or DEFAULT_ENCOUNTER, chosen_seed)
+        return self._start(state, [], events)
+
+    def load(self, save: SaveFile) -> Game:
+        log: list[LogEntry] = []
+        try:
+            for step in replay(save, self.content):
+                events = party_events(step.before, step.after, HERO_PARTY, step.events, debug=self._debug_view)
+                if events:
+                    log.append(EventsEntry(events=events))
+                state = step.after
+        except (IncompatibleSave, IllegalChoice) as error:
+            raise GameError("incompatible_save", str(error)) from error
+        return self._start(state, log, ())
+
+    def get(self, game_id: str) -> Game:
+        try:
+            return self._games[game_id]
+        except KeyError:
+            msg = f"no game with id {game_id}"
+            raise GameError("no_game", msg) from None
+
+    async def close(self) -> None:
+        """Stop every game task, for server shutdown."""
+        for game in self._games.values():
+            await game.close()
+
+    def _start(self, state: GameState, log: list[LogEntry], initial_events: Sequence[Event]) -> Game:
+        game = Game(state, self.content, self._npcs, log=log, debug_view=self._debug_view)
+        self._games[game.id] = game
+        game.start(initial_events)
+        return game
