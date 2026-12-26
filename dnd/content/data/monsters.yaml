@@ -5,6 +5,7 @@
   speed_ft: 40
   abilities: {str: 12, dex: 15, con: 12, int: 3, wis: 12, cha: 6}
   proficiency_bonus: 2
+  tactics: Pack hunter. Surrounds the weakest-looking prey and never fights alone.
   traits:
     - id: pack_tactics
       name: Pack Tactics
@@ -32,6 +33,7 @@
   speed_ft: 30
   abilities: {str: 11, dex: 12, con: 12, int: 10, wis: 10, cha: 10}
   proficiency_bonus: 2
+  tactics: Cowardly cutthroat. Shoots from a distance and closes in only on a wounded or lone target.
   attacks:
     - {id: scimitar, name: Scimitar, kind: melee, to_hit: 3, damage: "1d6+1", damage_type: slashing}
     - {id: light_crossbow, name: Light Crossbow, kind: ranged, to_hit: 3, normal_range_ft: 80, long_range_ft: 320, damage: "1d8+1", damage_type: piercing}

@@ -10,6 +10,7 @@ from dnd.content import (
     EncounterDef,
     MapDef,
     MemberDef,
+    MonsterDef,
     PartyDef,
     WeaponDef,
 )
@@ -124,3 +125,10 @@ def test_invalid_weapon_damage_is_rejected() -> None:
 def test_map_rows_must_be_rectangular() -> None:
     with pytest.raises(ValidationError, match="same length"):
         MapDef(id="m", rows=["##", "#"])
+
+
+def test_monster_tactics_default_to_empty_and_load_from_yaml(content: ContentDB) -> None:
+    assert content.monsters["wolf"].tactics.startswith("Pack hunter")
+    assert content.monsters["bandit"].tactics.startswith("Cowardly cutthroat")
+    plain = MonsterDef.model_validate(content.monsters["wolf"].model_dump(exclude={"tactics"}))
+    assert plain.tactics == ""

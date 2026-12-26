@@ -89,6 +89,7 @@ class MonsterDef(ContentModel):
     vulnerabilities: list[DamageType] = Field(default=[], description="Vulnerable damage types")
     traits: list[FeatureDef] = Field(default=[], description="Passive traits")
     attacks: list[AttackDef] = Field(description="Attacks")
+    tactics: str = Field(default="", description="How the monster fights, as personality hints for an LLM controller")
 
     @model_validator(mode="after")
     def _all_abilities(self) -> Self:
