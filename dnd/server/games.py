@@ -280,8 +280,11 @@ class GameRegistry:
         self._games: dict[str, Game] = {}
 
     def create(self, encounter: str | None = None, seed: int | None = None) -> Game:
+        chosen_encounter = encounter or DEFAULT_ENCOUNTER
+        if chosen_encounter not in self.content.encounters:
+            raise GameError("bad_message", f"unknown encounter {chosen_encounter}")
         chosen_seed = secrets.randbelow(2**31) if seed is None else seed
-        state, events = new_game(self.content, encounter or DEFAULT_ENCOUNTER, chosen_seed)
+        state, events = new_game(self.content, chosen_encounter, chosen_seed)
         return self._start(state, [], events)
 
     def load(self, save: SaveFile) -> Game:

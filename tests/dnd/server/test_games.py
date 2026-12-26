@@ -553,6 +553,13 @@ async def test_load_unknown_encounter_is_incompatible(make_registry: RegistryMak
 
 
 @pytest.mark.asyncio
+async def test_create_unknown_encounter_is_bad_message(make_registry: RegistryMaker) -> None:
+    with pytest.raises(GameError) as error:
+        make_registry().create("nope")
+    assert error.value.code == "bad_message"
+
+
+@pytest.mark.asyncio
 async def test_join_after_crash_reports_crash(make_registry: RegistryMaker) -> None:
     game = make_registry(_factory(lambda actor_id, say: CrashingController())).create(seed=SEED)
     await game.settled()

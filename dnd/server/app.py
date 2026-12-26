@@ -63,9 +63,6 @@ async def _handle(
     """Handle one parsed client message and return the game this socket is joined to afterwards."""
     match message:
         case NewGame(encounter=encounter, seed=seed):
-            if encounter is not None and encounter not in registry.content.encounters:
-                msg = f"unknown encounter {encounter}"
-                raise GameError("bad_message", msg)
             target = registry.create(encounter, seed)
         case Join(game_id=game_id):
             target = registry.get(game_id)
