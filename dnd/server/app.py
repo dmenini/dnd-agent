@@ -8,6 +8,7 @@ from pathlib import Path
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
+from starlette.websockets import WebSocketState
 
 from dnd.server.games import Game, GameError, GameRegistry
 from dnd.server.protocol import (
@@ -81,23 +82,44 @@ async def _handle(
     return target
 
 
+async def _handle_frame(
+    raw: str | None, registry: GameRegistry, connection: WebSocketConnection, game: Game | None
+) -> Game | None:
+    """Answer a bad frame or a refused request with an `Error`; return the game joined afterwards."""
+    try:
+        if raw is None:
+            msg = "messages must be text frames"
+            raise GameError("bad_message", msg)  # noqa: TRY301
+        return await _handle(parse_client_message(raw), registry, connection, game)
+    except ValidationError as error:
+        await connection.send(Error(code="bad_message", message=f"invalid message: {error.error_count()} errors"))
+    except GameError as error:
+        await connection.send(Error(code=error.code, message=error.message))
+    return game
+
+
+def _is_closed(websocket: WebSocket) -> bool:
+    return WebSocketState.DISCONNECTED in (websocket.application_state, websocket.client_state)
+
+
 async def _serve_socket(websocket: WebSocket, registry: GameRegistry) -> None:
     await websocket.accept()
     connection = WebSocketConnection(websocket)
     game: Game | None = None
     try:
         while True:
-            raw = await websocket.receive_text()
-            try:
-                game = await _handle(parse_client_message(raw), registry, connection, game)
-            except ValidationError as error:
-                await connection.send(
-                    Error(code="bad_message", message=f"invalid message: {error.error_count()} errors")
-                )
-            except GameError as error:
-                await connection.send(Error(code=error.code, message=error.message))
-    except (WebSocketDisconnect, RuntimeError):
-        logger.debug("websocket closed", exc_info=True)
+            frame = await websocket.receive()
+            if frame["type"] == "websocket.disconnect":
+                break
+            game = await _handle_frame(frame.get("text"), registry, connection, game)
+    except WebSocketDisconnect:
+        logger.debug("websocket disconnected", exc_info=True)
+    except Exception:
+        if _is_closed(websocket):  # Starlette raises RuntimeError for a send on a closed socket, e.g. a replaced one.
+            logger.debug("websocket closed", exc_info=True)
+        else:
+            logger.exception("websocket handler failed")
+            await websocket.close(code=1011)
     finally:
         if game is not None:
             game.detach(connection)

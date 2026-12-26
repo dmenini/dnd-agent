@@ -4,7 +4,9 @@ from collections.abc import Iterator
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import TypeAdapter
+from pytest_mock import MockerFixture
 from starlette.testclient import WebSocketTestSession
+from starlette.websockets import WebSocketDisconnect
 
 from dnd.agents import BasicPolicy
 from dnd.content import default_content
@@ -24,6 +26,7 @@ GARBAGE = [
     '{"type": "say", "text": "' + "x" * 501 + '"}',
     '{"type": "join"}',
     '{"type": "new_game", "extra": 1}',
+    '{"type": "preview_move", "to": [1, 1], "via": ' + str([[1, 1]] * 11) + "}",
 ]
 
 
@@ -140,3 +143,24 @@ def test_save_then_load(client: TestClient) -> None:
         loaded_log = receive_until(socket, Log)
     assert loaded.game_id != joined.game_id
     assert loaded_log == original_log
+
+
+def test_binary_frame_is_bad_message_and_keeps_socket_open(client: TestClient) -> None:
+    with client.websocket_connect("/ws") as socket:
+        socket.send_bytes(b"\x00\x01")
+        message = receive(socket)
+        assert isinstance(message, Error)
+        assert message.code == "bad_message"
+        socket.send_text(f'{{"type": "new_game", "seed": {SEED}}}')
+        assert isinstance(receive(socket), Joined)
+
+
+def test_unexpected_error_is_logged_and_closes_socket(
+    client: TestClient, mocker: MockerFixture, caplog: pytest.LogCaptureFixture
+) -> None:
+    mocker.patch.object(GameRegistry, "create", side_effect=ZeroDivisionError)
+    with client.websocket_connect("/ws") as socket:
+        socket.send_text('{"type": "new_game"}')
+        with pytest.raises(WebSocketDisconnect):
+            socket.receive_text()
+    assert "websocket handler failed" in caplog.text
