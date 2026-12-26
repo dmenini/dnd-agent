@@ -8,6 +8,7 @@ from dnd.engine.events import (
     ConditionRemoved,
     CreatureDowned,
     DamageDealt,
+    EncounterEnded,
     Event,
     Healed,
     Moved,
@@ -43,6 +44,10 @@ def describe_event(names: dict[str, str], event: Event) -> str | None:  # noqa: 
             return f"{who(event.target)} is no longer {event.condition}"
         case CreatureDowned():
             return f"{who(event.target)} {'died' if event.dead else 'went down'}"
+        case EncounterEnded(result="disengaged"):
+            return "The parties lost track of each other and regroup."
+        case EncounterEnded():
+            return f"Encounter over: {event.winner} win."
         case _:
             return None
 

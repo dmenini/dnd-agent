@@ -1,8 +1,8 @@
 """The complete, serializable state of a game."""
 
-from typing import Literal
+from typing import Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from dnd.content import (
     Ability,
@@ -18,6 +18,7 @@ from dnd.content import (
 )
 from dnd.engine.choices import Choice, PendingChoice
 from dnd.engine.dice import Dice
+from dnd.engine.events import EncounterResult, check_winner
 from dnd.engine.geometry import GridMap
 
 
@@ -108,8 +109,14 @@ class Sighting(_Model):
 
 
 class Outcome(_Model):
-    winner: str
+    result: EncounterResult = "victory"
+    winner: str | None
     round: int
+
+    @model_validator(mode="after")
+    def _winner_matches_result(self) -> Self:
+        check_winner(self.result, self.winner)
+        return self
 
 
 class GameState(_Model):
@@ -129,6 +136,7 @@ class GameState(_Model):
     move_in_progress: MoveInProgress | None = None
     outcome: Outcome | None = None
     sightings: dict[str, list[Sighting]] = Field(default_factory=dict)  # party id -> sightings by creature id
+    disengage_after_rounds: int = 3  # end as disengaged after this many full rounds without contact
     last_contact_round: int = 0  # last round in which any party knew where a living enemy was
     history: list[Choice] = Field(default_factory=list)
 

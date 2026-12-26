@@ -1,9 +1,20 @@
 from collections.abc import Callable
 
-from dnd.agents.memory import Memory
+import pytest
+
+from dnd.agents.memory import Memory, describe_event
 from dnd.engine import party_view
 from dnd.engine.dice import D20Result
-from dnd.engine.events import UNKNOWN, AttackRolled, CreatureDowned, DamageDealt, Event, Moved, TurnStarted
+from dnd.engine.events import (
+    UNKNOWN,
+    AttackRolled,
+    CreatureDowned,
+    DamageDealt,
+    EncounterEnded,
+    Event,
+    Moved,
+    TurnStarted,
+)
 from dnd.engine.state import GameState
 from dnd.engine.view import PartyView
 
@@ -59,3 +70,17 @@ def test_memory_includes_own_plan_note(arena: Arena) -> None:
     assert memory.lines(2) == ['you planned: flank the wolf — "I circle left"']
     assert memory.lines(3) == memory.lines(2)
     assert memory.lines(4) == []
+
+
+@pytest.mark.parametrize(
+    ("event", "line"),
+    [
+        (
+            EncounterEnded(result="disengaged", winner=None, round=4),
+            "The parties lost track of each other and regroup.",
+        ),
+        (EncounterEnded(winner="heroes", round=4), "Encounter over: heroes win."),
+    ],
+)
+def test_describe_encounter_end(event: EncounterEnded, line: str) -> None:
+    assert describe_event({}, event) == line

@@ -13,6 +13,7 @@ def test_default_content_loads_slice(content: ContentDB) -> None:
     assert {"aria", "bram"} <= content.characters.keys()
     assert {"wolf", "bandit"} <= content.monsters.keys()
     assert content.encounters["wolf_ambush"].map == "crossroads"
+    assert content.encounters["wolf_ambush"].disengage_after_rounds == 3  # default when YAML leaves it out
     assert len(content.version) == 12
 
 

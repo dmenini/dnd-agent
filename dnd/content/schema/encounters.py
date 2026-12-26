@@ -43,6 +43,9 @@ class EncounterDef(ContentModel):
     id: str = Field(description="Encounter id")
     map: str = Field(description="Map id")
     parties: list[PartyDef] = Field(description="Exactly two parties")
+    disengage_after_rounds: int = Field(
+        default=3, ge=1, description="End as disengaged after this many full rounds without contact"
+    )
 
     @model_validator(mode="after")
     def _two_parties(self) -> Self:

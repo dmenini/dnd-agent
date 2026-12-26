@@ -1,6 +1,7 @@
 from collections.abc import Callable
 
 import pytest
+from pydantic import ValidationError
 
 from dnd.engine import apply
 from dnd.engine.choices import AttackChoice, IllegalChoice, SimpleChoice
@@ -49,3 +50,45 @@ def test_encounter_over_at_turn_start_starts_no_turn(arena: Arena) -> None:
     assert state.pending is None
     assert _ended(events) == [EncounterEnded(winner="hero", round=1)]
     assert not any(isinstance(event, TurnStarted) for event in events)
+
+
+SEALED_ROWS = ["#########", "#...#...#", "#...#...#", "#########"]
+SEALED = [("hero", "aria", "character", "aria", (1, 1)), ("foe", "wolf", "monster", "wolf", (5, 1))]
+# The pillar at (5, 2) hides the wolf at (7, 2) from the hero at (1, 2); (3, 1) is in sight.
+PILLAR_ROWS = ["#########", "#.......#", "#....#..#", "#.......#", "#########"]
+PILLAR = [("hero", "aria", "character", "aria", (1, 2)), ("foe", "wolf", "monster", "wolf", (7, 2))]
+
+
+@pytest.mark.parametrize("rounds", [1, 3])
+def test_no_contact_ends_encounter_as_disengaged(arena: Arena, rounds: int) -> None:
+    state, _ = arena(SEALED_ROWS, SEALED, forced_rolls=[20, 1], disengage_after_rounds=rounds)
+    while state.outcome is None:
+        state, events = apply(state, SimpleChoice(type="end_turn"))
+    ended = EncounterEnded(result="disengaged", winner=None, round=rounds + 1)
+    assert state.outcome == Outcome(result="disengaged", winner=None, round=rounds + 1)
+    assert events[-1] == ended
+    assert state.pending is None
+    assert not any(isinstance(event, TurnStarted) and event.round == rounds + 1 for event in events)
+
+
+def test_contact_resets_disengage_count(arena: Arena) -> None:
+    state, _ = arena(PILLAR_ROWS, PILLAR, forced_rolls=[20, 1])
+    while state.round < 2:
+        state, _ = apply(state, SimpleChoice(type="end_turn"))
+    state.creatures["wolf"].position = (3, 1)
+    state, _ = apply(state, SimpleChoice(type="end_turn"))
+    state.creatures["wolf"].position = (7, 2)
+    while state.outcome is None:
+        state, _ = apply(state, SimpleChoice(type="end_turn"))
+    assert state.outcome == Outcome(result="disengaged", winner=None, round=6)
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [{"result": "disengaged", "winner": "hero", "round": 2}, {"result": "victory", "winner": None, "round": 2}],
+)
+def test_outcome_rejects_winner_mismatch(fields: dict[str, object]) -> None:
+    with pytest.raises(ValidationError):
+        Outcome.model_validate(fields)
+    with pytest.raises(ValidationError):
+        EncounterEnded.model_validate(fields)

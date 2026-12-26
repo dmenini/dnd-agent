@@ -34,12 +34,19 @@ def check_encounter_end(state: GameState, events: list[Event]) -> bool:
         if any(c.is_conscious for c in state.creatures.values() if c.party == party):
             continue
         winner = next(other for other in state.parties if other != party)
-        state.outcome = Outcome(winner=winner, round=state.round)
-        state.pending = None
-        state.move_in_progress = None
-        events.append(EncounterEnded(winner=winner, round=state.round))
+        _end(state, events, Outcome(winner=winner, round=state.round))
+        return True
+    if state.round - state.last_contact_round > state.disengage_after_rounds:
+        _end(state, events, Outcome(result="disengaged", winner=None, round=state.round))
         return True
     return False
+
+
+def _end(state: GameState, events: list[Event], outcome: Outcome) -> None:
+    state.outcome = outcome
+    state.pending = None
+    state.move_in_progress = None
+    events.append(EncounterEnded(result=outcome.result, winner=outcome.winner, round=outcome.round))
 
 
 def _death_save(state: GameState, actor: Creature, events: list[Event]) -> bool:

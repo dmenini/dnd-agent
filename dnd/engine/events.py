@@ -1,8 +1,8 @@
 """Events describing everything that happens in a game."""
 
-from typing import Annotated, Final, Literal
+from typing import Annotated, Final, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from dnd.content import Ability, Cell, DamageType
 from dnd.engine.dice import D20Result
@@ -143,10 +143,26 @@ class TurnEnded(_Model):
     actor: str
 
 
+EncounterResult = Literal["victory", "disengaged"]
+
+
+def check_winner(result: EncounterResult, winner: str | None) -> None:
+    """A victory has a winner; a disengaged end has none."""
+    if (winner is None) != (result == "disengaged"):
+        msg = f"a {result} end {'has no' if result == 'disengaged' else 'needs a'} winner"
+        raise ValueError(msg)
+
+
 class EncounterEnded(_Model):
     type: Literal["encounter_ended"] = "encounter_ended"
-    winner: str
+    result: EncounterResult = "victory"
+    winner: str | None
     round: int
+
+    @model_validator(mode="after")
+    def _winner_matches_result(self) -> Self:
+        check_winner(self.result, self.winner)
+        return self
 
 
 Event = Annotated[

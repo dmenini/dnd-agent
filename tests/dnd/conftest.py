@@ -23,6 +23,7 @@ def arena(content: ContentDB) -> Callable[..., tuple[GameState, list[Event]]]:
         seed: int = 1,
         forced_rolls: Sequence[int] = (),
         monsters: Mapping[str, MonsterDef] | None = None,
+        disengage_after_rounds: int = 3,
     ) -> tuple[GameState, list[Event]]:
         party_ids = list(dict.fromkeys(party_id for party_id, *_ in members))
         parties = [
@@ -40,7 +41,11 @@ def arena(content: ContentDB) -> Callable[..., tuple[GameState, list[Event]]]:
         extended = content.extend(
             monsters=monsters or {},
             maps={"arena": MapDef(id="arena", rows=rows)},
-            encounters={"arena": EncounterDef(id="arena", map="arena", parties=parties)},
+            encounters={
+                "arena": EncounterDef(
+                    id="arena", map="arena", parties=parties, disengage_after_rounds=disengage_after_rounds
+                )
+            },
         )
         return new_game(extended, "arena", seed, forced_rolls=forced_rolls)
 
