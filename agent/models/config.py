@@ -7,7 +7,13 @@ class ToolsConfig(BaseModel):
 
 class LLMConfig(BaseModel):
     name: str
-    temperature: float = 0.5
+    region: str = "eu-central-1"
+
+
+class LLMsConfig(BaseModel):
+    npc: LLMConfig
+    character_creation: LLMConfig
+    map: LLMConfig
 
 
 class PromptsConfig(BaseModel):
@@ -20,7 +26,7 @@ class PromptsConfig(BaseModel):
 class AgentConfig(BaseModel):
     mock_character: bool = False
     retries: int = 3
-    llm: LLMConfig
+    llm: LLMsConfig
     prompts: PromptsConfig
     decision_node: dict = Field(default_factory=dict)
 

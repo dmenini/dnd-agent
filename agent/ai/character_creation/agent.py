@@ -40,7 +40,7 @@ class CharacterCreationAgent:
     """Handles natural dialogue flow for creating multiple characters with detailed selections."""
 
     def __init__(self, config: AgentConfig, max_players: int = 2) -> None:
-        llm = create_llm(config.llm)
+        llm = create_llm(config.llm.character_creation)
         self.max_players = max_players
         self.mock_character = config.mock_character
         self.party_name = DEFAULT_PARTY_NAME

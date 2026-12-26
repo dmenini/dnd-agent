@@ -1,4 +1,4 @@
-from enum import Enum
+from enum import StrEnum
 
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.constants import END, START
@@ -15,7 +15,7 @@ from agent.nodes.rules_verifier import RulesVerifierNode
 from agent.nodes.start_combat import StartCombatNode
 
 
-class TurnPhase(str, Enum):
+class TurnPhase(StrEnum):
     DECIDE = "decide"
     VERIFY = "verify"
     EXECUTE = "execute"
@@ -32,7 +32,7 @@ def is_valid_action(state: State) -> str:
 
 def build_combat_graph(config: AgentConfig) -> CompiledStateGraph:
     graph = StateGraph(state_schema=State)
-    llm = create_llm(config.llm)
+    llm = create_llm(config.llm.npc)
 
     # Nodes
     agent = DecisionNode(llm=llm, system_prompt=config.prompts.npc, **config.decision_node)

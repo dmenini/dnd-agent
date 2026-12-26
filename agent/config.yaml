@@ -3,8 +3,9 @@ agent:
   mock_character: False
   retries: 3
   llm:
-    name: eu.anthropic.claude-sonnet-4-5-20250929-v1:0
-    temperature: 0.5
+    npc: {name: eu.anthropic.claude-sonnet-5-5}
+    character_creation: {name: eu.anthropic.claude-sonnet-5-5}
+    map: {name: eu.anthropic.claude-opus-5-5}
   decision_node:
     max_retries: 3
     history_size: 20

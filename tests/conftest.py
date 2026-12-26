@@ -18,7 +18,7 @@ from agent.jobs.fighter import Fighter
 from agent.jobs.wizard import Wizard
 from agent.logs.log_registry import LogRegistry, get_log_registry
 from agent.mechanics.dice_roller import DiceRoller
-from agent.models.config import AgentConfig, LLMConfig, PromptsConfig
+from agent.models.config import AgentConfig, LLMConfig, LLMsConfig, PromptsConfig
 from agent.models.context import CombatContext
 from agent.models.damage import DamageType
 from agent.models.decision import DecisionResult
@@ -33,6 +33,8 @@ from agent.registration import register_actions
 from agent.services.roll_service import RollService
 
 register_actions()
+
+FAKE_LLM = LLMConfig(name="fake")
 
 dagger = MeleeWeapon(
     name="Dagger",
@@ -77,7 +79,7 @@ bow = RangedWeapon(
 def config() -> AgentConfig:
     """Mocked config with fake LLM setup."""
     return AgentConfig(
-        llm=LLMConfig(name="fake", temperature=0),
+        llm=LLMsConfig(npc=FAKE_LLM, character_creation=FAKE_LLM, map=FAKE_LLM),
         prompts=PromptsConfig(
             npc="You are a decision-making combat AI.", map="Generate the map", character_builder="", dm=""
         ),
@@ -98,7 +100,6 @@ def context() -> CombatContext:
     ctx = CombatContext()
     ctx.damage = None
     ctx.is_critical = False
-    ctx.vulnerabilities = []
     return ctx
 
 
@@ -109,7 +110,7 @@ def reset_global_state() -> None:
     RollService._dice = DiceRoller()
 
     # Reset the log registry singleton to prevent event accumulation
-    LogRegistry._instance = None
+    LogRegistry._instance = None  # type: ignore[misc]
     get_log_registry.cache_clear()
 
     # Cleanup after test
@@ -298,7 +299,7 @@ async def advance_turn(state: State, result: DecisionResult) -> State:
 def char_creation_config() -> AgentConfig:
     """Config for character creation testing."""
     return AgentConfig(
-        llm=LLMConfig(name="fake", temperature=0),
+        llm=LLMsConfig(npc=FAKE_LLM, character_creation=FAKE_LLM, map=FAKE_LLM),
         prompts=PromptsConfig(npc="", map="", dm="Test DM", character_builder="Test builder. {dm}"),
         retries=1,
         mock_character=False,

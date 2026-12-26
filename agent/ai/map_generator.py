@@ -8,7 +8,7 @@ from agent.models.map import GameMap
 
 def build_map_generator(config: AgentConfig) -> Runnable:
     prompt_template = ChatPromptTemplate.from_messages([("npc", config.prompts.map), ("user", "{input}")])
-    llm = create_llm(config.llm)
+    llm = create_llm(config.llm.map)
     llm = llm.with_structured_output(GameMap)  # type: ignore[assignment]
     return prompt_template | llm
 
