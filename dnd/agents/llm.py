@@ -7,7 +7,7 @@ from pydantic import BaseModel
 from strands import Agent
 from strands.models import BedrockModel
 
-from dnd.agents.plan import PlannerError, TurnPlan
+from dnd.agents.plan import MAX_PLAN_STEPS, PlannerError, TurnPlan
 
 SYSTEM_PROMPT_PATH = Path(__file__).parent / "prompts" / "npc_system.md"
 
@@ -24,7 +24,7 @@ class StrandsPlanner:
 
     def __init__(self, settings: NpcLlmSettings | None = None) -> None:
         self._settings = settings if settings is not None else NpcLlmSettings()
-        self._system_prompt = SYSTEM_PROMPT_PATH.read_text(encoding="utf-8")
+        self._system_prompt = SYSTEM_PROMPT_PATH.read_text(encoding="utf-8").replace("{max_steps}", str(MAX_PLAN_STEPS))
         extra_fields: dict[str, Any] = {}
         if self._settings.effort is not None:
             extra_fields["output_config"] = {"effort": self._settings.effort}

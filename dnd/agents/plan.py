@@ -54,7 +54,7 @@ PlanStep = Annotated[MoveStep | AttackStep | UseStep | SimpleStep | EndTurnStep,
 class TurnPlan(_Model):
     steps: list[PlanStep] = Field(description="Ordered steps to take this turn")
     narration: str = Field(description="One or two sentences describing what the creature does, for the log")
-    intent: str = Field(default="", description="Short tactical goal behind the steps")
+    intent: str = Field(default="", description="What the creature wants to do on its next turn")
 
 
 MAX_PLAN_STEPS: Final = 6

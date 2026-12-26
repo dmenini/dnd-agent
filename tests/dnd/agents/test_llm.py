@@ -9,7 +9,7 @@ from dnd.agents import BasicPolicy, Persona, PlannerError, TurnPlan
 from dnd.agents.brief import render_brief
 from dnd.agents.candidates import candidate_cells
 from dnd.agents.llm import SYSTEM_PROMPT_PATH, NpcLlmSettings, StrandsPlanner
-from dnd.agents.plan import EndTurnStep
+from dnd.agents.plan import MAX_PLAN_STEPS, EndTurnStep
 from dnd.content import ContentDB
 from dnd.engine import apply, new_game, party_view
 
@@ -51,11 +51,13 @@ async def test_planner_wires_bedrock_model_and_agent(
     assert await planner.plan(BRIEF) == plan
     model_class.assert_called_once()  # one model, and one boto client, for all calls
     assert agent_class.call_count == 2  # a fresh agent per call, so no history grows
+    system_prompt = SYSTEM_PROMPT_PATH.read_text(encoding="utf-8").replace("{max_steps}", str(MAX_PLAN_STEPS))
     assert agent_class.call_args.kwargs == {
         "model": model_class.return_value,
-        "system_prompt": SYSTEM_PROMPT_PATH.read_text(encoding="utf-8"),
+        "system_prompt": system_prompt,
         "callback_handler": None,
     }
+    assert f"at most {MAX_PLAN_STEPS} steps" in system_prompt
     agent_class.return_value.invoke_async.assert_called_with(BRIEF, structured_output_model=TurnPlan)
 
 
