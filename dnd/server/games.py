@@ -257,6 +257,9 @@ class Game:
         self._settled.set()
 
     async def _on_illegal(self, actor_id: str, choice: Choice, error: IllegalChoice) -> None:  # noqa: ARG002
+        # An NPC's error can name what the heroes do not see, and a retry would likely fail again: crash instead.
+        if self.state.creatures[actor_id].party != HERO_PARTY:
+            raise error
         self._send(Error(code="illegal_choice", message=str(error)))
 
     def _on_narration(self, actor_id: str, text: str) -> None:

@@ -387,6 +387,22 @@ async def test_illegal_choice_sends_error_and_reprompts(make_registry: RegistryM
 
 
 @pytest.mark.asyncio
+async def test_illegal_npc_choice_crashes_without_telling_the_client(
+    make_registry: RegistryMaker, caplog: pytest.LogCaptureFixture
+) -> None:
+    illegal = AttackChoice(attack="bite", target="nobody")
+    game = make_registry(_factory(lambda actor_id, say: ScriptedController([illegal] * 3))).create(seed=SEED)
+    connection = FakeConnection()
+    await game.attach(connection)
+    with caplog.at_level(logging.ERROR):
+        await game.settled()
+    assert game.status == "crashed"
+    errors = [message for message in connection.messages if isinstance(message, Error)]
+    assert [error.code for error in errors] == ["game_crashed"]
+    assert any(record.exc_info for record in caplog.records)
+
+
+@pytest.mark.asyncio
 async def test_reaction_waits_for_human(make_registry: RegistryMaker, arena_content: Callable[..., ContentDB]) -> None:
     members = [("heroes", "aria", "character", "aria", (1, 1)), ("raiders", "runner", "monster", "wolf", (2, 1))]
     runner = _factory(lambda actor_id, say: ScriptedController([MoveChoice(to=(5, 2)), END_TURN]))
