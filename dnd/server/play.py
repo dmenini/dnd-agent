@@ -1,15 +1,21 @@
-"""Headless dev runner: heroes on BasicPolicy against raiders planned by a live LLM on Bedrock."""
+"""Headless dev runner: heroes on BasicPolicy against raiders planned by a live LLM on Bedrock.
 
+Run `uv run python -m dnd.server.play 7 --brief` to play seed 7 and print each brief sent to the LLM.
+"""
+
+import argparse
 import asyncio
 import logging
-import sys
+import time
+from collections.abc import Awaitable, Callable
 
-from dnd.agents import BasicPolicy, Controller
+from dnd.agents import BasicPolicy, Controller, Planner, TurnPlan, describe_event
 from dnd.agents.llm import NpcLlmSettings, StrandsPlanner
+from dnd.agents.plan import AttackStep, EndTurnStep, MoveStep, SimpleStep, UseStep
 from dnd.agents.wiring import npc_controllers
 from dnd.content import default_content
 from dnd.engine import new_game
-from dnd.engine.events import Event
+from dnd.engine.events import Event, TurnStarted
 from dnd.server.session import run_session
 
 ENCOUNTER = "wolf_ambush"
@@ -17,35 +23,83 @@ HEROES = "heroes"
 RAIDERS = "raiders"
 
 
-def _describe(event: Event) -> str:
-    parts: list[str] = [event.type]
-    for field in ("actor", "target"):
-        value = getattr(event, field, None)
-        if value is not None:
-            parts.append(f"{field}={value}")
-    return " ".join(parts)
+def _describe_step(step: object) -> str:
+    match step:
+        case MoveStep():
+            return f"move {step.cell}"
+        case AttackStep():
+            return f"attack {step.target} with {step.attack}"
+        case UseStep():
+            return f"use {step.action} on {step.target}"
+        case SimpleStep():
+            return f"simple {step.type}"
+        case EndTurnStep():
+            return "end turn"
+        case _:
+            return repr(step)
 
 
-async def _emit(events: list[Event]) -> None:
-    for event in events:
-        print(_describe(event))
+class InspectingPlanner:
+    """Wraps a planner and prints each plan (and optionally the brief) so a developer can inspect the LLM's choices."""
+
+    def __init__(self, inner: Planner, out: Callable[[str], None] = print, *, show_brief: bool = False) -> None:
+        self._inner = inner
+        self._out = out
+        self._show_brief = show_brief
+
+    async def plan(self, brief: str) -> TurnPlan:
+        started = time.perf_counter()
+        try:
+            plan = await self._inner.plan(brief)
+        except Exception as exc:
+            self._out(f"  planner failed: {exc!r}")
+            raise
+        seconds = time.perf_counter() - started
+        if self._show_brief:
+            self._out("--- brief ---")
+            self._out(brief)
+            self._out("--- end brief ---")
+        for number, step in enumerate(plan.steps, start=1):
+            self._out(f"  {number}. {_describe_step(step)}")
+        self._out(f"  intent: {plan.intent}")
+        self._out(f'  narration: "{plan.narration}"')
+        self._out(f"  ({seconds:.1f} s)")
+        return plan
 
 
-def _narrate(actor_id: str, text: str) -> None:
-    print(f"{actor_id}: {text}")
+def _narrate(_actor_id: str, text: str) -> None:
+    print(f"  » {text}")
+
+
+def _make_emitter(names: dict[str, str]) -> Callable[[list[Event]], Awaitable[None]]:
+    async def emit(events: list[Event]) -> None:
+        for event in events:
+            if isinstance(event, TurnStarted):
+                print(f"== Round {event.round}: {names.get(event.actor, event.actor)}'s turn ==")
+                continue
+            line = describe_event(names, event)
+            if line is not None:
+                print(line)
+
+    return emit
 
 
 async def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("seed", nargs="?", type=int, default=1)
+    parser.add_argument("--brief", action="store_true", help="print each brief sent to the LLM")
+    args = parser.parse_args()
     logging.basicConfig(level=logging.INFO)
-    seed = int(sys.argv[1]) if len(sys.argv) > 1 else 1
     content = default_content()
-    state, events = new_game(content, ENCOUNTER, seed)
-    planner = StrandsPlanner(NpcLlmSettings())
+    state, events = new_game(content, ENCOUNTER, args.seed)
+    names = {creature.id: creature.name for creature in state.creatures.values()}
+    planner = InspectingPlanner(StrandsPlanner(NpcLlmSettings()), show_brief=args.brief)
     controllers: dict[str, Controller] = {
         creature.id: BasicPolicy() for creature in state.creatures.values() if creature.party == HEROES
     }
     controllers.update(npc_controllers(state, content, RAIDERS, planner, on_narration=_narrate))
-    final = await run_session(state, controllers, _emit, initial_events=events)
+    emit = _make_emitter(names)
+    final = await run_session(state, controllers, emit, initial_events=events)
     print(f"outcome: {final.outcome}")
 
 

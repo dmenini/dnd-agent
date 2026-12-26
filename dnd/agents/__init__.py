@@ -2,6 +2,7 @@
 
 from dnd.agents.base import Controller, Observer
 from dnd.agents.brief import Persona
+from dnd.agents.memory import describe_event
 from dnd.agents.npc import NpcController
 from dnd.agents.plan import Planner, PlannerError, TurnPlan
 from dnd.agents.policy import BasicPolicy
@@ -18,4 +19,5 @@ __all__ = [
     "ScriptExhausted",
     "ScriptedController",
     "TurnPlan",
+    "describe_event",
 ]

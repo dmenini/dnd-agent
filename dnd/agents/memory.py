@@ -18,7 +18,7 @@ from dnd.engine.view import PartyView
 _UNSEEN = "an unseen enemy"
 
 
-def _describe(names: dict[str, str], event: Event) -> str | None:  # noqa: C901, PLR0911
+def describe_event(names: dict[str, str], event: Event) -> str | None:  # noqa: C901, PLR0911
     def who(creature_id: str) -> str:
         return _UNSEEN if creature_id == UNKNOWN else names.get(creature_id, creature_id)
 
@@ -57,7 +57,7 @@ class Memory:
     def record(self, view: PartyView, events: list[Event]) -> None:
         names = {creature.id: creature.name for creature in view.creatures}
         for event in events:
-            line = _describe(names, event)
+            line = describe_event(names, event)
             if line is not None:
                 self._entries.append((view.round, line))
         self._drop_older_than(view.round)
