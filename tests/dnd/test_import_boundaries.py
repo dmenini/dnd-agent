@@ -6,20 +6,23 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
+def _file_imports(source_file: Path, root: Path) -> set[str]:
+    package_parts = source_file.relative_to(root).with_suffix("").parts[:-1]
+    modules: set[str] = set()
+    for node in ast.walk(ast.parse(source_file.read_text())):
+        if isinstance(node, ast.Import):
+            modules.update(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            base_parts = package_parts[: len(package_parts) - (node.level - 1)] if node.level else ()
+            module = ".".join([*base_parts, *([node.module] if node.module else [])])
+            modules.add(module)
+            modules.update(f"{module}.{alias.name}" for alias in node.names)
+    return modules
+
+
 def _imported_modules(package_directory: Path, root: Path) -> set[str]:
     assert package_directory.is_dir(), f"{package_directory} does not exist"
-    modules: set[str] = set()
-    for source_file in package_directory.rglob("*.py"):
-        package_parts = source_file.relative_to(root).with_suffix("").parts[:-1]
-        for node in ast.walk(ast.parse(source_file.read_text())):
-            if isinstance(node, ast.Import):
-                modules.update(alias.name for alias in node.names)
-            elif isinstance(node, ast.ImportFrom):
-                base_parts = package_parts[: len(package_parts) - (node.level - 1)] if node.level else ()
-                module = ".".join([*base_parts, *([node.module] if node.module else [])])
-                modules.add(module)
-                modules.update(f"{module}.{alias.name}" for alias in node.names)
-    return modules
+    return {module for source_file in package_directory.rglob("*.py") for module in _file_imports(source_file, root)}
 
 
 def _violations(imported: set[str], forbidden: tuple[str, ...]) -> set[str]:
@@ -37,6 +40,15 @@ def _violations(imported: set[str], forbidden: tuple[str, ...]) -> set[str]:
 )
 def test_package_does_not_import(package: str, forbidden: tuple[str, ...]) -> None:
     assert not _violations(_imported_modules(REPO_ROOT / package, REPO_ROOT), forbidden)
+
+
+def test_only_llm_module_imports_strands() -> None:
+    importers = {
+        source_file.relative_to(REPO_ROOT).as_posix()
+        for source_file in (REPO_ROOT / "dnd").rglob("*.py")
+        if _violations(_file_imports(source_file, REPO_ROOT), ("strands",))
+    }
+    assert importers == {"dnd/agents/llm.py"}
 
 
 @pytest.mark.parametrize(

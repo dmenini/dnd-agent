@@ -78,7 +78,7 @@ describe the old `agent/` package.
   party members see, with enemy stats hidden (`debug=True` shows them). Never give a controller the raw `GameState`.
 - **Geometry.** 5 ft squares, Chebyshev distance (not Manhattan), no corner cutting.
 - **Controllers.** `async choose(view, pending) -> Choice`. `run_session` in `dnd/server/session.py` drives a game
-  with one controller per party.
+  with one controller per actor id.
 - **NPC controllers.** `NpcController` plans a turn with one LLM call (Strands, Bedrock Sonnet 5.5) and falls back to
   `BasicPolicy`. `run_session` feeds party-filtered events (`party_events`) to controllers that implement `observe`.
   `make play-npc` runs a live headless encounter.

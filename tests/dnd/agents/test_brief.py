@@ -9,6 +9,7 @@ from dnd.engine.state import GameState
 
 Arena = Callable[..., tuple[GameState, list[Event]]]
 
+WALLED_ROWS = ["#########", "#...#...#", "#...#...#", "#...#...#", "#########"]
 ROWS = ["#########", "#.......#", "#.......#", "#.......#", "#########"]
 BRUTE_HP = 77
 BRUTE_AC = 23
@@ -56,3 +57,18 @@ def test_brief_lists_candidates_and_memory(arena: Arena) -> None:
     assert "adjacent to wolf" in brief
     assert brief.index(MEMORY[0]) < brief.index(MEMORY[1])
     assert brief.rstrip().endswith("intent.")
+
+
+def test_fogged_brief_omits_creatures_behind_walls(arena: Arena) -> None:
+    members = [
+        ("a", "hero", "character", "aria", (1, 2)),
+        ("b", "wolf", "monster", "wolf", (2, 2)),
+        ("b", "lurker", "monster", "bandit", (6, 2)),
+    ]
+    state, _ = arena(WALLED_ROWS, members, forced_rolls=[20, 1, 1])
+    assert state.pending is not None
+    assert state.pending.actor == "hero"
+    brief = _brief(state)
+    assert "wolf" in brief
+    assert "lurker" not in brief
+    assert "Bandit" not in brief
