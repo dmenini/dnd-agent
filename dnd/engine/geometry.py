@@ -1,7 +1,9 @@
 """Grid geometry: distances, line of sight and pathfinding on a 5 ft square grid."""
 
+import functools
 import heapq
 import itertools
+from collections.abc import Callable, Iterator
 from typing import Protocol, Self
 
 from pydantic import BaseModel
@@ -89,6 +91,27 @@ def find_path(
     budget. Labels are popped in (provocations, feet) order, so a label is dominated, and skipped, when its cell was
     already settled with no more feet. Returns (path without start, provocations, feet).
     """
+    for cell, provocations, feet, path in _settle(grid, start, step_cost, budget_ft):
+        if cell == goal:
+            return path(), provocations, feet
+    return None
+
+
+def find_paths(
+    grid: GridMap, start: Cell, step_cost: StepCost, budget_ft: int | None = None
+) -> dict[Cell, tuple[list[Cell], int, int]]:
+    """`find_path` to every reachable cell in one search: the (path, provocations, feet) per cell, start excluded."""
+    paths: dict[Cell, tuple[list[Cell], int, int]] = {}
+    for cell, provocations, feet, path in _settle(grid, start, step_cost, budget_ft):
+        if cell != start and cell not in paths:
+            paths[cell] = (path(), provocations, feet)
+    return paths
+
+
+def _settle(
+    grid: GridMap, start: Cell, step_cost: StepCost, budget_ft: int | None
+) -> Iterator[tuple[Cell, int, int, Callable[[], list[Cell]]]]:
+    """Yield each settled label as (cell, provocations, feet, path getter), in (provocations, feet) order."""
     counter = itertools.count()
     least_feet: dict[Cell, int] = {}
     settled: list[tuple[Cell, int]] = []  # (cell, index of the parent label, -1 for start)
@@ -99,9 +122,8 @@ def find_path(
             continue
         least_feet[cell] = feet
         settled.append((cell, parent))
-        if cell == goal:
-            return _trace(settled, len(settled) - 1), provocations, feet
         label = len(settled) - 1
+        yield cell, provocations, feet, functools.partial(_trace, settled, label)
         for offset_x, offset_y in NEIGHBOR_ORDER:
             neighbor = (cell[0] + offset_x, cell[1] + offset_y)
             if not _can_step(grid, cell, neighbor):
@@ -115,7 +137,6 @@ def find_path(
             if least_feet.get(neighbor, candidate_feet + 1) <= candidate_feet:
                 continue
             heapq.heappush(heap, (provocations + cost[0], candidate_feet, next(counter), neighbor, label))
-    return None
 
 
 def _trace(settled: list[tuple[Cell, int]], label: int) -> list[Cell]:

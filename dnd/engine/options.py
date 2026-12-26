@@ -1,13 +1,15 @@
 """The options available to an actor during its turn."""
 
-from dnd.content import ActionDef
-from dnd.engine.choices import AttackOption, MoveOption, Option, SimpleOption, UseOption
+from dnd.content import ActionDef, Cell
+from dnd.engine.choices import AttackMode, AttackOption, CellTactics, MoveOption, Option, SimpleOption, UseOption
 from dnd.engine.geometry import distance_ft, line_of_sight
-from dnd.engine.movement import reachable_for
+from dnd.engine.modifiers import Query, query
+from dnd.engine.movement import provokers_by_cell, reachable_for
 from dnd.engine.predicates import ADJACENT_FT, condition_ids, is_incapacitated
 from dnd.engine.profiles import AttackProfile, attack_profiles
 from dnd.engine.state import Creature, GameState
 from dnd.engine.stats import speed_ft
+from dnd.engine.visibility import knows
 
 END_TURN = SimpleOption(type="end_turn", label="End turn")
 
@@ -22,6 +24,7 @@ def turn_options(state: GameState, actor: Creature) -> list[Option]:
             MoveOption(
                 label=f"Move (up to {actor.budget.movement_left_ft} ft)",
                 reachable={f"{x},{y}": feet for (x, y), feet in reachable.items()},
+                tactics=_move_tactics(state, actor, list(reachable)),
             )
         )
     if actor.budget.actions >= 1:
@@ -39,6 +42,46 @@ def turn_options(state: GameState, actor: Creature) -> list[Option]:
         options.append(SimpleOption(type="stand_up", label=f"Stand up ({stand_up_cost} ft)"))
     options.append(END_TURN)
     return options
+
+
+def _move_tactics(state: GameState, actor: Creature, cells: list[Cell]) -> dict[str, CellTactics]:
+    """Per reachable cell: known enemies that get an opportunity attack, and attacks that roll with (dis)advantage."""
+    provokers = provokers_by_cell(state, actor, cells)
+    profiles = attack_profiles(actor) if actor.budget.actions >= 1 else []
+    targets = [
+        target
+        for target in state.creatures.values()
+        if target.is_alive and target.party != actor.party and knows(state, actor.party, target)
+    ]
+    scratch = state.model_copy(deep=True) if profiles and targets else None
+    tactics: dict[str, CellTactics] = {}
+    for cell in cells:
+        modes = [] if scratch is None else _attack_modes(scratch, actor.id, cell, [t.id for t in targets], profiles)
+        entry = CellTactics(provokes=provokers.get(cell, []), attack_modes=modes)
+        if entry.provokes or entry.attack_modes:
+            tactics[f"{cell[0]},{cell[1]}"] = entry
+    return tactics
+
+
+def _attack_modes(
+    scratch: GameState, actor_id: str, cell: Cell, target_ids: list[str], profiles: list[AttackProfile]
+) -> list[AttackMode]:
+    """Roll modes of each attack against each target in range, with the actor moved to `cell` in `scratch`."""
+    actor = scratch.creatures[actor_id]
+    origin = actor.position
+    actor.position = cell
+    try:
+        modes = []
+        for profile in profiles:
+            for target_id in target_ids:
+                if not _in_range(scratch, actor, scratch.creatures[target_id], profile):
+                    continue
+                mode = query(scratch, Query(kind="attack_roll", actor=actor_id, target=target_id, attack=profile)).mode
+                if mode != "normal":
+                    modes.append(AttackMode(attack=profile.id, target=target_id, mode=mode))
+        return modes
+    finally:
+        actor.position = origin
 
 
 def attack_options(state: GameState, actor: Creature) -> list[AttackOption]:

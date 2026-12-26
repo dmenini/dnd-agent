@@ -13,10 +13,22 @@ class _Model(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+class AttackMode(_Model):
+    attack: str
+    target: str
+    mode: Literal["advantage", "disadvantage"]
+
+
+class CellTactics(_Model):
+    provokes: list[str] = Field(default_factory=list)
+    attack_modes: list[AttackMode] = Field(default_factory=list)
+
+
 class MoveOption(_Model):
     type: Literal["move"] = "move"
     label: str
     reachable: dict[str, int]
+    tactics: dict[str, CellTactics] = Field(default_factory=dict)  # "x,y" key; only cells with non-empty tactics
 
 
 class AttackOption(_Model):

@@ -7,7 +7,7 @@ from pydantic import BaseModel
 from dnd.content import Cell
 from dnd.engine.choices import IllegalChoice, OpportunityAttackOption, PendingChoice, SimpleOption
 from dnd.engine.events import Event, Moved, ReactionOffered
-from dnd.engine.geometry import FEET_PER_SQUARE, StepCost, distance_ft, find_path, reachable_cells
+from dnd.engine.geometry import FEET_PER_SQUARE, StepCost, distance_ft, find_path, find_paths, reachable_cells
 from dnd.engine.predicates import condition_ids, is_incapacitated
 from dnd.engine.profiles import AttackProfile, attack_profiles
 from dnd.engine.state import Creature, GameState, MoveInProgress
@@ -132,13 +132,36 @@ def preview_move(state: GameState, actor_id: str, to: Cell, via: Sequence[Cell] 
 
 
 def _provokers_along(state: GameState, actor: Creature, path: list[Cell]) -> list[str]:
-    threats = _threats(state, actor, known_only=True)
+    return _provokers_through(_threats(state, actor, known_only=True), actor.position, path)
+
+
+def _provokers_through(threats: list[_Threat], start: Cell, path: list[Cell]) -> list[str]:
     provokes: dict[str, None] = {}
-    position = actor.position
+    position = start
     for cell in path:
         provokes.update(dict.fromkeys(_provoked(threats, position, cell)))
         position = cell
     return list(provokes)
+
+
+def provokers_by_cell(state: GameState, actor: Creature, cells: Sequence[Cell]) -> dict[Cell, list[str]]:
+    """Known enemies whose opportunity attack the cheapest path to each cell provokes, as `preview_move` reports.
+
+    Cells whose path provokes nothing are left out.
+    """
+    threats = _threats(state, actor, known_only=True)
+    if not threats:
+        return {}
+    step_cost = step_cost_for(state, actor)
+    paths = find_paths(state.grid, actor.position, step_cost, actor.budget.movement_left_ft)
+    provokers: dict[Cell, list[str]] = {}
+    for cell in cells:
+        if cell not in paths:
+            continue
+        along = _provokers_through(threats, actor.position, paths[cell][0])
+        if along:
+            provokers[cell] = along
+    return provokers
 
 
 def walk(state: GameState, actor_id: str, path: list[Cell], events: list[Event]) -> bool:
