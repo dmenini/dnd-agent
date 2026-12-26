@@ -6,6 +6,7 @@ class ToolsConfig(BaseModel):
 
 
 class LLMConfig(BaseModel):
+    # No temperature: Sonnet 5.5 and newer models reject a non-default value, so the model default applies.
     name: str
     region: str = "eu-central-1"
 

@@ -18,7 +18,7 @@ dependencies = [
     "pyyaml==6.0.5",
     "rich>=15.0.0",
     "textual>=8.2.8",
-    "strands-agents>=1.71",
+    "strands-agents==1.71.0",
     "tcod==21.2.5",
 ]
 
