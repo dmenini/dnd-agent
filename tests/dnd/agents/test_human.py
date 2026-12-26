@@ -33,7 +33,6 @@ async def test_choose_waits_for_submit() -> None:
     task = await _start(controller, pending)
     assert not task.done()
     on_prompt.assert_awaited_once_with(pending)
-    assert controller.current_prompt == pending
     controller.submit(END_TURN)
     assert await task == END_TURN
 
@@ -54,15 +53,6 @@ async def test_double_submit_raises() -> None:
 
 
 @pytest.mark.asyncio
-async def test_current_prompt_clears_after_submit() -> None:
-    controller = HumanController(AsyncMock())
-    task = await _start(controller, _pending())
-    controller.submit(END_TURN)
-    await task
-    assert controller.current_prompt is None
-
-
-@pytest.mark.asyncio
 async def test_reaction_prompt_is_forwarded() -> None:
     on_prompt = AsyncMock()
     controller = HumanController(on_prompt)
@@ -74,29 +64,12 @@ async def test_reaction_prompt_is_forwarded() -> None:
 
 
 @pytest.mark.asyncio
-async def test_prompt_is_visible_while_on_prompt_runs() -> None:
-    seen: list[PendingChoice | None] = []
-    controller: HumanController
-
-    async def on_prompt(pending: PendingChoice) -> None:
-        seen.append(controller.current_prompt)
-
-    controller = HumanController(on_prompt)
-    pending = _pending()
-    task = await _start(controller, pending)
-    assert seen == [pending]
-    controller.submit(END_TURN)
-    await task
-
-
-@pytest.mark.asyncio
-async def test_cancelled_choose_clears_prompt() -> None:
+async def test_cancelled_choose_refuses_later_submit() -> None:
     controller = HumanController(AsyncMock())
     task = await _start(controller, _pending())
     task.cancel()
     with pytest.raises(asyncio.CancelledError):
         await task
-    assert controller.current_prompt is None
     with pytest.raises(NotYourTurn):
         controller.submit(END_TURN)
 
@@ -108,6 +81,5 @@ async def test_second_prompt_after_submit_is_fresh() -> None:
     controller.submit(END_TURN)
     await first
     second = await _start(controller, _pending())
-    assert controller.current_prompt is not None
     controller.submit(SimpleChoice(type="dodge"))
     assert await second == SimpleChoice(type="dodge")

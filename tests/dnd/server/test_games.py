@@ -152,7 +152,7 @@ def _prompt(connection: FakeConnection) -> PendingChoice:
 
 def _choose(game: Game, choice: Choice = END_TURN) -> None:
     """Answer the open prompt, or send a choice with no valid prompt id when none is open."""
-    prompt = game.open_prompt
+    prompt = game._open_prompt
     game.choose(choice, -1 if prompt is None else prompt.prompt_id)
 
 
@@ -275,7 +275,7 @@ async def test_attach_sends_join_messages_in_order(make_registry: RegistryMaker)
     assert snapshot.view == party_view(game.state, HERO_PARTY)
     assert isinstance(prompt, Prompt)
     assert prompt.pending == game.state.pending
-    assert prompt == game.open_prompt
+    assert prompt == game._open_prompt
 
 
 @pytest.mark.asyncio
@@ -377,7 +377,7 @@ async def test_choose_without_open_prompt_is_not_your_turn(make_registry: Regist
     assert early.value.code == "not_your_turn"
     assert game.state is initial
     await game.settled()
-    bram_prompt = game.open_prompt
+    bram_prompt = game._open_prompt
     assert bram_prompt is not None
     game.choose(END_TURN, bram_prompt.prompt_id)
     with pytest.raises(GameError) as twice:

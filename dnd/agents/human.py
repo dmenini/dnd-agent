@@ -16,22 +16,15 @@ class HumanController:
 
     def __init__(self, on_prompt: Callable[[PendingChoice], Awaitable[None]]) -> None:
         self._on_prompt = on_prompt
-        self._prompt: PendingChoice | None = None
         self._answer: asyncio.Future[Choice] | None = None
-
-    @property
-    def current_prompt(self) -> PendingChoice | None:
-        return self._prompt
 
     async def choose(self, view: PartyView, pending: PendingChoice) -> Choice:  # noqa: ARG002
         answer: asyncio.Future[Choice] = asyncio.get_running_loop().create_future()
-        self._prompt = pending
         self._answer = answer
         try:
             await self._on_prompt(pending)
             return await answer
         finally:
-            self._prompt = None
             self._answer = None
 
     def submit(self, choice: Choice) -> None:
@@ -39,4 +32,3 @@ class HumanController:
             msg = "no prompt is waiting for a choice"
             raise NotYourTurn(msg)
         self._answer.set_result(choice)
-        self._prompt = None

@@ -154,11 +154,6 @@ class Game:
         _drop(self._queue)
         self._connection = self._queue = self._pump = None
 
-    @property
-    def open_prompt(self) -> Prompt | None:
-        """The hero prompt that waits for a choice, if any."""
-        return self._open_prompt
-
     def choose(self, choice: Choice, prompt_id: int) -> None:
         if self.status == "finished":
             raise GameError("game_over", "the encounter is over")
@@ -175,11 +170,10 @@ class Game:
         self._settled.clear()
 
     def preview_move(self, to: Cell, via: list[Cell]) -> MovePreview:
-        pending = self._human.current_prompt
-        if pending is None or pending.kind != "turn":
+        if self._open_prompt is None or self._open_prompt.pending.kind != "turn":
             raise GameError("not_your_turn", "no hero turn is open")
         try:
-            return preview_move(self.state, pending.actor, to, via)
+            return preview_move(self.state, self._open_prompt.pending.actor, to, via)
         except IllegalChoice as error:
             raise GameError("illegal_choice", str(error)) from error
 
