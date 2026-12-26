@@ -56,6 +56,10 @@ def _position(view: PartyView, actor_id: str) -> Cell:
     return next(creature.position for creature in view.creatures if creature.id == actor_id)
 
 
+def _only_end_turn(pending: PendingChoice) -> bool:
+    return all(isinstance(option, SimpleOption) and option.type == "end_turn" for option in pending.options)
+
+
 def _match(step: PlanStep, pending: PendingChoice, candidates: dict[str, Candidate]) -> Choice | None:
     """The legal choice for a plan step, or None if the pending options do not allow it."""
     match step:
@@ -120,13 +124,15 @@ class NpcController:
     async def choose(self, view: PartyView, pending: PendingChoice) -> Choice:
         if pending.kind == "reaction":
             return await self._fallback.choose(view, pending)
+        if _only_end_turn(pending):
+            return _END_TURN  # nothing to plan, such as an incapacitated actor
         if view.round != self._round:
             self._start_turn(view.round)
             await self._plan(view, pending)
         moved_from, self._moved_from = self._moved_from, None
         while not self._falling_back:
             reason = self._replan_reason(view, moved_from)
-            choice = None if reason is not None else self._next_choice(pending)
+            choice = None if reason is not None else self._next_choice(view, pending)
             if choice is not None:
                 if isinstance(choice, MoveChoice):
                     self._moved_from = _position(view, self._actor_id)
@@ -176,10 +182,19 @@ class NpcController:
             return f"new enemies in sight: {', '.join(sorted(new_enemies))}"
         return None
 
-    def _next_choice(self, pending: PendingChoice) -> Choice | None:
+    def _next_choice(self, view: PartyView, pending: PendingChoice) -> Choice | None:
+        position = _position(view, self._actor_id)
+        while self._next_step < len(self._steps) and self._is_stay(self._steps[self._next_step], position):
+            self._next_step += 1  # a move to the current cell is a no-op, not an illegal step
         if self._next_step >= len(self._steps):
             return _END_TURN
         choice = _match(self._steps[self._next_step], pending, self._candidates)
         if choice is not None:
             self._next_step += 1
         return choice
+
+    def _is_stay(self, step: PlanStep, position: Cell) -> bool:
+        if not isinstance(step, MoveStep):
+            return False
+        candidate = self._candidates.get(step.cell)
+        return candidate is not None and candidate.cell == position

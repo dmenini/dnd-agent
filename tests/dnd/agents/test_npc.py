@@ -9,7 +9,15 @@ from dnd.agents import BasicPolicy, Controller, NpcController, Persona, PlannerE
 from dnd.agents.plan import AttackStep, EndTurnStep, MoveStep, SimpleStep
 from dnd.content import ContentDB
 from dnd.engine import apply, load_game, new_game, party_view, save_game
-from dnd.engine.choices import AttackChoice, Choice, MoveChoice, OpportunityAttackChoice, PendingChoice, SimpleChoice
+from dnd.engine.choices import (
+    AttackChoice,
+    Choice,
+    MoveChoice,
+    OpportunityAttackChoice,
+    PendingChoice,
+    SimpleChoice,
+    SimpleOption,
+)
 from dnd.engine.events import Event
 from dnd.engine.state import GameState
 from dnd.engine.view import PartyView
@@ -107,6 +115,25 @@ async def test_simple_and_attack_steps_need_an_offered_option(
     choice = await NpcController("wolf", PERSONA, planner).choose(*_wolf_turn(state))
     assert choice == (expected or END)
     assert len(planner.briefs) == (1 if expected else 2)  # an attack out of reach re-plans
+
+
+@pytest.mark.asyncio
+async def test_move_to_current_cell_is_skipped(arena: Arena) -> None:
+    state, _ = arena(ROWS, ADJACENT, forced_rolls=WOLF_FIRST)
+    planner = _FakePlanner([_plan(MoveStep(cell="P0"), BITE, EndTurnStep())])
+    choice = await NpcController("wolf", PERSONA, planner).choose(*_wolf_turn(state))
+    assert choice == AttackChoice(attack="bite", target="aria")
+    assert len(planner.briefs) == 1
+
+
+@pytest.mark.asyncio
+async def test_only_end_turn_skips_the_planner(arena: Arena) -> None:
+    state, _ = arena(ROWS, ADJACENT, forced_rolls=WOLF_FIRST)
+    view, pending = _wolf_turn(state)
+    idle = pending.model_copy(update={"options": [SimpleOption(type="end_turn", label="End turn")]})
+    planner = _FakePlanner([])
+    assert await NpcController("wolf", PERSONA, planner).choose(view, idle) == END
+    assert planner.briefs == []
 
 
 @pytest.mark.asyncio
