@@ -82,3 +82,7 @@ disable_error_code = ["method-assign", "attr-defined"]
 
 [tool.coverage.run]
 omit = ["tests/*"]
+
+[tool.pytest.ini_options]
+markers = ["live: calls AWS Bedrock; run with -m live"]
+addopts = "-m 'not live'"
