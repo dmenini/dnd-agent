@@ -3,9 +3,14 @@
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 
 from dnd.agents.base import Controller, Observer
-from dnd.engine import apply, party_events, party_view
+from dnd.engine import ReplayStep, apply, party_events, party_view
+from dnd.engine.choices import Choice, IllegalChoice
 from dnd.engine.events import Event
 from dnd.engine.state import GameState
+
+Step = ReplayStep
+
+__all__ = ["SessionStalled", "Step", "run_session"]
 
 
 class SessionStalled(RuntimeError):  # noqa: N818
@@ -24,12 +29,15 @@ def _observers(state: GameState, controllers: Mapping[str, Controller]) -> list[
 async def run_session(
     state: GameState,
     controllers: Mapping[str, Controller],
-    emit: Callable[[list[Event]], Awaitable[None]],
+    emit: Callable[[Step], Awaitable[None]],
     *,
     initial_events: Sequence[Event] = (),
     debug_view: bool = False,
     max_choices: int = 10_000,
+    on_illegal: Callable[[str, Choice, IllegalChoice], Awaitable[None]] | None = None,
 ) -> GameState:
+    if initial_events:
+        await emit(Step(state, state, list(initial_events)))
     observers = _observers(state, controllers)
     for observer, party in observers:
         observer.observe(
@@ -45,10 +53,17 @@ async def run_session(
         actor = state.creatures[pending.actor]
         view = party_view(state, actor.party, debug=debug_view)
         choice = await controllers[actor.id].choose(view, pending)
-        before = state
-        state, events = apply(state, choice)
+        try:
+            after, events = apply(state, choice)
+        except IllegalChoice as error:
+            if on_illegal is None:
+                raise
+            made += 1
+            await on_illegal(actor.id, choice, error)
+            continue
+        before, state = state, after
         made += 1
-        await emit(events)
+        await emit(Step(before, state, events))
         for observer, party in observers:
             observer.observe(
                 party_view(state, party, debug=debug_view),

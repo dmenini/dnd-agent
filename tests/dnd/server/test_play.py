@@ -1,8 +1,11 @@
 import pytest
 
 from dnd.agents.plan import AttackStep, EndTurnStep, MoveStep, PlannerError, SimpleStep, TurnPlan, UseStep
-from dnd.engine.events import EncounterEnded, TurnStarted
+from dnd.content import ContentDB
+from dnd.engine import new_game
+from dnd.engine.events import EncounterEnded, Event, TurnStarted
 from dnd.server.play import DEFAULT_MAX_ROUNDS, InspectingPlanner, _make_emitter, _RoundCapReached, check_round_cap
+from dnd.server.session import Step
 
 BRIEF = "BRIEF-TEXT-MARKER"
 PLAN = TurnPlan(
@@ -72,6 +75,8 @@ def test_round_cap_raises_only_past_the_cap() -> None:
 
 
 @pytest.mark.asyncio
-async def test_emitter_prints_disengage(capsys: pytest.CaptureFixture[str]) -> None:
-    await _make_emitter({}, DEFAULT_MAX_ROUNDS)([EncounterEnded(result="disengaged", winner=None, round=4)])
+async def test_emitter_prints_disengage(content: ContentDB, capsys: pytest.CaptureFixture[str]) -> None:
+    state, _ = new_game(content, "wolf_ambush", seed=1)
+    ended: list[Event] = [EncounterEnded(result="disengaged", winner=None, round=4)]
+    await _make_emitter({}, DEFAULT_MAX_ROUNDS)(Step(state, state, ended))
     assert capsys.readouterr().out == "The parties lost track of each other and regroup.\n"

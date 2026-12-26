@@ -16,7 +16,7 @@ from dnd.agents.wiring import npc_controllers
 from dnd.content import default_content
 from dnd.engine import new_game
 from dnd.engine.events import Event, TurnStarted
-from dnd.server.session import run_session
+from dnd.server.session import Step, run_session
 
 ENCOUNTER = "wolf_ambush"
 HEROES = "heroes"
@@ -79,9 +79,9 @@ def check_round_cap(event: Event, max_rounds: int) -> None:
         raise _RoundCapReached
 
 
-def _make_emitter(names: dict[str, str], max_rounds: int) -> Callable[[list[Event]], Awaitable[None]]:
-    async def emit(events: list[Event]) -> None:
-        for event in events:
+def _make_emitter(names: dict[str, str], max_rounds: int) -> Callable[[Step], Awaitable[None]]:
+    async def emit(step: Step) -> None:
+        for event in step.events:
             check_round_cap(event, max_rounds)
             if isinstance(event, TurnStarted):
                 print(f"== Round {event.round}: {names.get(event.actor, event.actor)}'s turn ==")
@@ -110,7 +110,6 @@ async def main() -> None:
     controllers.update(npc_controllers(state, content, RAIDERS, planner, on_narration=_narrate))
     emit = _make_emitter(names, args.max_rounds)
     try:
-        await emit(events)
         final = await run_session(state, controllers, emit, initial_events=events)
     except _RoundCapReached:
         print(f"stopped: round cap {args.max_rounds} reached (no winner)")

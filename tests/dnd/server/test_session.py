@@ -5,11 +5,11 @@ import pytest
 from dnd.agents import BasicPolicy, Controller, ScriptedController, ScriptExhausted
 from dnd.content import ContentDB
 from dnd.engine import SaveFile, load_game, new_game, save_game
-from dnd.engine.choices import AttackChoice, Choice, MoveChoice, PendingChoice, SimpleChoice
+from dnd.engine.choices import AttackChoice, Choice, IllegalChoice, MoveChoice, PendingChoice, SimpleChoice
 from dnd.engine.events import Event, InitiativeRolled
 from dnd.engine.state import GameState
 from dnd.engine.view import PartyView
-from dnd.server.session import SessionStalled, run_session
+from dnd.server.session import SessionStalled, Step, run_session
 
 Arena = Callable[..., tuple[GameState, list[Event]]]
 
@@ -19,8 +19,8 @@ async def _play(content: ContentDB, seed: int) -> tuple[GameState, list[Event]]:
     policy = BasicPolicy()
     log = list(events)
 
-    async def emit(batch: list[Event]) -> None:
-        log.extend(batch)
+    async def emit(step: Step) -> None:
+        log.extend(step.events)
 
     final = await run_session(state, dict.fromkeys(state.creatures, policy), emit)
     return final, log
@@ -59,8 +59,8 @@ async def test_scripted_controller_drives_session(content: ContentDB) -> None:
     }
     batches: list[list[Event]] = []
 
-    async def emit(batch: list[Event]) -> None:
-        batches.append(batch)
+    async def emit(step: Step) -> None:
+        batches.append(step.events)
 
     final = await run_session(state, controllers, emit)
     assert final.outcome is not None
@@ -72,7 +72,7 @@ async def test_scripted_controller_drives_session(content: ContentDB) -> None:
 async def test_exhausted_script_raises(content: ContentDB) -> None:
     state, _ = new_game(content, "wolf_ambush", seed=11)
 
-    async def emit(batch: list[Event]) -> None:
+    async def emit(step: Step) -> None:
         pass
 
     controllers: dict[str, Controller] = {creature_id: ScriptedController([]) for creature_id in state.creatures}
@@ -85,7 +85,7 @@ async def test_runaway_session_is_stopped(content: ContentDB) -> None:
     state, _ = new_game(content, "wolf_ambush", seed=11)
     policy = BasicPolicy()
 
-    async def emit(batch: list[Event]) -> None:
+    async def emit(step: Step) -> None:
         pass
 
     with pytest.raises(SessionStalled):
@@ -120,8 +120,8 @@ async def test_observers_never_see_hidden_actors(arena: Arena) -> None:
     }
     raw: list[Event] = list(initial)
 
-    async def emit(batch: list[Event]) -> None:
-        raw.extend(batch)
+    async def emit(step: Step) -> None:
+        raw.extend(step.events)
 
     with pytest.raises(SessionStalled):
         await run_session(state, controllers, emit, initial_events=initial, max_choices=4)
@@ -138,9 +138,88 @@ async def test_shared_observer_called_once_per_batch(content: ContentDB) -> None
     recorder = _Recorder()
     batches: list[list[Event]] = []
 
-    async def emit(batch: list[Event]) -> None:
-        batches.append(batch)
+    async def emit(step: Step) -> None:
+        batches.append(step.events)
 
     await run_session(state, dict.fromkeys(state.creatures, recorder), emit)
     # One call before the loop (no initial events) plus one per applied choice.
     assert len(recorder.observations) == len(batches) + 1
+
+
+async def _noop(step: Step) -> None:
+    pass
+
+
+def _hero_script_controllers(state: GameState, script: list[Choice]) -> dict[str, Controller]:
+    policy = BasicPolicy()
+    scripted = ScriptedController(script)
+    return {
+        creature_id: scripted if creature.kind == "character" else policy
+        for creature_id, creature in state.creatures.items()
+    }
+
+
+@pytest.mark.asyncio
+async def test_initial_events_are_emitted_first(content: ContentDB) -> None:
+    state, initial = new_game(content, "wolf_ambush", seed=11)
+    steps: list[Step] = []
+
+    async def emit(step: Step) -> None:
+        steps.append(step)
+
+    await run_session(state, dict.fromkeys(state.creatures, BasicPolicy()), emit, initial_events=initial)
+    assert steps[0] == Step(state, state, initial)
+
+
+@pytest.mark.asyncio
+async def test_emit_gets_states_around_each_apply(content: ContentDB) -> None:
+    state, _ = new_game(content, "wolf_ambush", seed=11)
+    steps: list[Step] = []
+
+    async def emit(step: Step) -> None:
+        steps.append(step)
+
+    with pytest.raises(SessionStalled):
+        await run_session(state, dict.fromkeys(state.creatures, BasicPolicy()), emit, max_choices=5)
+    assert len(steps) == 5
+    for step in steps:
+        assert len(step.before.history) + 1 == len(step.after.history)
+        assert step.after.history[:-1] == step.before.history
+
+
+@pytest.mark.asyncio
+async def test_illegal_choice_is_reported_and_reasked(content: ContentDB) -> None:
+    state, _ = new_game(content, "wolf_ambush", seed=11)
+    bad = AttackChoice(attack="longsword", target="nobody")
+    controllers = _hero_script_controllers(state, [bad] + [SimpleChoice(type="end_turn")] * 400)
+    rejected: list[tuple[str, Choice]] = []
+
+    async def on_illegal(actor_id: str, choice: Choice, error: IllegalChoice) -> None:
+        rejected.append((actor_id, choice))
+
+    final = await run_session(state, controllers, _noop, on_illegal=on_illegal)
+    assert len(rejected) == 1
+    assert rejected[0][1] == bad
+    assert bad not in final.history
+    assert final.outcome is not None
+
+
+@pytest.mark.asyncio
+async def test_illegal_choice_counts_toward_max_choices(content: ContentDB) -> None:
+    state, _ = new_game(content, "wolf_ambush", seed=11)
+    bad = AttackChoice(attack="longsword", target="nobody")
+    controllers = _hero_script_controllers(state, [bad] * 50)
+
+    async def on_illegal(actor_id: str, choice: Choice, error: IllegalChoice) -> None:
+        pass
+
+    with pytest.raises(SessionStalled):
+        await run_session(state, controllers, _noop, max_choices=5, on_illegal=on_illegal)
+
+
+@pytest.mark.asyncio
+async def test_illegal_choice_without_callback_raises(content: ContentDB) -> None:
+    state, _ = new_game(content, "wolf_ambush", seed=11)
+    controllers = _hero_script_controllers(state, [AttackChoice(attack="longsword", target="nobody")] * 5)
+    with pytest.raises(IllegalChoice):
+        await run_session(state, controllers, _noop)

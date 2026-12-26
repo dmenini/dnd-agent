@@ -21,7 +21,7 @@ from dnd.engine.choices import (
 from dnd.engine.events import Event
 from dnd.engine.state import GameState
 from dnd.engine.view import PartyView
-from dnd.server.session import run_session
+from dnd.server.session import Step, run_session
 
 Arena = Callable[..., tuple[GameState, list[Event]]]
 
@@ -262,7 +262,7 @@ async def test_full_encounter_with_npc_controllers(content: ContentDB, caplog: p
         for creature_id, creature in state.creatures.items()
     }
 
-    async def emit(batch: list[Event]) -> None:
+    async def emit(step: Step) -> None:
         pass
 
     final = await run_session(state, controllers, emit)  # raises SessionStalled if a controller stalls

@@ -15,7 +15,7 @@ from dnd.engine.choices import (
 from dnd.engine.events import AttackRolled, Event
 from dnd.engine.state import GameState, Sighting
 from dnd.engine.view import PartyView
-from dnd.server.session import run_session
+from dnd.server.session import Step, run_session
 
 Arena = Callable[..., tuple[GameState, list[Event]]]
 
@@ -121,8 +121,8 @@ async def test_policy_hunts_until_it_finds_the_enemy(arena: Arena) -> None:
     assert state.pending.actor == "wolf"
     seen: list[Event] = []
 
-    async def collect(events: list[Event]) -> None:
-        seen.extend(events)
+    async def collect(step: Step) -> None:
+        seen.extend(step.events)
 
     final = await run_session(state, {"hero": BasicPolicy(), "wolf": _HideThenWait((8, 3))}, collect)
     assert any(isinstance(event, AttackRolled) and event.actor == "hero" for event in seen)
