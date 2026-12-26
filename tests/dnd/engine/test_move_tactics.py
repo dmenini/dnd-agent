@@ -100,3 +100,35 @@ def test_current_cell_has_attack_modes(arena: Arena) -> None:
     entry = _move_option(state, "wolf_1").tactics["1,2"]
     assert AttackMode(attack="bite", target="hero", mode="advantage") in entry.attack_modes
     assert entry.provokes == []
+
+
+# Row 2 has a wall at (1, 2), so the bandit at (1, 1) cannot see the hero at (1, 3).
+FOGGED_ROWS = ["#########", "#.......#", "##......#", "#.......#", "#########"]
+BANDIT_FIRST = [20, 1, 1]
+
+
+def _ranged_tactics(arena: Arena) -> MoveOption:
+    state, _ = arena(
+        FOGGED_ROWS,
+        [
+            ("b", "bandit_1", "monster", "bandit", (1, 1)),
+            ("a", "seen", "character", "aria", (7, 1)),
+            ("a", "hidden", "character", "aria", (1, 3)),
+        ],
+        forced_rolls=BANDIT_FIRST,
+    )
+    assert state.pending is not None
+    assert state.pending.actor == "bandit_1"
+    return _move_option(state, "bandit_1")
+
+
+def test_shot_next_to_a_known_hostile_has_disadvantage(arena: Arena) -> None:
+    move = _ranged_tactics(arena)
+    shot = AttackMode(attack="light_crossbow", target="seen", mode="disadvantage")
+    assert shot in move.tactics["6,1"].attack_modes
+    assert "1,1" not in move.tactics
+
+
+def test_hidden_hostile_does_not_add_disadvantage(arena: Arena) -> None:
+    move = _ranged_tactics(arena)
+    assert "2,2" not in move.tactics

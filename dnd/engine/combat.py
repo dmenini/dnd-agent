@@ -1,5 +1,6 @@
 """Attacks, saving throws, damage and effects."""
 
+from collections.abc import Collection
 from typing import Literal
 
 from dnd.content import Ability, DamageType, Effect
@@ -37,7 +38,14 @@ _NATURAL_HIT = 20
 DEATH_SAVES_NEEDED = 3
 
 
-def _ranged_penalties(state: GameState, attacker: Creature, target: Creature, profile: AttackProfile) -> list[str]:
+def ranged_penalties(
+    state: GameState,
+    attacker: Creature,
+    target: Creature,
+    profile: AttackProfile,
+    hostile_ids: Collection[str] | None = None,
+) -> list[str]:
+    """Disadvantage sources of a ranged attack. With `hostile_ids`, only those hostiles count as adjacent."""
     if profile.kind != "ranged":
         return []
     sources = []
@@ -48,6 +56,7 @@ def _ranged_penalties(state: GameState, attacker: Creature, target: Creature, pr
         sources.append("long_range")
     if any(
         other.party != attacker.party
+        and (hostile_ids is None or other.id in hostile_ids)
         and not is_incapacitated(state, other)
         and distance_ft(attacker.position, other.position) <= ADJACENT_FT
         for other in state.creatures.values()
@@ -72,7 +81,7 @@ def resolve_attack(
     result = query(state, Query(kind="attack_roll", actor=attacker.id, target=target.id, attack=profile))
     penalties = [
         Contribution(source=source, kind="disadvantage")
-        for source in _ranged_penalties(state, attacker, target, profile)
+        for source in ranged_penalties(state, attacker, target, profile)
     ]
     rule_contributions = [*result.contributions, *penalties]
     d20 = state.dice.d20(roll_mode(rule_contributions))

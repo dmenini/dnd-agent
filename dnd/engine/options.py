@@ -2,8 +2,10 @@
 
 from dnd.content import ActionDef, Cell
 from dnd.engine.choices import AttackMode, AttackOption, CellTactics, MoveOption, Option, SimpleOption, UseOption
+from dnd.engine.combat import ranged_penalties
+from dnd.engine.events import Contribution
 from dnd.engine.geometry import distance_ft, line_of_sight
-from dnd.engine.modifiers import Query, query
+from dnd.engine.modifiers import Query, query, roll_mode
 from dnd.engine.movement import provokers_by_cell, reachable_for
 from dnd.engine.predicates import ADJACENT_FT, condition_ids, is_incapacitated
 from dnd.engine.profiles import AttackProfile, attack_profiles
@@ -66,7 +68,10 @@ def _move_tactics(state: GameState, actor: Creature, cells: list[Cell]) -> dict[
 def _attack_modes(
     scratch: GameState, actor_id: str, cell: Cell, target_ids: list[str], profiles: list[AttackProfile]
 ) -> list[AttackMode]:
-    """Roll modes of each attack against each target in range, with the actor moved to `cell` in `scratch`."""
+    """Roll modes of each attack against each target in range, with the actor moved to `cell` in `scratch`.
+
+    Matches `resolve_attack`, but only the known `target_ids` count as adjacent hostiles, so fog is kept.
+    """
     actor = scratch.creatures[actor_id]
     origin = actor.position
     actor.position = cell
@@ -76,7 +81,13 @@ def _attack_modes(
             for target_id in target_ids:
                 if not _in_range(scratch, actor, scratch.creatures[target_id], profile):
                     continue
-                mode = query(scratch, Query(kind="attack_roll", actor=actor_id, target=target_id, attack=profile)).mode
+                target = scratch.creatures[target_id]
+                result = query(scratch, Query(kind="attack_roll", actor=actor_id, target=target_id, attack=profile))
+                penalties = [
+                    Contribution(source=source, kind="disadvantage")
+                    for source in ranged_penalties(scratch, actor, target, profile, hostile_ids=target_ids)
+                ]
+                mode = roll_mode([*result.contributions, *penalties])
                 if mode != "normal":
                     modes.append(AttackMode(attack=profile.id, target=target_id, mode=mode))
         return modes
