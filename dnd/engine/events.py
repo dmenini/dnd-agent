@@ -1,11 +1,14 @@
 """Events describing everything that happens in a game."""
 
-from typing import Annotated, Literal
+from typing import Annotated, Final, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from dnd.content import Ability, Cell, DamageType
 from dnd.engine.dice import D20Result
+
+UNKNOWN: Final = "unknown"
+"""Stands in for the id of a creature the receiving party does not know."""
 
 
 class _Model(BaseModel):
@@ -56,8 +59,8 @@ class AttackRolled(_Model):
     attack: str
     d20: D20Result
     contributions: list[Contribution]
-    total: int
-    target_ac: int
+    total: int | None = Field(description="None when filtered for a party other than the attacker's")
+    target_ac: int | None = Field(description="None when filtered for a party other than the target's")
     hit: bool
     crit: bool
 
@@ -69,7 +72,7 @@ class SavingThrowRolled(_Model):
     dc: int
     d20: D20Result
     contributions: list[Contribution]
-    total: int
+    total: int | None = Field(description="None when filtered for a party other than the creature's")
     success: bool
 
 
@@ -78,7 +81,7 @@ class DamageDealt(_Model):
     target: str
     source: str
     amount: int
-    raw_amount: int
+    raw_amount: int | None = Field(description="None when filtered for a party other than the source's")
     damage_type: DamageType
     dice: list[int]
     contributions: list[Contribution]
@@ -90,7 +93,7 @@ class Healed(_Model):
     target: str
     source: str
     amount: int = Field(description="Hit points actually gained, after the max HP cap")
-    rolled: int = Field(description="Rolled healing before the cap")
+    rolled: int | None = Field(description="Rolled healing before the cap; None for other parties than the target's")
     dice: list[int]
 
 

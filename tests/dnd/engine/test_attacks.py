@@ -57,6 +57,8 @@ def test_natural_rolls_ignore_armor_class(arena: Arena, content: ContentDB, d20:
     state, _ = arena(ROWS, members, forced_rolls=[*HERO_FIRST, d20, 2, 2], monsters={"dummy": dummy})
     _, events = apply(state, AttackChoice(attack="longsword", target="dummy"))
     rolled = _only(events, AttackRolled)
+    assert rolled.total is not None
+    assert rolled.target_ac is not None
     assert (rolled.total >= rolled.target_ac) is not hit
     assert (rolled.target_ac, rolled.hit) == (ac, hit)
 
