@@ -1,4 +1,4 @@
-from enum import StrEnum
+from enum import Enum
 
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.constants import END, START
@@ -15,7 +15,7 @@ from agent.nodes.rules_verifier import RulesVerifierNode
 from agent.nodes.start_combat import StartCombatNode
 
 
-class TurnPhase(StrEnum):
+class TurnPhase(str, Enum):
     DECIDE = "decide"
     VERIFY = "verify"
     EXECUTE = "execute"
