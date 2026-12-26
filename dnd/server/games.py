@@ -37,6 +37,7 @@ HERO_PARTY = "heroes"
 DEFAULT_ENCOUNTER = "wolf_ambush"
 REPLACED_CODE = 4000
 REPLACED_REASON = "replaced"
+CRASHED_MESSAGE = "the game stopped after an internal error"
 
 logger = logging.getLogger(__name__)
 
@@ -129,6 +130,8 @@ class Game:
         queue.put_nowait(Joined(game_id=self.id))
         queue.put_nowait(Log(entries=list(self.log)))
         queue.put_nowait(Snapshot(view=self._view()))
+        if self.status == "crashed":
+            queue.put_nowait(Error(code="game_crashed", message=CRASHED_MESSAGE))
         if (pending := self._human.current_prompt) is not None:
             queue.put_nowait(Prompt(pending=pending))
         self._connection, self._queue = connection, queue
@@ -153,7 +156,7 @@ class Game:
         if self.status == "finished":
             raise GameError("game_over", "the encounter is over")
         if self.status == "crashed":
-            raise GameError("game_crashed", "the game stopped after an internal error")
+            raise GameError("game_crashed", CRASHED_MESSAGE)
         try:
             self._human.submit(choice)
         except NotYourTurn as error:
@@ -202,7 +205,7 @@ class Game:
         except Exception:
             self.status = "crashed"
             logger.exception("game %s crashed", self.id)
-            self._send(Error(code="game_crashed", message="the game stopped after an internal error"))
+            self._send(Error(code="game_crashed", message=CRASHED_MESSAGE))
         else:
             self.status = "finished"
         finally:
@@ -267,6 +270,9 @@ class GameRegistry:
         return self._start(state, [], events)
 
     def load(self, save: SaveFile) -> Game:
+        if save.encounter not in self.content.encounters:
+            msg = f"save is for unknown encounter {save.encounter}"
+            raise GameError("incompatible_save", msg)
         log: list[LogEntry] = []
         try:
             for step in replay(save, self.content):

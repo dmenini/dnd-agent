@@ -486,6 +486,29 @@ async def test_load_incompatible_save(make_registry: RegistryMaker) -> None:
 
 
 @pytest.mark.asyncio
+async def test_load_unknown_encounter_is_incompatible(make_registry: RegistryMaker) -> None:
+    registry = make_registry()
+    save = registry.create(seed=SEED).save().model_copy(update={"encounter": "nope"})
+    with pytest.raises(GameError) as error:
+        registry.load(save)
+    assert error.value.code == "incompatible_save"
+
+
+@pytest.mark.asyncio
+async def test_join_after_crash_reports_crash(make_registry: RegistryMaker) -> None:
+    game = make_registry(_factory(lambda actor_id, say: CrashingController())).create(seed=SEED)
+    await game.settled()
+    assert game.status == "crashed"
+    connection = FakeConnection()
+    await game.attach(connection)
+    await game.settled()
+    assert [message.type for message in connection.messages] == ["joined", "log", "snapshot", "error"]
+    last = connection.messages[-1]
+    assert isinstance(last, Error)
+    assert last.code == "game_crashed"
+
+
+@pytest.mark.asyncio
 async def test_get_unknown_game(make_registry: RegistryMaker) -> None:
     registry = make_registry()
     game = registry.create()
