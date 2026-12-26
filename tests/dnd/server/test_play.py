@@ -1,7 +1,8 @@
 import pytest
 
 from dnd.agents.plan import AttackStep, EndTurnStep, MoveStep, PlannerError, SimpleStep, TurnPlan, UseStep
-from dnd.server.play import InspectingPlanner
+from dnd.engine.events import TurnStarted
+from dnd.server.play import DEFAULT_MAX_ROUNDS, InspectingPlanner, _RoundCapReached, check_round_cap
 
 BRIEF = "BRIEF-TEXT-MARKER"
 PLAN = TurnPlan(
@@ -60,3 +61,9 @@ async def test_inspecting_planner_reports_and_reraises_failure() -> None:
         await InspectingPlanner(_FakePlanner(error), lines.append).plan(BRIEF)
     assert raised.value is error
     assert any(line.startswith("  planner failed:") for line in lines)
+
+
+def test_round_cap_raises_only_past_the_cap() -> None:
+    check_round_cap(TurnStarted(actor="a", round=DEFAULT_MAX_ROUNDS), DEFAULT_MAX_ROUNDS)
+    with pytest.raises(_RoundCapReached):
+        check_round_cap(TurnStarted(actor="a", round=DEFAULT_MAX_ROUNDS + 1), DEFAULT_MAX_ROUNDS)

@@ -21,6 +21,7 @@ from dnd.server.session import run_session
 ENCOUNTER = "wolf_ambush"
 HEROES = "heroes"
 RAIDERS = "raiders"
+DEFAULT_MAX_ROUNDS = 20
 
 
 def _describe_step(step: object) -> str:
@@ -71,9 +72,19 @@ def _narrate(_actor_id: str, text: str) -> None:
     print(f"  » {text}")
 
 
-def _make_emitter(names: dict[str, str]) -> Callable[[list[Event]], Awaitable[None]]:
+class _RoundCapReached(Exception):  # noqa: N818
+    """Raised from the emitter to stop a session that runs past the round cap."""
+
+
+def check_round_cap(event: Event, max_rounds: int) -> None:
+    if isinstance(event, TurnStarted) and event.round > max_rounds:
+        raise _RoundCapReached
+
+
+def _make_emitter(names: dict[str, str], max_rounds: int) -> Callable[[list[Event]], Awaitable[None]]:
     async def emit(events: list[Event]) -> None:
         for event in events:
+            check_round_cap(event, max_rounds)
             if isinstance(event, TurnStarted):
                 print(f"== Round {event.round}: {names.get(event.actor, event.actor)}'s turn ==")
                 continue
@@ -88,6 +99,7 @@ async def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("seed", nargs="?", type=int, default=1)
     parser.add_argument("--brief", action="store_true", help="print each brief sent to the LLM")
+    parser.add_argument("--max-rounds", type=int, default=DEFAULT_MAX_ROUNDS, help="stop after this many rounds")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO)
     content = default_content()
@@ -98,8 +110,12 @@ async def main() -> None:
         creature.id: BasicPolicy() for creature in state.creatures.values() if creature.party == HEROES
     }
     controllers.update(npc_controllers(state, content, RAIDERS, planner, on_narration=_narrate))
-    emit = _make_emitter(names)
-    final = await run_session(state, controllers, emit, initial_events=events)
+    emit = _make_emitter(names, args.max_rounds)
+    try:
+        final = await run_session(state, controllers, emit, initial_events=events)
+    except _RoundCapReached:
+        print(f"stopped: round cap {args.max_rounds} reached (no winner)")
+        return
     print(f"outcome: {final.outcome}")
 
 
