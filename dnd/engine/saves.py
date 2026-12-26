@@ -1,10 +1,14 @@
 """Save files: a seed plus the ordered choices replay to the same state."""
 
+from collections.abc import Iterator
+from typing import NamedTuple
+
 from pydantic import BaseModel, ConfigDict
 
 from dnd.content import ContentDB
 from dnd.engine.apply import apply
 from dnd.engine.choices import Choice
+from dnd.engine.events import Event
 from dnd.engine.setup import new_game
 from dnd.engine.state import GameState
 
@@ -35,14 +39,27 @@ def save_game(state: GameState) -> SaveFile:
     )
 
 
-def load_game(save: SaveFile, content: ContentDB) -> GameState:
+class ReplayStep(NamedTuple):
+    before: GameState
+    after: GameState
+    events: list[Event]
+
+
+def replay(save: SaveFile, content: ContentDB) -> Iterator[ReplayStep]:
     if save.engine_version != ENGINE_VERSION or save.content_version != content.version:
         msg = (
             f"save is for engine {save.engine_version}/content {save.content_version}, "
             f"running engine {ENGINE_VERSION}/content {content.version}"
         )
         raise IncompatibleSave(msg)
-    state, _ = new_game(content, save.encounter, save.seed)
+    state, events = new_game(content, save.encounter, save.seed)
+    yield ReplayStep(state, state, events)
     for choice in save.choices:
-        state, _ = apply(state, choice)
-    return state
+        before = state
+        state, events = apply(before, choice)
+        yield ReplayStep(before, state, events)
+
+
+def load_game(save: SaveFile, content: ContentDB) -> GameState:
+    *_, last = replay(save, content)
+    return last.after

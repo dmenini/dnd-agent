@@ -1,8 +1,13 @@
-import pytest
+import asyncio
 
+import pytest
+from pydantic import ValidationError
+
+from dnd.agents import BasicPolicy
 from dnd.content import ContentDB
-from dnd.engine import IncompatibleSave, SaveFile, apply, load_game, new_game, save_game
-from dnd.engine.choices import SimpleChoice
+from dnd.engine import IncompatibleSave, SaveFile, apply, load_game, new_game, party_view, replay, save_game
+from dnd.engine.choices import MAX_WAYPOINTS, MoveChoice, SimpleChoice
+from dnd.engine.events import InitiativeRolled
 from dnd.engine.state import GameState
 
 SEED = 3
@@ -33,3 +38,34 @@ def test_incompatible_save_is_refused(content: ContentDB, field: str) -> None:
     save = save_game(new_game(content, "wolf_ambush", seed=SEED)[0]).model_copy(update={field: "other"})
     with pytest.raises(IncompatibleSave, match="other"):
         load_game(save, content)
+
+
+def _played_by_policy(content: ContentDB) -> GameState:
+    state, _ = new_game(content, "wolf_ambush", seed=11)
+    policy = BasicPolicy()
+    while state.pending is not None:
+        actor = state.creatures[state.pending.actor]
+        choice = asyncio.run(policy.choose(party_view(state, actor.party), state.pending))
+        state, _ = apply(state, choice)
+    return state
+
+
+def test_via_longer_than_cap_is_rejected() -> None:
+    with pytest.raises(ValidationError):
+        MoveChoice(to=(1, 1), via=[(1, 1)] * (MAX_WAYPOINTS + 1))
+
+
+def test_replay_yields_initial_step_then_one_per_choice(content: ContentDB) -> None:
+    final = _played_by_policy(content)
+    steps = list(replay(save_game(final), content))
+    assert steps[0].before is steps[0].after
+    assert isinstance(steps[0].events[0], InitiativeRolled)
+    assert len(steps) == len(final.history) + 1
+    assert steps[-1].after.model_dump() == final.model_dump()
+
+
+def test_replay_refuses_other_content_version(content: ContentDB) -> None:
+    state, _ = new_game(content, "wolf_ambush", seed=11)
+    save = save_game(state).model_copy(update={"content_version": "other"})
+    with pytest.raises(IncompatibleSave):
+        next(replay(save, content))

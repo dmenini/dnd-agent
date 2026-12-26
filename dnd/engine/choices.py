@@ -6,6 +6,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from dnd.content import Cell
 
+MAX_WAYPOINTS = 10
+
 SimpleType = Literal["dash", "disengage", "dodge", "stand_up", "end_turn", "decline"]
 
 
@@ -66,7 +68,7 @@ Option = Annotated[
 class MoveChoice(_Model):
     type: Literal["move"] = "move"
     to: Cell
-    via: list[Cell] = Field(default_factory=list)
+    via: list[Cell] = Field(default_factory=list, max_length=MAX_WAYPOINTS)
 
 
 class AttackChoice(_Model):
