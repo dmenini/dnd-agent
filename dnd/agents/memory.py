@@ -47,7 +47,7 @@ def describe_event(names: dict[str, str], event: Event) -> str | None:  # noqa: 
         case EncounterEnded(result="disengaged"):
             return "The parties lost track of each other and regroup."
         case EncounterEnded():
-            return f"Encounter over: {event.winner} win."
+            return f"Encounter over: {names.get(event.winner or '', event.winner)} win."
         case _:
             return None
 

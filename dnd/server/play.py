@@ -102,7 +102,7 @@ async def main() -> None:
     logging.basicConfig(level=logging.INFO)
     content = default_content()
     state, events = new_game(content, ENCOUNTER, args.seed)
-    names = {creature.id: creature.name for creature in state.creatures.values()}
+    names = {creature.id: creature.name for creature in state.creatures.values()} | dict(state.parties)
     planner = InspectingPlanner(StrandsPlanner(NpcLlmSettings()), show_brief=args.brief)
     controllers: dict[str, Controller] = {
         creature.id: BasicPolicy() for creature in state.creatures.values() if creature.party == HEROES

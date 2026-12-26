@@ -79,8 +79,8 @@ def test_memory_includes_own_plan_note(arena: Arena) -> None:
             EncounterEnded(result="disengaged", winner=None, round=4),
             "The parties lost track of each other and regroup.",
         ),
-        (EncounterEnded(winner="heroes", round=4), "Encounter over: heroes win."),
+        (EncounterEnded(winner="heroes", round=4), "Encounter over: Heroes win."),
     ],
 )
 def test_describe_encounter_end(event: EncounterEnded, line: str) -> None:
-    assert describe_event({}, event) == line
+    assert describe_event({"heroes": "Heroes"}, event) == line
