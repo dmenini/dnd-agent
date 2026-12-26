@@ -17,6 +17,7 @@ PLAN_JSON = """
 """
 
 UNSAFE_KEYS = ("prefixItems", "patternProperties")
+STEP_KINDS = 5
 SCHEMA_KEYS = ("type", "anyOf", "oneOf", "allOf", "$ref", "const", "enum")
 
 
@@ -59,3 +60,12 @@ def test_turn_plan_parses_llm_json() -> None:
     assert simple_step.type == "dodge"
     assert plan.narration == "The goblin closes in and swings."
     assert plan.intent == "pressure the fighter"
+
+
+def test_every_step_schema_requires_kind() -> None:
+    definitions = TurnPlan.model_json_schema()["$defs"]
+    steps = [name for name, definition in definitions.items() if "kind" in definition["properties"]]
+
+    assert len(steps) == STEP_KINDS
+    for name in steps:
+        assert "kind" in definitions[name].get("required", []), f"{name} does not require kind"

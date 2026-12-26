@@ -25,19 +25,20 @@ class StrandsPlanner:
     def __init__(self, settings: NpcLlmSettings | None = None) -> None:
         self._settings = settings if settings is not None else NpcLlmSettings()
         self._system_prompt = SYSTEM_PROMPT_PATH.read_text(encoding="utf-8")
-
-    async def plan(self, brief: str) -> TurnPlan:
         extra_fields: dict[str, Any] = {}
         if self._settings.effort is not None:
             extra_fields["output_config"] = {"effort": self._settings.effort}
-        model = BedrockModel(
+        # Built once: configuration errors fail at wiring time, and the boto client is reused across turns.
+        self._model = BedrockModel(
             model_id=self._settings.model_id,
             region_name=self._settings.region,
             max_tokens=self._settings.max_tokens,
             additional_request_fields=extra_fields or None,
         )
-        agent = Agent(model=model, system_prompt=self._system_prompt, callback_handler=None)
+
+    async def plan(self, brief: str) -> TurnPlan:
         try:
+            agent = Agent(model=self._model, system_prompt=self._system_prompt, callback_handler=None)
             result = await agent.invoke_async(brief, structured_output_model=TurnPlan)
         except Exception as exc:  # single boundary to an external service: wrap everything
             msg = f"planner call failed: {exc!r}"

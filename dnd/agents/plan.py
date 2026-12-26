@@ -1,37 +1,50 @@
 """Turn plans that an LLM returns as structured output for an NPC's turn."""
 
-from typing import Annotated, Final, Literal, Protocol
+from typing import Annotated, Final, Literal, Protocol, cast
 
 from pydantic import BaseModel, ConfigDict, Field
+from pydantic.config import JsonDict
 
 
 class _Model(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-class MoveStep(_Model):
+def _require_kind(schema: JsonDict) -> None:
+    required = cast("list[str]", schema.setdefault("required", []))
+    if "kind" not in required:
+        required.insert(0, "kind")
+
+
+class _Step(_Model):
+    """A plan step. `kind` has a Python default but is required in the JSON schema, so the LLM always sends it."""
+
+    model_config = ConfigDict(extra="forbid", json_schema_extra=_require_kind)
+
+
+class MoveStep(_Step):
     kind: Literal["move"] = Field(default="move", description="Step kind: move to a cell")
     cell: str = Field(description="Candidate id of the destination cell, such as P2")
 
 
-class AttackStep(_Model):
+class AttackStep(_Step):
     kind: Literal["attack"] = Field(default="attack", description="Step kind: attack a target")
     attack: str = Field(description="Attack id offered in the brief")
     target: str = Field(description="Creature id of the target, as listed in the brief")
 
 
-class UseStep(_Model):
+class UseStep(_Step):
     kind: Literal["use"] = Field(default="use", description="Step kind: use an action or item")
     action: str = Field(description="Action id offered in the brief")
     target: str = Field(description="Creature id of the target, as listed in the brief")
 
 
-class SimpleStep(_Model):
+class SimpleStep(_Step):
     kind: Literal["simple"] = Field(default="simple", description="Step kind: a simple action")
     type: Literal["dash", "disengage", "dodge", "stand_up"] = Field(description="Which simple action to take")
 
 
-class EndTurnStep(_Model):
+class EndTurnStep(_Step):
     kind: Literal["end_turn"] = Field(default="end_turn", description="Step kind: end the turn")
 
 
