@@ -1,0 +1,246 @@
+import asyncio
+import logging
+from collections.abc import Callable
+
+import pytest
+from pydantic import ValidationError
+
+from dnd.agents import BasicPolicy, Controller, NpcController, Persona, PlannerError, TurnPlan
+from dnd.agents.plan import AttackStep, EndTurnStep, MoveStep, SimpleStep
+from dnd.content import ContentDB
+from dnd.engine import apply, load_game, new_game, party_view, save_game
+from dnd.engine.choices import AttackChoice, Choice, MoveChoice, OpportunityAttackChoice, PendingChoice, SimpleChoice
+from dnd.engine.events import Event
+from dnd.engine.state import GameState
+from dnd.engine.view import PartyView
+from dnd.server.session import run_session
+
+Arena = Callable[..., tuple[GameState, list[Event]]]
+
+ROWS = ["############", "#..........#", "#..........#", "#..........#", "############"]
+HERO_FIRST = [20, 1]
+WOLF_FIRST = [1, 20]
+FAR = [("a", "aria", "character", "aria", (1, 2)), ("b", "wolf", "monster", "wolf", (6, 2))]
+ADJACENT = [("a", "aria", "character", "aria", (3, 2)), ("b", "wolf", "monster", "wolf", (4, 2))]
+PERSONA = Persona(name="Wolf", tactics="Bite the weakest.")
+BITE = AttackStep(attack="bite", target="aria")
+END = SimpleChoice(type="end_turn")
+
+
+def _validation_error() -> ValidationError:
+    try:
+        TurnPlan.model_validate({})
+    except ValidationError as error:
+        return error
+    msg = "expected a validation error"
+    raise AssertionError(msg)
+
+
+class _FakePlanner:
+    """Returns the scripted plans or raises the scripted exceptions in order, recording every brief."""
+
+    def __init__(self, responses: list[TurnPlan | Exception]) -> None:
+        self.responses = list(responses)
+        self.briefs: list[str] = []
+
+    async def plan(self, brief: str) -> TurnPlan:
+        self.briefs.append(brief)
+        response = self.responses.pop(0)
+        if isinstance(response, Exception):
+            raise response
+        return response
+
+
+class _ConstantPlanner:
+    def __init__(self, plan: TurnPlan) -> None:
+        self.turn_plan = plan
+        self.calls = 0
+
+    async def plan(self, brief: str) -> TurnPlan:
+        self.calls += 1
+        return self.turn_plan
+
+
+class _SlowPlanner:
+    async def plan(self, brief: str) -> TurnPlan:
+        await asyncio.sleep(1)
+        return TurnPlan(steps=[EndTurnStep()], narration="")
+
+
+def _plan(*steps: MoveStep | AttackStep | SimpleStep | EndTurnStep, narration: str = "", intent: str = "") -> TurnPlan:
+    return TurnPlan(steps=list(steps), narration=narration, intent=intent)
+
+
+def _wolf_turn(state: GameState) -> tuple[PartyView, PendingChoice]:
+    assert state.pending is not None
+    assert state.pending.actor == "wolf"
+    return party_view(state, "b"), state.pending
+
+
+async def _basic(view: PartyView, pending: PendingChoice) -> Choice:
+    return await BasicPolicy().choose(view, pending)
+
+
+@pytest.mark.asyncio
+async def test_plan_steps_map_to_choices(arena: Arena) -> None:
+    state, _ = arena(ROWS, FAR, forced_rolls=WOLF_FIRST)
+    planner = _FakePlanner([_plan(MoveStep(cell="P1"), BITE, EndTurnStep())])
+    npc = NpcController("wolf", PERSONA, planner)
+    choices: list[Choice] = []
+    for _ in range(3):
+        choice = await npc.choose(*_wolf_turn(state))
+        choices.append(choice)
+        state, _ = apply(state, choice)
+    assert isinstance(choices[0], MoveChoice)
+    assert choices[1] == AttackChoice(attack="bite", target="aria")
+    assert choices[2] == END
+    assert len(planner.briefs) == 1
+
+
+@pytest.mark.parametrize(("step", "expected"), [(SimpleStep(type="dodge"), SimpleChoice(type="dodge")), (BITE, None)])
+@pytest.mark.asyncio
+async def test_simple_and_attack_steps_need_an_offered_option(
+    arena: Arena, step: SimpleStep | AttackStep, expected: Choice | None
+) -> None:
+    state, _ = arena(ROWS, FAR, forced_rolls=WOLF_FIRST)
+    planner = _FakePlanner([_plan(step), _plan(EndTurnStep())])
+    choice = await NpcController("wolf", PERSONA, planner).choose(*_wolf_turn(state))
+    assert choice == (expected or END)
+    assert len(planner.briefs) == (1 if expected else 2)  # an attack out of reach re-plans
+
+
+@pytest.mark.asyncio
+async def test_exhausted_plan_ends_turn(arena: Arena) -> None:
+    state, _ = arena(ROWS, ADJACENT, forced_rolls=WOLF_FIRST)
+    npc = NpcController("wolf", PERSONA, _FakePlanner([_plan(BITE)]))
+    state, _ = apply(state, await npc.choose(*_wolf_turn(state)))
+    assert await npc.choose(*_wolf_turn(state)) == END
+
+
+@pytest.mark.asyncio
+async def test_unknown_cell_id_triggers_replan(arena: Arena) -> None:
+    state, _ = arena(ROWS, FAR, forced_rolls=WOLF_FIRST)
+    planner = _FakePlanner([_plan(MoveStep(cell="P99")), _plan(MoveStep(cell="P1"))])
+    npc = NpcController("wolf", PERSONA, planner)
+    choice = await npc.choose(*_wolf_turn(state))
+    assert isinstance(choice, MoveChoice)
+    assert choice.to != (6, 2)
+    assert len(planner.briefs) == 2
+
+
+@pytest.mark.asyncio
+async def test_second_failure_falls_back(arena: Arena) -> None:
+    state, _ = arena(ROWS, FAR, forced_rolls=WOLF_FIRST)
+    planner = _FakePlanner([_plan(MoveStep(cell="P99")), _plan(MoveStep(cell="P98"))])
+    npc = NpcController("wolf", PERSONA, planner)
+    view, pending = _wolf_turn(state)
+    assert await npc.choose(view, pending) == await _basic(view, pending)
+    assert len(planner.briefs) == 2
+
+
+@pytest.mark.asyncio
+async def test_planner_timeout_falls_back(arena: Arena) -> None:
+    state, _ = arena(ROWS, FAR, forced_rolls=WOLF_FIRST)
+    npc = NpcController("wolf", PERSONA, _SlowPlanner(), plan_timeout_s=0.01)
+    view, pending = _wolf_turn(state)
+    assert await npc.choose(view, pending) == await _basic(view, pending)
+
+
+@pytest.mark.parametrize("error", [PlannerError("throttled"), TimeoutError(), _validation_error()])
+@pytest.mark.asyncio
+async def test_planner_error_falls_back(arena: Arena, error: Exception) -> None:
+    state, _ = arena(ROWS, FAR, forced_rolls=WOLF_FIRST)
+    planner = _FakePlanner([error])
+    npc = NpcController("wolf", PERSONA, planner)
+    view, pending = _wolf_turn(state)
+    assert await npc.choose(view, pending) == await _basic(view, pending)
+    state, _ = apply(state, await npc.choose(view, pending))
+    await npc.choose(*_wolf_turn(state))
+    assert len(planner.briefs) == 1  # the rest of the turn stays on the fallback
+
+
+@pytest.mark.asyncio
+async def test_no_progress_move_triggers_replan(arena: Arena) -> None:
+    state, _ = arena(ROWS, FAR, forced_rolls=WOLF_FIRST)
+    planner = _FakePlanner([_plan(MoveStep(cell="P1"), BITE), _plan(EndTurnStep())])
+    npc = NpcController("wolf", PERSONA, planner)
+    view, pending = _wolf_turn(state)
+    assert isinstance(await npc.choose(view, pending), MoveChoice)
+    assert await npc.choose(view, pending) == END  # same position: the move made no progress
+    assert len(planner.briefs) == 2
+
+
+@pytest.mark.asyncio
+async def test_new_enemy_seen_triggers_replan(arena: Arena) -> None:
+    state, _ = arena(ROWS, ADJACENT, forced_rolls=WOLF_FIRST)
+    view, pending = _wolf_turn(state)
+    hidden = view.model_copy(update={"creatures": [item for item in view.creatures if item.id != "aria"]})
+    planner = _FakePlanner([_plan(BITE, BITE), _plan(EndTurnStep())])
+    npc = NpcController("wolf", PERSONA, planner)
+    assert await npc.choose(hidden, pending) == AttackChoice(attack="bite", target="aria")
+    assert await npc.choose(view, pending) == END
+    assert len(planner.briefs) == 2
+
+
+@pytest.mark.asyncio
+async def test_plan_discarded_on_new_round(arena: Arena) -> None:
+    state, _ = arena(ROWS, ADJACENT, forced_rolls=WOLF_FIRST)
+    view, pending = _wolf_turn(state)
+    planner = _FakePlanner(
+        [_plan(MoveStep(cell="P99")), _plan(BITE, BITE), _plan(MoveStep(cell="P99")), _plan(EndTurnStep())]
+    )
+    npc = NpcController("wolf", PERSONA, planner)
+    assert await npc.choose(view, pending) == AttackChoice(attack="bite", target="aria")
+    next_round = view.model_copy(update={"round": view.round + 1})
+    # A fresh re-plan budget: the bad first plan re-plans instead of falling back to BasicPolicy's attack.
+    assert await npc.choose(next_round, pending) == END
+    assert len(planner.briefs) == 4
+
+
+@pytest.mark.asyncio
+async def test_reaction_uses_fallback(arena: Arena) -> None:
+    state, _ = arena(ROWS, ADJACENT, forced_rolls=HERO_FIRST)
+    state, _ = apply(state, MoveChoice(to=(1, 2)))
+    assert state.pending is not None
+    assert state.pending.kind == "reaction"
+    planner = _FakePlanner([])
+    npc = NpcController("wolf", PERSONA, planner)
+    choice = await npc.choose(party_view(state, "b"), state.pending)
+    assert isinstance(choice, OpportunityAttackChoice)
+    assert planner.briefs == []
+
+
+@pytest.mark.asyncio
+async def test_narration_callback_and_memory_note(arena: Arena) -> None:
+    state, _ = arena(ROWS, FAR, forced_rolls=WOLF_FIRST)
+    first = _plan(MoveStep(cell="P99"), narration="The wolf circles.", intent="flank")
+    planner = _FakePlanner([first, _plan(MoveStep(cell="P1"))])
+    narrations: list[tuple[str, str]] = []
+    npc = NpcController("wolf", PERSONA, planner, on_narration=lambda actor, text: narrations.append((actor, text)))
+    await npc.choose(*_wolf_turn(state))
+    assert narrations == [("wolf", "The wolf circles.")]
+    assert 'you planned: flank — "The wolf circles."' in planner.briefs[1]
+
+
+@pytest.mark.asyncio
+async def test_full_encounter_with_npc_controllers(content: ContentDB, caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.INFO, logger="dnd.agents.npc")
+    state, _ = new_game(content, "wolf_ambush", seed=11)
+    planner = _ConstantPlanner(_plan(MoveStep(cell="P1"), AttackStep(attack="bite", target="aria")))
+    policy = BasicPolicy()
+    controllers: dict[str, Controller] = {
+        creature_id: policy
+        if creature.party == "heroes"
+        else NpcController(creature_id, Persona(name=creature.name), planner)
+        for creature_id, creature in state.creatures.items()
+    }
+
+    async def emit(batch: list[Event]) -> None:
+        pass
+
+    final = await run_session(state, controllers, emit)  # raises SessionStalled if a controller stalls
+    assert final.outcome is not None
+    assert planner.calls >= 1
+    assert any("re-plans" in message for message in caplog.messages)
+    assert any("falls back" in message for message in caplog.messages)
+    assert load_game(save_game(final), content).model_dump() == final.model_dump()

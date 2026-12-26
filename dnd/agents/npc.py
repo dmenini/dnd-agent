@@ -1,0 +1,185 @@
+"""An NPC controller that plans each turn with a Planner, re-plans once, and falls back to a scripted policy."""
+
+import asyncio
+import logging
+from collections.abc import Callable
+
+from pydantic import ValidationError
+
+from dnd.agents.base import Controller
+from dnd.agents.brief import Persona, render_brief
+from dnd.agents.candidates import Candidate, candidate_cells
+from dnd.agents.memory import Memory
+from dnd.agents.plan import (
+    MAX_PLAN_STEPS,
+    AttackStep,
+    EndTurnStep,
+    MoveStep,
+    Planner,
+    PlannerError,
+    PlanStep,
+    SimpleStep,
+    UseStep,
+)
+from dnd.agents.policy import BasicPolicy
+from dnd.content import Cell
+from dnd.engine.choices import (
+    AttackChoice,
+    AttackOption,
+    Choice,
+    MoveChoice,
+    MoveOption,
+    PendingChoice,
+    SimpleChoice,
+    SimpleOption,
+    UseChoice,
+    UseOption,
+)
+from dnd.engine.events import Event
+from dnd.engine.view import PartyView
+
+logger = logging.getLogger(__name__)
+
+_END_TURN = SimpleChoice(type="end_turn")
+
+
+def _visible_enemy_ids(view: PartyView, actor_id: str) -> set[str]:
+    party = next(creature.party for creature in view.creatures if creature.id == actor_id)
+    return {
+        creature.id
+        for creature in view.creatures
+        if creature.party != party and not creature.dead and creature.health != "down"
+    }
+
+
+def _position(view: PartyView, actor_id: str) -> Cell:
+    return next(creature.position for creature in view.creatures if creature.id == actor_id)
+
+
+def _match(step: PlanStep, pending: PendingChoice, candidates: dict[str, Candidate]) -> Choice | None:
+    """The legal choice for a plan step, or None if the pending options do not allow it."""
+    match step:
+        case MoveStep():
+            candidate = candidates.get(step.cell)
+            move = next((option for option in pending.options if isinstance(option, MoveOption)), None)
+            if candidate is None or move is None or f"{candidate.cell[0]},{candidate.cell[1]}" not in move.reachable:
+                return None
+            return MoveChoice(to=candidate.cell)
+        case AttackStep():
+            offered = any(
+                isinstance(option, AttackOption) and option.attack == step.attack and step.target in option.targets
+                for option in pending.options
+            )
+            return AttackChoice(attack=step.attack, target=step.target) if offered else None
+        case UseStep():
+            offered = any(
+                isinstance(option, UseOption) and option.action == step.action and step.target in option.targets
+                for option in pending.options
+            )
+            return UseChoice(action=step.action, target=step.target) if offered else None
+        case SimpleStep():
+            offered = any(isinstance(option, SimpleOption) and option.type == step.type for option in pending.options)
+            return SimpleChoice(type=step.type) if offered else None
+        case EndTurnStep():
+            return _END_TURN
+
+
+class NpcController:
+    """Asks the planner once per turn, maps plan steps to legal choices, and never stalls on a bad plan."""
+
+    def __init__(
+        self,
+        actor_id: str,
+        persona: Persona,
+        planner: Planner,
+        *,
+        fallback: Controller | None = None,
+        memory_rounds: int = 2,
+        plan_timeout_s: float = 20.0,
+        on_narration: Callable[[str, str], None] | None = None,
+    ) -> None:
+        self._actor_id = actor_id
+        self._persona = persona
+        self._planner = planner
+        self._fallback: Controller = fallback if fallback is not None else BasicPolicy()
+        self._memory = Memory(rounds=memory_rounds)
+        self._plan_timeout_s = plan_timeout_s
+        self._on_narration = on_narration
+        self._round: int | None = None
+        self._steps: list[PlanStep] = []
+        self._next_step = 0
+        self._candidates: dict[str, Candidate] = {}
+        self._enemies_at_plan: set[str] = set()
+        self._moved_from: Cell | None = None
+        self._replanned = False
+        self._falling_back = False
+
+    def observe(self, view: PartyView, events: list[Event]) -> None:
+        self._memory.record(view, events)
+
+    async def choose(self, view: PartyView, pending: PendingChoice) -> Choice:
+        if pending.kind == "reaction":
+            return await self._fallback.choose(view, pending)
+        if view.round != self._round:
+            self._start_turn(view.round)
+            await self._plan(view, pending)
+        moved_from, self._moved_from = self._moved_from, None
+        while not self._falling_back:
+            reason = self._replan_reason(view, moved_from)
+            choice = None if reason is not None else self._next_choice(pending)
+            if choice is not None:
+                if isinstance(choice, MoveChoice):
+                    self._moved_from = _position(view, self._actor_id)
+                return choice
+            reason = reason or "next step has no legal match"
+            if self._replanned:
+                logger.warning("%s falls back for the rest of the turn: %s", self._actor_id, reason)
+                self._falling_back = True
+            else:
+                logger.info("%s re-plans: %s", self._actor_id, reason)
+                self._replanned = True
+                moved_from = None
+                await self._plan(view, pending)
+        return await self._fallback.choose(view, pending)
+
+    def _start_turn(self, round_number: int) -> None:
+        self._round = round_number
+        self._steps = []
+        self._next_step = 0
+        self._candidates = {}
+        self._moved_from = None
+        self._replanned = False
+        self._falling_back = False
+
+    async def _plan(self, view: PartyView, pending: PendingChoice) -> None:
+        candidates = candidate_cells(view, pending, self._actor_id)
+        brief = render_brief(view, pending, self._actor_id, self._persona, candidates, self._memory.lines(view.round))
+        try:
+            plan = await asyncio.wait_for(self._planner.plan(brief), self._plan_timeout_s)
+        except (PlannerError, TimeoutError, ValidationError) as error:
+            logger.warning("%s falls back for the rest of the turn: planner failed: %r", self._actor_id, error)
+            self._falling_back = True
+            return
+        self._steps = plan.steps[:MAX_PLAN_STEPS]
+        self._next_step = 0
+        self._candidates = {candidate.id: candidate for candidate in candidates}
+        self._enemies_at_plan = _visible_enemy_ids(view, self._actor_id)
+        self._memory.note_plan(view.round, plan.intent, plan.narration)
+        if plan.narration and self._on_narration is not None:
+            self._on_narration(self._actor_id, plan.narration)
+
+    def _replan_reason(self, view: PartyView, moved_from: Cell | None) -> str | None:
+        if moved_from is not None and _position(view, self._actor_id) == moved_from:
+            return "the last move made no progress"
+        new_enemies = _visible_enemy_ids(view, self._actor_id) - self._enemies_at_plan
+        if new_enemies:
+            return f"new enemies in sight: {', '.join(sorted(new_enemies))}"
+        return None
+
+    def _next_choice(self, pending: PendingChoice) -> Choice | None:
+        if self._next_step >= len(self._steps):
+            return _END_TURN
+        choice = _match(self._steps[self._next_step], pending, self._candidates)
+        if choice is not None:
+            self._next_step += 1
+        return choice

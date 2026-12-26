@@ -1,7 +1,21 @@
 """Controllers that answer pending choices."""
 
 from dnd.agents.base import Controller, Observer
+from dnd.agents.brief import Persona
+from dnd.agents.npc import NpcController
+from dnd.agents.plan import Planner, PlannerError, TurnPlan
 from dnd.agents.policy import BasicPolicy
 from dnd.agents.scripted import ScriptedController, ScriptExhausted
 
-__all__ = ["BasicPolicy", "Controller", "Observer", "ScriptExhausted", "ScriptedController"]
+__all__ = [
+    "BasicPolicy",
+    "Controller",
+    "NpcController",
+    "Observer",
+    "Persona",
+    "Planner",
+    "PlannerError",
+    "ScriptExhausted",
+    "ScriptedController",
+    "TurnPlan",
+]
