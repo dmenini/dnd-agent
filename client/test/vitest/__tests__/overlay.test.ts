@@ -1,0 +1,173 @@
+import { expect, it } from 'vitest';
+import type {
+  MovePreviewMessage,
+  PendingChoice
+} from '../../../src/protocol/protocol';
+import { buildOverlay, emptyOverlay } from '../../../src/map/overlay';
+import {
+  emptyState,
+  type InteractionState
+} from '../../../src/map/interactionState';
+import { moveContext } from '../../../src/map/reach';
+import type { FoeTarget } from '../../../src/map/targets';
+import { makeCreature, makeFoe, makeView } from '../factories';
+
+const VIEW = makeView({
+  active_actor: 'bram',
+  creatures: [
+    makeCreature({ id: 'aria', position: [0, 0] }),
+    makeCreature({ id: 'bram', name: 'Bram', position: [1, 1] }),
+    makeFoe({ id: 'wolf_1', position: [2, 1] }),
+    makeFoe({ id: 'wolf_2', name: 'Wolf 2', position: [3, 2] })
+  ]
+});
+const PENDING = {
+  actor: 'bram',
+  kind: 'turn',
+  options: [
+    {
+      type: 'move',
+      label: 'Move',
+      cost: 'movement',
+      reachable: { '1,1': 0, '1,2': 5 },
+      tactics: {}
+    }
+  ]
+} as unknown as PendingChoice;
+const TARGETS: FoeTarget[] = [
+  { id: 'wolf_1', cell: [2, 1], chips: [] },
+  { id: 'wolf_2', cell: [3, 2], chips: [] }
+];
+
+function build(
+  overrides: {
+    state?: Partial<InteractionState>;
+    route?: MovePreviewMessage | null;
+    boardFocused?: boolean;
+    context?: ReturnType<typeof moveContext>;
+  } = {}
+) {
+  return buildOverlay({
+    view: VIEW,
+    context:
+      overrides.context === undefined
+        ? moveContext(PENDING)
+        : overrides.context,
+    targets: TARGETS,
+    state: { ...emptyState([1, 1]), ...overrides.state },
+    route: overrides.route ?? null,
+    boardFocused: overrides.boardFocused ?? false
+  });
+}
+
+it('buildOverlay uses the active hero tone', () => {
+  expect(build().tone).toBe('verd');
+});
+
+it('buildOverlay lists the reach cells and their outline', () => {
+  const overlay = build();
+  expect(overlay.reachCells).toEqual([
+    [1, 1],
+    [1, 2]
+  ]);
+  expect(overlay.reachEdges.length).toBeGreaterThan(0);
+});
+
+it('buildOverlay has no reach without a move option', () => {
+  const overlay = build({ context: null });
+  expect(overlay.reachCells).toEqual([]);
+  expect(overlay.reachEdges).toEqual([]);
+});
+
+it('buildOverlay marks idle, hover and selected reticles', () => {
+  const overlay = build({
+    state: { hover: [2, 1], selectedFoe: 'wolf_2' }
+  });
+  expect(overlay.reticles).toEqual([
+    { id: 'wolf_1', cell: [2, 1], state: 'hover' },
+    { id: 'wolf_2', cell: [3, 2], state: 'selected' }
+  ]);
+  expect(build().reticles.map((reticle) => reticle.state)).toEqual([
+    'idle',
+    'idle'
+  ]);
+});
+
+it('buildOverlay shows the focus square only when the board has focus', () => {
+  expect(build({ boardFocused: false }).focus).toBeNull();
+  expect(build({ boardFocused: true }).focus).toEqual([1, 1]);
+});
+
+it('buildOverlay hovers the focus cell when the board has focus and the pointer is away', () => {
+  expect(build({ boardFocused: true }).hoverCell).toEqual([1, 1]);
+  expect(build({ boardFocused: false }).hoverCell).toBeNull();
+  expect(
+    build({ boardFocused: true, state: { hover: [1, 2] } }).hoverCell
+  ).toEqual([1, 2]);
+});
+
+it('buildOverlay route ends at the last path cell', () => {
+  const overlay = build({
+    route: {
+      type: 'move_preview',
+      path: [
+        [1, 2],
+        [2, 2]
+      ],
+      feet: 10,
+      provokes: []
+    }
+  });
+  expect(overlay.route?.destination).toEqual([2, 2]);
+  expect(overlay.route?.path).toEqual([
+    [1, 2],
+    [2, 2]
+  ]);
+  expect(overlay.route?.provokes).toEqual([]);
+});
+
+it('buildOverlay places the provoke marker on the last step next to the provoker', () => {
+  // The hero starts at 1,1 beside wolf_1 at 2,1. The path 1,2 then 1,3 leaves its side after 1,2.
+  const overlay = build({
+    route: {
+      type: 'move_preview',
+      path: [
+        [1, 2],
+        [1, 3]
+      ],
+      feet: 10,
+      provokes: ['wolf_1']
+    }
+  });
+  expect(overlay.route?.provokes).toEqual([
+    { creatureCell: [2, 1], markerCell: [1, 2] }
+  ]);
+});
+
+it('buildOverlay falls back to the first step when no step is next to the provoker', () => {
+  const overlay = build({
+    route: {
+      type: 'move_preview',
+      path: [
+        [0, 2],
+        [0, 3]
+      ],
+      feet: 10,
+      provokes: ['wolf_2']
+    }
+  });
+  expect(overlay.route?.provokes[0]?.markerCell).toEqual([0, 2]);
+});
+
+it('buildOverlay carries the waypoints and has no route without a reply', () => {
+  const overlay = build({ state: { waypoints: [[1, 2]] } });
+  expect(overlay.waypoints).toEqual([[1, 2]]);
+  expect(overlay.route).toBeNull();
+});
+
+it('emptyOverlay draws nothing', () => {
+  expect(emptyOverlay.reachCells).toEqual([]);
+  expect(emptyOverlay.route).toBeNull();
+  expect(emptyOverlay.reticles).toEqual([]);
+  expect(emptyOverlay.focus).toBeNull();
+});
