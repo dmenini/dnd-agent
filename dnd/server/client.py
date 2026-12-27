@@ -5,7 +5,7 @@ import asyncio
 from collections.abc import Callable
 
 from pydantic import TypeAdapter
-from websockets.asyncio.client import connect
+from websockets.asyncio.client import ClientConnection, connect
 
 from dnd.agents import describe_event
 from dnd.content import Cell
@@ -43,6 +43,7 @@ from dnd.server.protocol import (
     Saved,
     SayEntry,
     ServerMessage,
+    SetView,
     Snapshot,
 )
 
@@ -188,27 +189,39 @@ async def main() -> None:
     parser.add_argument("--url", default=DEFAULT_URL)
     parser.add_argument("--game", help="join this game id instead of starting a new game")
     parser.add_argument("--seed", type=int)
+    parser.add_argument("--dm", action="store_true", help="switch this game to the DM view after joining")
     args = parser.parse_args()
     names: dict[str, str] = {}
-    held_logs: list[Log] = []  # the server sends the log before the first snapshot, which has the names
+    held: list[ServerMessage] = []  # messages before the first snapshot of the wanted view, which has the names
     async with connect(args.url) as socket:
         first = Join(game_id=args.game) if args.game else NewGame(seed=args.seed)
         await socket.send(first.model_dump_json())
+        if args.dm:
+            await socket.send(SetView(debug=True).model_dump_json())
         async for raw in socket:
             message = _SERVER_MESSAGE_ADAPTER.validate_json(raw)
-            if isinstance(message, Log) and not names:
-                held_logs.append(message)
-                continue
+            if not names:
+                if not isinstance(message, Snapshot) or (args.dm and not message.view.debug):
+                    if isinstance(message, Log):  # a later log replaces the earlier one, as after a view switch
+                        held = [earlier for earlier in held if not isinstance(earlier, Log)]
+                    if not isinstance(message, Snapshot):
+                        held.append(message)
+                    continue
+                names = {creature.id: creature.name for creature in message.view.creatures}
+                for earlier in sorted(held, key=lambda earlier: isinstance(earlier, Prompt)):  # prompts last
+                    await _show(earlier, names, socket)
+                held.clear()
             if isinstance(message, Snapshot):
                 names = {creature.id: creature.name for creature in message.view.creatures}
-                for log in held_logs:
-                    print(*render_message(log, names), sep="\n")
-                held_logs.clear()
-            for line in render_message(message, names):
-                print(line)
-            if isinstance(message, Prompt):
-                choice = await _ask_choice(message.pending, input)
-                await socket.send(Choose(choice=choice, prompt_id=message.prompt_id).model_dump_json())
+            await _show(message, names, socket)
+
+
+async def _show(message: ServerMessage, names: dict[str, str], socket: ClientConnection) -> None:
+    for line in render_message(message, names):
+        print(line)
+    if isinstance(message, Prompt):
+        choice = await _ask_choice(message.pending, input)
+        await socket.send(Choose(choice=choice, prompt_id=message.prompt_id).model_dump_json())
 
 
 if __name__ == "__main__":

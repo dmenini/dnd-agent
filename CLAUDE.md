@@ -90,7 +90,7 @@ describe the old `agent/` package.
   client can reconnect. A client only gets hero-party views and events, never the raw state, except in a saved file.
   The DM view shows all creatures, exact stats and all events. A client switches the view with
   `{"type": "set_view", "debug": true|false}`. In the DM view the server also sends `npc_plan`. Try it with
-  `uv run python -m dnd.server.client` (`--game ID` to rejoin, `--url`, `--seed`).
+  `uv run python -m dnd.server.client` (`--game ID` to rejoin, `--url`, `--seed`, `--dm` for the DM view).
 
 ## Architecture
 
