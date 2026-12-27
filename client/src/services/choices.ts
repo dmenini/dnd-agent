@@ -1,0 +1,48 @@
+import type { Choice, Options } from '../protocol/protocol';
+
+export type Option = Options[number];
+
+function parseCell(key: string): [number, number] | null {
+  const [column, row] = key.split(',').map(Number);
+  if (column === undefined || row === undefined) {
+    return null;
+  }
+  if (!Number.isInteger(column) || !Number.isInteger(row)) {
+    return null;
+  }
+  return [column, row];
+}
+
+/**
+ * Builds a choice from an option for the debug page: it picks the first legal
+ * target or cell. Returns null when the option has nothing legal to pick.
+ */
+export function choiceFromOption(option: Option): Choice | null {
+  switch (option.type) {
+    case 'move': {
+      const firstKey = Object.keys(option.reachable)[0];
+      const cell = firstKey === undefined ? null : parseCell(firstKey);
+      return cell === null ? null : { type: 'move', to: cell, via: [] };
+    }
+    case 'attack': {
+      const target = option.targets[0];
+      return target === undefined
+        ? null
+        : { type: 'attack', attack: option.attack, target };
+    }
+    case 'use': {
+      const target = option.targets[0];
+      return target === undefined
+        ? null
+        : { type: 'use', action: option.action, target };
+    }
+    case 'opportunity_attack':
+      return {
+        type: 'opportunity_attack',
+        attack: option.attack,
+        target: option.target
+      };
+    default:
+      return { type: option.type };
+  }
+}

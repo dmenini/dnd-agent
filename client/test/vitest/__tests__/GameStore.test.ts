@@ -1,0 +1,201 @@
+import { createPinia, setActivePinia } from 'pinia';
+import { beforeEach, expect, it } from 'vitest';
+import type {
+  ClientMessage,
+  PendingChoice,
+  ServerMessage
+} from '../../../src/protocol/protocol';
+import type { GameSocketOptions } from '../../../src/services/GameSocket';
+import {
+  createGameStore,
+  GAME_ID_STORAGE_KEY,
+  type GameSocketLike
+} from '../../../src/stores/GameStore';
+
+const PENDING = {
+  actor: 'hero',
+  kind: 'turn',
+  options: [{ type: 'end_turn', cost: 'free', label: 'End turn' }]
+} as unknown as PendingChoice;
+
+function setup() {
+  setActivePinia(createPinia());
+  const sent: ClientMessage[] = [];
+  const state = { open: true, connectCalls: 0 };
+  let options!: GameSocketOptions;
+  const fakeSocket: GameSocketLike = {
+    connect: () => {
+      state.connectCalls += 1;
+    },
+    disconnect: () => undefined,
+    send: (message) => {
+      if (!state.open) {
+        return false;
+      }
+      sent.push(message);
+      return true;
+    }
+  };
+  const store = createGameStore((given) => {
+    options = given;
+    return fakeSocket;
+  }, 'ws://test/ws')();
+  store.connect();
+  return {
+    store,
+    sent,
+    state,
+    receive: (message: ServerMessage) => options.onMessage(message),
+    open: () => options.onOpen()
+  };
+}
+
+function prompt(promptId: number): ServerMessage {
+  return { type: 'prompt', prompt_id: promptId, pending: PENDING };
+}
+
+beforeEach(() => {
+  sessionStorage.clear();
+});
+
+it('joined stores and persists the game id', () => {
+  const { store, receive } = setup();
+  receive({ type: 'joined', game_id: 'abc' });
+  expect(store.gameId).toBe('abc');
+  expect(sessionStorage.getItem(GAME_ID_STORAGE_KEY)).toBe('abc');
+});
+
+it('reads the stored game id when the store is created', () => {
+  sessionStorage.setItem(GAME_ID_STORAGE_KEY, 'old');
+  expect(setup().store.gameId).toBe('old');
+});
+
+it('connect creates the socket only once', () => {
+  const { store, state } = setup();
+  store.connect();
+  expect(state.connectCalls).toBe(1);
+});
+
+it('log replaces and events append', () => {
+  const { store, receive } = setup();
+  receive({ type: 'log', entries: [{ type: 'say', text: 'a' }] });
+  receive({ type: 'log', entries: [{ type: 'say', text: 'b' }] });
+  receive({ type: 'narration', actor: 'orc', text: 'growls' });
+  receive({ type: 'events', events: [] });
+  expect(store.log).toEqual([
+    { type: 'say', text: 'b' },
+    { type: 'narration', actor: 'orc', text: 'growls' },
+    { type: 'events', events: [] }
+  ]);
+});
+
+it('a prompt sets promptId and pending, and a later prompt replaces it', () => {
+  const { store, receive } = setup();
+  receive(prompt(1));
+  expect(store.prompt).toEqual({ promptId: 1, pending: PENDING });
+  receive(prompt(2));
+  expect(store.prompt?.promptId).toBe(2);
+});
+
+it('an illegal_choice error survives the re-prompt that follows it', () => {
+  const { store, receive } = setup();
+  receive(prompt(1));
+  receive({ type: 'error', code: 'illegal_choice', message: 'no' });
+  receive(prompt(2));
+  expect(store.prompt?.promptId).toBe(2);
+  expect(store.lastError?.code).toBe('illegal_choice');
+});
+
+it('a new user action clears lastError', () => {
+  const { store, receive } = setup();
+  receive(prompt(1));
+  receive({ type: 'error', code: 'illegal_choice', message: 'no' });
+  store.choose({ type: 'end_turn' });
+  expect(store.lastError).toBeNull();
+});
+
+it('choose sends the choice with the current promptId', () => {
+  const { store, sent, receive } = setup();
+  receive(prompt(7));
+  store.choose({ type: 'end_turn' });
+  expect(sent).toEqual([
+    { type: 'choose', prompt_id: 7, choice: { type: 'end_turn' } }
+  ]);
+});
+
+it('choose without a prompt sets lastError and sends nothing', () => {
+  const { store, sent } = setup();
+  store.choose({ type: 'end_turn' });
+  expect(sent).toEqual([]);
+  expect(store.lastError?.code).toBe('no_prompt');
+});
+
+it('choose while the socket is closed sets lastError', () => {
+  const { store, sent, state, receive } = setup();
+  receive(prompt(1));
+  state.open = false;
+  store.choose({ type: 'end_turn' });
+  expect(sent).toEqual([]);
+  expect(store.lastError?.code).toBe('not_connected');
+});
+
+it('an illegal_choice error keeps the prompt and sets lastError', () => {
+  const { store, receive } = setup();
+  receive(prompt(1));
+  receive({ type: 'error', code: 'illegal_choice', message: 'Too far' });
+  expect(store.prompt?.promptId).toBe(1);
+  expect(store.lastError).toEqual({
+    code: 'illegal_choice',
+    message: 'Too far'
+  });
+});
+
+it('opening the socket sends join when a game id is stored and nothing otherwise', () => {
+  const fresh = setup();
+  fresh.open();
+  expect(fresh.sent).toEqual([]);
+
+  sessionStorage.setItem(GAME_ID_STORAGE_KEY, 'abc');
+  const stored = setup();
+  stored.open();
+  expect(stored.sent).toEqual([{ type: 'join', game_id: 'abc' }]);
+});
+
+const COMPLETE_MESSAGES: [
+  string,
+  (store: ReturnType<typeof setup>['store']) => void,
+  ClientMessage
+][] = [
+  [
+    'newGame with defaults',
+    (store) => store.newGame(),
+    { type: 'new_game', encounter: null, seed: null }
+  ],
+  [
+    'newGame with values',
+    (store) => store.newGame('goblins', 3),
+    { type: 'new_game', encounter: 'goblins', seed: 3 }
+  ],
+  ['say', (store) => store.say('hi'), { type: 'say', text: 'hi' }],
+  [
+    'previewMove without via',
+    (store) => store.previewMove([1, 2]),
+    { type: 'preview_move', to: [1, 2], via: [] }
+  ],
+  [
+    'previewMove with via',
+    (store) => store.previewMove([1, 2], [[0, 1]]),
+    { type: 'preview_move', to: [1, 2], via: [[0, 1]] }
+  ],
+  ['save', (store) => store.save(), { type: 'save' }],
+  ['setView', (store) => store.setView(true), { type: 'set_view', debug: true }]
+];
+
+it.each(COMPLETE_MESSAGES)(
+  'each action sends the complete message: %s',
+  (_name, action, expected) => {
+    const { store, sent } = setup();
+    action(store);
+    expect(sent).toEqual([expected]);
+  }
+);

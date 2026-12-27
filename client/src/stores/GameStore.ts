@@ -1,0 +1,241 @@
+import { defineStore } from 'pinia';
+import { ref } from 'vue';
+import type {
+  ClientMessage,
+  Choice,
+  Log,
+  MovePreviewMessage,
+  Narration,
+  NpcPlan,
+  PartyView,
+  PendingChoice,
+  SaveFile,
+  ServerMessage
+} from '../protocol/protocol';
+import {
+  GameSocket,
+  type GameSocketOptions,
+  type SocketStatus
+} from '../services/GameSocket';
+
+export const GAME_ID_STORAGE_KEY = 'dnd.gameId';
+export const DEFAULT_WS_URL = 'ws://127.0.0.1:8000/ws';
+
+export type LogEntry = Log['entries'][number];
+export type Cell = [number, number];
+export type Route = Cell[];
+export interface GamePrompt {
+  promptId: number;
+  pending: PendingChoice;
+}
+export interface GameError {
+  code: string;
+  message: string;
+}
+
+export type GameSocketLike = Pick<
+  GameSocket,
+  'connect' | 'disconnect' | 'send'
+>;
+export type GameSocketFactory = (options: GameSocketOptions) => GameSocketLike;
+
+export const createRealSocket: GameSocketFactory = (options) =>
+  new GameSocket(options);
+
+function readStoredGameId(): string | null {
+  try {
+    return sessionStorage.getItem(GAME_ID_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredGameId(gameId: string): void {
+  try {
+    sessionStorage.setItem(GAME_ID_STORAGE_KEY, gameId);
+  } catch {
+    // Storage can be unavailable; the game still works without persistence.
+  }
+}
+
+export function createGameStore(
+  createSocket: GameSocketFactory,
+  url: string = import.meta.env.VITE_WS_URL ?? DEFAULT_WS_URL
+) {
+  return defineStore('game', () => {
+    const status = ref<SocketStatus>('closed');
+    const gameId = ref<string | null>(readStoredGameId());
+    const view = ref<PartyView | null>(null);
+    const log = ref<LogEntry[]>([]);
+    const prompt = ref<GamePrompt | null>(null);
+    const movePreview = ref<MovePreviewMessage | null>(null);
+    const npcPlan = ref<NpcPlan | null>(null);
+    const lastSave = ref<SaveFile | null>(null);
+    const lastError = ref<GameError | null>(null);
+
+    let socket: GameSocketLike | null = null;
+
+    function fail(code: string, message: string): void {
+      lastError.value = { code, message };
+    }
+
+    function transmit(message: ClientMessage): boolean {
+      lastError.value = null;
+      if (!socket || !socket.send(message)) {
+        fail('not_connected', 'The connection to the server is closed');
+        return false;
+      }
+      return true;
+    }
+
+    function handleMessage(message: ServerMessage): void {
+      switch (message.type) {
+        case 'joined':
+          gameId.value = message.game_id;
+          writeStoredGameId(message.game_id);
+          break;
+        case 'log':
+          log.value = [...message.entries];
+          break;
+        case 'snapshot':
+          view.value = message.view;
+          break;
+        case 'events': {
+          const eventsMessage: Extract<ServerMessage, { type: 'events' }> =
+            message;
+          log.value.push({
+            type: 'events',
+            events: eventsMessage.events
+          } as LogEntry);
+          break;
+        }
+        case 'narration': {
+          const narration: Narration = message;
+          log.value.push({
+            type: 'narration',
+            actor: narration.actor,
+            text: narration.text
+          });
+          break;
+        }
+        case 'prompt':
+          prompt.value = {
+            promptId: message.prompt_id,
+            pending: message.pending
+          };
+          break;
+        case 'move_preview':
+          movePreview.value = message;
+          break;
+        case 'npc_plan':
+          npcPlan.value = message;
+          break;
+        case 'saved':
+          lastSave.value = message.save;
+          break;
+        case 'error':
+          fail(message.code, message.message);
+          break;
+      }
+    }
+
+    function handleOpen(): void {
+      if (gameId.value !== null) {
+        transmit({ type: 'join', game_id: gameId.value });
+      }
+    }
+
+    function connect(): void {
+      if (socket) {
+        return;
+      }
+      socket = createSocket({
+        url,
+        onMessage: handleMessage,
+        onError: (message) => fail('client_error', message),
+        onOpen: handleOpen,
+        onStatus: (next) => {
+          status.value = next;
+        }
+      });
+      socket.connect();
+    }
+
+    function disconnect(): void {
+      socket?.disconnect();
+      socket = null;
+    }
+
+    function newGame(encounter?: string, seed?: number): void {
+      transmit({
+        type: 'new_game',
+        encounter: encounter ?? null,
+        seed: seed ?? null
+      });
+    }
+
+    function join(id: string): void {
+      transmit({ type: 'join', game_id: id });
+    }
+
+    function choose(choice: Choice): void {
+      if (!prompt.value) {
+        fail('no_prompt', 'There is no choice to answer right now');
+        return;
+      }
+      transmit({
+        type: 'choose',
+        prompt_id: prompt.value.promptId,
+        choice
+      });
+    }
+
+    function say(text: string): void {
+      transmit({ type: 'say', text });
+    }
+
+    function previewMove(to: Cell, via: Route = []): void {
+      transmit({
+        type: 'preview_move',
+        to,
+        via: via as Extract<ClientMessage, { type: 'preview_move' }>['via']
+      });
+    }
+
+    function save(): void {
+      transmit({ type: 'save' });
+    }
+
+    function load(saveFile: SaveFile): void {
+      transmit({ type: 'load', save: saveFile });
+    }
+
+    function setView(debug: boolean): void {
+      transmit({ type: 'set_view', debug });
+    }
+
+    return {
+      status,
+      gameId,
+      view,
+      log,
+      prompt,
+      movePreview,
+      npcPlan,
+      lastSave,
+      lastError,
+      connect,
+      disconnect,
+      newGame,
+      join,
+      choose,
+      say,
+      previewMove,
+      save,
+      load,
+      setView
+    };
+  });
+}
+
+export const useGameStore = createGameStore(createRealSocket);

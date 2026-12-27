@@ -1,0 +1,48 @@
+{
+  "name": "dnd-client",
+  "version": "0.1.0",
+  "description": "D&D tactical combat browser client",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "type-check": "vue-tsc --noEmit",
+    "test:unit": "vitest",
+    "test:unit:ci": "vitest run --coverage --reporter junit --reporter default --outputFile=junit.xml",
+    "generate-types": "node scripts/generate-types.mjs",
+    "check-types": "node scripts/generate-types.mjs --check"
+  },
+  "engines": {
+    "node": ">=24",
+    "npm": ">= 10.8.0"
+  },
+  "dependencies": {
+    "pinia": "4.0.3",
+    "vue": "3.5.43",
+    "vue-router": "5.2.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "24.13.3",
+    "@vitejs/plugin-vue": "6.1.2",
+    "@vitest/coverage-v8": "4.1.11",
+    "@vue/test-utils": "2.4.11",
+    "eslint": "10.7.0",
+    "eslint-config-prettier": "10.1.8",
+    "eslint-plugin-vue": "10.10.0",
+    "globals": "17.11.0",
+    "happy-dom": "21.0.4",
+    "json-schema-to-typescript": "17.0.2",
+    "prettier": "3.9.6",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.68.0",
+    "vite": "8.4.6",
+    "vitest": "4.1.11",
+    "vue-eslint-parser": "10.4.1",
+    "vue-tsc": "3.3.11"
+  }
+}

@@ -13,6 +13,13 @@ Run `make install` to install the developments requirements (including runtime r
 1. Export the AWS variables `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `AWS_SESSION_TOKEN`
 2. Run the service: `make run`.
 
+### Browser client
+
+1. Run the server: `make serve` (needs the AWS credentials above; without them run
+   `uv run python -m dnd.server.serve --npc basic --allow-origin http://localhost:5173`).
+2. Run the client: `make client-dev`.
+3. Open `http://localhost:5173`.
+
 ### Tests
 
 To run tests with pytest, use one of the following commands:

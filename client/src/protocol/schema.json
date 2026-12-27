@@ -1,0 +1,3462 @@
+{
+  "$defs": {
+    "ActionDef": {
+      "additionalProperties": false,
+      "properties": {
+        "cost": {
+          "description": "Action economy cost",
+          "enum": [
+            "action",
+            "bonus_action",
+            "reaction",
+            "free"
+          ],
+          "title": "Cost",
+          "type": "string"
+        },
+        "description": {
+          "description": "Rules text",
+          "title": "Description",
+          "type": "string"
+        },
+        "effects": {
+          "description": "Effects applied on use",
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "apply_condition": "#/$defs/ApplyConditionEffect",
+                "damage": "#/$defs/DamageEffect",
+                "grant_action": "#/$defs/GrantActionEffect",
+                "heal": "#/$defs/HealEffect",
+                "save": "#/$defs/SaveEffect"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/DamageEffect"
+              },
+              {
+                "$ref": "#/$defs/HealEffect"
+              },
+              {
+                "$ref": "#/$defs/ApplyConditionEffect"
+              },
+              {
+                "$ref": "#/$defs/GrantActionEffect"
+              },
+              {
+                "$ref": "#/$defs/SaveEffect"
+              }
+            ]
+          },
+          "title": "Effects",
+          "type": "array"
+        },
+        "id": {
+          "description": "Action id",
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "description": "Display name",
+          "title": "Name",
+          "type": "string"
+        },
+        "target": {
+          "description": "Who can be targeted",
+          "enum": [
+            "self",
+            "self_or_adjacent"
+          ],
+          "title": "Target",
+          "type": "string"
+        },
+        "uses": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Resource id spent on use",
+          "title": "Uses"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "description",
+        "cost",
+        "uses",
+        "target",
+        "effects"
+      ],
+      "title": "ActionDef",
+      "type": "object"
+    },
+    "ActionTaken": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "title": "Action",
+          "type": "string"
+        },
+        "actor": {
+          "title": "Actor",
+          "type": "string"
+        },
+        "type": {
+          "const": "action_taken",
+          "default": "action_taken",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "actor",
+        "action"
+      ],
+      "title": "ActionTaken",
+      "type": "object"
+    },
+    "ApplyConditionEffect": {
+      "additionalProperties": false,
+      "properties": {
+        "condition": {
+          "description": "Condition id",
+          "title": "Condition",
+          "type": "string"
+        },
+        "expires": {
+          "default": "never",
+          "description": "When the condition ends",
+          "enum": [
+            "start_of_turn",
+            "never"
+          ],
+          "title": "Expires",
+          "type": "string"
+        },
+        "type": {
+          "const": "apply_condition",
+          "description": "Applies a condition",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "condition",
+        "expires"
+      ],
+      "title": "ApplyConditionEffect",
+      "type": "object"
+    },
+    "AttackChoice": {
+      "additionalProperties": false,
+      "properties": {
+        "attack": {
+          "title": "Attack",
+          "type": "string"
+        },
+        "target": {
+          "title": "Target",
+          "type": "string"
+        },
+        "type": {
+          "const": "attack",
+          "default": "attack",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "attack",
+        "target"
+      ],
+      "title": "AttackChoice",
+      "type": "object"
+    },
+    "AttackMode": {
+      "additionalProperties": false,
+      "properties": {
+        "attack": {
+          "title": "Attack",
+          "type": "string"
+        },
+        "mode": {
+          "enum": [
+            "advantage",
+            "disadvantage"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "target": {
+          "title": "Target",
+          "type": "string"
+        }
+      },
+      "required": [
+        "attack",
+        "target",
+        "mode"
+      ],
+      "title": "AttackMode",
+      "type": "object"
+    },
+    "AttackOption": {
+      "additionalProperties": false,
+      "properties": {
+        "attack": {
+          "title": "Attack",
+          "type": "string"
+        },
+        "cost": {
+          "default": "action",
+          "enum": [
+            "action",
+            "bonus_action",
+            "reaction",
+            "free",
+            "movement"
+          ],
+          "title": "Cost",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "modes": {
+          "additionalProperties": {
+            "enum": [
+              "advantage",
+              "disadvantage"
+            ],
+            "type": "string"
+          },
+          "title": "Modes",
+          "type": "object"
+        },
+        "targets": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Targets",
+          "type": "array"
+        },
+        "type": {
+          "const": "attack",
+          "default": "attack",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "label",
+        "cost",
+        "attack",
+        "targets",
+        "modes"
+      ],
+      "title": "AttackOption",
+      "type": "object"
+    },
+    "AttackProfile": {
+      "additionalProperties": false,
+      "properties": {
+        "damage": {
+          "title": "Damage",
+          "type": "string"
+        },
+        "damage_parts": {
+          "items": {
+            "$ref": "#/$defs/Contribution"
+          },
+          "title": "Damage Parts",
+          "type": "array"
+        },
+        "damage_type": {
+          "enum": [
+            "acid",
+            "bludgeoning",
+            "cold",
+            "fire",
+            "force",
+            "lightning",
+            "necrotic",
+            "piercing",
+            "poison",
+            "psychic",
+            "radiant",
+            "slashing",
+            "thunder"
+          ],
+          "title": "Damage Type",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "melee",
+            "ranged"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "long_range_ft": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Long Range Ft"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "normal_range_ft": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Normal Range Ft"
+        },
+        "on_hit": {
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "apply_condition": "#/$defs/ApplyConditionEffect",
+                "damage": "#/$defs/DamageEffect",
+                "grant_action": "#/$defs/GrantActionEffect",
+                "heal": "#/$defs/HealEffect",
+                "save": "#/$defs/SaveEffect"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/DamageEffect"
+              },
+              {
+                "$ref": "#/$defs/HealEffect"
+              },
+              {
+                "$ref": "#/$defs/ApplyConditionEffect"
+              },
+              {
+                "$ref": "#/$defs/GrantActionEffect"
+              },
+              {
+                "$ref": "#/$defs/SaveEffect"
+              }
+            ]
+          },
+          "title": "On Hit",
+          "type": "array"
+        },
+        "reach_ft": {
+          "title": "Reach Ft",
+          "type": "integer"
+        },
+        "to_hit": {
+          "title": "To Hit",
+          "type": "integer"
+        },
+        "to_hit_parts": {
+          "items": {
+            "$ref": "#/$defs/Contribution"
+          },
+          "title": "To Hit Parts",
+          "type": "array"
+        },
+        "weapon": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WeaponDef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "kind",
+        "to_hit",
+        "to_hit_parts",
+        "reach_ft",
+        "normal_range_ft",
+        "long_range_ft",
+        "damage",
+        "damage_parts",
+        "damage_type",
+        "on_hit",
+        "weapon"
+      ],
+      "title": "AttackProfile",
+      "type": "object"
+    },
+    "AttackRolled": {
+      "additionalProperties": false,
+      "properties": {
+        "actor": {
+          "title": "Actor",
+          "type": "string"
+        },
+        "attack": {
+          "title": "Attack",
+          "type": "string"
+        },
+        "contributions": {
+          "items": {
+            "$ref": "#/$defs/Contribution"
+          },
+          "title": "Contributions",
+          "type": "array"
+        },
+        "crit": {
+          "title": "Crit",
+          "type": "boolean"
+        },
+        "d20": {
+          "$ref": "#/$defs/D20Result"
+        },
+        "hit": {
+          "title": "Hit",
+          "type": "boolean"
+        },
+        "target": {
+          "title": "Target",
+          "type": "string"
+        },
+        "target_ac": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "None when filtered for a party other than the target's",
+          "title": "Target Ac"
+        },
+        "total": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "None when filtered for a party other than the attacker's",
+          "title": "Total"
+        },
+        "type": {
+          "const": "attack_rolled",
+          "default": "attack_rolled",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "actor",
+        "target",
+        "attack",
+        "d20",
+        "contributions",
+        "total",
+        "target_ac",
+        "hit",
+        "crit"
+      ],
+      "title": "AttackRolled",
+      "type": "object"
+    },
+    "AttackStep": {
+      "additionalProperties": false,
+      "properties": {
+        "attack": {
+          "description": "Attack id offered in the brief",
+          "title": "Attack",
+          "type": "string"
+        },
+        "kind": {
+          "const": "attack",
+          "default": "attack",
+          "description": "Step kind: attack a target",
+          "title": "Kind",
+          "type": "string"
+        },
+        "target": {
+          "description": "Creature id of the target, as listed in the brief",
+          "title": "Target",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "attack",
+        "target"
+      ],
+      "title": "AttackStep",
+      "type": "object"
+    },
+    "CellTactics": {
+      "additionalProperties": false,
+      "properties": {
+        "attack_modes": {
+          "items": {
+            "$ref": "#/$defs/AttackMode"
+          },
+          "title": "Attack Modes",
+          "type": "array"
+        },
+        "provokes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Provokes",
+          "type": "array"
+        }
+      },
+      "required": [
+        "provokes",
+        "attack_modes"
+      ],
+      "title": "CellTactics",
+      "type": "object"
+    },
+    "Choose": {
+      "additionalProperties": false,
+      "properties": {
+        "choice": {
+          "discriminator": {
+            "mapping": {
+              "attack": "#/$defs/AttackChoice",
+              "dash": "#/$defs/SimpleChoice",
+              "decline": "#/$defs/SimpleChoice",
+              "disengage": "#/$defs/SimpleChoice",
+              "dodge": "#/$defs/SimpleChoice",
+              "end_turn": "#/$defs/SimpleChoice",
+              "move": "#/$defs/MoveChoice",
+              "opportunity_attack": "#/$defs/OpportunityAttackChoice",
+              "stand_up": "#/$defs/SimpleChoice",
+              "use": "#/$defs/UseChoice"
+            },
+            "propertyName": "type"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/MoveChoice"
+            },
+            {
+              "$ref": "#/$defs/AttackChoice"
+            },
+            {
+              "$ref": "#/$defs/UseChoice"
+            },
+            {
+              "$ref": "#/$defs/SimpleChoice"
+            },
+            {
+              "$ref": "#/$defs/OpportunityAttackChoice"
+            }
+          ],
+          "title": "Choice"
+        },
+        "prompt_id": {
+          "title": "Prompt Id",
+          "type": "integer"
+        },
+        "type": {
+          "const": "choose",
+          "default": "choose",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "choice",
+        "prompt_id"
+      ],
+      "title": "Choose",
+      "type": "object"
+    },
+    "ConditionAdded": {
+      "additionalProperties": false,
+      "properties": {
+        "condition": {
+          "title": "Condition",
+          "type": "string"
+        },
+        "target": {
+          "title": "Target",
+          "type": "string"
+        },
+        "type": {
+          "const": "condition_added",
+          "default": "condition_added",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "target",
+        "condition"
+      ],
+      "title": "ConditionAdded",
+      "type": "object"
+    },
+    "ConditionRemoved": {
+      "additionalProperties": false,
+      "properties": {
+        "condition": {
+          "title": "Condition",
+          "type": "string"
+        },
+        "target": {
+          "title": "Target",
+          "type": "string"
+        },
+        "type": {
+          "const": "condition_removed",
+          "default": "condition_removed",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "target",
+        "condition"
+      ],
+      "title": "ConditionRemoved",
+      "type": "object"
+    },
+    "Contribution": {
+      "additionalProperties": false,
+      "properties": {
+        "dice": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Dice",
+          "type": "array"
+        },
+        "kind": {
+          "enum": [
+            "add",
+            "advantage",
+            "disadvantage",
+            "set",
+            "auto_fail",
+            "auto_crit"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "source": {
+          "title": "Source",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Value"
+        }
+      },
+      "required": [
+        "source",
+        "kind",
+        "value",
+        "dice"
+      ],
+      "title": "Contribution",
+      "type": "object"
+    },
+    "CreatureDetails": {
+      "additionalProperties": false,
+      "properties": {
+        "abilities": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "propertyNames": {
+            "enum": [
+              "str",
+              "dex",
+              "con",
+              "int",
+              "wis",
+              "cha"
+            ]
+          },
+          "title": "Abilities",
+          "type": "object"
+        },
+        "ac": {
+          "title": "Ac",
+          "type": "integer"
+        },
+        "actions": {
+          "items": {
+            "$ref": "#/$defs/ActionDef"
+          },
+          "title": "Actions",
+          "type": "array"
+        },
+        "attacks": {
+          "items": {
+            "$ref": "#/$defs/AttackProfile"
+          },
+          "title": "Attacks",
+          "type": "array"
+        },
+        "budget": {
+          "$ref": "#/$defs/TurnBudget"
+        },
+        "death_saves": {
+          "$ref": "#/$defs/DeathSaves"
+        },
+        "hp": {
+          "title": "Hp",
+          "type": "integer"
+        },
+        "items": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "title": "Items",
+          "type": "object"
+        },
+        "max_hp": {
+          "title": "Max Hp",
+          "type": "integer"
+        },
+        "resources": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "title": "Resources",
+          "type": "object"
+        },
+        "speed_ft": {
+          "title": "Speed Ft",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "hp",
+        "max_hp",
+        "ac",
+        "abilities",
+        "speed_ft",
+        "resources",
+        "items",
+        "death_saves",
+        "attacks",
+        "actions",
+        "budget"
+      ],
+      "title": "CreatureDetails",
+      "type": "object"
+    },
+    "CreatureDowned": {
+      "additionalProperties": false,
+      "properties": {
+        "dead": {
+          "title": "Dead",
+          "type": "boolean"
+        },
+        "target": {
+          "title": "Target",
+          "type": "string"
+        },
+        "type": {
+          "const": "creature_downed",
+          "default": "creature_downed",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "target",
+        "dead"
+      ],
+      "title": "CreatureDowned",
+      "type": "object"
+    },
+    "CreatureView": {
+      "additionalProperties": false,
+      "properties": {
+        "conditions": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Conditions",
+          "type": "array"
+        },
+        "dead": {
+          "title": "Dead",
+          "type": "boolean"
+        },
+        "details": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CreatureDetails"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "health": {
+          "enum": [
+            "unhurt",
+            "hurt",
+            "bloodied",
+            "near_death",
+            "down"
+          ],
+          "title": "Health",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "character",
+            "monster"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "party": {
+          "title": "Party",
+          "type": "string"
+        },
+        "position": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "title": "Position",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "party",
+        "kind",
+        "position",
+        "conditions",
+        "health",
+        "dead",
+        "details"
+      ],
+      "title": "CreatureView",
+      "type": "object"
+    },
+    "D20Result": {
+      "properties": {
+        "kept": {
+          "title": "Kept",
+          "type": "integer"
+        },
+        "mode": {
+          "enum": [
+            "normal",
+            "advantage",
+            "disadvantage"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "rolls": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Rolls",
+          "type": "array"
+        }
+      },
+      "required": [
+        "mode",
+        "rolls",
+        "kept"
+      ],
+      "title": "D20Result",
+      "type": "object"
+    },
+    "DamageDealt": {
+      "additionalProperties": false,
+      "properties": {
+        "adjustment": {
+          "enum": [
+            "none",
+            "resisted",
+            "vulnerable",
+            "immune"
+          ],
+          "title": "Adjustment",
+          "type": "string"
+        },
+        "amount": {
+          "title": "Amount",
+          "type": "integer"
+        },
+        "contributions": {
+          "items": {
+            "$ref": "#/$defs/Contribution"
+          },
+          "title": "Contributions",
+          "type": "array"
+        },
+        "damage_type": {
+          "enum": [
+            "acid",
+            "bludgeoning",
+            "cold",
+            "fire",
+            "force",
+            "lightning",
+            "necrotic",
+            "piercing",
+            "poison",
+            "psychic",
+            "radiant",
+            "slashing",
+            "thunder"
+          ],
+          "title": "Damage Type",
+          "type": "string"
+        },
+        "dice": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Dice",
+          "type": "array"
+        },
+        "raw_amount": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "None when filtered for a party other than the source's",
+          "title": "Raw Amount"
+        },
+        "source": {
+          "title": "Source",
+          "type": "string"
+        },
+        "target": {
+          "title": "Target",
+          "type": "string"
+        },
+        "type": {
+          "const": "damage_dealt",
+          "default": "damage_dealt",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "target",
+        "source",
+        "amount",
+        "raw_amount",
+        "damage_type",
+        "dice",
+        "contributions",
+        "adjustment"
+      ],
+      "title": "DamageDealt",
+      "type": "object"
+    },
+    "DamageEffect": {
+      "additionalProperties": false,
+      "properties": {
+        "amount": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "Damage expression",
+          "title": "Amount"
+        },
+        "damage_type": {
+          "description": "Damage type",
+          "enum": [
+            "acid",
+            "bludgeoning",
+            "cold",
+            "fire",
+            "force",
+            "lightning",
+            "necrotic",
+            "piercing",
+            "poison",
+            "psychic",
+            "radiant",
+            "slashing",
+            "thunder"
+          ],
+          "title": "Damage Type",
+          "type": "string"
+        },
+        "type": {
+          "const": "damage",
+          "description": "Deals damage",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "amount",
+        "damage_type"
+      ],
+      "title": "DamageEffect",
+      "type": "object"
+    },
+    "DeathSaveRolled": {
+      "additionalProperties": false,
+      "properties": {
+        "actor": {
+          "title": "Actor",
+          "type": "string"
+        },
+        "failures": {
+          "title": "Failures",
+          "type": "integer"
+        },
+        "outcome": {
+          "enum": [
+            "continue",
+            "stable",
+            "dead",
+            "revived"
+          ],
+          "title": "Outcome",
+          "type": "string"
+        },
+        "roll": {
+          "title": "Roll",
+          "type": "integer"
+        },
+        "successes": {
+          "title": "Successes",
+          "type": "integer"
+        },
+        "type": {
+          "const": "death_save_rolled",
+          "default": "death_save_rolled",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "actor",
+        "roll",
+        "successes",
+        "failures",
+        "outcome"
+      ],
+      "title": "DeathSaveRolled",
+      "type": "object"
+    },
+    "DeathSaves": {
+      "additionalProperties": false,
+      "properties": {
+        "failures": {
+          "default": 0,
+          "title": "Failures",
+          "type": "integer"
+        },
+        "stable": {
+          "default": false,
+          "title": "Stable",
+          "type": "boolean"
+        },
+        "successes": {
+          "default": 0,
+          "title": "Successes",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "successes",
+        "failures",
+        "stable"
+      ],
+      "title": "DeathSaves",
+      "type": "object"
+    },
+    "EncounterEnded": {
+      "additionalProperties": false,
+      "properties": {
+        "result": {
+          "default": "victory",
+          "enum": [
+            "victory",
+            "disengaged"
+          ],
+          "title": "Result",
+          "type": "string"
+        },
+        "round": {
+          "title": "Round",
+          "type": "integer"
+        },
+        "type": {
+          "const": "encounter_ended",
+          "default": "encounter_ended",
+          "title": "Type",
+          "type": "string"
+        },
+        "winner": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Winner"
+        }
+      },
+      "required": [
+        "type",
+        "result",
+        "winner",
+        "round"
+      ],
+      "title": "EncounterEnded",
+      "type": "object"
+    },
+    "EndTurnStep": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "end_turn",
+          "default": "end_turn",
+          "description": "Step kind: end the turn",
+          "title": "Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "EndTurnStep",
+      "type": "object"
+    },
+    "Error": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "enum": [
+            "bad_message",
+            "no_game",
+            "not_your_turn",
+            "illegal_choice",
+            "incompatible_save",
+            "game_over",
+            "game_crashed",
+            "dm_view_disabled"
+          ],
+          "title": "Code",
+          "type": "string"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "type": {
+          "const": "error",
+          "default": "error",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "code",
+        "message"
+      ],
+      "title": "Error",
+      "type": "object"
+    },
+    "Events": {
+      "additionalProperties": false,
+      "properties": {
+        "events": {
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "action_taken": "#/$defs/ActionTaken",
+                "attack_rolled": "#/$defs/AttackRolled",
+                "condition_added": "#/$defs/ConditionAdded",
+                "condition_removed": "#/$defs/ConditionRemoved",
+                "creature_downed": "#/$defs/CreatureDowned",
+                "damage_dealt": "#/$defs/DamageDealt",
+                "death_save_rolled": "#/$defs/DeathSaveRolled",
+                "encounter_ended": "#/$defs/EncounterEnded",
+                "healed": "#/$defs/Healed",
+                "initiative_rolled": "#/$defs/InitiativeRolled",
+                "moved": "#/$defs/Moved",
+                "reaction_offered": "#/$defs/ReactionOffered",
+                "resource_spent": "#/$defs/ResourceSpent",
+                "saving_throw_rolled": "#/$defs/SavingThrowRolled",
+                "turn_ended": "#/$defs/TurnEnded",
+                "turn_started": "#/$defs/TurnStarted"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/InitiativeRolled"
+              },
+              {
+                "$ref": "#/$defs/TurnStarted"
+              },
+              {
+                "$ref": "#/$defs/Moved"
+              },
+              {
+                "$ref": "#/$defs/ActionTaken"
+              },
+              {
+                "$ref": "#/$defs/AttackRolled"
+              },
+              {
+                "$ref": "#/$defs/SavingThrowRolled"
+              },
+              {
+                "$ref": "#/$defs/DamageDealt"
+              },
+              {
+                "$ref": "#/$defs/Healed"
+              },
+              {
+                "$ref": "#/$defs/ConditionAdded"
+              },
+              {
+                "$ref": "#/$defs/ConditionRemoved"
+              },
+              {
+                "$ref": "#/$defs/ResourceSpent"
+              },
+              {
+                "$ref": "#/$defs/ReactionOffered"
+              },
+              {
+                "$ref": "#/$defs/CreatureDowned"
+              },
+              {
+                "$ref": "#/$defs/DeathSaveRolled"
+              },
+              {
+                "$ref": "#/$defs/TurnEnded"
+              },
+              {
+                "$ref": "#/$defs/EncounterEnded"
+              }
+            ]
+          },
+          "title": "Events",
+          "type": "array"
+        },
+        "type": {
+          "const": "events",
+          "default": "events",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "events"
+      ],
+      "title": "Events",
+      "type": "object"
+    },
+    "EventsEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "events": {
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "action_taken": "#/$defs/ActionTaken",
+                "attack_rolled": "#/$defs/AttackRolled",
+                "condition_added": "#/$defs/ConditionAdded",
+                "condition_removed": "#/$defs/ConditionRemoved",
+                "creature_downed": "#/$defs/CreatureDowned",
+                "damage_dealt": "#/$defs/DamageDealt",
+                "death_save_rolled": "#/$defs/DeathSaveRolled",
+                "encounter_ended": "#/$defs/EncounterEnded",
+                "healed": "#/$defs/Healed",
+                "initiative_rolled": "#/$defs/InitiativeRolled",
+                "moved": "#/$defs/Moved",
+                "reaction_offered": "#/$defs/ReactionOffered",
+                "resource_spent": "#/$defs/ResourceSpent",
+                "saving_throw_rolled": "#/$defs/SavingThrowRolled",
+                "turn_ended": "#/$defs/TurnEnded",
+                "turn_started": "#/$defs/TurnStarted"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/InitiativeRolled"
+              },
+              {
+                "$ref": "#/$defs/TurnStarted"
+              },
+              {
+                "$ref": "#/$defs/Moved"
+              },
+              {
+                "$ref": "#/$defs/ActionTaken"
+              },
+              {
+                "$ref": "#/$defs/AttackRolled"
+              },
+              {
+                "$ref": "#/$defs/SavingThrowRolled"
+              },
+              {
+                "$ref": "#/$defs/DamageDealt"
+              },
+              {
+                "$ref": "#/$defs/Healed"
+              },
+              {
+                "$ref": "#/$defs/ConditionAdded"
+              },
+              {
+                "$ref": "#/$defs/ConditionRemoved"
+              },
+              {
+                "$ref": "#/$defs/ResourceSpent"
+              },
+              {
+                "$ref": "#/$defs/ReactionOffered"
+              },
+              {
+                "$ref": "#/$defs/CreatureDowned"
+              },
+              {
+                "$ref": "#/$defs/DeathSaveRolled"
+              },
+              {
+                "$ref": "#/$defs/TurnEnded"
+              },
+              {
+                "$ref": "#/$defs/EncounterEnded"
+              }
+            ]
+          },
+          "title": "Events",
+          "type": "array"
+        },
+        "type": {
+          "const": "events",
+          "default": "events",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "events"
+      ],
+      "title": "EventsEntry",
+      "type": "object"
+    },
+    "GrantActionEffect": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "grant_action",
+          "description": "Grants one extra action this turn",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "GrantActionEffect",
+      "type": "object"
+    },
+    "HealEffect": {
+      "additionalProperties": false,
+      "properties": {
+        "amount": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "Healing expression",
+          "title": "Amount"
+        },
+        "type": {
+          "const": "heal",
+          "description": "Restores hit points",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "amount"
+      ],
+      "title": "HealEffect",
+      "type": "object"
+    },
+    "Healed": {
+      "additionalProperties": false,
+      "properties": {
+        "amount": {
+          "description": "Hit points actually gained, after the max HP cap",
+          "title": "Amount",
+          "type": "integer"
+        },
+        "dice": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Dice",
+          "type": "array"
+        },
+        "rolled": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Rolled healing before the cap; None for other parties than the target's",
+          "title": "Rolled"
+        },
+        "source": {
+          "title": "Source",
+          "type": "string"
+        },
+        "target": {
+          "title": "Target",
+          "type": "string"
+        },
+        "type": {
+          "const": "healed",
+          "default": "healed",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "target",
+        "source",
+        "amount",
+        "rolled",
+        "dice"
+      ],
+      "title": "Healed",
+      "type": "object"
+    },
+    "InitiativeEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "actor": {
+          "title": "Actor",
+          "type": "string"
+        },
+        "roll": {
+          "title": "Roll",
+          "type": "integer"
+        },
+        "total": {
+          "title": "Total",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "actor",
+        "roll",
+        "total"
+      ],
+      "title": "InitiativeEntry",
+      "type": "object"
+    },
+    "InitiativeRolled": {
+      "additionalProperties": false,
+      "properties": {
+        "order": {
+          "items": {
+            "$ref": "#/$defs/InitiativeEntry"
+          },
+          "title": "Order",
+          "type": "array"
+        },
+        "type": {
+          "const": "initiative_rolled",
+          "default": "initiative_rolled",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "order"
+      ],
+      "title": "InitiativeRolled",
+      "type": "object"
+    },
+    "Join": {
+      "additionalProperties": false,
+      "properties": {
+        "game_id": {
+          "title": "Game Id",
+          "type": "string"
+        },
+        "type": {
+          "const": "join",
+          "default": "join",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "game_id"
+      ],
+      "title": "Join",
+      "type": "object"
+    },
+    "Joined": {
+      "additionalProperties": false,
+      "properties": {
+        "game_id": {
+          "title": "Game Id",
+          "type": "string"
+        },
+        "type": {
+          "const": "joined",
+          "default": "joined",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "game_id"
+      ],
+      "title": "Joined",
+      "type": "object"
+    },
+    "Load": {
+      "additionalProperties": false,
+      "properties": {
+        "save": {
+          "$ref": "#/$defs/SaveFile"
+        },
+        "type": {
+          "const": "load",
+          "default": "load",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "save"
+      ],
+      "title": "Load",
+      "type": "object"
+    },
+    "Log": {
+      "additionalProperties": false,
+      "properties": {
+        "entries": {
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "events": "#/$defs/EventsEntry",
+                "narration": "#/$defs/NarrationEntry",
+                "say": "#/$defs/SayEntry"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/EventsEntry"
+              },
+              {
+                "$ref": "#/$defs/NarrationEntry"
+              },
+              {
+                "$ref": "#/$defs/SayEntry"
+              }
+            ]
+          },
+          "title": "Entries",
+          "type": "array"
+        },
+        "type": {
+          "const": "log",
+          "default": "log",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "entries"
+      ],
+      "title": "Log",
+      "type": "object"
+    },
+    "MoveChoice": {
+      "additionalProperties": false,
+      "properties": {
+        "to": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "title": "To",
+          "type": "array"
+        },
+        "type": {
+          "const": "move",
+          "default": "move",
+          "title": "Type",
+          "type": "string"
+        },
+        "via": {
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "type": "array"
+          },
+          "maxItems": 10,
+          "title": "Via",
+          "type": "array"
+        }
+      },
+      "required": [
+        "type",
+        "to",
+        "via"
+      ],
+      "title": "MoveChoice",
+      "type": "object"
+    },
+    "MoveOption": {
+      "additionalProperties": false,
+      "properties": {
+        "cost": {
+          "default": "movement",
+          "enum": [
+            "action",
+            "bonus_action",
+            "reaction",
+            "free",
+            "movement"
+          ],
+          "title": "Cost",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "reachable": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "title": "Reachable",
+          "type": "object"
+        },
+        "tactics": {
+          "additionalProperties": {
+            "$ref": "#/$defs/CellTactics"
+          },
+          "title": "Tactics",
+          "type": "object"
+        },
+        "type": {
+          "const": "move",
+          "default": "move",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "label",
+        "cost",
+        "reachable",
+        "tactics"
+      ],
+      "title": "MoveOption",
+      "type": "object"
+    },
+    "MovePreviewMessage": {
+      "additionalProperties": false,
+      "properties": {
+        "feet": {
+          "title": "Feet",
+          "type": "integer"
+        },
+        "path": {
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "type": "array"
+          },
+          "title": "Path",
+          "type": "array"
+        },
+        "provokes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Provokes",
+          "type": "array"
+        },
+        "type": {
+          "const": "move_preview",
+          "default": "move_preview",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "path",
+        "feet",
+        "provokes"
+      ],
+      "title": "MovePreviewMessage",
+      "type": "object"
+    },
+    "MoveStep": {
+      "additionalProperties": false,
+      "properties": {
+        "cell": {
+          "description": "Candidate id of the destination cell, such as P2",
+          "title": "Cell",
+          "type": "string"
+        },
+        "kind": {
+          "const": "move",
+          "default": "move",
+          "description": "Step kind: move to a cell",
+          "title": "Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "cell"
+      ],
+      "title": "MoveStep",
+      "type": "object"
+    },
+    "Moved": {
+      "additionalProperties": false,
+      "properties": {
+        "actor": {
+          "title": "Actor",
+          "type": "string"
+        },
+        "feet": {
+          "title": "Feet",
+          "type": "integer"
+        },
+        "path": {
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "type": "array"
+          },
+          "title": "Path",
+          "type": "array"
+        },
+        "type": {
+          "const": "moved",
+          "default": "moved",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "actor",
+        "path",
+        "feet"
+      ],
+      "title": "Moved",
+      "type": "object"
+    },
+    "Narration": {
+      "additionalProperties": false,
+      "properties": {
+        "actor": {
+          "title": "Actor",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "type": {
+          "const": "narration",
+          "default": "narration",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "actor",
+        "text"
+      ],
+      "title": "Narration",
+      "type": "object"
+    },
+    "NarrationEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "actor": {
+          "title": "Actor",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "type": {
+          "const": "narration",
+          "default": "narration",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "actor",
+        "text"
+      ],
+      "title": "NarrationEntry",
+      "type": "object"
+    },
+    "NewGame": {
+      "additionalProperties": false,
+      "properties": {
+        "encounter": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Encounter"
+        },
+        "seed": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Seed"
+        },
+        "type": {
+          "const": "new_game",
+          "default": "new_game",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "encounter",
+        "seed"
+      ],
+      "title": "NewGame",
+      "type": "object"
+    },
+    "NpcPlan": {
+      "additionalProperties": false,
+      "description": "The last valid plan of an NPC. DM view only: a plan can name creatures the heroes do not see.",
+      "properties": {
+        "actor": {
+          "title": "Actor",
+          "type": "string"
+        },
+        "latency_s": {
+          "title": "Latency S",
+          "type": "number"
+        },
+        "plan": {
+          "$ref": "#/$defs/TurnPlan"
+        },
+        "type": {
+          "const": "npc_plan",
+          "default": "npc_plan",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "actor",
+        "plan",
+        "latency_s"
+      ],
+      "title": "NpcPlan",
+      "type": "object"
+    },
+    "OpportunityAttackChoice": {
+      "additionalProperties": false,
+      "properties": {
+        "attack": {
+          "title": "Attack",
+          "type": "string"
+        },
+        "target": {
+          "title": "Target",
+          "type": "string"
+        },
+        "type": {
+          "const": "opportunity_attack",
+          "default": "opportunity_attack",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "attack",
+        "target"
+      ],
+      "title": "OpportunityAttackChoice",
+      "type": "object"
+    },
+    "OpportunityAttackOption": {
+      "additionalProperties": false,
+      "properties": {
+        "attack": {
+          "title": "Attack",
+          "type": "string"
+        },
+        "cost": {
+          "default": "reaction",
+          "enum": [
+            "action",
+            "bonus_action",
+            "reaction",
+            "free",
+            "movement"
+          ],
+          "title": "Cost",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "target": {
+          "title": "Target",
+          "type": "string"
+        },
+        "type": {
+          "const": "opportunity_attack",
+          "default": "opportunity_attack",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "label",
+        "cost",
+        "attack",
+        "target"
+      ],
+      "title": "OpportunityAttackOption",
+      "type": "object"
+    },
+    "Outcome": {
+      "additionalProperties": false,
+      "properties": {
+        "result": {
+          "default": "victory",
+          "enum": [
+            "victory",
+            "disengaged"
+          ],
+          "title": "Result",
+          "type": "string"
+        },
+        "round": {
+          "title": "Round",
+          "type": "integer"
+        },
+        "winner": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Winner"
+        }
+      },
+      "required": [
+        "result",
+        "winner",
+        "round"
+      ],
+      "title": "Outcome",
+      "type": "object"
+    },
+    "PartyView": {
+      "additionalProperties": false,
+      "properties": {
+        "active_actor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Active Actor"
+        },
+        "creatures": {
+          "items": {
+            "$ref": "#/$defs/CreatureView"
+          },
+          "title": "Creatures",
+          "type": "array"
+        },
+        "debug": {
+          "title": "Debug",
+          "type": "boolean"
+        },
+        "height": {
+          "title": "Height",
+          "type": "integer"
+        },
+        "last_seen": {
+          "items": {
+            "$ref": "#/$defs/SightingView"
+          },
+          "title": "Last Seen",
+          "type": "array"
+        },
+        "outcome": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Outcome"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "party": {
+          "title": "Party",
+          "type": "string"
+        },
+        "party_visible_cells": {
+          "anyOf": [
+            {
+              "items": {
+                "maxItems": 2,
+                "minItems": 2,
+                "prefixItems": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ],
+                "type": "array"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Party Visible Cells"
+        },
+        "pending": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PendingChoice"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "round": {
+          "title": "Round",
+          "type": "integer"
+        },
+        "turn_order": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Turn Order",
+          "type": "array"
+        },
+        "visible_cells": {
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "type": "array"
+          },
+          "title": "Visible Cells",
+          "type": "array"
+        },
+        "walls": {
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "type": "array"
+          },
+          "title": "Walls",
+          "type": "array"
+        },
+        "width": {
+          "title": "Width",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "party",
+        "round",
+        "turn_order",
+        "debug",
+        "active_actor",
+        "width",
+        "height",
+        "walls",
+        "visible_cells",
+        "party_visible_cells",
+        "creatures",
+        "pending",
+        "outcome",
+        "last_seen"
+      ],
+      "title": "PartyView",
+      "type": "object"
+    },
+    "PendingChoice": {
+      "additionalProperties": false,
+      "properties": {
+        "actor": {
+          "title": "Actor",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "turn",
+            "reaction"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "options": {
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "attack": "#/$defs/AttackOption",
+                "dash": "#/$defs/SimpleOption",
+                "decline": "#/$defs/SimpleOption",
+                "disengage": "#/$defs/SimpleOption",
+                "dodge": "#/$defs/SimpleOption",
+                "end_turn": "#/$defs/SimpleOption",
+                "move": "#/$defs/MoveOption",
+                "opportunity_attack": "#/$defs/OpportunityAttackOption",
+                "stand_up": "#/$defs/SimpleOption",
+                "use": "#/$defs/UseOption"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/MoveOption"
+              },
+              {
+                "$ref": "#/$defs/AttackOption"
+              },
+              {
+                "$ref": "#/$defs/UseOption"
+              },
+              {
+                "$ref": "#/$defs/SimpleOption"
+              },
+              {
+                "$ref": "#/$defs/OpportunityAttackOption"
+              }
+            ]
+          },
+          "title": "Options",
+          "type": "array"
+        }
+      },
+      "required": [
+        "actor",
+        "kind",
+        "options"
+      ],
+      "title": "PendingChoice",
+      "type": "object"
+    },
+    "PreviewMove": {
+      "additionalProperties": false,
+      "properties": {
+        "to": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "title": "To",
+          "type": "array"
+        },
+        "type": {
+          "const": "preview_move",
+          "default": "preview_move",
+          "title": "Type",
+          "type": "string"
+        },
+        "via": {
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "type": "array"
+          },
+          "maxItems": 10,
+          "title": "Via",
+          "type": "array"
+        }
+      },
+      "required": [
+        "type",
+        "to",
+        "via"
+      ],
+      "title": "PreviewMove",
+      "type": "object"
+    },
+    "Prompt": {
+      "additionalProperties": false,
+      "properties": {
+        "pending": {
+          "$ref": "#/$defs/PendingChoice"
+        },
+        "prompt_id": {
+          "title": "Prompt Id",
+          "type": "integer"
+        },
+        "type": {
+          "const": "prompt",
+          "default": "prompt",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "prompt_id",
+        "pending"
+      ],
+      "title": "Prompt",
+      "type": "object"
+    },
+    "ReactionOffered": {
+      "additionalProperties": false,
+      "properties": {
+        "actor": {
+          "title": "Actor",
+          "type": "string"
+        },
+        "against": {
+          "title": "Against",
+          "type": "string"
+        },
+        "trigger": {
+          "const": "opportunity_attack",
+          "title": "Trigger",
+          "type": "string"
+        },
+        "type": {
+          "const": "reaction_offered",
+          "default": "reaction_offered",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "actor",
+        "trigger",
+        "against"
+      ],
+      "title": "ReactionOffered",
+      "type": "object"
+    },
+    "ResourceSpent": {
+      "additionalProperties": false,
+      "properties": {
+        "actor": {
+          "title": "Actor",
+          "type": "string"
+        },
+        "remaining": {
+          "title": "Remaining",
+          "type": "integer"
+        },
+        "resource": {
+          "title": "Resource",
+          "type": "string"
+        },
+        "type": {
+          "const": "resource_spent",
+          "default": "resource_spent",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "actor",
+        "resource",
+        "remaining"
+      ],
+      "title": "ResourceSpent",
+      "type": "object"
+    },
+    "Save": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "save",
+          "default": "save",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "Save",
+      "type": "object"
+    },
+    "SaveEffect": {
+      "additionalProperties": false,
+      "properties": {
+        "ability": {
+          "description": "Save ability",
+          "enum": [
+            "str",
+            "dex",
+            "con",
+            "int",
+            "wis",
+            "cha"
+          ],
+          "title": "Ability",
+          "type": "string"
+        },
+        "dc": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "Difficulty class",
+          "title": "Dc"
+        },
+        "on_failure": {
+          "description": "Effects on a failed save",
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "apply_condition": "#/$defs/ApplyConditionEffect",
+                "damage": "#/$defs/DamageEffect",
+                "grant_action": "#/$defs/GrantActionEffect",
+                "heal": "#/$defs/HealEffect",
+                "save": "#/$defs/SaveEffect"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/DamageEffect"
+              },
+              {
+                "$ref": "#/$defs/HealEffect"
+              },
+              {
+                "$ref": "#/$defs/ApplyConditionEffect"
+              },
+              {
+                "$ref": "#/$defs/GrantActionEffect"
+              },
+              {
+                "$ref": "#/$defs/SaveEffect"
+              }
+            ]
+          },
+          "title": "On Failure",
+          "type": "array"
+        },
+        "on_success": {
+          "default": [],
+          "description": "Effects on a successful save",
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "apply_condition": "#/$defs/ApplyConditionEffect",
+                "damage": "#/$defs/DamageEffect",
+                "grant_action": "#/$defs/GrantActionEffect",
+                "heal": "#/$defs/HealEffect",
+                "save": "#/$defs/SaveEffect"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/DamageEffect"
+              },
+              {
+                "$ref": "#/$defs/HealEffect"
+              },
+              {
+                "$ref": "#/$defs/ApplyConditionEffect"
+              },
+              {
+                "$ref": "#/$defs/GrantActionEffect"
+              },
+              {
+                "$ref": "#/$defs/SaveEffect"
+              }
+            ]
+          },
+          "title": "On Success",
+          "type": "array"
+        },
+        "type": {
+          "const": "save",
+          "description": "Target makes a saving throw",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "ability",
+        "dc",
+        "on_failure",
+        "on_success"
+      ],
+      "title": "SaveEffect",
+      "type": "object"
+    },
+    "SaveFile": {
+      "additionalProperties": false,
+      "properties": {
+        "choices": {
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "attack": "#/$defs/AttackChoice",
+                "dash": "#/$defs/SimpleChoice",
+                "decline": "#/$defs/SimpleChoice",
+                "disengage": "#/$defs/SimpleChoice",
+                "dodge": "#/$defs/SimpleChoice",
+                "end_turn": "#/$defs/SimpleChoice",
+                "move": "#/$defs/MoveChoice",
+                "opportunity_attack": "#/$defs/OpportunityAttackChoice",
+                "stand_up": "#/$defs/SimpleChoice",
+                "use": "#/$defs/UseChoice"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/MoveChoice"
+              },
+              {
+                "$ref": "#/$defs/AttackChoice"
+              },
+              {
+                "$ref": "#/$defs/UseChoice"
+              },
+              {
+                "$ref": "#/$defs/SimpleChoice"
+              },
+              {
+                "$ref": "#/$defs/OpportunityAttackChoice"
+              }
+            ]
+          },
+          "title": "Choices",
+          "type": "array"
+        },
+        "content_version": {
+          "title": "Content Version",
+          "type": "string"
+        },
+        "encounter": {
+          "title": "Encounter",
+          "type": "string"
+        },
+        "engine_version": {
+          "title": "Engine Version",
+          "type": "string"
+        },
+        "seed": {
+          "title": "Seed",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "engine_version",
+        "content_version",
+        "encounter",
+        "seed",
+        "choices"
+      ],
+      "title": "SaveFile",
+      "type": "object"
+    },
+    "Saved": {
+      "additionalProperties": false,
+      "properties": {
+        "save": {
+          "$ref": "#/$defs/SaveFile"
+        },
+        "type": {
+          "const": "saved",
+          "default": "saved",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "save"
+      ],
+      "title": "Saved",
+      "type": "object"
+    },
+    "SavingThrowRolled": {
+      "additionalProperties": false,
+      "properties": {
+        "ability": {
+          "enum": [
+            "str",
+            "dex",
+            "con",
+            "int",
+            "wis",
+            "cha"
+          ],
+          "title": "Ability",
+          "type": "string"
+        },
+        "actor": {
+          "title": "Actor",
+          "type": "string"
+        },
+        "contributions": {
+          "items": {
+            "$ref": "#/$defs/Contribution"
+          },
+          "title": "Contributions",
+          "type": "array"
+        },
+        "d20": {
+          "$ref": "#/$defs/D20Result"
+        },
+        "dc": {
+          "title": "Dc",
+          "type": "integer"
+        },
+        "success": {
+          "title": "Success",
+          "type": "boolean"
+        },
+        "total": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "None when filtered for a party other than the creature's",
+          "title": "Total"
+        },
+        "type": {
+          "const": "saving_throw_rolled",
+          "default": "saving_throw_rolled",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "actor",
+        "ability",
+        "dc",
+        "d20",
+        "contributions",
+        "total",
+        "success"
+      ],
+      "title": "SavingThrowRolled",
+      "type": "object"
+    },
+    "Say": {
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "maxLength": 500,
+          "title": "Text",
+          "type": "string"
+        },
+        "type": {
+          "const": "say",
+          "default": "say",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "text"
+      ],
+      "title": "Say",
+      "type": "object"
+    },
+    "SayEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "type": {
+          "const": "say",
+          "default": "say",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "text"
+      ],
+      "title": "SayEntry",
+      "type": "object"
+    },
+    "SetView": {
+      "additionalProperties": false,
+      "description": "Switch the game between the party view and the DM view (exact stats, all creatures, all events).",
+      "properties": {
+        "debug": {
+          "title": "Debug",
+          "type": "boolean"
+        },
+        "type": {
+          "const": "set_view",
+          "default": "set_view",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "debug"
+      ],
+      "title": "SetView",
+      "type": "object"
+    },
+    "SightingView": {
+      "additionalProperties": false,
+      "properties": {
+        "cell": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "title": "Cell",
+          "type": "array"
+        },
+        "creature": {
+          "title": "Creature",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "round": {
+          "title": "Round",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "creature",
+        "name",
+        "cell",
+        "round"
+      ],
+      "title": "SightingView",
+      "type": "object"
+    },
+    "SimpleChoice": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "enum": [
+            "dash",
+            "disengage",
+            "dodge",
+            "stand_up",
+            "end_turn",
+            "decline"
+          ],
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "SimpleChoice",
+      "type": "object"
+    },
+    "SimpleOption": {
+      "additionalProperties": false,
+      "properties": {
+        "cost": {
+          "enum": [
+            "action",
+            "bonus_action",
+            "reaction",
+            "free",
+            "movement"
+          ],
+          "title": "Cost",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "dash",
+            "disengage",
+            "dodge",
+            "stand_up",
+            "end_turn",
+            "decline"
+          ],
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "label",
+        "cost"
+      ],
+      "title": "SimpleOption",
+      "type": "object"
+    },
+    "SimpleStep": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "simple",
+          "default": "simple",
+          "description": "Step kind: a simple action",
+          "title": "Kind",
+          "type": "string"
+        },
+        "type": {
+          "description": "Which simple action to take",
+          "enum": [
+            "dash",
+            "disengage",
+            "dodge",
+            "stand_up"
+          ],
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "type"
+      ],
+      "title": "SimpleStep",
+      "type": "object"
+    },
+    "Snapshot": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "snapshot",
+          "default": "snapshot",
+          "title": "Type",
+          "type": "string"
+        },
+        "view": {
+          "$ref": "#/$defs/PartyView"
+        }
+      },
+      "required": [
+        "type",
+        "view"
+      ],
+      "title": "Snapshot",
+      "type": "object"
+    },
+    "TurnBudget": {
+      "additionalProperties": false,
+      "properties": {
+        "actions": {
+          "default": 1,
+          "title": "Actions",
+          "type": "integer"
+        },
+        "bonus_actions": {
+          "default": 1,
+          "title": "Bonus Actions",
+          "type": "integer"
+        },
+        "disengaged": {
+          "default": false,
+          "title": "Disengaged",
+          "type": "boolean"
+        },
+        "movement_left_ft": {
+          "default": 0,
+          "title": "Movement Left Ft",
+          "type": "integer"
+        },
+        "reaction_available": {
+          "default": true,
+          "title": "Reaction Available",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "actions",
+        "bonus_actions",
+        "reaction_available",
+        "movement_left_ft",
+        "disengaged"
+      ],
+      "title": "TurnBudget",
+      "type": "object"
+    },
+    "TurnEnded": {
+      "additionalProperties": false,
+      "properties": {
+        "actor": {
+          "title": "Actor",
+          "type": "string"
+        },
+        "type": {
+          "const": "turn_ended",
+          "default": "turn_ended",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "actor"
+      ],
+      "title": "TurnEnded",
+      "type": "object"
+    },
+    "TurnPlan": {
+      "additionalProperties": false,
+      "properties": {
+        "intent": {
+          "default": "",
+          "description": "What the creature wants to do on its next turn",
+          "title": "Intent",
+          "type": "string"
+        },
+        "narration": {
+          "description": "One or two sentences describing what the creature does, for the log",
+          "title": "Narration",
+          "type": "string"
+        },
+        "steps": {
+          "description": "Ordered steps to take this turn",
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "attack": "#/$defs/AttackStep",
+                "end_turn": "#/$defs/EndTurnStep",
+                "move": "#/$defs/MoveStep",
+                "simple": "#/$defs/SimpleStep",
+                "use": "#/$defs/UseStep"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/MoveStep"
+              },
+              {
+                "$ref": "#/$defs/AttackStep"
+              },
+              {
+                "$ref": "#/$defs/UseStep"
+              },
+              {
+                "$ref": "#/$defs/SimpleStep"
+              },
+              {
+                "$ref": "#/$defs/EndTurnStep"
+              }
+            ]
+          },
+          "title": "Steps",
+          "type": "array"
+        }
+      },
+      "required": [
+        "steps",
+        "narration",
+        "intent"
+      ],
+      "title": "TurnPlan",
+      "type": "object"
+    },
+    "TurnStarted": {
+      "additionalProperties": false,
+      "properties": {
+        "actor": {
+          "title": "Actor",
+          "type": "string"
+        },
+        "round": {
+          "title": "Round",
+          "type": "integer"
+        },
+        "type": {
+          "const": "turn_started",
+          "default": "turn_started",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "actor",
+        "round"
+      ],
+      "title": "TurnStarted",
+      "type": "object"
+    },
+    "UseChoice": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "title": "Action",
+          "type": "string"
+        },
+        "target": {
+          "title": "Target",
+          "type": "string"
+        },
+        "type": {
+          "const": "use",
+          "default": "use",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "action",
+        "target"
+      ],
+      "title": "UseChoice",
+      "type": "object"
+    },
+    "UseOption": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "title": "Action",
+          "type": "string"
+        },
+        "cost": {
+          "enum": [
+            "action",
+            "bonus_action",
+            "reaction",
+            "free",
+            "movement"
+          ],
+          "title": "Cost",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "targets": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Targets",
+          "type": "array"
+        },
+        "type": {
+          "const": "use",
+          "default": "use",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "label",
+        "cost",
+        "action",
+        "targets"
+      ],
+      "title": "UseOption",
+      "type": "object"
+    },
+    "UseStep": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "description": "Action id offered in the brief",
+          "title": "Action",
+          "type": "string"
+        },
+        "kind": {
+          "const": "use",
+          "default": "use",
+          "description": "Step kind: use an action or item",
+          "title": "Kind",
+          "type": "string"
+        },
+        "target": {
+          "description": "Creature id of the target, as listed in the brief",
+          "title": "Target",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "action",
+        "target"
+      ],
+      "title": "UseStep",
+      "type": "object"
+    },
+    "WeaponDef": {
+      "additionalProperties": false,
+      "properties": {
+        "category": {
+          "description": "Proficiency category",
+          "enum": [
+            "simple",
+            "martial"
+          ],
+          "title": "Category",
+          "type": "string"
+        },
+        "damage": {
+          "description": "Damage dice, e.g. 1d8",
+          "title": "Damage",
+          "type": "string"
+        },
+        "damage_type": {
+          "description": "Damage type",
+          "enum": [
+            "acid",
+            "bludgeoning",
+            "cold",
+            "fire",
+            "force",
+            "lightning",
+            "necrotic",
+            "piercing",
+            "poison",
+            "psychic",
+            "radiant",
+            "slashing",
+            "thunder"
+          ],
+          "title": "Damage Type",
+          "type": "string"
+        },
+        "id": {
+          "description": "Weapon id",
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "description": "Melee or ranged",
+          "enum": [
+            "melee",
+            "ranged"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "long_range_ft": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Long range in feet",
+          "title": "Long Range Ft"
+        },
+        "name": {
+          "description": "Display name",
+          "title": "Name",
+          "type": "string"
+        },
+        "normal_range_ft": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Normal range in feet",
+          "title": "Normal Range Ft"
+        },
+        "properties": {
+          "default": [],
+          "description": "Weapon properties",
+          "items": {
+            "enum": [
+              "ammunition",
+              "finesse",
+              "heavy",
+              "light",
+              "loading",
+              "reach",
+              "two_handed",
+              "versatile"
+            ],
+            "type": "string"
+          },
+          "title": "Properties",
+          "type": "array"
+        },
+        "versatile_damage": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Damage dice when wielded with two hands",
+          "title": "Versatile Damage"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "category",
+        "kind",
+        "damage",
+        "damage_type",
+        "versatile_damage",
+        "properties",
+        "normal_range_ft",
+        "long_range_ft"
+      ],
+      "title": "WeaponDef",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "client": {
+      "discriminator": {
+        "mapping": {
+          "choose": "#/$defs/Choose",
+          "join": "#/$defs/Join",
+          "load": "#/$defs/Load",
+          "new_game": "#/$defs/NewGame",
+          "preview_move": "#/$defs/PreviewMove",
+          "save": "#/$defs/Save",
+          "say": "#/$defs/Say",
+          "set_view": "#/$defs/SetView"
+        },
+        "propertyName": "type"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/NewGame"
+        },
+        {
+          "$ref": "#/$defs/Join"
+        },
+        {
+          "$ref": "#/$defs/Choose"
+        },
+        {
+          "$ref": "#/$defs/PreviewMove"
+        },
+        {
+          "$ref": "#/$defs/Say"
+        },
+        {
+          "$ref": "#/$defs/Save"
+        },
+        {
+          "$ref": "#/$defs/Load"
+        },
+        {
+          "$ref": "#/$defs/SetView"
+        }
+      ],
+      "title": "Client"
+    },
+    "server": {
+      "discriminator": {
+        "mapping": {
+          "error": "#/$defs/Error",
+          "events": "#/$defs/Events",
+          "joined": "#/$defs/Joined",
+          "log": "#/$defs/Log",
+          "move_preview": "#/$defs/MovePreviewMessage",
+          "narration": "#/$defs/Narration",
+          "npc_plan": "#/$defs/NpcPlan",
+          "prompt": "#/$defs/Prompt",
+          "saved": "#/$defs/Saved",
+          "snapshot": "#/$defs/Snapshot"
+        },
+        "propertyName": "type"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/Joined"
+        },
+        {
+          "$ref": "#/$defs/Log"
+        },
+        {
+          "$ref": "#/$defs/Snapshot"
+        },
+        {
+          "$ref": "#/$defs/Events"
+        },
+        {
+          "$ref": "#/$defs/Prompt"
+        },
+        {
+          "$ref": "#/$defs/MovePreviewMessage"
+        },
+        {
+          "$ref": "#/$defs/Narration"
+        },
+        {
+          "$ref": "#/$defs/NpcPlan"
+        },
+        {
+          "$ref": "#/$defs/Saved"
+        },
+        {
+          "$ref": "#/$defs/Error"
+        }
+      ],
+      "title": "Server"
+    }
+  },
+  "required": [
+    "client",
+    "server"
+  ],
+  "title": "_Protocol",
+  "type": "object"
+}

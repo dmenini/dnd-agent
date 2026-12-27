@@ -53,8 +53,11 @@ run:
 play-npc:
 	$(UV) run python -m dnd.server.play
 
+client-schema:
+	$(UV) run python -m dnd.server.schema
+
 serve:
-	$(UV) run python -m dnd.server.serve --allow-dm-view
+	$(UV) run python -m dnd.server.serve --allow-dm-view --allow-origin http://localhost:5173 --allow-origin http://127.0.0.1:5173
 
 start-qdrant:
 	docker run -d -p 6333:6333 -p 6334:6334 \
@@ -64,4 +67,24 @@ start-qdrant:
 stop-qdrant:
 	docker stop qdrant
 
-.PHONY: install clean-install test lint format test-lint test-coverage test-format unit-test build run play-npc serve start-qdrant
+.PHONY: install clean-install test lint format test-lint test-coverage test-format unit-test build run play-npc serve client-schema start-qdrant client-install client-types client-test client-lint client-dev client-live-check
+
+client-install:
+	cd client && npm ci
+
+client-types: client-schema
+	cd client && npm run generate-types
+
+client-test:
+	cd client && npm run check-types && npm run format:check && npm run lint && npm run type-check && npm run test:unit:ci
+
+client-lint:
+	cd client && npm run lint
+
+client-dev:
+	cd client && npm run dev
+
+client-live-check:
+	@echo "Run these in two terminals, then open http://localhost:5173:"
+	@echo "  uv run python -m dnd.server.serve --npc basic --allow-dm-view --allow-origin http://localhost:5173"
+	@echo "  make client-dev"
