@@ -49,6 +49,7 @@ class AttackOption(_Model):
     cost: OptionCost = "action"
     attack: str
     targets: list[str]
+    modes: dict[str, Literal["advantage", "disadvantage"]] = Field(default_factory=dict)
 
 
 class UseOption(_Model):

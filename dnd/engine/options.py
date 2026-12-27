@@ -50,11 +50,7 @@ def _move_tactics(state: GameState, actor: Creature, cells: list[Cell]) -> dict[
     """Per reachable and current cell: enemies that get an opportunity attack, attacks that roll with (dis)advantage."""
     provokers = provokers_by_cell(state, actor, cells)
     profiles = attack_profiles(actor) if actor.budget.actions >= 1 else []
-    targets = [
-        target
-        for target in state.creatures.values()
-        if target.is_alive and target.party != actor.party and knows(state, actor.party, target)
-    ]
+    targets = _known_hostiles(state, actor)
     scratch = state.model_copy(deep=True) if profiles and targets else None
     tactics: dict[str, CellTactics] = {}
     for cell in [actor.position, *cells]:
@@ -63,6 +59,14 @@ def _move_tactics(state: GameState, actor: Creature, cells: list[Cell]) -> dict[
         if entry.provokes or entry.attack_modes:
             tactics[f"{cell[0]},{cell[1]}"] = entry
     return tactics
+
+
+def _known_hostiles(state: GameState, actor: Creature) -> list[Creature]:
+    return [
+        target
+        for target in state.creatures.values()
+        if target.is_alive and target.party != actor.party and knows(state, actor.party, target)
+    ]
 
 
 def _attack_modes(
@@ -98,14 +102,25 @@ def _attack_modes(
 def attack_options(state: GameState, actor: Creature) -> list[AttackOption]:
     """One option per attack profile with at least one valid target, targets in creature order."""
     options = []
+    scratch: GameState | None = None
     for profile in attack_profiles(actor):
         targets = [
             target.id
             for target in state.creatures.values()
             if target.is_alive and target.party != actor.party and _in_range(state, actor, target, profile)
         ]
-        if targets:
-            options.append(AttackOption(label=f"Attack with {profile.name}", attack=profile.id, targets=targets))
+        if not targets:
+            continue
+        scratch = scratch or state.model_copy(deep=True)
+        known_ids = [target.id for target in _known_hostiles(state, actor)]
+        modes = {
+            mode.target: mode.mode
+            for mode in _attack_modes(scratch, actor.id, actor.position, known_ids, [profile])
+            if mode.target in targets
+        }
+        options.append(
+            AttackOption(label=f"Attack with {profile.name}", attack=profile.id, targets=targets, modes=modes)
+        )
     return options
 
 
