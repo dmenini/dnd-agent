@@ -74,7 +74,7 @@ it.each([null, 'nobody'])(
 );
 
 it.each([
-  ['Wolf 2', '2'],
+  ['Wolf 2', 'W2'],
   ['Bandit', 'B']
 ])('buildScene_labels_foe_%s_as_%s', (name, label) => {
   const view = makeView({
@@ -183,7 +183,7 @@ it('buildScene_draws_ghosts_from_last_seen', () => {
     y: 2,
     side: 'foe',
     ghost: true,
-    label: '2',
+    label: 'W2',
     pill: 'last seen · round 2'
   });
 });

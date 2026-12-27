@@ -23,7 +23,7 @@ it('buildInitiative_follows_turn_order_and_marks_the_current_entry', () => {
       name: 'Wolf 1',
       side: 'foe',
       tone: 'bronze',
-      label: '1',
+      label: 'W1',
       current: true,
       down: false
     }

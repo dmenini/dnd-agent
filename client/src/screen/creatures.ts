@@ -18,14 +18,14 @@ export function heroTone(view: PartyView, creatureId: string): Tone {
   return HERO_TONES[heroIds.indexOf(creatureId)] ?? 'bronze';
 }
 
-/** A hero shows its initial; a foe shows the trailing number of its name, or its initial. */
+/** A hero shows its initial; a foe shows its initial and the trailing number of its name ("W1"), so Wolf 1 and Bandit 1 differ. */
 export function creatureLabel(name: string, friendly: boolean): string {
   const initial = name.charAt(0).toUpperCase();
   if (friendly) {
     return initial;
   }
   const trailingNumber = /(\d+)\s*$/.exec(name);
-  return trailingNumber ? trailingNumber[1]! : initial;
+  return trailingNumber ? `${initial}${trailingNumber[1]}` : initial;
 }
 
 /** Names of creatures in view and of those seen earlier; the server's `unknown` reads as "Someone". */

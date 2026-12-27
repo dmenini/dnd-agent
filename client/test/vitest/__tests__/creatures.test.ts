@@ -32,7 +32,9 @@ it('heroTone_is_bronze_for_a_third_hero_and_for_foes', () => {
 });
 
 it.each([
-  ['Wolf 2', false, '2'],
+  ['Wolf 2', false, 'W2'],
+  ['Bandit 1', false, 'B1'],
+  ['wolf 12', false, 'W12'],
   ['Bandit', false, 'B'],
   ['aria', true, 'A']
 ])('creatureLabel_of_%s_friendly_%s_is_%s', (name, friendly, expected) => {
@@ -61,4 +63,10 @@ it('nameLookup_knows_creatures_seen_earlier_and_words_the_unknown', () => {
   const nameOf = nameLookup(view);
   expect(nameOf('wolf_2')).toBe('Wolf 2');
   expect(nameOf('unknown')).toBe('Someone');
+});
+
+it('creatureLabel_tells_foes_of_different_kinds_apart', () => {
+  expect(creatureLabel('Wolf 1', false)).not.toBe(
+    creatureLabel('Bandit 1', false)
+  );
 });
