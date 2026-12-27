@@ -13,7 +13,8 @@
     "type-check": "vue-tsc --noEmit",
     "test:unit": "vitest",
     "test:unit:ci": "vitest run --coverage --reporter junit --reporter default --outputFile=junit.xml",
-    "generate-types": "node scripts/generate-types.mjs"
+    "generate-types": "node scripts/generate-types.mjs",
+    "check-types": "node scripts/generate-types.mjs --check"
   },
   "engines": {
     "node": ">=24",

@@ -76,7 +76,7 @@ client-types: client-schema
 	cd client && npm run generate-types
 
 client-test:
-	cd client && npm run format:check && npm run lint && npm run type-check && npm run test:unit:ci
+	cd client && npm run check-types && npm run format:check && npm run lint && npm run type-check && npm run test:unit:ci
 
 client-lint:
 	cd client && npm run lint
