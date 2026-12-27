@@ -1,4 +1,5 @@
 import type { PartyView } from '../protocol/protocol';
+import { STRINGS } from '../strings';
 import {
   creatureLabel,
   healthWord,
@@ -126,7 +127,7 @@ function buildGhostTokens(
       down: false,
       ghost: true,
       unseen: false,
-      pill: `last seen · round ${sighting.round}`
+      pill: STRINGS.board.lastSeen(sighting.round)
     }));
 }
 

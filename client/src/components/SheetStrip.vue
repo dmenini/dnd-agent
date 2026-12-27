@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { STRINGS } from '../strings';
 import type { SheetModel } from '../screen/sheet';
 import HpTrack from './ui/HpTrack.vue';
 import TokenMedallion from './ui/TokenMedallion.vue';
@@ -20,19 +21,21 @@ defineProps<{ sheet: SheetModel | null }>();
         {{ sheet.name }}
       </h3>
       <span class="armor"
-        ><b>{{ sheet.ac }}</b> AC</span
+        ><b>{{ sheet.ac }}</b> {{ STRINGS.sheet.armorClass }}</span
       >
     </header>
     <HpTrack :percent="sheet.hpPercent" :tone="sheet.tone" />
     <p class="hp">
-      <b>{{ sheet.hp }}</b> / {{ sheet.maxHp }} HP
+      <b>{{ sheet.hp }}</b> / {{ sheet.maxHp }} {{ STRINGS.sheet.hitPoints }}
     </p>
     <p v-for="fact in sheet.facts" :key="fact" class="fact">{{ fact }}</p>
     <p class="conditions">
       <InfoPill v-for="condition in sheet.conditions" :key="condition">{{
         condition
       }}</InfoPill>
-      <span v-if="sheet.conditions.length === 0">No conditions</span>
+      <span v-if="sheet.conditions.length === 0">{{
+        STRINGS.sheet.noConditions
+      }}</span>
     </p>
     <ul v-if="sheet.party.length > 0" class="party">
       <li v-for="row in sheet.party" :key="row.id" data-test="party-row">

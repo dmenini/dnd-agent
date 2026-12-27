@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { STRINGS } from '../strings';
 import type { BannerModel } from '../screen/banner';
 import ActionButton from './ui/ActionButton.vue';
 import KeyCap from './ui/KeyCap.vue';
@@ -48,15 +49,17 @@ defineEmits<{ endTurn: []; newFight: [] }>();
       data-test="new-fight"
       @click="$emit('newFight')"
     >
-      New fight
+      {{ STRINGS.buttons.newFight }}
     </ActionButton>
     <ActionButton
       v-if="model.canEndTurn"
       data-test="end-turn"
       @click="$emit('endTurn')"
     >
-      End turn
-      <template #key-hint><KeyCap>E</KeyCap></template>
+      {{ STRINGS.buttons.endTurn }}
+      <template #key-hint
+        ><KeyCap>{{ STRINGS.keys.endTurn }}</KeyCap></template
+      >
     </ActionButton>
   </section>
 </template>

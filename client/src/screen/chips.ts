@@ -1,4 +1,5 @@
 import type { Choice, PendingChoice } from '../protocol/protocol';
+import { STRINGS } from '../strings';
 
 export interface Chip {
   key: number | null;
@@ -23,14 +24,14 @@ function draftsFromOption(
       return [];
     case 'attack':
       return option.targets.map((target) => ({
-        label: `${option.label} · ${nameOf(target)}`,
+        label: STRINGS.chips.withTarget(option.label, nameOf(target)),
         cost: option.cost,
         mode: option.modes[target] ?? null,
         choice: { type: 'attack', attack: option.attack, target }
       }));
     case 'use':
       return option.targets.map((target) => ({
-        label: `${option.label} · ${nameOf(target)}`,
+        label: STRINGS.chips.withTarget(option.label, nameOf(target)),
         cost: option.cost,
         mode: null,
         choice: { type: 'use', action: option.action, target }

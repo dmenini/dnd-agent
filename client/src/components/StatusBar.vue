@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { STRINGS } from '../strings';
 import type { SocketStatus } from '../services/GameSocket';
 import InfoPill from './ui/InfoPill.vue';
 
@@ -12,8 +13,8 @@ defineProps<{
   <div class="status">
     <InfoPill v-if="status !== 'open'" dashed data-test="connection">{{
       status === 'connecting'
-        ? 'Connecting to the table…'
-        : 'Reconnecting to the table…'
+        ? STRINGS.status.connecting
+        : STRINGS.status.reconnecting
     }}</InfoPill>
     <InfoPill
       v-if="error"

@@ -1,0 +1,92 @@
+/**
+ * Every fixed text the player reads in the client. Names that come from the
+ * server (creatures, actions, conditions) are not here. To translate the
+ * client later, replace this module with a lookup that keeps the same shape.
+ */
+export const STRINGS = {
+  tableTitle: 'Tactical table',
+  hint: 'Choose an action below, or press its number',
+  round: (round: number) => `Round ${round}`,
+  someone: 'Someone',
+  buttons: {
+    endTurn: 'End turn',
+    newFight: 'New fight',
+    send: 'Send'
+  },
+  keys: {
+    endTurn: 'E',
+    enter: 'Enter'
+  },
+  input: {
+    placeholder: 'Typing comes later. Use the buttons.'
+  },
+  status: {
+    connecting: 'Connecting to the table…',
+    reconnecting: 'Reconnecting to the table…'
+  },
+  banner: {
+    yourTurn: (name: string) => `${name}, your turn`,
+    yourReaction: (name: string) => `${name}, your reaction`,
+    isActing: (name: string) => `${name} is acting`,
+    waiting: 'Waiting for the table',
+    reactionHint: 'Choose a reaction or skip',
+    victory: 'Victory',
+    defeat: 'Defeat',
+    breaksOff: 'The fight breaks off'
+  },
+  economy: {
+    action: 'Action',
+    bonusAction: 'Bonus action',
+    reaction: 'Reaction',
+    movementLeft: (feet: number) => `${feet} ft`
+  },
+  sheet: {
+    armorClass: 'AC',
+    hitPoints: 'HP',
+    noConditions: 'No conditions'
+  },
+  health: {
+    unhurt: 'unhurt',
+    hurt: 'hurt',
+    bloodied: 'bloodied',
+    near_death: 'near death',
+    down: 'down'
+  },
+  chips: {
+    withTarget: (label: string, target: string) => `${label} · ${target}`
+  },
+  board: {
+    lastSeen: (round: number) => `last seen · round ${round}`
+  },
+  chronicle: {
+    moves: (name: string, feet: number) => `${name} moves ${feet} ft`,
+    attacks: (
+      attacker: string,
+      target: string,
+      roll: string,
+      outcome: string
+    ) => `${attacker} attacks ${target}: ${roll}${outcome}`,
+    rollBoth: (total: number, armorClass: number) =>
+      `${total} vs AC ${armorClass}, `,
+    rollTotal: (total: number) => `rolls ${total}, `,
+    rollArmorClass: (armorClass: number) => `AC ${armorClass}, `,
+    criticalHit: 'critical hit',
+    hit: 'hit',
+    miss: 'miss',
+    takesDamage: (name: string, amount: number, damageType: string) =>
+      `${name} takes ${amount} ${damageType} damage`,
+    regains: (name: string, amount: number) => `${name} regains ${amount} HP`,
+    dies: (name: string) => `${name} dies`,
+    goesDown: (name: string) => `${name} goes down`,
+    deathSave: (name: string, roll: number) =>
+      `${name} rolls a death save: ${roll}`,
+    savingThrow: (name: string, difficulty: number, success: boolean) =>
+      `${name} saves against DC ${difficulty}: ${success ? 'success' : 'fail'}`,
+    conditionAdded: (name: string, condition: string) =>
+      `${name} is ${condition}`,
+    conditionRemoved: (name: string, condition: string) =>
+      `${name} is no longer ${condition}`,
+    usesAction: (name: string, action: string) => `${name} uses ${action}`,
+    fightEnds: 'The fight ends'
+  }
+} as const;

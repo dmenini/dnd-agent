@@ -1,4 +1,5 @@
 import type { CreatureView, PartyView } from '../protocol/protocol';
+import { STRINGS } from '../strings';
 import { endTurnChoice } from './chips';
 import { creatureLabel, heroTone, isFriendly, type Tone } from './creatures';
 
@@ -44,11 +45,11 @@ function outcomeBanner(view: PartyView): BannerModel {
   const outcome = view.outcome!;
   const title =
     outcome.result === 'disengaged'
-      ? 'The fight breaks off'
+      ? STRINGS.banner.breaksOff
       : outcome.winner === view.party
-        ? 'Victory'
-        : 'Defeat';
-  return banner('plain', null, title, `Round ${outcome.round}`, {
+        ? STRINGS.banner.victory
+        : STRINGS.banner.defeat;
+  return banner('plain', null, title, STRINGS.round(outcome.round), {
     canStartNewFight: true
   });
 }
@@ -59,11 +60,11 @@ function economyOf(actor: CreatureView): EconomyPill[] {
     return [];
   }
   return [
-    { label: 'Action', spent: budget.actions === 0 },
-    { label: 'Bonus action', spent: budget.bonus_actions === 0 },
-    { label: 'Reaction', spent: !budget.reaction_available },
+    { label: STRINGS.economy.action, spent: budget.actions === 0 },
+    { label: STRINGS.economy.bonusAction, spent: budget.bonus_actions === 0 },
+    { label: STRINGS.economy.reaction, spent: !budget.reaction_available },
     {
-      label: `${budget.movement_left_ft} ft`,
+      label: STRINGS.economy.movementLeft(budget.movement_left_ft),
       spent: budget.movement_left_ft === 0
     }
   ];
@@ -80,16 +81,16 @@ export function buildBanner(view: PartyView): BannerModel {
     return banner(
       'plain',
       null,
-      'Waiting for the table',
-      `Round ${view.round}`
+      STRINGS.banner.waiting,
+      STRINGS.round(view.round)
     );
   }
   if (!isFriendly(view, actor)) {
     return banner(
       'foe',
       creatureLabel(actor.name, false),
-      `${actor.name} is acting`,
-      `Round ${view.round}`,
+      STRINGS.banner.isActing(actor.name),
+      STRINGS.round(view.round),
       {
         showDots: true
       }
@@ -101,18 +102,18 @@ export function buildBanner(view: PartyView): BannerModel {
     return banner(
       tone,
       initial,
-      `${actor.name}, your reaction`,
-      'Choose a reaction or skip',
+      STRINGS.banner.yourReaction(actor.name),
+      STRINGS.banner.reactionHint,
       {
-        economy: [{ label: 'Reaction', spent: false }]
+        economy: [{ label: STRINGS.economy.reaction, spent: false }]
       }
     );
   }
   return banner(
     tone,
     initial,
-    `${actor.name}, your turn`,
-    `Round ${view.round}`,
+    STRINGS.banner.yourTurn(actor.name),
+    STRINGS.round(view.round),
     {
       economy: economyOf(actor),
       canEndTurn: endTurnChoice(view.pending) !== null

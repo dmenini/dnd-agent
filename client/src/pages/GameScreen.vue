@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { STRINGS } from '../strings';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import ActionChips from '../components/ActionChips.vue';
 import ChatInputStub from '../components/ChatInputStub.vue';
@@ -18,8 +19,6 @@ import { buildInitiative } from '../screen/initiative';
 import { keyAction } from '../screen/keys';
 import { buildSheet, pickSheetHero } from '../screen/sheet';
 import { useGameStore } from '../stores/GameStore';
-
-const TABLE_TITLE = 'Tactical table';
 
 const store = useGameStore();
 const startRequested = ref(false);
@@ -139,7 +138,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="screen">
     <header class="top">
-      <div class="brand">{{ TABLE_TITLE }}</div>
+      <div class="brand">{{ STRINGS.tableTitle }}</div>
       <InitiativeStrip :entries="initiative" :round="view?.round ?? 1" />
       <StatusBar :status="store.status" :error="store.lastError" />
     </header>
@@ -155,7 +154,7 @@ onBeforeUnmount(() => {
         <div class="boardwrap">
           <MapBoard :view="view" />
         </div>
-        <p class="hint">Choose an action below, or press its number</p>
+        <p class="hint">{{ STRINGS.hint }}</p>
       </main>
       <aside class="side">
         <SheetStrip :sheet="sheet" />

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { STRINGS } from '../strings';
 import { nextTick, onMounted, ref, watch } from 'vue';
 import type { ChronicleItem } from '../screen/chronicle';
 
@@ -24,7 +25,7 @@ watch(
     <div class="thread">
       <template v-for="(item, index) in items" :key="index">
         <div v-if="item.kind === 'round'" class="round" data-test="round">
-          <span>Round {{ item.round }}</span>
+          <span>{{ STRINGS.round(item.round) }}</span>
         </div>
         <p
           v-else-if="item.kind === 'narration'"

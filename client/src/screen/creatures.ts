@@ -1,4 +1,5 @@
 import type { CreatureView, PartyView } from '../protocol/protocol';
+import { STRINGS } from '../strings';
 
 export type Tone = 'ember' | 'verd' | 'bronze';
 
@@ -36,19 +37,11 @@ export function nameLookup(view: PartyView): (creatureId: string) => string {
   view.creatures.forEach((creature) => names.set(creature.id, creature.name));
   return (creatureId) =>
     names.get(creatureId) ??
-    (creatureId === 'unknown' ? 'Someone' : creatureId);
+    (creatureId === 'unknown' ? STRINGS.someone : creatureId);
 }
 
-const HEALTH_WORDS: Record<CreatureView['health'], string> = {
-  unhurt: 'unhurt',
-  hurt: 'hurt',
-  bloodied: 'bloodied',
-  near_death: 'near death',
-  down: 'down'
-};
-
 export function healthWord(health: CreatureView['health']): string {
-  return HEALTH_WORDS[health];
+  return STRINGS.health[health];
 }
 
 /** Turns a content id such as `second_wind` into text to read: "Second wind". */

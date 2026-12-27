@@ -1,3 +1,4 @@
+import { STRINGS } from '../strings';
 import type { LogEntry } from '../stores/GameStore';
 
 export type Event = Extract<LogEntry, { type: 'events' }>['events'][number];
@@ -13,12 +14,12 @@ type NameOf = (id: string) => string;
 /** The server hides the total from the target's side and the AC from the attacker's side. */
 function rollText(total: number | null, targetAc: number | null): string {
   if (total !== null && targetAc !== null) {
-    return `${total} vs AC ${targetAc}, `;
+    return STRINGS.chronicle.rollBoth(total, targetAc);
   }
   if (total !== null) {
-    return `rolls ${total}, `;
+    return STRINGS.chronicle.rollTotal(total);
   }
-  return targetAc !== null ? `AC ${targetAc}, ` : '';
+  return targetAc !== null ? STRINGS.chronicle.rollArmorClass(targetAc) : '';
 }
 
 function attackLine(
@@ -26,35 +27,63 @@ function attackLine(
   nameOf: NameOf
 ): string {
   const roll = rollText(event.total, event.target_ac);
-  const outcome = event.crit ? 'critical hit' : event.hit ? 'hit' : 'miss';
-  return `${nameOf(event.actor)} attacks ${nameOf(event.target)}: ${roll}${outcome}`;
+  const outcome = event.crit
+    ? STRINGS.chronicle.criticalHit
+    : event.hit
+      ? STRINGS.chronicle.hit
+      : STRINGS.chronicle.miss;
+  return STRINGS.chronicle.attacks(
+    nameOf(event.actor),
+    nameOf(event.target),
+    roll,
+    outcome
+  );
 }
 
 /** A short mechanics line for an event, or null for bookkeeping events. */
 export function describeEvent(event: Event, nameOf: NameOf): string | null {
   switch (event.type) {
     case 'moved':
-      return `${nameOf(event.actor)} moves ${event.feet} ft`;
+      return STRINGS.chronicle.moves(nameOf(event.actor), event.feet);
     case 'attack_rolled':
       return attackLine(event, nameOf);
     case 'damage_dealt':
-      return `${nameOf(event.target)} takes ${event.amount} ${event.damage_type} damage`;
+      return STRINGS.chronicle.takesDamage(
+        nameOf(event.target),
+        event.amount,
+        event.damage_type
+      );
     case 'healed':
-      return `${nameOf(event.target)} regains ${event.amount} HP`;
+      return STRINGS.chronicle.regains(nameOf(event.target), event.amount);
     case 'creature_downed':
-      return `${nameOf(event.target)} ${event.dead ? 'dies' : 'goes down'}`;
+      return event.dead
+        ? STRINGS.chronicle.dies(nameOf(event.target))
+        : STRINGS.chronicle.goesDown(nameOf(event.target));
     case 'death_save_rolled':
-      return `${nameOf(event.actor)} rolls a death save: ${event.roll}`;
+      return STRINGS.chronicle.deathSave(nameOf(event.actor), event.roll);
     case 'saving_throw_rolled':
-      return `${nameOf(event.actor)} saves against DC ${event.dc}: ${event.success ? 'success' : 'fail'}`;
+      return STRINGS.chronicle.savingThrow(
+        nameOf(event.actor),
+        event.dc,
+        event.success
+      );
     case 'condition_added':
-      return `${nameOf(event.target)} is ${event.condition}`;
+      return STRINGS.chronicle.conditionAdded(
+        nameOf(event.target),
+        event.condition
+      );
     case 'condition_removed':
-      return `${nameOf(event.target)} is no longer ${event.condition}`;
+      return STRINGS.chronicle.conditionRemoved(
+        nameOf(event.target),
+        event.condition
+      );
     case 'action_taken':
-      return `${nameOf(event.actor)} uses ${event.action.replace(/_/g, ' ')}`;
+      return STRINGS.chronicle.usesAction(
+        nameOf(event.actor),
+        event.action.replace(/_/g, ' ')
+      );
     case 'encounter_ended':
-      return 'The fight ends';
+      return STRINGS.chronicle.fightEnds;
     default:
       return null;
   }

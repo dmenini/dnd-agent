@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { STRINGS } from '../strings';
 import type { InitiativeEntry } from '../screen/initiative';
 import TokenMedallion from './ui/TokenMedallion.vue';
 
@@ -7,7 +8,7 @@ defineProps<{ entries: InitiativeEntry[]; round: number }>();
 
 <template>
   <div class="strip">
-    <span class="round">Round {{ round }}</span>
+    <span class="round">{{ STRINGS.round(round) }}</span>
     <span
       v-for="entry in entries"
       :key="entry.id"

@@ -1,14 +1,17 @@
 <script setup lang="ts">
+import { STRINGS } from '../strings';
 import ActionButton from './ui/ActionButton.vue';
 import KeyCap from './ui/KeyCap.vue';
 </script>
 
 <template>
   <div class="input" aria-disabled="true">
-    <span class="placeholder">Typing comes later. Use the buttons.</span>
+    <span class="placeholder">{{ STRINGS.input.placeholder }}</span>
     <ActionButton disabled>
-      Send
-      <template #key-hint><KeyCap>Enter</KeyCap></template>
+      {{ STRINGS.buttons.send }}
+      <template #key-hint
+        ><KeyCap>{{ STRINGS.keys.enter }}</KeyCap></template
+      >
     </ActionButton>
   </div>
 </template>
