@@ -67,7 +67,7 @@ start-qdrant:
 stop-qdrant:
 	docker stop qdrant
 
-.PHONY: install clean-install test lint format test-lint test-coverage test-format unit-test build run play-npc serve client-schema start-qdrant client-install client-types client-test client-lint client-dev
+.PHONY: install clean-install test lint format test-lint test-coverage test-format unit-test build run play-npc serve client-schema start-qdrant client-install client-types client-test client-lint client-dev client-live-check
 
 client-install:
 	cd client && npm ci
@@ -83,3 +83,8 @@ client-lint:
 
 client-dev:
 	cd client && npm run dev
+
+client-live-check:
+	@echo "Run these in two terminals, then open http://localhost:5173:"
+	@echo "  uv run python -m dnd.server.serve --npc basic --allow-dm-view --allow-origin http://localhost:5173"
+	@echo "  make client-dev"
