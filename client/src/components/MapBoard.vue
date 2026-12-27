@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Application } from 'pixi.js';
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { boardPixelSize, centerOffset, fitScale } from '../map/fitScale';
+import { boardTransform, type BoardTransform } from '../map/hitTest';
 import { renderBoard } from '../map/renderBoard';
 import { buildScene, type Scene } from '../map/scene';
 import { colorOf } from '../map/theme';
@@ -13,6 +13,7 @@ const container = ref<HTMLDivElement | null>(null);
 let app: Application | null = null;
 let resizeObserver: ResizeObserver | null = null;
 let currentScene: Scene | null = null;
+const currentTransform = ref<BoardTransform | null>(null);
 
 function draw(): void {
   if (!app || !props.view) {
@@ -29,13 +30,15 @@ function fit(): void {
   }
   app.resize();
   const { width, height } = app.screen;
-  const size = boardPixelSize(currentScene.width, currentScene.height);
-  const scale = fitScale(width, height, size.width, size.height);
-  app.stage.scale.set(scale);
-  app.stage.position.set(
-    centerOffset(width, size.width, scale),
-    centerOffset(height, size.height, scale)
+  const transform = boardTransform(
+    width,
+    height,
+    currentScene.width,
+    currentScene.height
   );
+  app.stage.scale.set(transform.scale);
+  app.stage.position.set(transform.offsetX, transform.offsetY);
+  currentTransform.value = transform;
 }
 
 onMounted(async () => {
