@@ -117,3 +117,22 @@ it('GameScreen_removes_the_key_listener_on_unmount', () => {
   window.dispatchEvent(new KeyboardEvent('keydown', { key: '1' }));
   expect(choose).not.toHaveBeenCalled();
 });
+
+it('GameScreen_offers_no_chips_or_keys_when_the_view_has_no_pending_choice', async () => {
+  const { store, wrapper, choose } = setup(playing);
+  store.view = { ...heroTurnView(), pending: null };
+  await flushPromises();
+  expect(wrapper.findAll('[data-test="chip"]')).toHaveLength(0);
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: '1' }));
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'e' }));
+  expect(choose).not.toHaveBeenCalled();
+});
+
+it('GameScreen_restarts_when_the_server_forgets_a_running_game', async () => {
+  const { store, newGame, forgetGame } = setup(playing);
+  await flushPromises();
+  store.lastError = { code: 'no_game', message: 'no game with id game-1' };
+  await flushPromises();
+  expect(forgetGame).toHaveBeenCalledTimes(1);
+  expect(newGame).toHaveBeenCalledTimes(1);
+});

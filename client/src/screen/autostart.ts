@@ -12,14 +12,15 @@ export interface StartState {
 
 /**
  * What the screen must do to get a game: start one when there is none, or start
- * over when the server no longer knows the stored game id (`no_game` after a rejoin).
+ * over when the server no longer knows the game id (`no_game` after a rejoin),
+ * even while the old view is still on screen.
  */
 export function nextStartAction(state: StartState): StartAction {
-  if (state.status !== 'open' || state.hasView || state.alreadyRequested) {
+  if (state.status !== 'open' || state.alreadyRequested) {
     return null;
   }
-  if (state.gameId === null) {
-    return 'new';
+  if (state.gameId !== null && state.errorCode === 'no_game') {
+    return 'restart';
   }
-  return state.errorCode === 'no_game' ? 'restart' : null;
+  return state.gameId === null && !state.hasView ? 'new' : null;
 }

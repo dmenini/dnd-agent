@@ -19,6 +19,17 @@ it('nextStartAction_restarts_after_a_stale_game_id', () => {
   ).toBe('restart');
 });
 
+it('nextStartAction_restarts_when_the_server_forgets_a_running_game', () => {
+  expect(
+    nextStartAction({
+      ...BASE,
+      gameId: 'old',
+      hasView: true,
+      errorCode: 'no_game'
+    })
+  ).toBe('restart');
+});
+
 it('nextStartAction_waits_for_the_server_to_answer_a_rejoin', () => {
   expect(nextStartAction({ ...BASE, gameId: 'old' })).toBeNull();
 });

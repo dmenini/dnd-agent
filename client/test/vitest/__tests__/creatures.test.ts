@@ -59,3 +59,13 @@ it.each([
 ])('humanize_turns_%s_into_%s', (id, expected) => {
   expect(humanize(id)).toBe(expected);
 });
+
+it('nameLookup_knows_creatures_seen_earlier_and_words_the_unknown', () => {
+  const view = makeView({
+    creatures: [makeCreature()],
+    last_seen: [{ cell: [3, 2], creature: 'wolf_2', name: 'Wolf 2', round: 1 }]
+  });
+  const nameOf = nameLookup(view);
+  expect(nameOf('wolf_2')).toBe('Wolf 2');
+  expect(nameOf('unknown')).toBe('Someone');
+});

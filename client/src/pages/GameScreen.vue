@@ -29,7 +29,14 @@ const view = computed(() => store.view);
 const nameOf = computed(() =>
   view.value ? nameLookup(view.value) : (id: string) => id
 );
-const openPending = computed(() => store.prompt?.pending ?? null);
+// The open prompt counts only while the view still has a pending choice for the same actor.
+const openPending = computed(() => {
+  const prompted = store.prompt?.pending ?? null;
+  const viewed = view.value?.pending ?? null;
+  return prompted !== null && viewed !== null && prompted.actor === viewed.actor
+    ? prompted
+    : null;
+});
 const chips = computed(() =>
   buildChips(openPending.value, nameOf.value, view.value?.outcome != null)
 );

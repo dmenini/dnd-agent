@@ -171,3 +171,28 @@ it('buildChronicle_falls_back_to_ids_for_unknown_creatures', () => {
     { kind: 'line', text: 'ghost_9 moves 10 ft' }
   ]);
 });
+
+it.each([
+  [{ total: 17, target_ac: null }, 'Aria attacks Wolf 1: rolls 17, hit'],
+  [{ total: null, target_ac: 14 }, 'Aria attacks Wolf 1: AC 14, hit']
+])('describeEvent_words_a_roll_with_one_known_number_%j', (known, expected) => {
+  const rolled = event({
+    type: 'attack_rolled',
+    actor: 'aria',
+    target: 'wolf_1',
+    attack: 'sword',
+    hit: true,
+    crit: false,
+    ...known
+  });
+  expect(describeEvent(rolled, nameOf)).toBe(expected);
+});
+
+it('describeEvent_words_action_ids_for_reading', () => {
+  expect(
+    describeEvent(
+      event({ type: 'action_taken', actor: 'aria', action: 'second_wind' }),
+      nameOf
+    )
+  ).toBe('Aria uses second wind');
+});

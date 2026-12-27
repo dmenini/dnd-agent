@@ -10,16 +10,28 @@ defineProps<{
 
 <template>
   <div class="status">
-    <InfoPill v-if="status !== 'open'" dashed data-test="connection"
-      >Reconnecting to the table…</InfoPill
-    >
-    <InfoPill v-if="error" tone="danger" data-test="error"
+    <InfoPill v-if="status !== 'open'" dashed data-test="connection">{{
+      status === 'connecting'
+        ? 'Connecting to the table…'
+        : 'Reconnecting to the table…'
+    }}</InfoPill>
+    <InfoPill
+      v-if="error"
+      tone="danger"
+      class="error"
+      :title="error.message"
+      data-test="error"
       >{{ error.code }}: {{ error.message }}</InfoPill
     >
   </div>
 </template>
 
 <style scoped>
+.error {
+  max-width: 300px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .status {
   display: flex;
   gap: 8px;

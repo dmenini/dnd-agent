@@ -30,11 +30,16 @@ export function creatureLabel(
   return trailingNumber ? trailingNumber[1]! : initial;
 }
 
+/** Names of creatures in view and of those seen earlier; the server's `unknown` reads as "Someone". */
 export function nameLookup(view: PartyView): (creatureId: string) => string {
-  const names = new Map(
-    view.creatures.map((creature) => [creature.id, creature.name])
+  const names = new Map<string, string>();
+  view.last_seen.forEach((sighting) =>
+    names.set(sighting.creature, sighting.name)
   );
-  return (creatureId) => names.get(creatureId) ?? creatureId;
+  view.creatures.forEach((creature) => names.set(creature.id, creature.name));
+  return (creatureId) =>
+    names.get(creatureId) ??
+    (creatureId === 'unknown' ? 'Someone' : creatureId);
 }
 
 const HEALTH_WORDS: Record<CreatureView['health'], string> = {

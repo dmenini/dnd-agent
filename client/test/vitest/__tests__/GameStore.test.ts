@@ -207,3 +207,51 @@ it('forgetGame clears the id and the stored key', () => {
   expect(store.gameId).toBeNull();
   expect(sessionStorage.getItem(GAME_ID_STORAGE_KEY)).toBeNull();
 });
+
+const SNAPSHOT_WITHOUT_PENDING = {
+  type: 'snapshot',
+  view: { pending: null }
+} as unknown as ServerMessage;
+const SNAPSHOT_WITH_PENDING = {
+  type: 'snapshot',
+  view: { pending: PENDING }
+} as unknown as ServerMessage;
+
+it('choose clears the open prompt once it is sent', () => {
+  const { store, receive } = setup();
+  receive(prompt(1));
+  store.choose({ type: 'end_turn' });
+  expect(store.prompt).toBeNull();
+});
+
+it('a snapshot without a pending choice clears the prompt', () => {
+  const { store, receive } = setup();
+  receive(prompt(1));
+  receive(SNAPSHOT_WITHOUT_PENDING);
+  expect(store.prompt).toBeNull();
+});
+
+it('a snapshot with a pending choice keeps the prompt', () => {
+  const { store, receive } = setup();
+  receive(prompt(1));
+  receive(SNAPSHOT_WITH_PENDING);
+  expect(store.prompt?.promptId).toBe(1);
+});
+
+it('joined clears the prompt', () => {
+  const { store, receive } = setup();
+  receive(prompt(1));
+  receive({ type: 'joined', game_id: 'abc' });
+  expect(store.prompt).toBeNull();
+});
+
+it('forgetGame also drops the old view, log and prompt', () => {
+  const { store, receive } = setup();
+  receive(SNAPSHOT_WITH_PENDING);
+  receive(prompt(1));
+  receive({ type: 'log', entries: [{ type: 'say', text: 'hi' }] });
+  store.forgetGame();
+  expect(store.view).toBeNull();
+  expect(store.log).toEqual([]);
+  expect(store.prompt).toBeNull();
+});

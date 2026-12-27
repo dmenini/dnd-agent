@@ -10,14 +10,22 @@ export type ChronicleItem =
 
 type NameOf = (id: string) => string;
 
+/** The server hides the total from the target's side and the AC from the attacker's side. */
+function rollText(total: number | null, targetAc: number | null): string {
+  if (total !== null && targetAc !== null) {
+    return `${total} vs AC ${targetAc}, `;
+  }
+  if (total !== null) {
+    return `rolls ${total}, `;
+  }
+  return targetAc !== null ? `AC ${targetAc}, ` : '';
+}
+
 function attackLine(
   event: Extract<Event, { type: 'attack_rolled' }>,
   nameOf: NameOf
 ): string {
-  const roll =
-    event.total !== null && event.target_ac !== null
-      ? `${event.total} vs AC ${event.target_ac}, `
-      : '';
+  const roll = rollText(event.total, event.target_ac);
   const outcome = event.crit ? 'critical hit' : event.hit ? 'hit' : 'miss';
   return `${nameOf(event.actor)} attacks ${nameOf(event.target)}: ${roll}${outcome}`;
 }
@@ -44,7 +52,7 @@ export function describeEvent(event: Event, nameOf: NameOf): string | null {
     case 'condition_removed':
       return `${nameOf(event.target)} is no longer ${event.condition}`;
     case 'action_taken':
-      return `${nameOf(event.actor)} uses ${event.action}`;
+      return `${nameOf(event.actor)} uses ${event.action.replace(/_/g, ' ')}`;
     case 'encounter_ended':
       return 'The fight ends';
     default:

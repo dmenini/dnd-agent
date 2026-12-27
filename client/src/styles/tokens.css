@@ -43,9 +43,13 @@
   --color-primary-hover: #a65d32;
   --color-primary-pressed: #844724;
   /* One-off values from the DESIGN.md components section. Not --color-*: the drift test owns that prefix. */
-  --wash-ember: #2c2622;
-  --wash-verd: #262826;
-  --wash-foe: #2a2321;
+  --wash-ember:
+    linear-gradient(rgba(224, 138, 72, 0.16), rgba(224, 138, 72, 0.16)), #2c2622;
+  --wash-verd:
+    linear-gradient(rgba(134, 181, 169, 0.16), rgba(134, 181, 169, 0.16)),
+    #262826;
+  --wash-foe:
+    linear-gradient(rgba(194, 86, 74, 0.13), rgba(194, 86, 74, 0.13)), #2a2321;
   --wash-plain: #2a2622;
   --surface-medallion-from: #4a413a;
   --surface-medallion-to: #2a2420;
