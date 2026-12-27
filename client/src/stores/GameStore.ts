@@ -81,14 +81,19 @@ export function createGameStore(
     const lastSave = ref<SaveFile | null>(null);
     const lastError = ref<GameError | null>(null);
 
+    // Route previews are fire-and-forget: a failed one is a normal answer, not an error to show.
+    const previewFailures = ref(0);
+    let previewInFlight = false;
     let socket: GameSocketLike | null = null;
 
     function fail(code: string, message: string): void {
       lastError.value = { code, message };
     }
 
-    function transmit(message: ClientMessage): boolean {
-      lastError.value = null;
+    function transmit(message: ClientMessage, quiet = false): boolean {
+      if (!quiet) {
+        lastError.value = null;
+      }
       if (!socket || !socket.send(message)) {
         fail('not_connected', 'The connection to the server is closed');
         return false;
@@ -137,6 +142,7 @@ export function createGameStore(
           };
           break;
         case 'move_preview':
+          previewInFlight = false;
           movePreview.value = message;
           break;
         case 'npc_plan':
@@ -146,6 +152,11 @@ export function createGameStore(
           lastSave.value = message.save;
           break;
         case 'error':
+          if (previewInFlight) {
+            previewInFlight = false;
+            previewFailures.value += 1;
+            break;
+          }
           fail(message.code, message.message);
           break;
       }
@@ -192,6 +203,7 @@ export function createGameStore(
       log.value = [];
       prompt.value = null;
       movePreview.value = null;
+      previewInFlight = false;
       npcPlan.value = null;
       clearStoredGameId();
     }
@@ -220,11 +232,14 @@ export function createGameStore(
     }
 
     function previewMove(to: Cell, via: Route = []): void {
-      transmit({
-        type: 'preview_move',
-        to,
-        via: via as Extract<ClientMessage, { type: 'preview_move' }>['via']
-      });
+      previewInFlight = transmit(
+        {
+          type: 'preview_move',
+          to,
+          via: via as Extract<ClientMessage, { type: 'preview_move' }>['via']
+        },
+        true
+      );
     }
 
     function save(): void {
@@ -246,6 +261,7 @@ export function createGameStore(
       log,
       prompt,
       movePreview,
+      previewFailures,
       npcPlan,
       lastSave,
       lastError,

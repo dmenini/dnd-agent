@@ -255,3 +255,40 @@ it('forgetGame also drops the old view, log and prompt', () => {
   expect(store.log).toEqual([]);
   expect(store.prompt).toBeNull();
 });
+
+const ILLEGAL_PREVIEW_ERROR: ServerMessage = {
+  type: 'error',
+  code: 'illegal_choice',
+  message: 'No path'
+};
+
+it('previewMove keeps the last error', () => {
+  const { store, receive } = setup();
+  receive({ type: 'error', code: 'illegal_choice', message: 'no' });
+  store.previewMove([1, 2]);
+  expect(store.lastError?.code).toBe('illegal_choice');
+});
+
+it('an error after a preview does not set lastError and counts a failure', () => {
+  const { store, receive } = setup();
+  store.previewMove([1, 2]);
+  receive(ILLEGAL_PREVIEW_ERROR);
+  expect(store.lastError).toBeNull();
+  expect(store.previewFailures).toBe(1);
+});
+
+it('an error with no preview in flight still sets lastError', () => {
+  const { store, receive } = setup();
+  receive(ILLEGAL_PREVIEW_ERROR);
+  expect(store.lastError?.code).toBe('illegal_choice');
+  expect(store.previewFailures).toBe(0);
+});
+
+it('a move preview reply ends the in-flight state', () => {
+  const { store, receive } = setup();
+  store.previewMove([1, 2]);
+  receive({ type: 'move_preview', path: [[1, 2]], feet: 5, provokes: [] });
+  receive(ILLEGAL_PREVIEW_ERROR);
+  expect(store.lastError?.code).toBe('illegal_choice');
+  expect(store.previewFailures).toBe(0);
+});
