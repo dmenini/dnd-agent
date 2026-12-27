@@ -1,0 +1,93 @@
+<script setup lang="ts">
+import { nextTick, onMounted, ref, watch } from 'vue';
+import type { ChronicleItem } from '../screen/chronicle';
+
+const props = defineProps<{ items: ChronicleItem[] }>();
+const scroller = ref<HTMLElement | null>(null);
+
+function scrollToNewest(): void {
+  const element = scroller.value;
+  if (element) {
+    element.scrollTop = element.scrollHeight;
+  }
+}
+
+onMounted(scrollToNewest);
+watch(
+  () => props.items.length,
+  () => nextTick(scrollToNewest)
+);
+</script>
+
+<template>
+  <div ref="scroller" class="chronicle" data-test="chronicle">
+    <div class="thread">
+      <template v-for="(item, index) in items" :key="index">
+        <div v-if="item.kind === 'round'" class="round" data-test="round">
+          <span>Round {{ item.round }}</span>
+        </div>
+        <p
+          v-else-if="item.kind === 'narration'"
+          class="narration"
+          data-test="narration"
+        >
+          {{ item.text }}
+        </p>
+        <p v-else-if="item.kind === 'say'" class="say" data-test="say">
+          {{ item.text }}
+        </p>
+        <p v-else class="line" data-test="line">{{ item.text }}</p>
+      </template>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.chronicle {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+.thread {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 24px 12px;
+}
+.round {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+.round::before,
+.round::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+.narration {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.55;
+  color: var(--ink-narration);
+}
+.say {
+  margin: 0;
+  font-size: 16px;
+  font-style: italic;
+  color: var(--color-head);
+}
+.line {
+  margin: 0;
+  font-size: 14px;
+  color: var(--color-muted);
+}
+</style>
