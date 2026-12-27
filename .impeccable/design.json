@@ -1,0 +1,798 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-27T09:11:21.240478+00:00",
+  "title": "Design System: Hearth and Stone",
+  "extensions": {
+    "colorMeta": {
+      "ground": {
+        "role": "neutral",
+        "displayName": "Soot Ground",
+        "canonical": "#262220",
+        "tonalRamp": [
+          "#282625",
+          "#453e3a",
+          "#615752",
+          "#857770",
+          "#a29690",
+          "#beb6b1",
+          "#dad5d3",
+          "#f3f2f2"
+        ]
+      },
+      "bar": {
+        "role": "neutral",
+        "displayName": "Header Bar",
+        "canonical": "#2c2824",
+        "tonalRamp": [
+          "#282624",
+          "#464039",
+          "#625950",
+          "#877a6e",
+          "#a3998f",
+          "#bfb8b0",
+          "#dad6d2",
+          "#f3f2f2"
+        ]
+      },
+      "table": {
+        "role": "neutral",
+        "displayName": "Hearth Table",
+        "canonical": "#1e1b18",
+        "tonalRamp": [
+          "#282624",
+          "#474039",
+          "#63594f",
+          "#887a6d",
+          "#a4998e",
+          "#c0b8b0",
+          "#dbd6d2",
+          "#f3f2f2"
+        ]
+      },
+      "table-glow": {
+        "role": "neutral",
+        "displayName": "Hearth Glow",
+        "canonical": "#2c2621",
+        "tonalRamp": [
+          "#292624",
+          "#493f37",
+          "#66584c",
+          "#8c7969",
+          "#a8988a",
+          "#c2b7ad",
+          "#dcd6d0",
+          "#f3f2f1"
+        ]
+      },
+      "side": {
+        "role": "neutral",
+        "displayName": "Side Stone",
+        "canonical": "#2b2723",
+        "tonalRamp": [
+          "#282624",
+          "#464039",
+          "#625950",
+          "#877a6e",
+          "#a3998f",
+          "#bfb8b0",
+          "#dad6d2",
+          "#f3f2f2"
+        ]
+      },
+      "raised": {
+        "role": "neutral",
+        "displayName": "Raised Stone",
+        "canonical": "#36302b",
+        "tonalRamp": [
+          "#282624",
+          "#473f39",
+          "#63584f",
+          "#88796d",
+          "#a5988d",
+          "#c0b7b0",
+          "#dbd6d2",
+          "#f3f2f2"
+        ]
+      },
+      "well": {
+        "role": "neutral",
+        "displayName": "Well",
+        "canonical": "#221e1b",
+        "tonalRamp": [
+          "#282624",
+          "#473f38",
+          "#63584f",
+          "#88786c",
+          "#a5978d",
+          "#c0b6af",
+          "#dbd6d2",
+          "#f3f2f2"
+        ]
+      },
+      "text": {
+        "role": "neutral",
+        "displayName": "Parchment Text",
+        "canonical": "#ece3d6",
+        "tonalRamp": [
+          "#2d281f",
+          "#574428",
+          "#7a5f39",
+          "#a7834e",
+          "#bea074",
+          "#d2bc9d",
+          "#e5d9c7",
+          "#f5f3f0"
+        ]
+      },
+      "head": {
+        "role": "neutral",
+        "displayName": "Head Ink",
+        "canonical": "#f4ece0",
+        "tonalRamp": [
+          "#2f281d",
+          "#5e4621",
+          "#84622f",
+          "#b58640",
+          "#caa368",
+          "#dabe96",
+          "#eadac3",
+          "#f5f3ef"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Ash Muted",
+        "canonical": "#afa496",
+        "tonalRamp": [
+          "#292724",
+          "#484137",
+          "#655b4d",
+          "#8b7c6a",
+          "#a79b8b",
+          "#c1b9ae",
+          "#dcd7d1",
+          "#f3f2f1"
+        ]
+      },
+      "bronze": {
+        "role": "accent",
+        "displayName": "Bronze",
+        "canonical": "#c9a06a",
+        "tonalRamp": [
+          "#2f271d",
+          "#5e4422",
+          "#835f2f",
+          "#b48241",
+          "#c9a069",
+          "#d9bc96",
+          "#e9d9c3",
+          "#f5f3ef"
+        ]
+      },
+      "ember": {
+        "role": "identity",
+        "displayName": "Ember (Aria)",
+        "canonical": "#e08a48",
+        "tonalRamp": [
+          "#342419",
+          "#6d3a12",
+          "#99511a",
+          "#d16f23",
+          "#e18f51",
+          "#eab185",
+          "#f3d2b9",
+          "#f7f2ee"
+        ]
+      },
+      "ember-deep": {
+        "role": "neutral",
+        "displayName": "Deep Ember",
+        "canonical": "#7a4523",
+        "tonalRamp": [
+          "#31241c",
+          "#63381c",
+          "#8b4e28",
+          "#be6c37",
+          "#d28d60",
+          "#dfaf90",
+          "#edd1c0",
+          "#f6f1ef"
+        ]
+      },
+      "ember-fill": {
+        "role": "neutral",
+        "displayName": "Ember HP Fill",
+        "canonical": "#c9824d",
+        "tonalRamp": [
+          "#30251c",
+          "#623b1e",
+          "#89522a",
+          "#bc7139",
+          "#d09162",
+          "#deb291",
+          "#ecd3c0",
+          "#f6f2ef"
+        ]
+      },
+      "verd": {
+        "role": "identity",
+        "displayName": "Verd (Bram)",
+        "canonical": "#86b5a9",
+        "tonalRamp": [
+          "#222b29",
+          "#304f47",
+          "#446f64",
+          "#5d9889",
+          "#80b2a5",
+          "#a6c9c0",
+          "#cce0db",
+          "#f1f4f3"
+        ]
+      },
+      "verd-deep": {
+        "role": "neutral",
+        "displayName": "Deep Verd",
+        "canonical": "#3e5f58",
+        "tonalRamp": [
+          "#222a29",
+          "#324d47",
+          "#466c64",
+          "#619489",
+          "#84aea5",
+          "#a9c7c0",
+          "#cedfdb",
+          "#f1f4f3"
+        ]
+      },
+      "verd-fill": {
+        "role": "neutral",
+        "displayName": "Verd HP Fill",
+        "canonical": "#7fa99e",
+        "tonalRamp": [
+          "#222a28",
+          "#334c46",
+          "#486b62",
+          "#629286",
+          "#85ada3",
+          "#aac6be",
+          "#cededa",
+          "#f1f4f3"
+        ]
+      },
+      "foe": {
+        "role": "identity",
+        "displayName": "Foe Rust",
+        "canonical": "#c2564a",
+        "tonalRamp": [
+          "#301f1d",
+          "#5f2620",
+          "#86362d",
+          "#b74a3e",
+          "#cc7166",
+          "#db9b94",
+          "#eac6c2",
+          "#f5f0ef"
+        ]
+      },
+      "foe-deep": {
+        "role": "neutral",
+        "displayName": "Deep Rust",
+        "canonical": "#4a2622",
+        "tonalRamp": [
+          "#2d211f",
+          "#572d28",
+          "#7a3f38",
+          "#a8564d",
+          "#bf7b73",
+          "#d2a29d",
+          "#e5cac7",
+          "#f5f0f0"
+        ]
+      },
+      "foe-ink": {
+        "role": "neutral",
+        "displayName": "Foe Label Ink",
+        "canonical": "#f6dcd6",
+        "tonalRamp": [
+          "#321f1a",
+          "#692617",
+          "#923620",
+          "#c9492c",
+          "#da7058",
+          "#e59b8a",
+          "#f0c6bc",
+          "#f6f0ee"
+        ]
+      },
+      "npc-voice": {
+        "role": "neutral",
+        "displayName": "NPC Voice",
+        "canonical": "#e08f83",
+        "tonalRamp": [
+          "#321e1b",
+          "#662319",
+          "#8f3224",
+          "#c44431",
+          "#d66c5c",
+          "#e2988d",
+          "#efc4be",
+          "#f6efee"
+        ]
+      },
+      "bone": {
+        "role": "selection",
+        "displayName": "Bone",
+        "canonical": "#f1e8da",
+        "tonalRamp": [
+          "#2f281e",
+          "#5c4623",
+          "#826231",
+          "#b28643",
+          "#c7a36b",
+          "#d8bf97",
+          "#e9dac4",
+          "#f5f3ef"
+        ]
+      },
+      "danger": {
+        "role": "signal",
+        "displayName": "Danger",
+        "canonical": "#ec8a72",
+        "tonalRamp": [
+          "#351d18",
+          "#70220f",
+          "#9d3015",
+          "#d8421d",
+          "#e76a4b",
+          "#ee9781",
+          "#f5c3b7",
+          "#f7efed"
+        ]
+      },
+      "good": {
+        "role": "signal",
+        "displayName": "Good",
+        "canonical": "#9cc08a",
+        "tonalRamp": [
+          "#242c21",
+          "#39532d",
+          "#50743e",
+          "#6e9f56",
+          "#8fb87a",
+          "#b0cda2",
+          "#d2e2ca",
+          "#f2f4f0"
+        ]
+      },
+      "dm-amber": {
+        "role": "dm",
+        "displayName": "DM Amber",
+        "canonical": "#e2b07c",
+        "tonalRamp": [
+          "#32261a",
+          "#684117",
+          "#925a20",
+          "#c87c2c",
+          "#da9a58",
+          "#e5b88a",
+          "#f0d7bc",
+          "#f6f2ee"
+        ]
+      },
+      "action": {
+        "role": "primary",
+        "displayName": "Action",
+        "canonical": "#97522a",
+        "tonalRamp": [
+          "#31231b",
+          "#64361c",
+          "#8c4c27",
+          "#c06835",
+          "#d38a5f",
+          "#e0ad8f",
+          "#edd0bf",
+          "#f6f1ef"
+        ]
+      },
+      "action-ink": {
+        "role": "neutral",
+        "displayName": "Action Ink",
+        "canonical": "#fff6ea",
+        "tonalRamp": [
+          "#392913",
+          "#804900",
+          "#b26600",
+          "#f58c00",
+          "#ffa833",
+          "#ffc270",
+          "#ffdcad",
+          "#f9f3ec"
+        ]
+      },
+      "board-frame": {
+        "role": "map",
+        "displayName": "Board Frame",
+        "canonical": "#2e2925",
+        "tonalRamp": [
+          "#282624",
+          "#473f39",
+          "#635850",
+          "#88796d",
+          "#a4988e",
+          "#bfb7b0",
+          "#dbd6d2",
+          "#f3f2f2"
+        ]
+      },
+      "floor-a": {
+        "role": "map",
+        "displayName": "Flagstone A",
+        "canonical": "#756b60",
+        "tonalRamp": [
+          "#282624",
+          "#464039",
+          "#625a50",
+          "#867b6e",
+          "#a3998f",
+          "#bfb8b1",
+          "#dad6d2",
+          "#f3f2f2"
+        ]
+      },
+      "floor-b": {
+        "role": "map",
+        "displayName": "Flagstone B",
+        "canonical": "#72695e",
+        "tonalRamp": [
+          "#282624",
+          "#46403a",
+          "#625a51",
+          "#867c6f",
+          "#a39a8f",
+          "#beb8b1",
+          "#dad7d2",
+          "#f3f2f2"
+        ]
+      },
+      "floor-c": {
+        "role": "map",
+        "displayName": "Flagstone C",
+        "canonical": "#786e63",
+        "tonalRamp": [
+          "#282624",
+          "#46403a",
+          "#625a51",
+          "#867b6f",
+          "#a3998f",
+          "#beb8b1",
+          "#dad6d2",
+          "#f3f2f2"
+        ]
+      },
+      "wall": {
+        "role": "map",
+        "displayName": "Wall Stone",
+        "canonical": "#221e1b",
+        "tonalRamp": [
+          "#282624",
+          "#473f38",
+          "#63584f",
+          "#88786c",
+          "#a5978d",
+          "#c0b6af",
+          "#dbd6d2",
+          "#f3f2f2"
+        ]
+      },
+      "mortar": {
+        "role": "map",
+        "displayName": "Mortar",
+        "canonical": "#14110f",
+        "tonalRamp": [
+          "#292624",
+          "#493e37",
+          "#66574c",
+          "#8c7769",
+          "#a8968a",
+          "#c2b6ad",
+          "#dcd5d0",
+          "#f3f2f1"
+        ]
+      },
+      "fog-floor": {
+        "role": "map",
+        "displayName": "Fog Floor",
+        "canonical": "#3b3f43",
+        "tonalRamp": [
+          "#252627",
+          "#3c4044",
+          "#54595f",
+          "#737a82",
+          "#93999f",
+          "#b3b8bc",
+          "#d4d6d9",
+          "#f2f2f3"
+        ]
+      },
+      "fog-wall": {
+        "role": "map",
+        "displayName": "Fog Wall",
+        "canonical": "#24272a",
+        "tonalRamp": [
+          "#252628",
+          "#3b4045",
+          "#525960",
+          "#717a84",
+          "#9199a1",
+          "#b2b8bd",
+          "#d3d6d9",
+          "#f2f2f3"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display-title": {
+        "displayName": "Display Title",
+        "purpose": "Banner titles without digits, end-panel heading."
+      },
+      "numbered-title": {
+        "displayName": "Numbered Title",
+        "purpose": "Banner titles that contain a digit (Marcellus draws 1 like I)."
+      },
+      "name": {
+        "displayName": "Name",
+        "purpose": "Hero name on the sheet."
+      },
+      "brand": {
+        "displayName": "Brand",
+        "purpose": "Encounter name in the header."
+      },
+      "narration": {
+        "displayName": "Narration",
+        "purpose": "Narrator lines, speech, input placeholder, popover headline."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Sheet facts, chips, buttons, card rows, menu items."
+      },
+      "data-strong": {
+        "displayName": "Data Strong",
+        "purpose": "HP, AC, initiative names, speakers, token labels."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Uppercase round marker, round dividers, menu group heads."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "Roll lines, hints, health pills, kbd keys."
+      },
+      "mono": {
+        "displayName": "Mono",
+        "purpose": "DM debug tab and DM ids only."
+      }
+    },
+    "shadows": [
+      {
+        "name": "board",
+        "value": "inset 0 1px 0 rgba(255,240,220,.07), 0 10px 28px rgba(0,0,0,.45)",
+        "purpose": "The board on the table."
+      },
+      {
+        "name": "sheet",
+        "value": "0 4px 12px rgba(0,0,0,.28)",
+        "purpose": "The one raised surface in the side column."
+      },
+      {
+        "name": "token",
+        "value": "0 3px 8px rgba(0,0,0,.5)",
+        "purpose": "Tokens on the board."
+      },
+      {
+        "name": "token-active",
+        "value": "0 0 0 3px #1e1b18, 0 0 0 5px var(--ember), 0 4px 10px rgba(0,0,0,.55)",
+        "purpose": "Active hero ring; verd for Bram, foe for NPC acting, bone for selected, danger for provoked."
+      },
+      {
+        "name": "popover",
+        "value": "0 8px 22px rgba(0,0,0,.45)",
+        "purpose": "Move popover."
+      },
+      {
+        "name": "card",
+        "value": "0 12px 30px rgba(0,0,0,.55)",
+        "purpose": "Creature card."
+      },
+      {
+        "name": "menu",
+        "value": "0 14px 36px rgba(0,0,0,.6)",
+        "purpose": "Menu dropdown."
+      },
+      {
+        "name": "end-panel",
+        "value": "0 18px 48px rgba(0,0,0,.6)",
+        "purpose": "End panel."
+      },
+      {
+        "name": "wall-cast-top",
+        "value": "inset 0 10px 10px -6px rgba(0,0,0,.5)",
+        "purpose": "Floor cell below a wall."
+      },
+      {
+        "name": "wall-cast-left",
+        "value": "inset 10px 0 10px -6px rgba(0,0,0,.45)",
+        "purpose": "Floor cell right of a wall."
+      },
+      {
+        "name": "wall-bevel",
+        "value": "inset 0 1px 0 rgba(255,240,220,.09), inset 0 -2px 0 rgba(0,0,0,.35)",
+        "purpose": "Wall cell top light and bottom shade."
+      },
+      {
+        "name": "reach-edge",
+        "value": "inset 2px 0 0 rgba(224,138,72,.75)",
+        "purpose": "Reach boundary, per open side."
+      }
+    ],
+    "motion": [],
+    "breakpoints": [
+      {
+        "name": "frame",
+        "value": "1440px"
+      },
+      {
+        "name": "min",
+        "value": "1280px"
+      }
+    ],
+    "translucents": {
+      "line": "rgba(236,227,214,.10)",
+      "reach-tint": "rgba(224,138,72,.16)",
+      "reach-edge": "rgba(224,138,72,.75)",
+      "input-active-border": "rgba(224,138,72,.55)",
+      "banner-wash-hero": ".16",
+      "banner-wash-foe": ".13",
+      "pill-bg": "rgba(24,21,19,.92)",
+      "board-dim": ".38"
+    },
+    "figmaConstraints": [
+      "absolute positions for cells and overlays",
+      "no CSS grid",
+      "no masks",
+      "no repeating gradients",
+      "z-order follows DOM order"
+    ]
+  },
+  "components": [
+    {
+      "name": "Turn Banner",
+      "kind": "custom",
+      "refersTo": "turn-banner-ember",
+      "description": "Whose turn it is, washed in the actor's tone; fixed 73px.",
+      "html": "<div class=\"ds-banner\"><i class=\"ds-disc\">A</i><div class=\"ds-bn\"><div class=\"ds-bt1\">Aria, your turn</div><div class=\"ds-bt2\">Bram is holding the first wolf</div></div><span class=\"ds-eco\">Action</span><span class=\"ds-eco ds-used\">Reaction</span></div>",
+      "css": ".ds-banner{font-family:'Source Serif 4',serif;font-variant-numeric:tabular-nums;display:flex;align-items:center;gap:14px;height:73px;padding:10px 16px;border-radius:10px;background:linear-gradient(rgba(224,138,72,.16),rgba(224,138,72,.16)),#2c2622;color:#f4ece0}.ds-disc{width:40px;height:40px;border-radius:50%;border:3px solid #e08a48;background:radial-gradient(circle at 35% 30%,#4a413a,#2a2420 70%);display:flex;align-items:center;justify-content:center;font-style:normal;font-weight:600;font-size:18px}.ds-bn{flex:1}.ds-bt1{font:28px/1.1 'Marcellus',serif}.ds-bt2{font-size:14px;color:#afa496;margin-top:2px}.ds-eco{font-size:14px;padding:4px 10px;border-radius:14px;border:1px solid rgba(236,227,214,.22)}.ds-eco.ds-used{color:#afa496;border-style:dashed;text-decoration:line-through}"
+    },
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one filled action (Send, attack, new encounter).",
+      "html": "<button class=\"ds-btn-primary\">Attack with Longsword<em class=\"ds-tag\">advantage</em></button>",
+      "css": ".ds-btn-primary{font-family:'Source Serif 4',serif;font-variant-numeric:tabular-nums;display:inline-flex;align-items:center;gap:10px;padding:8px 16px;border-radius:8px;border:1px solid #97522a;background:#97522a;color:#fff6ea;font-size:14px;cursor:pointer}.ds-btn-primary:hover{background:#a2582c}.ds-btn-primary:focus-visible{outline:2px solid #f1e8da;outline-offset:2px}.ds-btn-primary:active{background:#7a4523}.ds-tag{font-style:normal;font-size:12px;border:1px solid rgba(255,246,234,.5);border-radius:10px;padding:0 7px}"
+    },
+    {
+      "name": "Quiet Button",
+      "kind": "button",
+      "refersTo": "button-quiet",
+      "description": "Secondary actions on hairline border.",
+      "html": "<button class=\"ds-btn\">Save the chronicle</button>",
+      "css": ".ds-btn{font-family:'Source Serif 4',serif;font-variant-numeric:tabular-nums;padding:8px 16px;border-radius:8px;border:1px solid rgba(236,227,214,.22);background:transparent;color:#ece3d6;font-size:14px;cursor:pointer}.ds-btn:hover{background:rgba(236,227,214,.06)}.ds-btn:focus-visible{outline:2px solid #f1e8da;outline-offset:2px}.ds-btn:active{background:rgba(236,227,214,.1)}"
+    },
+    {
+      "name": "Suggestion Chip",
+      "kind": "chip",
+      "refersTo": "suggestion-chip",
+      "description": "Numbered choice over the chat input, with its cost.",
+      "html": "<button class=\"ds-chip\"><kbd class=\"ds-kbd\">1</kbd>Attack with Longsword<em>action</em></button>",
+      "css": ".ds-kbd{font:12px/1 'Source Serif 4',serif;color:#afa496;border:1px solid rgba(236,227,214,.22);border-radius:4px;padding:2px 5px;margin-right:8px}.ds-chip{font-family:'Source Serif 4',serif;font-variant-numeric:tabular-nums;display:inline-flex;align-items:center;padding:4px 9px;border-radius:8px;border:1px solid rgba(236,227,214,.2);background:#312c28;color:#ece3d6;font-size:14px;cursor:pointer}.ds-chip em{font-style:normal;font-size:12px;color:#afa496;margin-left:8px}.ds-chip:hover{border-color:rgba(236,227,214,.4)}.ds-chip:focus-visible{outline:2px solid #f1e8da;outline-offset:2px}.ds-chip:active{background:#36302b}"
+    },
+    {
+      "name": "Chat Input",
+      "kind": "input",
+      "refersTo": "chat-input",
+      "description": "The primary action: say what you do.",
+      "html": "<div class=\"ds-input\"><input class=\"ds-field\" placeholder=\"Aria, what do you do?\"><button class=\"ds-send\"><kbd class=\"ds-kbd ds-k2\">Enter</kbd>Send</button></div>",
+      "css": ".ds-kbd{font:12px/1 'Source Serif 4',serif;color:#afa496;border:1px solid rgba(236,227,214,.22);border-radius:4px;padding:2px 5px;margin-right:8px}.ds-input{font-family:'Source Serif 4',serif;font-variant-numeric:tabular-nums;display:flex;align-items:center;gap:10px;height:52px;padding:0 8px 0 16px;border-radius:10px;background:#1f1c19;border:1px solid rgba(224,138,72,.55)}.ds-input:focus-within{border-color:#e08a48}.ds-field{flex:1;background:none;border:0;outline:0;font:16px 'Source Serif 4',serif;color:#f4ece0}.ds-field::placeholder{color:#afa496}.ds-send{display:flex;align-items:center;padding:7px 12px;border-radius:7px;border:0;background:#97522a;color:#fff6ea;font:14px 'Source Serif 4',serif;cursor:pointer}.ds-send:hover{background:#a2582c}.ds-send:focus-visible{outline:2px solid #f1e8da;outline-offset:2px}.ds-k2{color:#fff6ea;border-color:rgba(255,246,234,.5)}"
+    },
+    {
+      "name": "Sheet Strip",
+      "kind": "card",
+      "refersTo": "sheet-strip",
+      "description": "The active hero; the one raised surface in the side column.",
+      "html": "<div class=\"ds-sheet\"><div class=\"ds-sh1\"><i class=\"ds-por\">A</i><div class=\"ds-who\"><div class=\"ds-nm\">Aria</div><div class=\"ds-cl\">Fighter 3 · Champion</div></div><div class=\"ds-ac\"><b>19</b><i>AC</i></div></div><div class=\"ds-hp\"><div class=\"ds-trk\"><div class=\"ds-fill\"></div></div><div class=\"ds-hpn\"><b>22</b> / 28 HP</div></div></div>",
+      "css": ".ds-sheet{font-family:'Source Serif 4',serif;font-variant-numeric:tabular-nums;width:390px;padding:14px 16px;background:#36302b;border-radius:10px;box-shadow:0 4px 12px rgba(0,0,0,.28);color:#ece3d6;font-size:14px}.ds-sh1{display:flex;align-items:center;gap:12px}.ds-por{width:44px;height:44px;border-radius:50%;border:3px solid #e08a48;background:#2f2925;display:flex;align-items:center;justify-content:center;font-style:normal;font-weight:600;font-size:20px;color:#f4ece0}.ds-who{flex:1}.ds-nm{font:20px/1.1 'Marcellus',serif;color:#f4ece0}.ds-cl{color:#afa496}.ds-ac{width:44px;height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;border:1.5px solid #c9a06a;border-radius:6px 6px 22px 22px}.ds-ac b{font:600 20px/1 'Source Serif 4',serif;color:#f4ece0}.ds-ac i{font-style:normal;font-size:12px;color:#afa496}.ds-hp{display:flex;align-items:center;gap:12px;margin-top:12px}.ds-trk{flex:1;height:8px;border-radius:4px;background:#221e1b;overflow:hidden}.ds-fill{width:78.6%;height:100%;background:#c9824d}.ds-hpn{color:#afa496}.ds-hpn b{font-size:16px;color:#f4ece0}"
+    },
+    {
+      "name": "Board Tokens",
+      "kind": "custom",
+      "refersTo": "hero-token",
+      "description": "Hero disc (active) and foe diamond with numbered label on flagstone.",
+      "html": "<div class=\"ds-cells\"><div class=\"ds-cell\"><div class=\"ds-hero\">A</div></div><div class=\"ds-cell\"><div class=\"ds-foe\"><span>W1</span></div></div><div class=\"ds-cell ds-fog\"><div class=\"ds-foe ds-ghost\"><span>W2</span></div></div></div>",
+      "css": ".ds-cells{display:flex;font-family:'Source Serif 4',serif;font-variant-numeric:tabular-nums;}.ds-cell{position:relative;width:66px;height:66px;background:#756b60;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.28);display:flex;align-items:center;justify-content:center}.ds-fog{background:#3b3f43}.ds-hero{width:48px;height:48px;border-radius:50%;border:4px solid #e08a48;background:radial-gradient(circle at 35% 30%,#4a413a,#2a2420 70%);color:#f4ece0;font-weight:600;font-size:20px;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 3px #1e1b18,0 0 0 5px #e08a48,0 4px 10px rgba(0,0,0,.55)}.ds-foe{width:40px;height:40px;transform:rotate(45deg);border-radius:6px;border:3px solid #c2564a;background:radial-gradient(circle at 35% 30%,#6a3530,#3e201c 70%);display:flex;align-items:center;justify-content:center;box-shadow:0 3px 8px rgba(0,0,0,.5)}.ds-foe span{transform:rotate(-45deg);color:#f6dcd6;font-weight:600;font-size:16px}.ds-ghost{background:transparent;border:2px dashed #b3a897;box-shadow:none}.ds-ghost span{color:#cfc5b6}"
+    },
+    {
+      "name": "Chronicle Messages",
+      "kind": "custom",
+      "description": "Narration with roll line, player line, NPC line.",
+      "html": "<div class=\"ds-thread\"><div class=\"ds-nar\"><p>The first wolf lunges at Bram.</p><div class=\"ds-roll\">› Bite hits Bram · 15 vs AC 14 · 7 piercing</div></div><div class=\"ds-pl\"><b>Bram</b><p>Aria, the archer!</p></div><div class=\"ds-npc\"><b>Bandit 1</b><p>“Not today, warden.”</p></div></div>",
+      "css": ".ds-thread{font-family:'Source Serif 4',serif;font-variant-numeric:tabular-nums;display:flex;flex-direction:column;gap:14px;padding:16px 24px;background:#2b2723;width:420px}.ds-nar p,.ds-pl p,.ds-npc p{font-size:16px;line-height:1.55;color:#efe4d3}.ds-roll{font-size:12px;color:#afa496;margin-top:3px}.ds-pl b,.ds-npc b{display:block;font-weight:600;font-size:14px}.ds-pl b{color:#86b5a9}.ds-npc b{color:#e08f83}.ds-npc p{font-style:italic}"
+    },
+    {
+      "name": "Switch",
+      "kind": "custom",
+      "description": "Menu setting toggle.",
+      "html": "<button class=\"ds-sw\" aria-pressed=\"true\"><i></i></button>",
+      "css": ".ds-sw{position:relative;width:36px;height:20px;border-radius:10px;background:#97522a;border:1px solid #97522a;cursor:pointer}.ds-sw i{position:absolute;top:2px;left:18px;width:14px;height:14px;border-radius:50%;background:#fff6ea}.ds-sw[aria-pressed=false]{background:#221e1b;border-color:rgba(236,227,214,.25)}.ds-sw[aria-pressed=false] i{left:2px;background:#afa496}.ds-sw:focus-visible{outline:2px solid #f1e8da;outline-offset:2px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Hearthstone Table",
+    "overview": "A tactical board laid on a warm stone table by firelight, and a narrator who tells what happens on it. The map is the work and leads the eye; the frame recedes into soot and warm stone. Hero colour says whose turn it is, the chronicle tells the story, and the numbers sit one step below the prose, always readable.\n\nThe world refuses the dark-mode game HUD (neon, glow, chrome bevels) and the bordered-card dashboard. Surfaces sit open on tone; exactly one surface per column is raised. Fantasy comes from material (flagstone, mortar, hearth light, medallions) and from type, never from ornament.\n\nThese comps are the source for a Vue 3 + PixiJS client. They are built to import into Figma, which shapes the construction rules below.",
+    "keyCharacteristics": [
+      "Warm soot ground, flagstone board, cool grey fog.",
+      "Ember is Aria, verd (sage) is Bram, rust diamonds are foes, bone is selection.",
+      "Marcellus for names and headings, Source Serif 4 for narration, data and every numeral.",
+      "One raised surface per column; the rest is tone on tone.",
+      "Chat first: the composer input is the primary action."
+    ],
+    "rules": [
+      {
+        "name": "The Colour Is a Person Rule",
+        "body": "Ember and verd belong to the heroes and rust to the foes. A hue never appears decoratively; if it shows, it names who.",
+        "section": "colors"
+      },
+      {
+        "name": "The Bone Means Chosen Rule",
+        "body": "Bone marks what the player is picking or has picked, and nothing else.",
+        "section": "colors"
+      },
+      {
+        "name": "The Marcellus Has No One Rule",
+        "body": "Marcellus draws \"1\" like \"I\". Any name, label or title that contains a digit (Wolf 1, W1, B2, 19 AC, HP 5 / 11) is set in Source Serif 4 at 600. Marcellus is only for digit-free words.",
+        "section": "typography"
+      },
+      {
+        "name": "The Story Is Big Rule",
+        "body": "Narration is 16px, mechanics are 12px under it. Never invert that.",
+        "section": "typography"
+      },
+      {
+        "name": "The Figma Import Rule",
+        "body": "These comps must import into Figma cleanly. Board cells and overlays use absolute positions; do not use CSS grid, masks or repeating gradients (the thread fade is a gradient div, not a mask). z-order follows DOM order: cells, then path, provoke line, tokens, pills, reticles, popover, card, end panel.",
+        "section": "layout"
+      },
+      {
+        "name": "The One Raised Surface Rule",
+        "body": "In the side column only the sheet strip is raised. The chronicle and composer sit open on the side tone. Floating layers (popover, card, menu, end panel) are raised because they float, not because they are sections.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** set every name or title that contains a digit in Source Serif 4 600.",
+      "**Do** keep fog cool grey (#3b3f43 floor, #24272a wall) and keep seams visible under it.",
+      "**Do** carry turn identity in the banner wash, the token ring, the path and the composer border, all in the same hero hue.",
+      "**Do** reserve dashed strokes for last seen, unseen, down, spent economy, the fog edge and the provoke line.",
+      "**Do** keep the banner at 73px in every state so the board never shifts.",
+      "**Do** build board overlays with absolute positions in DOM z-order."
+    ],
+    "donts": [
+      "**Don't** set digits in Marcellus.",
+      "**Don't** use ember, verd or rust as decoration; each names a side.",
+      "**Don't** use bone for anything but selection and answer choice.",
+      "**Don't** raise the chronicle or composer onto cards; only the sheet is raised in the side column.",
+      "**Don't** show DM amber, exact enemy HP or unseen creatures outside the DM view.",
+      "**Don't** use CSS grid, masks or repeating gradients in the comps.",
+      "**Don't** add neon glow, chrome bevels or bordered dashboard cards."
+    ]
+  }
+}
