@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import { Application } from 'pixi.js';
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch
+} from 'vue';
 import {
   boardTransform,
   cellAtPoint,
@@ -97,6 +104,17 @@ function cellUnderPointer(event: MouseEvent): Cell | null {
   );
 }
 
+/** True for keyboard focus. A mouse click also focuses the board, but then no focus square should show. */
+function onFocus(): void {
+  let keyboard = true;
+  try {
+    keyboard = root.value?.matches(':focus-visible') ?? true;
+  } catch {
+    // An engine without :focus-visible: treat every focus as keyboard focus.
+  }
+  emit('boardFocus', keyboard);
+}
+
 function onPointerMove(event: PointerEvent): void {
   emit('hover', cellUnderPointer(event));
 }
@@ -162,6 +180,18 @@ onMounted(async () => {
   draw();
 });
 
+watch(
+  () => props.popover,
+  async (current, previous) => {
+    // The popover held the focus; when it goes, the keyboard player lands back on the board.
+    if (current === null && previous !== null) {
+      await nextTick();
+      if (document.activeElement === document.body) {
+        root.value?.focus();
+      }
+    }
+  }
+);
 watch(() => props.view, draw);
 watch(
   () => props.overlay,
@@ -189,7 +219,7 @@ onBeforeUnmount(() => {
     @pointerleave="emit('hover', null)"
     @click="onClick"
     @keydown.self="emit('boardKey', $event)"
-    @focus="emit('boardFocus', true)"
+    @focus="onFocus"
     @blur="emit('boardFocus', false)"
   >
     <div ref="container" class="canvas-host"></div>

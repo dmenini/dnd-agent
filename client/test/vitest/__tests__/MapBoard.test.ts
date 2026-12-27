@@ -150,6 +150,7 @@ it('MapBoard_shows_the_label_only_when_given_text', async () => {
 it('MapBoard_forwards_focus_keys_and_popover_events', async () => {
   const wrapper = await mountBoard(makeView(5));
   const board = wrapper.find('[data-test="map-board"]');
+  vi.spyOn(wrapper.element, 'matches').mockReturnValue(true);
   await board.trigger('focus');
   await board.trigger('keydown', { key: 'ArrowRight' });
   await board.trigger('blur');
@@ -197,4 +198,47 @@ it('MapBoard_ignores_keys_pressed_inside_the_popover', async () => {
   await entry.trigger('keydown', { key: 'Enter' });
   await entry.trigger('keydown', { key: 'ArrowDown' });
   expect(wrapper.emitted('boardKey')).toBeUndefined();
+});
+
+it('MapBoard_does_not_report_focus_for_a_mouse_click', async () => {
+  const wrapper = await mountBoard(makeView(5));
+  const board = wrapper.find('[data-test="map-board"]');
+  vi.spyOn(wrapper.element, 'matches').mockReturnValue(false);
+  await board.trigger('focus');
+  expect(wrapper.emitted('boardFocus')).toEqual([[false]]);
+});
+
+it('MapBoard_reports_focus_from_the_keyboard', async () => {
+  const wrapper = await mountBoard(makeView(5));
+  const board = wrapper.find('[data-test="map-board"]');
+  vi.spyOn(wrapper.element, 'matches').mockReturnValue(true);
+  await board.trigger('focus');
+  expect(wrapper.emitted('boardFocus')).toEqual([[true]]);
+});
+
+it('MapBoard_takes_focus_back_when_the_popover_closes', async () => {
+  const wrapper = mount(MapBoard, {
+    props: { view: makeView(5) },
+    attachTo: document.body
+  });
+  await flushPromises();
+  const chips: Chip[] = [
+    {
+      key: 1,
+      label: 'Longbow · Wolf 1',
+      cost: 'action',
+      mode: null,
+      choice: { type: 'attack', attack: 'longbow', target: 'wolf_1' }
+    }
+  ];
+  await wrapper.setProps({
+    popover: { cell: [1, 1], foeName: 'Wolf 1', chips }
+  });
+  expect(document.activeElement).toBe(
+    wrapper.find('[data-test="popover-entry"]').element
+  );
+  await wrapper.setProps({ popover: null });
+  await flushPromises();
+  expect(document.activeElement).toBe(wrapper.element);
+  wrapper.unmount();
 });
