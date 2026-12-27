@@ -12,7 +12,14 @@ from dnd.engine.saves import SaveFile
 from dnd.engine.view import PartyView
 
 ErrorCode = Literal[
-    "bad_message", "no_game", "not_your_turn", "illegal_choice", "incompatible_save", "game_over", "game_crashed"
+    "bad_message",
+    "no_game",
+    "not_your_turn",
+    "illegal_choice",
+    "incompatible_save",
+    "game_over",
+    "game_crashed",
+    "dm_view_disabled",
 ]
 
 

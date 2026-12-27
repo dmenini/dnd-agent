@@ -127,12 +127,14 @@ class Game:
         *,
         log: Sequence[LogRecord] = (),
         debug_view: bool = False,
+        allow_dm_view: bool = False,
     ) -> None:
         self.id = uuid4().hex
         self.state = state
         self.log: list[LogRecord] = list(log)
         self.status: Literal["running", "finished", "crashed"] = "running"
         self._debug_view = debug_view
+        self._allow_dm_view = allow_dm_view
         self._human = HumanController(self._on_prompt)
         self._prompt_count = 0
         self._open_prompt: Prompt | None = None
@@ -208,7 +210,12 @@ class Game:
             raise GameError("illegal_choice", str(error)) from error
 
     def set_view(self, *, debug: bool) -> None:
-        """Switch views and resend the log and the snapshot in the new view, behind the messages already queued."""
+        """Switch views and resend the log and the snapshot in the new view, behind the messages already queued.
+
+        Switching to the DM view needs `allow_dm_view`; switching back to the party view is always allowed.
+        """
+        if debug and not self._allow_dm_view:
+            raise GameError("dm_view_disabled", "this server does not allow the DM view")
         self._debug_view = debug
         self._send(self._log_message())
         self._send(Snapshot(view=self._view()))
@@ -322,10 +329,13 @@ class Game:
 class GameRegistry:
     """All games of this server process, by id."""
 
-    def __init__(self, content: ContentDB, npcs: NpcFactory, *, debug_view: bool = False) -> None:
+    def __init__(
+        self, content: ContentDB, npcs: NpcFactory, *, debug_view: bool = False, allow_dm_view: bool = False
+    ) -> None:
         self.content = content
         self._npcs = npcs
         self._debug_view = debug_view
+        self._allow_dm_view = allow_dm_view
         self._games: dict[str, Game] = {}
 
     def create(self, encounter: str | None = None, seed: int | None = None) -> Game:
@@ -364,7 +374,9 @@ class GameRegistry:
             await game.close()
 
     def _start(self, state: GameState, log: list[LogRecord], initial_events: Sequence[Event]) -> Game:
-        game = Game(state, self.content, self._npcs, log=log, debug_view=self._debug_view)
+        game = Game(
+            state, self.content, self._npcs, log=log, debug_view=self._debug_view, allow_dm_view=self._allow_dm_view
+        )
         self._games[game.id] = game
         game.start(initial_events)
         return game

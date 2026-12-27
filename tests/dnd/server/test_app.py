@@ -37,7 +37,7 @@ ALLOWED_ORIGINS = {"http://127.0.0.1:8000", "http://localhost:8000"}
 
 @pytest.fixture
 def client() -> Iterator[TestClient]:
-    registry = GameRegistry(default_content(), basic_npcs)
+    registry = GameRegistry(default_content(), basic_npcs, allow_dm_view=True)
     with TestClient(create_app(registry)) as test_client:
         yield test_client
 
@@ -191,6 +191,17 @@ def test_set_view_message(client: TestClient) -> None:
     assert isinstance(log, Log)
     assert isinstance(snapshot, Snapshot)
     assert snapshot.view.debug is True
+
+
+def test_set_view_without_permission_is_refused() -> None:
+    registry = GameRegistry(default_content(), basic_npcs)
+    with TestClient(create_app(registry)) as test_client, test_client.websocket_connect("/ws") as socket:
+        socket.send_text(f'{{"type": "new_game", "seed": {SEED}}}')
+        receive_until(socket, Prompt)
+        socket.send_text('{"type": "set_view", "debug": true}')
+        error = receive(socket)
+    assert isinstance(error, Error)
+    assert error.code == "dm_view_disabled"
 
 
 def test_binary_frame_is_bad_message_and_keeps_socket_open(client: TestClient) -> None:

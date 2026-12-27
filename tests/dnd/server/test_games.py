@@ -180,9 +180,13 @@ async def make_registry(content: ContentDB) -> AsyncIterator[RegistryMaker]:
     made: list[GameRegistry] = []
 
     def build(
-        npcs: NpcFactory = basic_npcs, game_content: ContentDB | None = None, *, debug_view: bool = False
+        npcs: NpcFactory = basic_npcs,
+        game_content: ContentDB | None = None,
+        *,
+        debug_view: bool = False,
+        allow_dm_view: bool = True,
     ) -> GameRegistry:
-        registry = GameRegistry(game_content or content, npcs, debug_view=debug_view)
+        registry = GameRegistry(game_content or content, npcs, debug_view=debug_view, allow_dm_view=allow_dm_view)
         made.append(registry)
         return registry
 
@@ -658,6 +662,33 @@ async def test_get_unknown_game(make_registry: RegistryMaker) -> None:
     with pytest.raises(GameError) as error:
         registry.get("missing")
     assert error.value.code == "no_game"
+
+
+@pytest.mark.asyncio
+async def test_set_view_on_needs_permission(make_registry: RegistryMaker) -> None:
+    game = make_registry(allow_dm_view=False).create(seed=SEED)
+    connection = FakeConnection()
+    await game.attach(connection)
+    await game.settled()
+    sent = len(connection.messages)
+    with pytest.raises(GameError) as error:
+        game.set_view(debug=True)
+    assert error.value.code == "dm_view_disabled"
+    assert game.debug_view is False
+    assert len(connection.messages) == sent
+
+
+@pytest.mark.asyncio
+async def test_set_view_off_needs_no_permission(make_registry: RegistryMaker) -> None:
+    game = make_registry(debug_view=True, allow_dm_view=False).create(seed=SEED)
+    connection = FakeConnection()
+    await game.attach(connection)
+    await game.settled()
+    game.set_view(debug=False)
+    await game.settled()
+    snapshot = connection.messages[-1]
+    assert isinstance(snapshot, Snapshot)
+    assert snapshot.view.debug is False
 
 
 @pytest.mark.asyncio

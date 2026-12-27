@@ -200,6 +200,9 @@ async def main() -> None:
             await socket.send(SetView(debug=True).model_dump_json())
         async for raw in socket:
             message = _SERVER_MESSAGE_ADAPTER.validate_json(raw)
+            if isinstance(message, Error) and message.code == "dm_view_disabled":
+                msg = f"! {message.message}: start the server with --allow-dm-view"
+                raise SystemExit(msg)
             if not names:
                 if not isinstance(message, Snapshot) or (args.dm and not message.view.debug):
                     if isinstance(message, Log):  # a later log replaces the earlier one, as after a view switch
