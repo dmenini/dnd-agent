@@ -53,6 +53,9 @@ run:
 play-npc:
 	$(UV) run python -m dnd.server.play
 
+client-schema:
+	$(UV) run python -m dnd.server.schema
+
 serve:
 	$(UV) run python -m dnd.server.serve --allow-dm-view --allow-origin http://localhost:5173 --allow-origin http://127.0.0.1:5173
 
@@ -64,4 +67,4 @@ start-qdrant:
 stop-qdrant:
 	docker stop qdrant
 
-.PHONY: install clean-install test lint format test-lint test-coverage test-format unit-test build run play-npc serve start-qdrant
+.PHONY: install clean-install test lint format test-lint test-coverage test-format unit-test build run play-npc serve client-schema start-qdrant
