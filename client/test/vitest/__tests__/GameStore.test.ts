@@ -89,14 +89,28 @@ it('log replaces and events append', () => {
   ]);
 });
 
-it('a prompt sets promptId and pending, a later prompt replaces it and clears the error', () => {
+it('a prompt sets promptId and pending, and a later prompt replaces it', () => {
   const { store, receive } = setup();
   receive(prompt(1));
   expect(store.prompt).toEqual({ promptId: 1, pending: PENDING });
-  receive({ type: 'error', code: 'illegal_choice', message: 'no' });
-  expect(store.lastError).not.toBeNull();
   receive(prompt(2));
   expect(store.prompt?.promptId).toBe(2);
+});
+
+it('an illegal_choice error survives the re-prompt that follows it', () => {
+  const { store, receive } = setup();
+  receive(prompt(1));
+  receive({ type: 'error', code: 'illegal_choice', message: 'no' });
+  receive(prompt(2));
+  expect(store.prompt?.promptId).toBe(2);
+  expect(store.lastError?.code).toBe('illegal_choice');
+});
+
+it('a new user action clears lastError', () => {
+  const { store, receive } = setup();
+  receive(prompt(1));
+  receive({ type: 'error', code: 'illegal_choice', message: 'no' });
+  store.choose({ type: 'end_turn' });
   expect(store.lastError).toBeNull();
 });
 

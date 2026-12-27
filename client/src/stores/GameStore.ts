@@ -3,7 +3,6 @@ import { ref } from 'vue';
 import type {
   ClientMessage,
   Choice,
-  Events1,
   Log,
   MovePreviewMessage,
   Narration,
@@ -81,6 +80,7 @@ export function createGameStore(
     }
 
     function transmit(message: ClientMessage): boolean {
+      lastError.value = null;
       if (!socket || !socket.send(message)) {
         fail('not_connected', 'The connection to the server is closed');
         return false;
@@ -101,7 +101,8 @@ export function createGameStore(
           view.value = message.view;
           break;
         case 'events': {
-          const eventsMessage: Events1 = message;
+          const eventsMessage: Extract<ServerMessage, { type: 'events' }> =
+            message;
           log.value.push({
             type: 'events',
             events: eventsMessage.events
@@ -122,7 +123,6 @@ export function createGameStore(
             promptId: message.prompt_id,
             pending: message.pending
           };
-          lastError.value = null;
           break;
         case 'move_preview':
           movePreview.value = message;
