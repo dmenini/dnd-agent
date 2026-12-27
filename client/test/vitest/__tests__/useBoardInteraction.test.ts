@@ -392,3 +392,15 @@ it('closing the popover keeps the waypoints', () => {
   expect(board.popover.value).toBeNull();
   expect(board.overlay.value.waypoints).toEqual([[1, 2]]);
 });
+
+it('with waypoints a failed preview reads out of reach', () => {
+  const { board, rest, reply, failPreview } = setup();
+  board.onHover([1, 2]);
+  rest();
+  reply([[1, 2]], 5);
+  board.onCellClick({ cell: [1, 2], shift: true });
+  board.onHover([1, 3]);
+  rest();
+  failPreview();
+  expect(board.label.value).toBe(STRINGS.board.outOfReach);
+});

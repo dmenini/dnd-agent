@@ -178,10 +178,11 @@ export function useBoardInteraction(input: {
     }
     // The server prices a route with waypoints; the local numbers describe the direct route only.
     const current = wanted.value;
-    const reply =
-      current !== null && statusFor(current) === 'ok'
-        ? record.value!.reply
-        : null;
+    const status = current === null ? 'none' : statusFor(current);
+    if (status === 'failed') {
+      return STRINGS.board.outOfReach;
+    }
+    const reply = status === 'ok' ? record.value!.reply : null;
     return reply
       ? verdictText(
           {

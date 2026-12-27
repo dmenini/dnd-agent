@@ -93,12 +93,20 @@ const NEIGHBOURS: {
   { dx: 1, dy: 0, edge: (x, y) => ({ x1: x + 1, y1: y, x2: x + 1, y2: y + 1 }) }
 ];
 
-/** The outline of the reach: an edge for each reachable cell and in-grid neighbour that is not reachable. */
+/**
+ * The outline of the reach: an edge for each reachable cell and in-grid neighbour that is not reachable.
+ * Cells in `occupied` (creatures standing in or next to the reach) count as part of the region, so the line does not hug them.
+ */
 export function reachEdges(
   context: MoveContext,
   columns: number,
-  rows: number
+  rows: number,
+  occupied: Cell[] = []
 ): Edge[] {
+  const inRegion = new Set([
+    ...context.reachable.keys(),
+    ...occupied.map(cellKey)
+  ]);
   const edges: Edge[] = [];
   for (const key of context.reachable.keys()) {
     const [x, y] = key.split(',').map(Number) as [number, number];
@@ -107,7 +115,7 @@ export function reachEdges(
       const nextY = y + dy;
       const inside =
         nextX >= 0 && nextY >= 0 && nextX < columns && nextY < rows;
-      if (inside && !context.reachable.has(cellKey([nextX, nextY]))) {
+      if (inside && !inRegion.has(cellKey([nextX, nextY]))) {
         edges.push(edge(x, y));
       }
     }

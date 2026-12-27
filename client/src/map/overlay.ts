@@ -97,7 +97,14 @@ export function buildOverlay(input: {
           (key) => key.split(',').map(Number) as Cell
         )
       : [],
-    reachEdges: context ? reachEdges(context, view.width, view.height) : [],
+    reachEdges: context
+      ? reachEdges(
+          context,
+          view.width,
+          view.height,
+          view.creatures.map((creature) => creature.position)
+        )
+      : [],
     route: route === null ? null : buildRoute(view, route),
     waypoints: state.waypoints,
     hoverCell,

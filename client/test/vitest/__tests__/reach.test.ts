@@ -146,3 +146,13 @@ const TEXT_CASES: [string, CellVerdict, string | null][] = [
 it.each(TEXT_CASES)('verdictText: %s', (_name, verdict, expected) => {
   expect(verdictText(verdict, nameOf)).toBe(expected);
 });
+
+it('reachEdges draws no edge against a creature standing next to the reach', () => {
+  const context = moveContext(
+    turnPending({ reachable: { '1,1': 0, '3,1': 5 }, tactics: {} })
+  )!;
+  const without = reachEdges(context, 4, 3);
+  const withCreature = reachEdges(context, 4, 3, [[2, 1]]);
+  expect(without).toHaveLength(7);
+  expect(withCreature).toHaveLength(5);
+});
