@@ -203,3 +203,9 @@ log.txt
 # Superpowers planning docs (local only)
 .superpowers/
 docs/superpowers/
+
+# Client
+client/node_modules
+client/dist
+client/coverage
+client/junit.xml

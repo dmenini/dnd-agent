@@ -67,4 +67,19 @@ start-qdrant:
 stop-qdrant:
 	docker stop qdrant
 
-.PHONY: install clean-install test lint format test-lint test-coverage test-format unit-test build run play-npc serve client-schema start-qdrant
+.PHONY: install clean-install test lint format test-lint test-coverage test-format unit-test build run play-npc serve client-schema start-qdrant client-install client-types client-test client-lint client-dev
+
+client-install:
+	cd client && npm ci
+
+client-types: client-schema
+	cd client && npm run generate-types
+
+client-test:
+	cd client && npm run format:check && npm run lint && npm run type-check && npm run test:unit:ci
+
+client-lint:
+	cd client && npm run lint
+
+client-dev:
+	cd client && npm run dev
