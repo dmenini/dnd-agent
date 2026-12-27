@@ -1,7 +1,7 @@
 import type { Cell, MovePreviewMessage, PartyView } from '../protocol/protocol';
 import { heroTone, type Tone } from '../screen/creatures';
 import type { InteractionState } from './interactionState';
-import { reachEdges, type Edge, type MoveContext } from './reach';
+import { cellVerdict, reachEdges, type Edge, type MoveContext } from './reach';
 import type { FoeTarget } from './targets';
 
 export type ReticleState = 'idle' | 'hover' | 'selected';
@@ -88,7 +88,14 @@ export function buildOverlay(input: {
   boardFocused: boolean;
 }): Overlay {
   const { view, context, targets, state, route, boardFocused } = input;
-  const hoverCell = state.hover ?? (boardFocused ? state.focus : null);
+  const pointed = state.hover ?? (boardFocused ? state.focus : null);
+  // Walls, allies and squares off the grid have nothing to show; a foe or a floor square does.
+  const hoverCell =
+    pointed !== null &&
+    (targets.some((target) => sameCell(target.cell, pointed)) ||
+      cellVerdict(pointed, context, view).kind !== 'none')
+      ? pointed
+      : null;
   return {
     tone:
       view.active_actor === null ? 'ember' : heroTone(view, view.active_actor),

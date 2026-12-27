@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import type {
   MovePreviewMessage,
+  PartyView,
   PendingChoice
 } from '../../../src/protocol/protocol';
 import { buildOverlay, emptyOverlay } from '../../../src/map/overlay';
@@ -99,11 +100,15 @@ it('buildOverlay shows the focus square only when the board has focus', () => {
 });
 
 it('buildOverlay hovers the focus cell when the board has focus and the pointer is away', () => {
-  expect(build({ boardFocused: true }).hoverCell).toEqual([1, 1]);
-  expect(build({ boardFocused: false }).hoverCell).toBeNull();
+  const focused = { focus: [1, 2] as [number, number] };
+  expect(build({ boardFocused: true, state: focused }).hoverCell).toEqual([
+    1, 2
+  ]);
+  expect(build({ boardFocused: false, state: focused }).hoverCell).toBeNull();
   expect(
-    build({ boardFocused: true, state: { hover: [1, 2] } }).hoverCell
-  ).toEqual([1, 2]);
+    build({ boardFocused: true, state: { ...focused, hover: [2, 0] } })
+      .hoverCell
+  ).toEqual([2, 0]);
 });
 
 it('buildOverlay route ends at the last path cell', () => {
@@ -170,4 +175,28 @@ it('emptyOverlay draws nothing', () => {
   expect(emptyOverlay.route).toBeNull();
   expect(emptyOverlay.reticles).toEqual([]);
   expect(emptyOverlay.focus).toBeNull();
+});
+
+it('buildOverlay draws no hover on an ally, a wall or a square outside the grid', () => {
+  const walled = makeView({
+    ...VIEW,
+    walls: [[3, 0]]
+  } as Partial<PartyView>);
+  const hovered = (cell: [number, number]) =>
+    buildOverlay({
+      view: walled,
+      context: moveContext(PENDING),
+      targets: TARGETS,
+      state: { ...emptyState([1, 1]), hover: cell },
+      route: null,
+      boardFocused: false
+    }).hoverCell;
+  expect(hovered([0, 0])).toBeNull();
+  expect(hovered([1, 1])).toBeNull();
+  expect(hovered([3, 0])).toBeNull();
+});
+
+it('buildOverlay keeps the hover on a foe and on a floor square out of reach', () => {
+  expect(build({ state: { hover: [2, 1] } }).hoverCell).toEqual([2, 1]);
+  expect(build({ state: { hover: [2, 0] } }).hoverCell).toEqual([2, 0]);
 });

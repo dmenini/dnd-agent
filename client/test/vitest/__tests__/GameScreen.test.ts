@@ -183,3 +183,65 @@ it('GameScreen_escape_does_not_send_a_choice', () => {
   window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
   expect(choose).not.toHaveBeenCalled();
 });
+
+const ATTACK_PENDING = {
+  actor: 'aria',
+  kind: 'turn',
+  options: [
+    {
+      type: 'move',
+      cost: 'movement',
+      label: 'Move',
+      reachable: {},
+      tactics: {}
+    },
+    {
+      type: 'attack',
+      cost: 'action',
+      label: 'Longsword',
+      attack: 'longsword',
+      targets: ['wolf_1'],
+      modes: {}
+    },
+    { type: 'end_turn', cost: 'free', label: 'End turn' }
+  ]
+} as unknown as PendingChoice;
+
+function attacking(store: ReturnType<typeof useGameStore>): void {
+  store.status = 'open';
+  store.gameId = 'game-1';
+  store.view = makeView({
+    active_actor: 'aria',
+    turn_order: ['aria', 'wolf_1'],
+    creatures: [makeCreature(), makeFoe()],
+    pending: ATTACK_PENDING
+  });
+  store.prompt = { promptId: 4, pending: ATTACK_PENDING };
+}
+
+async function selectFoe(wrapper: ReturnType<typeof setup>['wrapper']) {
+  const map = wrapper.findComponent({ name: 'MapBoard' });
+  map.vm.$emit('cellClick', { cell: [2, 1], shift: false });
+  await flushPromises();
+  return map;
+}
+
+it('GameScreen_a_press_outside_the_board_closes_the_popover', async () => {
+  const { wrapper } = setup(attacking);
+  const map = await selectFoe(wrapper);
+  expect(map.props('popover')).not.toBeNull();
+  document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+  await flushPromises();
+  expect(map.props('popover')).toBeNull();
+});
+
+it('GameScreen_a_press_on_the_board_keeps_the_popover', async () => {
+  const { wrapper } = setup(attacking);
+  const map = await selectFoe(wrapper);
+  const board = document.createElement('div');
+  board.dataset.test = 'map-board';
+  document.body.appendChild(board);
+  board.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+  await flushPromises();
+  expect(map.props('popover')).not.toBeNull();
+});

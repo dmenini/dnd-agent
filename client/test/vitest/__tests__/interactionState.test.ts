@@ -153,6 +153,16 @@ const CLICK_CASES: ClickCase[] = [
     expected: 'none'
   },
   {
+    name: 'shift click on the newest waypoint again',
+    verdict: REACH,
+    foe: null,
+    shift: true,
+    status: 'ok',
+    active: true,
+    waypoints: [[3, 1]],
+    expected: 'none'
+  },
+  {
     name: 'shift click at the waypoint limit',
     verdict: REACH,
     foe: null,

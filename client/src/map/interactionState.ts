@@ -91,7 +91,12 @@ export function resolveClick(input: ClickInput): ClickOutcome {
       ? { type: 'none' }
       : { type: 'move', to: cell, via: state.waypoints };
   }
-  return previewStatus === 'ok' && state.waypoints.length < MAX_WAYPOINTS
+  const last = state.waypoints[state.waypoints.length - 1];
+  const repeated =
+    last !== undefined && last[0] === cell[0] && last[1] === cell[1];
+  return previewStatus === 'ok' &&
+    state.waypoints.length < MAX_WAYPOINTS &&
+    !repeated
     ? { type: 'waypoint', cell }
     : { type: 'none' };
 }

@@ -139,13 +139,25 @@ function onKeydown(event: KeyboardEvent): void {
   }
 }
 
+// A press anywhere but on the board closes the foe popover.
+function onPointerdown(event: Event): void {
+  const target = event.target;
+  const onBoard =
+    target instanceof Element && target.closest('[data-test="map-board"]');
+  if (!onBoard && board.popover.value !== null) {
+    board.onClosePopover();
+  }
+}
+
 onMounted(() => {
   store.connect();
   window.addEventListener('keydown', onKeydown);
+  window.addEventListener('pointerdown', onPointerdown);
 });
 
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown);
+  window.removeEventListener('pointerdown', onPointerdown);
 });
 </script>
 
