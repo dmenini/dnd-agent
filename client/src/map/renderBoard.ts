@@ -7,7 +7,7 @@ const HERO_RADIUS = 24;
 const FOE_HALF_SIDE = 20;
 const FLOOR_COLORS = ['floor-a', 'floor-b', 'floor-c'] as const;
 
-function dashedLine(
+export function dashedLine(
   graphics: Graphics,
   from: [number, number],
   to: [number, number],

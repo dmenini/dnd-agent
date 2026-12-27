@@ -2,12 +2,17 @@
 import { Application } from 'pixi.js';
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { boardTransform, type BoardTransform } from '../map/hitTest';
+import { emptyOverlay, type Overlay } from '../map/overlay';
 import { renderBoard } from '../map/renderBoard';
+import { renderOverlay } from '../map/renderOverlay';
 import { buildScene, type Scene } from '../map/scene';
 import { colorOf } from '../map/theme';
 import type { PartyView } from '../protocol/protocol';
 
-const props = defineProps<{ view: PartyView | null }>();
+const props = withDefaults(
+  defineProps<{ view: PartyView | null; overlay?: Overlay }>(),
+  { overlay: () => emptyOverlay }
+);
 
 const container = ref<HTMLDivElement | null>(null);
 let app: Application | null = null;
@@ -21,6 +26,7 @@ function draw(): void {
   }
   currentScene = buildScene(props.view);
   renderBoard(app.stage, currentScene);
+  renderOverlay(app.stage, props.overlay);
   fit();
 }
 
@@ -68,6 +74,14 @@ onMounted(async () => {
 });
 
 watch(() => props.view, draw);
+watch(
+  () => props.overlay,
+  (overlay) => {
+    if (app && currentScene) {
+      renderOverlay(app.stage, overlay);
+    }
+  }
+);
 
 onBeforeUnmount(() => {
   resizeObserver?.disconnect();
