@@ -19,7 +19,7 @@ import { keyAction } from '../screen/keys';
 import { buildSheet, pickSheetHero } from '../screen/sheet';
 import { useGameStore } from '../stores/GameStore';
 
-const ENCOUNTER_NAME = 'Wolf Ambush';
+const TABLE_TITLE = 'Tactical table';
 
 const store = useGameStore();
 const startRequested = ref(false);
@@ -94,6 +94,11 @@ function choose(choice: Choice): void {
   store.choose(choice);
 }
 
+function startNewFight(): void {
+  store.forgetGame();
+  store.newGame();
+}
+
 function isTyping(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) {
     return false;
@@ -134,7 +139,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="screen">
     <header class="top">
-      <div class="brand">{{ ENCOUNTER_NAME }}</div>
+      <div class="brand">{{ TABLE_TITLE }}</div>
       <InitiativeStrip :entries="initiative" :round="view?.round ?? 1" />
       <StatusBar :status="store.status" :error="store.lastError" />
     </header>
@@ -144,6 +149,7 @@ onBeforeUnmount(() => {
           v-if="banner"
           :model="banner"
           @end-turn="endTurn && choose(endTurn)"
+          @new-fight="startNewFight"
         />
         <div v-else class="banner-placeholder"></div>
         <div class="boardwrap">

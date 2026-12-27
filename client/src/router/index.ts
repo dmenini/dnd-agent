@@ -6,7 +6,6 @@ export const router = createRouter({
   history: createWebHistory(),
   routes: [
     { path: '/', component: GameScreen },
-    { path: '/debug', component: DebugPage },
-    { path: '/map', redirect: '/' }
+    { path: '/debug', component: DebugPage }
   ]
 });

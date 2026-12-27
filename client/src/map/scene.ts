@@ -1,4 +1,4 @@
-import type { CreatureView, PartyView } from '../protocol/protocol';
+import type { PartyView } from '../protocol/protocol';
 import {
   creatureLabel,
   healthWord,
@@ -97,7 +97,7 @@ function buildCreatureTokens(view: PartyView): SceneToken[] {
       x,
       y,
       side: isHero ? 'hero' : 'foe',
-      label: creatureLabel(creature, isHero),
+      label: creatureLabel(creature.name, isHero),
       tone: heroTone(view, creature.id),
       active: creature.id === view.active_actor,
       down: creature.health === 'down' || creature.dead,
@@ -120,7 +120,7 @@ function buildGhostTokens(
       x: sighting.cell[0],
       y: sighting.cell[1],
       side: 'foe',
-      label: creatureLabel({ name: sighting.name } as CreatureView, false),
+      label: creatureLabel(sighting.name, false),
       tone: 'bronze',
       active: false,
       down: false,

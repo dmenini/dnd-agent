@@ -20,7 +20,7 @@ defineProps<{ entries: InitiativeEntry[]; round: number }>();
         :tone="entry.tone"
         :label="entry.label"
         size="sm"
-        :state="entry.down ? 'down' : undefined"
+        :down="entry.down"
       />
       <b>{{ entry.name }}</b>
     </span>

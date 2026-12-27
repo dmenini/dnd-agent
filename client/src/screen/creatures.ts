@@ -18,15 +18,12 @@ export function heroTone(view: PartyView, creatureId: string): Tone {
 }
 
 /** A hero shows its initial; a foe shows the trailing number of its name, or its initial. */
-export function creatureLabel(
-  creature: CreatureView,
-  friendly: boolean
-): string {
-  const initial = creature.name.charAt(0).toUpperCase();
+export function creatureLabel(name: string, friendly: boolean): string {
+  const initial = name.charAt(0).toUpperCase();
   if (friendly) {
     return initial;
   }
-  const trailingNumber = /(\d+)\s*$/.exec(creature.name);
+  const trailingNumber = /(\d+)\s*$/.exec(name);
   return trailingNumber ? trailingNumber[1]! : initial;
 }
 

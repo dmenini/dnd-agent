@@ -136,3 +136,16 @@ it('GameScreen_restarts_when_the_server_forgets_a_running_game', async () => {
   expect(forgetGame).toHaveBeenCalledTimes(1);
   expect(newGame).toHaveBeenCalledTimes(1);
 });
+
+it('GameScreen_new_fight_forgets_the_finished_game_and_starts_another', async () => {
+  const { store, wrapper, newGame, forgetGame } = setup(playing);
+  store.view = {
+    ...heroTurnView(),
+    pending: null,
+    outcome: { result: 'victory', winner: 'heroes', round: 3 }
+  };
+  await flushPromises();
+  await wrapper.find('[data-test="new-fight"]').trigger('click');
+  expect(forgetGame).toHaveBeenCalledTimes(1);
+  expect(newGame).toHaveBeenCalledTimes(1);
+});

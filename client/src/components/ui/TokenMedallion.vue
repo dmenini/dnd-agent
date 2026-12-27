@@ -7,21 +7,16 @@ withDefaults(
     tone: Tone;
     label: string;
     size: 'sm' | 'md' | 'lg';
-    state?: 'active' | 'down' | 'ghost';
+    down?: boolean;
   }>(),
-  { state: undefined }
+  { down: false }
 );
 </script>
 
 <template>
   <span
     class="medallion"
-    :class="[
-      side,
-      `tone-${tone}`,
-      `size-${size}`,
-      state ? `state-${state}` : ''
-    ]"
+    :class="[side, `tone-${tone}`, `size-${size}`, { down }]"
   >
     <span class="label">{{ label }}</span>
   </span>
@@ -87,25 +82,9 @@ withDefaults(
 .foe .label {
   transform: rotate(-45deg);
 }
-.state-active.hero {
-  border-width: 4px;
-  box-shadow:
-    0 0 0 3px var(--color-table),
-    0 0 0 5px var(--ring);
-}
-.state-active.foe {
-  box-shadow:
-    0 0 0 3px var(--color-table),
-    0 0 0 5px var(--color-foe);
-}
-.state-down {
+.down {
   background: var(--color-well);
   border-style: dashed;
-  color: var(--color-muted);
-}
-.state-ghost {
-  background: transparent;
-  border: 2px dashed var(--color-parted-rule);
   color: var(--color-muted);
 }
 </style>

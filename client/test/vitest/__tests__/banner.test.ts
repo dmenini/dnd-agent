@@ -57,6 +57,7 @@ it('buildBanner_shows_a_hero_turn_with_economy', () => {
     numberedTitle: false,
     showDots: false,
     canEndTurn: true,
+    canStartNewFight: false,
     economy: [
       { label: 'Action', spent: true },
       { label: 'Bonus action', spent: false },
@@ -114,7 +115,8 @@ it.each([
       title,
       subtitle: 'Round 4',
       economy: [],
-      canEndTurn: false
+      canEndTurn: false,
+      canStartNewFight: true
     });
   }
 );

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 withDefaults(
   defineProps<{
-    tone?: 'neutral' | 'danger' | 'good';
+    tone?: 'neutral' | 'danger';
     dashed?: boolean;
     struck?: boolean;
   }>(),
@@ -28,9 +28,6 @@ withDefaults(
 }
 .tone-danger {
   color: var(--color-danger);
-}
-.tone-good {
-  color: var(--color-good);
 }
 .dashed {
   border-style: dashed;

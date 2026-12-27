@@ -24,7 +24,7 @@ export function buildInitiative(view: PartyView): InitiativeEntry[] {
       name: creature.name,
       side: friendly ? 'hero' : 'foe',
       tone: heroTone(view, id),
-      label: creatureLabel(creature, friendly),
+      label: creatureLabel(creature.name, friendly),
       current: id === view.active_actor,
       down: creature.health === 'down' || creature.dead
     });

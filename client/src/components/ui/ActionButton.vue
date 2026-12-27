@@ -1,17 +1,9 @@
 <script setup lang="ts">
-withDefaults(
-  defineProps<{ variant?: 'primary' | 'quiet'; disabled?: boolean }>(),
-  { variant: 'primary', disabled: false }
-);
+withDefaults(defineProps<{ disabled?: boolean }>(), { disabled: false });
 </script>
 
 <template>
-  <button
-    class="action-button"
-    :class="variant"
-    :disabled="disabled"
-    type="button"
-  >
+  <button class="action-button" :disabled="disabled" type="button">
     <slot />
     <slot name="key-hint" />
   </button>
@@ -25,28 +17,18 @@ withDefaults(
   padding: 8px 16px;
   border: 1px solid transparent;
   border-radius: 8px;
+  background: var(--color-action);
+  color: var(--color-action-ink);
   font-family: var(--font-body);
   font-size: 14px;
   cursor: pointer;
 }
-.primary {
-  background: var(--color-action);
-  color: var(--color-action-ink);
-}
-.primary:hover:not(:disabled) {
+.action-button:hover:not(:disabled) {
   background: var(--color-primary-hover);
 }
-.primary:active:not(:disabled) {
+.action-button:active:not(:disabled) {
   background: var(--color-primary-pressed);
   transform: translateY(1px);
-}
-.quiet {
-  background: transparent;
-  color: var(--color-text);
-  border-color: var(--line-strong);
-}
-.quiet:hover:not(:disabled) {
-  background: rgba(241, 232, 218, 0.06);
 }
 .action-button:focus-visible {
   outline: none;

@@ -16,6 +16,7 @@ function model(overrides: Partial<BannerModel> = {}): BannerModel {
     ],
     showDots: false,
     canEndTurn: true,
+    canStartNewFight: false,
     ...overrides
   };
 }
@@ -53,4 +54,17 @@ it('TurnBanner_marks_spent_economy_pills', () => {
     true,
     false
   ]);
+});
+
+it('TurnBanner_emits_new_fight_when_the_button_is_clicked', async () => {
+  const wrapper = mount(TurnBanner, {
+    props: { model: model({ canEndTurn: false, canStartNewFight: true }) }
+  });
+  await wrapper.find('[data-test="new-fight"]').trigger('click');
+  expect(wrapper.emitted('newFight')).toHaveLength(1);
+});
+
+it('TurnBanner_hides_the_new_fight_button_during_play', () => {
+  const wrapper = mount(TurnBanner, { props: { model: model() } });
+  expect(wrapper.find('[data-test="new-fight"]').exists()).toBe(false);
 });

@@ -16,6 +16,7 @@ export interface BannerModel {
   economy: EconomyPill[];
   showDots: boolean;
   canEndTurn: boolean;
+  canStartNewFight: boolean;
 }
 
 function banner(
@@ -34,6 +35,7 @@ function banner(
     economy: [],
     showDots: false,
     canEndTurn: false,
+    canStartNewFight: false,
     ...rest
   };
 }
@@ -46,7 +48,9 @@ function outcomeBanner(view: PartyView): BannerModel {
       : outcome.winner === view.party
         ? 'Victory'
         : 'Defeat';
-  return banner('plain', null, title, `Round ${outcome.round}`);
+  return banner('plain', null, title, `Round ${outcome.round}`, {
+    canStartNewFight: true
+  });
 }
 
 function economyOf(actor: CreatureView): EconomyPill[] {
@@ -83,7 +87,7 @@ export function buildBanner(view: PartyView): BannerModel {
   if (!isFriendly(view, actor)) {
     return banner(
       'foe',
-      creatureLabel(actor, false),
+      creatureLabel(actor.name, false),
       `${actor.name} is acting`,
       `Round ${view.round}`,
       {
@@ -92,7 +96,7 @@ export function buildBanner(view: PartyView): BannerModel {
     );
   }
   const tone = heroTone(view, actor.id);
-  const initial = creatureLabel(actor, true);
+  const initial = creatureLabel(actor.name, true);
   if (view.pending?.kind === 'reaction') {
     return banner(
       tone,

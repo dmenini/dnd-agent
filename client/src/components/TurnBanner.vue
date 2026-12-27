@@ -6,7 +6,7 @@ import TokenMedallion from './ui/TokenMedallion.vue';
 import InfoPill from './ui/InfoPill.vue';
 
 defineProps<{ model: BannerModel }>();
-defineEmits<{ endTurn: [] }>();
+defineEmits<{ endTurn: []; newFight: [] }>();
 </script>
 
 <template>
@@ -43,6 +43,13 @@ defineEmits<{ endTurn: [] }>();
         {{ pill.label }}
       </InfoPill>
     </div>
+    <ActionButton
+      v-if="model.canStartNewFight"
+      data-test="new-fight"
+      @click="$emit('newFight')"
+    >
+      New fight
+    </ActionButton>
     <ActionButton
       v-if="model.canEndTurn"
       data-test="end-turn"
