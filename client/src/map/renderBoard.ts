@@ -1,0 +1,231 @@
+import { Container, Graphics, Text } from 'pixi.js';
+import { BOARD_PADDING, boardPixelSize } from './fitScale';
+import { CELL_SIZE, colorOf } from './theme';
+import type { Scene, SceneCell, SceneToken } from './scene';
+
+const HERO_RADIUS = 24;
+const FOE_HALF_SIDE = 20;
+const FLOOR_COLORS = ['floor-a', 'floor-b', 'floor-c'] as const;
+
+function dashedLine(
+  graphics: Graphics,
+  from: [number, number],
+  to: [number, number],
+  color: number
+): void {
+  const dash = 5;
+  const gap = 4;
+  const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+  const unitX = (to[0] - from[0]) / length;
+  const unitY = (to[1] - from[1]) / length;
+  for (let offset = 0; offset < length; offset += dash + gap) {
+    const end = Math.min(offset + dash, length);
+    graphics
+      .moveTo(from[0] + unitX * offset, from[1] + unitY * offset)
+      .lineTo(from[0] + unitX * end, from[1] + unitY * end);
+  }
+  graphics.stroke({ width: 2, color });
+}
+
+function dashedCircle(graphics: Graphics, radius: number, color: number): void {
+  const segments = 16;
+  const step = (Math.PI * 2) / segments;
+  for (let index = 0; index < segments; index += 1) {
+    const start = index * step;
+    graphics
+      .moveTo(Math.cos(start) * radius, Math.sin(start) * radius)
+      .arc(0, 0, radius, start, start + step * 0.6);
+  }
+  graphics.stroke({ width: 2, color });
+}
+
+function drawCell(cell: SceneCell): Graphics {
+  const graphics = new Graphics();
+  graphics.position.set(cell.x * CELL_SIZE, cell.y * CELL_SIZE);
+  if (cell.kind === 'wall') {
+    graphics
+      .rect(0, 0, CELL_SIZE, CELL_SIZE)
+      .fill(colorOf(cell.fog ? 'fog-wall' : 'wall'));
+    const mortar = colorOf('mortar');
+    graphics
+      .moveTo(0, 22)
+      .lineTo(CELL_SIZE, 22)
+      .moveTo(0, 44)
+      .lineTo(CELL_SIZE, 44)
+      .moveTo(30, 0)
+      .lineTo(30, 22)
+      .moveTo(14, 22)
+      .lineTo(14, 44)
+      .moveTo(46, 44)
+      .lineTo(46, CELL_SIZE)
+      .stroke({ width: 1, color: mortar });
+    graphics
+      .moveTo(0, 0.5)
+      .lineTo(CELL_SIZE, 0.5)
+      .stroke({ width: 1, color: colorOf('bone'), alpha: 0.09 });
+    return graphics;
+  }
+  graphics
+    .rect(0, 0, CELL_SIZE, CELL_SIZE)
+    .fill(colorOf(cell.fog ? 'fog-floor' : FLOOR_COLORS[cell.variant]))
+    .stroke({ width: 0.5, color: colorOf('mortar'), alpha: 0.28 });
+  if (cell.shadowTop) {
+    graphics.rect(0, 0, CELL_SIZE, 10).fill({
+      color: colorOf('mortar'),
+      alpha: 0.5
+    });
+  }
+  if (cell.shadowLeft) {
+    graphics.rect(0, 0, 10, CELL_SIZE).fill({
+      color: colorOf('mortar'),
+      alpha: 0.45
+    });
+  }
+  return graphics;
+}
+
+function drawPill(text: string): Container {
+  const label = new Text({
+    text,
+    style: {
+      fontFamily: 'Source Serif 4',
+      fontSize: 12,
+      fill: colorOf('text')
+    }
+  });
+  label.anchor.set(0.5);
+  const width = label.width + 14;
+  const background = new Graphics()
+    .roundRect(-width / 2, -9, width, 18, 9)
+    .fill({ color: colorOf('ground'), alpha: 0.92 });
+  const pill = new Container();
+  pill.addChild(background, label);
+  return pill;
+}
+
+function drawHero(token: SceneToken): Container {
+  const toneColor = colorOf(token.tone);
+  const disc = new Graphics();
+  if (token.active) {
+    disc.circle(0, 0, HERO_RADIUS + 1.5).stroke({
+      width: 3,
+      color: colorOf('table')
+    });
+    disc.circle(0, 0, HERO_RADIUS + 4).stroke({ width: 2, color: toneColor });
+  }
+  disc.circle(0, 0, HERO_RADIUS).fill({
+    color: colorOf(token.down ? 'well' : 'raised'),
+    alpha: token.down ? 0.9 : 1
+  });
+  if (token.down) {
+    dashedCircle(disc, HERO_RADIUS, colorOf('muted'));
+  } else {
+    disc.circle(0, 0, HERO_RADIUS).stroke({
+      width: token.active ? 4 : 3,
+      color: toneColor
+    });
+  }
+  const initial = new Text({
+    text: token.label,
+    style: {
+      fontFamily: 'Source Serif 4',
+      fontWeight: '600',
+      fontSize: 20,
+      fill: colorOf(token.down ? 'muted' : 'head')
+    }
+  });
+  initial.anchor.set(0.5);
+  const container = new Container();
+  container.addChild(disc, initial);
+  return container;
+}
+
+function drawFoe(token: SceneToken): Container {
+  const body = new Graphics();
+  body.rotation = Math.PI / 4;
+  if (token.ghost) {
+    const corners: [number, number][] = [
+      [-FOE_HALF_SIDE, -FOE_HALF_SIDE],
+      [FOE_HALF_SIDE, -FOE_HALF_SIDE],
+      [FOE_HALF_SIDE, FOE_HALF_SIDE],
+      [-FOE_HALF_SIDE, FOE_HALF_SIDE]
+    ];
+    corners.forEach((corner, index) => {
+      dashedLine(
+        body,
+        corner,
+        corners[(index + 1) % 4]!,
+        colorOf('parted-rule')
+      );
+    });
+  } else {
+    const side = FOE_HALF_SIDE * 2;
+    if (token.active) {
+      body
+        .roundRect(
+          -FOE_HALF_SIDE - 1.5,
+          -FOE_HALF_SIDE - 1.5,
+          side + 3,
+          side + 3,
+          6
+        )
+        .stroke({ width: 3, color: colorOf('table') });
+      body
+        .roundRect(
+          -FOE_HALF_SIDE - 4,
+          -FOE_HALF_SIDE - 4,
+          side + 8,
+          side + 8,
+          8
+        )
+        .stroke({ width: 2, color: colorOf('foe') });
+    }
+    body
+      .roundRect(-FOE_HALF_SIDE, -FOE_HALF_SIDE, side, side, 6)
+      .fill(colorOf('foe-deep'))
+      .stroke({ width: 3, color: colorOf('foe') });
+  }
+  const number = new Text({
+    text: token.label,
+    style: {
+      fontFamily: 'Source Serif 4',
+      fontWeight: '600',
+      fontSize: 16,
+      fill: colorOf(token.ghost ? 'muted' : 'foe-ink')
+    }
+  });
+  number.anchor.set(0.5);
+  const container = new Container();
+  container.addChild(body, number);
+  container.alpha = token.unseen ? 0.55 : 1;
+  return container;
+}
+
+function drawToken(token: SceneToken): Container {
+  const container = new Container();
+  container.position.set(
+    token.x * CELL_SIZE + CELL_SIZE / 2,
+    token.y * CELL_SIZE + CELL_SIZE / 2
+  );
+  container.addChild(token.side === 'hero' ? drawHero(token) : drawFoe(token));
+  if (token.pill !== null) {
+    const pill = drawPill(token.pill);
+    pill.position.set(0, 30);
+    container.addChild(pill);
+  }
+  return container;
+}
+
+/** Clears the stage and draws the scene: frame, then cells, then tokens. */
+export function renderBoard(stage: Container, scene: Scene): void {
+  stage.removeChildren().forEach((child) => child.destroy({ children: true }));
+  const size = boardPixelSize(scene.width, scene.height);
+  const frame = new Graphics()
+    .roundRect(0, 0, size.width, size.height, 6)
+    .fill(colorOf('board-frame'));
+  const grid = new Container();
+  grid.position.set(BOARD_PADDING, BOARD_PADDING);
+  scene.cells.forEach((cell) => grid.addChild(drawCell(cell)));
+  scene.tokens.forEach((token) => grid.addChild(drawToken(token)));
+  stage.addChild(frame, grid);
+}

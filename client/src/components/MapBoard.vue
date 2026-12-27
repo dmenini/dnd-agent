@@ -1,0 +1,88 @@
+<script setup lang="ts">
+import { Application } from 'pixi.js';
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { boardPixelSize, centerOffset, fitScale } from '../map/fitScale';
+import { renderBoard } from '../map/renderBoard';
+import { buildScene, type Scene } from '../map/scene';
+import { colorOf } from '../map/theme';
+import type { PartyView } from '../protocol/protocol';
+
+const props = defineProps<{ view: PartyView | null }>();
+
+const container = ref<HTMLDivElement | null>(null);
+let app: Application | null = null;
+let resizeObserver: ResizeObserver | null = null;
+let currentScene: Scene | null = null;
+
+function draw(): void {
+  if (!app || !props.view) {
+    return;
+  }
+  currentScene = buildScene(props.view);
+  renderBoard(app.stage, currentScene);
+  fit();
+}
+
+function fit(): void {
+  if (!app || !currentScene) {
+    return;
+  }
+  app.resize();
+  const { width, height } = app.screen;
+  const size = boardPixelSize(currentScene.width, currentScene.height);
+  const scale = fitScale(width, height, size.width, size.height);
+  app.stage.scale.set(scale);
+  app.stage.position.set(
+    centerOffset(width, size.width, scale),
+    centerOffset(height, size.height, scale)
+  );
+}
+
+onMounted(async () => {
+  const host = container.value;
+  if (!host) {
+    return;
+  }
+  const pixiApp = new Application();
+  await pixiApp.init({
+    background: colorOf('table'),
+    antialias: true,
+    resizeTo: host
+  });
+  await document.fonts?.load('600 20px "Source Serif 4"');
+  if (!container.value) {
+    pixiApp.destroy(true);
+    return;
+  }
+  app = pixiApp;
+  host.appendChild(pixiApp.canvas);
+  resizeObserver = new ResizeObserver(fit);
+  resizeObserver.observe(host);
+  draw();
+});
+
+watch(() => props.view, draw);
+
+onBeforeUnmount(() => {
+  resizeObserver?.disconnect();
+  app?.destroy(true);
+  app = null;
+});
+</script>
+
+<template>
+  <div ref="container" class="map-board" data-test="map-board"></div>
+</template>
+
+<style scoped>
+.map-board {
+  width: 100%;
+  height: 100%;
+  min-height: 560px;
+  flex: 1;
+}
+
+.map-board :deep(canvas) {
+  display: block;
+}
+</style>
