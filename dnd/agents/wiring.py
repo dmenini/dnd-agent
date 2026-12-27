@@ -14,7 +14,7 @@ from dnd.engine.state import Creature, GameState
 def _persona(creature: Creature, content: ContentDB) -> Persona:
     if creature.kind == "monster":
         monster = content.monsters[creature.ref]
-        return Persona(name=monster.name, tactics=monster.tactics)
+        return Persona(name=creature.name, tactics=monster.tactics)
     return Persona(name=creature.name)
 
 
