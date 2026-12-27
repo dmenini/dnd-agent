@@ -93,7 +93,9 @@ async def test_policy_moves_toward_last_sighting(
     members = [*_duel((1, 2), (9, 1)), ("b", "wolf2", "monster", "wolf", (10, 3))]
     state, _ = arena(WALLED_ROWS, members, forced_rolls=[20, 1, 1])
     state.sightings["a"] = sightings
-    assert party_view(state, "a").last_seen == sightings
+    assert [(seen.creature, seen.cell, seen.round) for seen in party_view(state, "a").last_seen] == [
+        (seen.creature, seen.cell, seen.round) for seen in sightings
+    ]
     assert await _decide(state) == MoveChoice(to=expected)
 
 

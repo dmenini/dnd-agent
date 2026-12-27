@@ -7,6 +7,7 @@ from dnd.engine.choices import MoveChoice
 from dnd.engine.events import Event, Moved
 from dnd.engine.sightings import update_sightings
 from dnd.engine.state import GameState, Sighting
+from dnd.engine.view import SightingView
 from dnd.engine.visibility import sees
 
 Arena = Callable[..., tuple[GameState, list[Event]]]
@@ -49,7 +50,7 @@ def test_sighting_kept_after_enemy_hides(arena: Arena) -> None:
     state = _duel(arena, SEEN)
     state.creatures["wolf"].position = HIDDEN
     update_sightings(state)
-    assert party_view(state, "heroes").last_seen == [Sighting(creature="wolf", cell=SEEN, round=1)]
+    assert party_view(state, "heroes").last_seen == [SightingView(creature="wolf", name="Wolf", cell=SEEN, round=1)]
 
 
 def test_empty_sighting_is_dropped(arena: Arena) -> None:
@@ -107,4 +108,6 @@ def test_sighting_follows_enemy_until_it_leaves_sight(arena: Arena) -> None:
     path = next(event for event in events if isinstance(event, Moved)).path
     last_visible = [cell for cell in path if sees(moved, "heroes", cell)][-1]
     assert last_visible != SEEN
-    assert party_view(moved, "heroes").last_seen == [Sighting(creature="wolf", cell=last_visible, round=1)]
+    assert party_view(moved, "heroes").last_seen == [
+        SightingView(creature="wolf", name="Wolf", cell=last_visible, round=1)
+    ]

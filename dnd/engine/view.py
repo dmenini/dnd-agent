@@ -8,7 +8,7 @@ from dnd.content import Ability, ActionDef, Cell
 from dnd.engine.choices import PendingChoice
 from dnd.engine.predicates import condition_ids
 from dnd.engine.profiles import AttackProfile, attack_profiles
-from dnd.engine.state import Creature, DeathSaves, GameState, Outcome, Sighting
+from dnd.engine.state import Creature, DeathSaves, GameState, Outcome, TurnBudget
 from dnd.engine.stats import armor_class, speed_ft
 from dnd.engine.visibility import sees
 
@@ -30,6 +30,7 @@ class CreatureDetails(_Model):
     death_saves: DeathSaves
     attacks: list[AttackProfile]
     actions: list[ActionDef]
+    budget: TurnBudget
 
 
 class CreatureView(_Model):
@@ -44,18 +45,28 @@ class CreatureView(_Model):
     details: CreatureDetails | None
 
 
+class SightingView(_Model):
+    creature: str
+    name: str
+    cell: Cell
+    round: int
+
+
 class PartyView(_Model):
     party: str
     round: int
+    turn_order: list[str]  # initiative order, only creatures in `creatures`
+    debug: bool
     active_actor: str | None
     width: int
     height: int
     walls: list[Cell]
     visible_cells: list[Cell]
+    party_visible_cells: list[Cell] | None  # what the party itself sees; only set in the debug view
     creatures: list[CreatureView]
     pending: PendingChoice | None
     outcome: Outcome | None
-    last_seen: list[Sighting]  # the party's sightings of enemies it does not see now
+    last_seen: list[SightingView]  # the party's sightings of enemies it does not see now
 
 
 def health_state(hp: int, max_hp: int, *, dead: bool) -> HealthState:
@@ -87,6 +98,7 @@ def _details(scratch: GameState, creature_id: str) -> CreatureDetails:
         death_saves=creature.death_saves.model_copy(),
         attacks=attack_profiles(creature),
         actions=list(creature.actions),
+        budget=creature.budget.model_copy(),
     )
 
 
@@ -121,20 +133,31 @@ def party_view(state: GameState, party: str, *, debug: bool = False) -> PartyVie
     actor = scratch.creatures[pending.actor] if pending is not None else None
     actor_known = actor is not None and (debug or actor.party == party or actor.position in visible_set)
     own_pending = pending if pending is not None and scratch.creatures[pending.actor].party == party else None
+    shown_ids = {creature.id for creature in creatures}
     return PartyView(
         party=party,
         round=scratch.round,
+        turn_order=[creature_id for creature_id in scratch.turn_order if creature_id in shown_ids],
+        debug=debug,
         active_actor=actor.id if actor is not None and actor_known else None,
         width=grid.width,
         height=grid.height,
         walls=sorted(grid.walls, key=_row_major),
         visible_cells=sorted(visible, key=_row_major),
+        party_visible_cells=(
+            sorted((cell for cell in floor if sees(scratch, party, cell)), key=_row_major) if debug else None
+        ),
         creatures=creatures,
         pending=own_pending,
         outcome=scratch.outcome,
         last_seen=[
-            sighting
+            SightingView(
+                creature=sighting.creature,
+                name=scratch.creatures[sighting.creature].name,
+                cell=sighting.cell,
+                round=sighting.round,
+            )
             for sighting in scratch.sightings.get(party, [])
-            if sighting.creature not in {creature.id for creature in creatures}
+            if sighting.creature not in shown_ids
         ],
     )
