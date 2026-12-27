@@ -18,7 +18,9 @@ def main() -> None:
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--npc", choices=["llm", "basic"], default="llm")
-    parser.add_argument("--debug-view", action="store_true", help="show enemy stats to the client")
+    parser.add_argument(
+        "--debug-view", action="store_true", help="start games in the DM view (a client can switch with set_view)"
+    )
     args = parser.parse_args()
     npcs: NpcFactory = basic_npcs if args.npc == "basic" else llm_npcs(StrandsPlanner(NpcLlmSettings()))
     registry = GameRegistry(default_content(), npcs, debug_view=args.debug_view)
