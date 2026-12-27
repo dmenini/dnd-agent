@@ -3,6 +3,7 @@ import { expect, it, vi } from 'vitest';
 import type { PartyView } from '../../../src/protocol/protocol';
 import MapBoard from '../../../src/components/MapBoard.vue';
 import { emptyOverlay, type Overlay } from '../../../src/map/overlay';
+import type { Chip } from '../../../src/screen/chips';
 import { renderBoard } from '../../../src/map/renderBoard';
 import { renderOverlay } from '../../../src/map/renderOverlay';
 
@@ -98,4 +99,82 @@ it('MapBoard_draws_the_overlay_again_after_a_new_view', async () => {
   await wrapper.setProps({ view: makeView(6) });
   await flushPromises();
   expect(renderOverlay).toHaveBeenCalledTimes(1);
+});
+
+// The mocked app has a zero-size screen, so the board is drawn at scale 1 with no offset.
+function pointAtCell(x: number, y: number) {
+  return { clientX: 12 + x * 66 + 10, clientY: 12 + y * 66 + 10 };
+}
+
+it('MapBoard_emits_hover_with_the_cell_under_the_pointer', async () => {
+  const wrapper = await mountBoard(makeView(5));
+  const board = wrapper.find('[data-test="map-board"]');
+  await board.trigger('pointermove', pointAtCell(2, 1));
+  await board.trigger('pointermove', { clientX: 3, clientY: 3 });
+  await board.trigger('pointerleave');
+  expect(wrapper.emitted('hover')).toEqual([[[2, 1]], [null], [null]]);
+});
+
+it('MapBoard_emits_cell_click_with_the_shift_flag', async () => {
+  const wrapper = await mountBoard(makeView(5));
+  const board = wrapper.find('[data-test="map-board"]');
+  await board.trigger('click', { ...pointAtCell(1, 0), shiftKey: true });
+  await board.trigger('click', pointAtCell(0, 1));
+  expect(wrapper.emitted('cellClick')).toEqual([
+    [{ cell: [1, 0], shift: true }],
+    [{ cell: [0, 1], shift: false }]
+  ]);
+});
+
+it('MapBoard_emits_no_click_over_the_padding', async () => {
+  const wrapper = await mountBoard(makeView(5));
+  await wrapper.find('[data-test="map-board"]').trigger('click', {
+    clientX: 2,
+    clientY: 2
+  });
+  expect(wrapper.emitted('cellClick')).toBeUndefined();
+});
+
+it('MapBoard_shows_the_label_only_when_given_text', async () => {
+  const wrapper = await mountBoard(makeView(5));
+  expect(wrapper.find('[data-test="board-label"]').exists()).toBe(false);
+  await wrapper.setProps({
+    label: '10 ft · click to move',
+    overlay: { ...emptyOverlay, hoverCell: [1, 1] }
+  });
+  expect(wrapper.find('[data-test="board-label"]').text()).toBe(
+    '10 ft · click to move'
+  );
+});
+
+it('MapBoard_forwards_focus_keys_and_popover_events', async () => {
+  const wrapper = await mountBoard(makeView(5));
+  const board = wrapper.find('[data-test="map-board"]');
+  await board.trigger('focus');
+  await board.trigger('keydown', { key: 'ArrowRight' });
+  await board.trigger('blur');
+  expect(wrapper.emitted('boardFocus')).toEqual([[true], [false]]);
+  expect(wrapper.emitted('boardKey')).toHaveLength(1);
+});
+
+it('MapBoard_shows_the_popover_and_forwards_its_events', async () => {
+  const wrapper = await mountBoard(makeView(5));
+  const chips: Chip[] = [
+    {
+      key: 1,
+      label: 'Longbow · Wolf 1',
+      cost: 'action',
+      mode: null,
+      choice: { type: 'attack', attack: 'longbow', target: 'wolf_1' }
+    }
+  ];
+  await wrapper.setProps({
+    popover: { cell: [1, 1], foeName: 'Wolf 1', chips }
+  });
+  await wrapper.find('[data-test="popover-entry"]').trigger('click');
+  expect(wrapper.emitted('pick')).toEqual([[chips[0]!.choice]]);
+  await wrapper.find('[data-test="popover-entry"]').trigger('keydown', {
+    key: 'Escape'
+  });
+  expect(wrapper.emitted('closePopover')).toHaveLength(1);
 });

@@ -2,7 +2,8 @@ import { expect, it } from 'vitest';
 import {
   boardTransform,
   cellAtPoint,
-  cellRect
+  cellRect,
+  popoverPlacement
 } from '../../../src/map/hitTest';
 import { BOARD_PADDING } from '../../../src/map/fitScale';
 import { CELL_SIZE } from '../../../src/map/theme';
@@ -56,4 +57,38 @@ it('cellRect width is the cell size times the scale', () => {
   const rect = cellRect([1, 1], transform);
   expect(rect.width).toBeCloseTo(CELL_SIZE * transform.scale);
   expect(rect.height).toBeCloseTo(CELL_SIZE * transform.scale);
+});
+
+const BOX = { width: 800, height: 600 };
+const POPOVER = { width: 260, height: 120 };
+
+it('popoverPlacement opens to the right of the cell when there is room', () => {
+  const placement = popoverPlacement(
+    { x: 100, y: 100, width: 66, height: 66 },
+    BOX,
+    POPOVER
+  );
+  expect(placement).toEqual({ left: 166 + 8, top: 100 });
+});
+
+it('popoverPlacement flips to the left near the right edge', () => {
+  const placement = popoverPlacement(
+    { x: 700, y: 100, width: 66, height: 66 },
+    BOX,
+    POPOVER
+  );
+  expect(placement.left).toBe(700 - 8 - POPOVER.width);
+});
+
+it('popoverPlacement clamps the top inside the box', () => {
+  const placement = popoverPlacement(
+    { x: 100, y: 580, width: 66, height: 66 },
+    BOX,
+    POPOVER
+  );
+  expect(placement.top).toBe(BOX.height - POPOVER.height);
+  expect(
+    popoverPlacement({ x: 100, y: -20, width: 66, height: 66 }, BOX, POPOVER)
+      .top
+  ).toBe(0);
 });

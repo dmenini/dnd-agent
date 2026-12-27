@@ -80,3 +80,23 @@ export function cellRect(cell: Cell, transform: BoardTransform): Rect {
     height: side
   };
 }
+
+const POPOVER_GAP = 8;
+
+/** Where a popover of the given size opens next to a cell: right of it, or left when the right side is too tight. Clamped inside the box. */
+export function popoverPlacement(
+  anchor: Rect,
+  box: { width: number; height: number },
+  size: { width: number; height: number }
+): { left: number; top: number } {
+  const right = anchor.x + anchor.width + POPOVER_GAP;
+  const left =
+    right + size.width <= box.width
+      ? right
+      : anchor.x - POPOVER_GAP - size.width;
+  const top = Math.min(
+    Math.max(0, anchor.y),
+    Math.max(0, box.height - size.height)
+  );
+  return { left: Math.max(0, left), top };
+}
