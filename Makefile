@@ -54,7 +54,7 @@ play-npc:
 	$(UV) run python -m dnd.server.play
 
 serve:
-	$(UV) run python -m dnd.server.serve --allow-dm-view
+	$(UV) run python -m dnd.server.serve --allow-dm-view --allow-origin http://localhost:5173 --allow-origin http://127.0.0.1:5173
 
 start-qdrant:
 	docker run -d -p 6333:6333 -p 6334:6334 \

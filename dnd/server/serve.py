@@ -13,6 +13,10 @@ from dnd.server.games import GameRegistry, NpcFactory, basic_npcs, llm_npcs
 STATIC_DIR = Path("web/dist")
 
 
+def build_allowed_origins(port: int, extra_origins: list[str]) -> set[str]:
+    return {f"http://127.0.0.1:{port}", f"http://localhost:{port}", *extra_origins}
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Serve D&D games over a WebSocket.")
     parser.add_argument("--host", default="127.0.0.1")
@@ -24,11 +28,14 @@ def main() -> None:
     parser.add_argument(
         "--allow-dm-view", action="store_true", help="let clients switch to the DM view with set_view (for development)"
     )
+    parser.add_argument(
+        "--allow-origin", action="append", default=[], help="extra browser origin allowed to open /ws (repeatable)"
+    )
     args = parser.parse_args()
     npcs: NpcFactory = basic_npcs if args.npc == "basic" else llm_npcs(StrandsPlanner(NpcLlmSettings()))
     allow_dm_view = args.allow_dm_view or args.debug_view  # a game that starts in the DM view may return to it
     registry = GameRegistry(default_content(), npcs, debug_view=args.debug_view, allow_dm_view=allow_dm_view)
-    allowed_origins = {f"http://127.0.0.1:{args.port}", f"http://localhost:{args.port}"}
+    allowed_origins = build_allowed_origins(args.port, args.allow_origin)
     uvicorn.run(create_app(registry, STATIC_DIR, allowed_origins), host=args.host, port=args.port)
 
 
