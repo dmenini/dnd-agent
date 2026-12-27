@@ -47,17 +47,21 @@ function drawCell(cell: SceneCell): Graphics {
       .rect(0, 0, CELL_SIZE, CELL_SIZE)
       .fill(colorOf(cell.fog ? 'fog-wall' : 'wall'));
     const mortar = colorOf('mortar');
+    // Three brick rows; the joints are staggered by a fraction of the cell.
+    const firstRow = CELL_SIZE / 3;
+    const secondRow = (CELL_SIZE * 2) / 3;
+    const joints = [CELL_SIZE * 0.45, CELL_SIZE * 0.2, CELL_SIZE * 0.7];
     graphics
-      .moveTo(0, 22)
-      .lineTo(CELL_SIZE, 22)
-      .moveTo(0, 44)
-      .lineTo(CELL_SIZE, 44)
-      .moveTo(30, 0)
-      .lineTo(30, 22)
-      .moveTo(14, 22)
-      .lineTo(14, 44)
-      .moveTo(46, 44)
-      .lineTo(46, CELL_SIZE)
+      .moveTo(0, firstRow)
+      .lineTo(CELL_SIZE, firstRow)
+      .moveTo(0, secondRow)
+      .lineTo(CELL_SIZE, secondRow)
+      .moveTo(joints[0]!, 0)
+      .lineTo(joints[0]!, firstRow)
+      .moveTo(joints[1]!, firstRow)
+      .lineTo(joints[1]!, secondRow)
+      .moveTo(joints[2]!, secondRow)
+      .lineTo(joints[2]!, CELL_SIZE)
       .stroke({ width: 1, color: mortar });
     graphics
       .moveTo(0, 0.5)

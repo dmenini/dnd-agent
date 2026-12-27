@@ -47,6 +47,7 @@ onMounted(async () => {
   await pixiApp.init({
     background: colorOf('table'),
     antialias: true,
+    // TODO: the density is read once; re-read it when the window moves to another screen.
     resolution: window.devicePixelRatio,
     autoDensity: true,
     resizeTo: host

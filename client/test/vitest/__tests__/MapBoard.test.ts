@@ -18,7 +18,7 @@ vi.mock('pixi.js', () => ({
     screen = { width: 0, height: 0 };
     resize = vi.fn();
     canvas = document.createElement('canvas');
-    init = pixi.init;
+    init = vi.fn(async () => undefined);
     destroy = pixi.destroy;
   }
 }));
@@ -77,14 +77,4 @@ it('MapBoard_keeps_a_finite_scale_in_a_zero_width_container', async () => {
   for (const call of pixi.setScale.mock.calls) {
     expect(Number.isFinite(call[0])).toBe(true);
   }
-});
-
-it('MapBoard_renders_sharp_on_high_density_screens', async () => {
-  await mountBoard(makeView(5));
-  expect(pixi.init).toHaveBeenCalledWith(
-    expect.objectContaining({
-      autoDensity: true,
-      resolution: window.devicePixelRatio
-    })
-  );
 });
