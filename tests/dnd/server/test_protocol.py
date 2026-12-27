@@ -15,6 +15,7 @@ from dnd.server.protocol import (
     PreviewMove,
     Save,
     Say,
+    SetView,
     parse_client_message,
 )
 
@@ -38,6 +39,7 @@ VALID_MESSAGES = [
     ({"type": "say", "text": "hello"}, Say),
     ({"type": "save"}, Save),
     ({"type": "load", "save": SAVE_PAYLOAD}, Load),
+    ({"type": "set_view", "debug": True}, SetView),
 ]
 
 INVALID_MESSAGES = [
@@ -62,19 +64,23 @@ def test_parse_rejects(raw: str) -> None:
         parse_client_message(raw)
 
 
-def test_server_message_round_trips() -> None:
-    event = AttackRolled(
-        actor="a",
-        target="b",
-        attack="bite",
-        d20=D20Result(mode="normal", rolls=[12], kept=12),
-        contributions=[],
-        total=15,
-        target_ac=13,
-        hit=True,
-        crit=False,
-    )
-    message = Events(events=[event])
-    restored = Events.model_validate_json(message.model_dump_json())
+EVENT = AttackRolled(
+    actor="a",
+    target="b",
+    attack="bite",
+    d20=D20Result(mode="normal", rolls=[12], kept=12),
+    contributions=[],
+    total=15,
+    target_ac=13,
+    hit=True,
+    crit=False,
+)
+
+
+@pytest.mark.parametrize(
+    ("message", "expected_type"), [(Events(events=[EVENT]), "events"), (SetView(debug=True), "set_view")]
+)
+def test_message_round_trips(message: Events | SetView, expected_type: str) -> None:
+    restored = type(message).model_validate_json(message.model_dump_json())
     assert restored == message
-    assert json.loads(message.model_dump_json())["type"] == "events"
+    assert json.loads(message.model_dump_json())["type"] == expected_type

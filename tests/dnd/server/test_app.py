@@ -181,6 +181,18 @@ def test_save_then_load(client: TestClient) -> None:
     assert loaded_log == original_log
 
 
+def test_set_view_message(client: TestClient) -> None:
+    with client.websocket_connect("/ws") as socket:
+        socket.send_text(f'{{"type": "new_game", "seed": {SEED}}}')
+        receive_until(socket, Prompt)
+        socket.send_text('{"type": "set_view", "debug": true}')
+        log = receive(socket)
+        snapshot = receive(socket)
+    assert isinstance(log, Log)
+    assert isinstance(snapshot, Snapshot)
+    assert snapshot.view.debug is True
+
+
 def test_binary_frame_is_bad_message_and_keeps_socket_open(client: TestClient) -> None:
     with client.websocket_connect("/ws") as socket:
         socket.send_bytes(b"\x00\x01")

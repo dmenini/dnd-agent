@@ -19,6 +19,7 @@ from dnd.server.protocol import (
     EventsEntry,
     Joined,
     Log,
+    LogEntry,
     Narration,
     NarrationEntry,
     Prompt,
@@ -162,8 +163,36 @@ def _hero_steps(game: Game, content: ContentDB) -> list[list[Event]]:
     return [events for events in steps if events]
 
 
+def _raw_steps(game: Game, content: ContentDB) -> list[list[Event]]:
+    """The non-empty raw events of every step, recomputed from the save."""
+    return [list(step.events) for step in replay(game.save(), content) if step.events]
+
+
 def _sent_events(connection: FakeConnection) -> list[list[Event]]:
     return [message.events for message in connection.messages if isinstance(message, Events)]
+
+
+def _party_log(game: Game) -> list[LogEntry]:
+    return [record.party for record in game.log if record.party is not None]
+
+
+def _dm_log(game: Game) -> list[LogEntry]:
+    return [record.dm for record in game.log]
+
+
+def _last[T: ServerMessage](connection: FakeConnection, kind: type[T]) -> T:
+    return next(message for message in reversed(connection.messages) if isinstance(message, kind))
+
+
+async def _fog_game(make_registry: RegistryMaker, fog_content: ContentDB, connection: FakeConnection) -> Game:
+    """A fog arena game, attached to `connection`, after three hero turns."""
+    game = make_registry(_fog_npcs, fog_content).create(encounter="arena", seed=SEED)
+    await game.attach(connection)
+    for _ in range(3):
+        await game.settled()
+        _choose(game)
+    await game.settled()
+    return game
 
 
 @pytest.mark.asyncio
@@ -211,7 +240,7 @@ async def test_hidden_npc_narration_is_dropped(
     narrations = [message for message in connection.messages if isinstance(message, Narration)]
     assert narrations
     assert {message.actor for message in narrations} == {"biter"}
-    assert {entry.actor for entry in game.log if isinstance(entry, NarrationEntry)} == {"biter"}
+    assert {entry.actor for entry in _party_log(game) if isinstance(entry, NarrationEntry)} == {"biter"}
 
 
 @pytest.mark.asyncio
@@ -225,7 +254,7 @@ async def test_visible_npc_narration_is_sent_and_logged(make_registry: RegistryM
     narrations = [message for message in connection.messages if isinstance(message, Narration)]
     # wolf_2 acts too, but out of the heroes' sight.
     assert list(dict.fromkeys(message.actor for message in narrations)) == ["wolf_1", "bandit_1", "bandit_2"]
-    logged = [entry for entry in game.log if isinstance(entry, NarrationEntry)]
+    logged = [entry for entry in _party_log(game) if isinstance(entry, NarrationEntry)]
     assert [(entry.actor, entry.text) for entry in logged] == [(message.actor, message.text) for message in narrations]
 
 
@@ -239,7 +268,7 @@ async def test_debug_view_sends_hidden_narration(
         await game.settled()
         _choose(game)
     await game.settled()
-    assert {entry.actor for entry in game.log if isinstance(entry, NarrationEntry)} == {"biter", "lurker"}
+    assert {entry.actor for entry in _dm_log(game) if isinstance(entry, NarrationEntry)} == {"biter", "lurker"}
 
 
 @pytest.mark.asyncio
@@ -270,7 +299,7 @@ async def test_attach_sends_join_messages_in_order(make_registry: RegistryMaker)
     assert isinstance(joined, Joined)
     assert joined.game_id == game.id
     assert isinstance(log, Log)
-    assert log.entries == game.log
+    assert log.entries == _party_log(game)
     assert isinstance(snapshot, Snapshot)
     assert snapshot.view == party_view(game.state, HERO_PARTY)
     assert isinstance(prompt, Prompt)
@@ -315,7 +344,7 @@ async def test_detached_game_keeps_playing_npc_turns(make_registry: RegistryMake
     await game.settled()
     second_log = second.messages[1]
     assert isinstance(second_log, Log)
-    assert second_log.entries == game.log
+    assert second_log.entries == _party_log(game)
     assert len(second_log.entries) > len(first_log.entries)
 
 
@@ -581,6 +610,96 @@ async def test_get_unknown_game(make_registry: RegistryMaker) -> None:
     with pytest.raises(GameError) as error:
         registry.get("missing")
     assert error.value.code == "no_game"
+
+
+@pytest.mark.asyncio
+async def test_set_view_on_sends_dm_log_and_snapshot(
+    make_registry: RegistryMaker, arena_content: Callable[..., ContentDB]
+) -> None:
+    connection = FakeConnection()
+    game = await _fog_game(make_registry, arena_content(FOG_ROWS, FOG_MEMBERS), connection)
+    game.set_view(debug=True)
+    await game.settled()
+    log, snapshot = connection.messages[-2:]
+    assert isinstance(log, Log)
+    assert NarrationEntry(actor="lurker", text="lurker growls") in log.entries
+    assert log.entries == _dm_log(game)
+    assert isinstance(snapshot, Snapshot)
+    assert snapshot.view.debug is True
+    assert game.debug_view is True
+
+
+@pytest.mark.asyncio
+async def test_set_view_off_returns_party_log(
+    make_registry: RegistryMaker, arena_content: Callable[..., ContentDB]
+) -> None:
+    fog_content = arena_content(FOG_ROWS, FOG_MEMBERS)
+    connection = FakeConnection()
+    game = await _fog_game(make_registry, fog_content, connection)
+    game.set_view(debug=True)
+    await game.settled()
+    _choose(game)
+    await game.settled()
+    game.set_view(debug=False)
+    await game.settled()
+    switched = len(connection.messages) - 2
+    party_log = _party_log(game)
+    for _ in range(2):
+        _choose(game)
+        await game.settled()
+    log, snapshot = connection.messages[switched : switched + 2]
+    assert isinstance(log, Log)
+    assert log.entries == party_log
+    assert "lurker" not in log.model_dump_json()
+    assert isinstance(snapshot, Snapshot)
+    assert snapshot.view.debug is False
+    after = connection.messages[switched:]
+    assert not any("lurker" in message.model_dump_json() for message in after)
+    sent = [message.events for message in after if isinstance(message, Events)]
+    assert sent
+    assert sent == _hero_steps(game, fog_content)[-len(sent) :]
+
+
+@pytest.mark.asyncio
+async def test_events_follow_the_view(make_registry: RegistryMaker, arena_content: Callable[..., ContentDB]) -> None:
+    fog_content = arena_content(FOG_ROWS, FOG_MEMBERS)
+    connection = FakeConnection()
+    game = await _fog_game(make_registry, fog_content, connection)
+    game.set_view(debug=True)
+    await game.settled()
+    switched = len(connection.messages)
+    _choose(game)
+    await game.settled()
+    sent = [message.events for message in connection.messages[switched:] if isinstance(message, Events)]
+    assert any("lurker" in event.model_dump_json() for events in sent for event in events)
+    assert sent == _raw_steps(game, fog_content)[-len(sent) :]
+
+
+@pytest.mark.asyncio
+async def test_load_then_set_view_shows_hidden_events(
+    make_registry: RegistryMaker, arena_content: Callable[..., ContentDB]
+) -> None:
+    fog_content = arena_content(FOG_ROWS, FOG_MEMBERS)
+    game = await _fog_game(make_registry, fog_content, FakeConnection())
+    loaded = make_registry(_fog_npcs, fog_content).load(game.save())
+    connection = FakeConnection()
+    await loaded.attach(connection)
+    await loaded.settled()
+    party_log = _last(connection, Log)
+    assert "lurker" not in party_log.model_dump_json()
+    loaded.set_view(debug=True)
+    await loaded.settled()
+    log = _last(connection, Log)
+    logged = [entry.events for entry in log.entries if isinstance(entry, EventsEntry)]
+    assert logged == _raw_steps(game, fog_content)
+    assert any("lurker" in event.model_dump_json() for events in logged for event in events)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("debug_view", [False, True])
+async def test_debug_view_flag_is_the_start_value(make_registry: RegistryMaker, debug_view: bool) -> None:
+    game = make_registry(debug_view=debug_view).create(seed=SEED)
+    assert game.debug_view is debug_view
 
 
 def test_llm_npcs_control_every_non_hero(content: ContentDB) -> None:

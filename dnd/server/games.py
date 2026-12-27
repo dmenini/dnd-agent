@@ -4,6 +4,7 @@ import asyncio
 import logging
 import secrets
 from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from typing import Literal, Protocol
 from uuid import uuid4
 
@@ -47,6 +48,18 @@ NpcFactory = Callable[[GameState, ContentDB, Callable[[str, str], None]], dict[s
 class Connection(Protocol):
     async def send(self, message: ServerMessage) -> None: ...
     async def close(self, code: int, reason: str) -> None: ...
+
+
+@dataclass(frozen=True)
+class LogRecord:
+    """One log line in both views. `party` is `None` when the party does not perceive it."""
+
+    party: LogEntry | None
+    dm: LogEntry
+
+
+def _events_record(party: list[Event], dm: list[Event]) -> LogRecord:
+    return LogRecord(party=EventsEntry(events=party) if party else None, dm=EventsEntry(events=dm))
 
 
 class GameError(Exception):
@@ -102,12 +115,12 @@ class Game:
         content: ContentDB,
         npcs: NpcFactory,
         *,
-        log: Sequence[LogEntry] = (),
+        log: Sequence[LogRecord] = (),
         debug_view: bool = False,
     ) -> None:
         self.id = uuid4().hex
         self.state = state
-        self.log: list[LogEntry] = list(log)
+        self.log: list[LogRecord] = list(log)
         self.status: Literal["running", "finished", "crashed"] = "running"
         self._debug_view = debug_view
         self._human = HumanController(self._on_prompt)
@@ -122,6 +135,10 @@ class Game:
         self._pump: asyncio.Task[None] | None = None
         self._task: asyncio.Task[None] | None = None
 
+    @property
+    def debug_view(self) -> bool:
+        return self._debug_view
+
     def start(self, initial_events: Sequence[Event] = ()) -> None:
         self._task = asyncio.create_task(self._run(initial_events))
 
@@ -130,7 +147,7 @@ class Game:
         # No await until the new queue is installed: every step lands in the log copy or in a later message.
         queue: asyncio.Queue[ServerMessage] = asyncio.Queue()
         queue.put_nowait(Joined(game_id=self.id))
-        queue.put_nowait(Log(entries=list(self.log)))
+        queue.put_nowait(self._log_message())
         queue.put_nowait(Snapshot(view=self._view()))
         if self.status == "crashed":
             queue.put_nowait(Error(code="game_crashed", message=CRASHED_MESSAGE))
@@ -177,8 +194,15 @@ class Game:
         except IllegalChoice as error:
             raise GameError("illegal_choice", str(error)) from error
 
+    def set_view(self, *, debug: bool) -> None:
+        """Switch views and resend the log and the snapshot in the new view, behind the messages already queued."""
+        self._debug_view = debug
+        self._send(self._log_message())
+        self._send(Snapshot(view=self._view()))
+
     def say(self, text: str) -> None:
-        self.log.append(SayEntry(text=text))
+        entry = SayEntry(text=text)
+        self.log.append(LogRecord(party=entry, dm=entry))
 
     def save(self) -> SaveFile:
         return save_game(self.state)
@@ -231,16 +255,22 @@ class Game:
         if self._queue is not None:
             self._queue.put_nowait(message)
 
+    def _log_message(self) -> Log:
+        entries = (record.dm if self._debug_view else record.party for record in self.log)
+        return Log(entries=[entry for entry in entries if entry is not None])
+
     def _view(self) -> PartyView:
         return party_view(self.state, HERO_PARTY, debug=self._debug_view)
 
     async def _emit(self, step: Step) -> None:
         # No await: the state, the log and the queue change together.
         self.state = step.after
-        events = party_events(step.before, step.after, HERO_PARTY, step.events, debug=self._debug_view)
-        if events:
-            self.log.append(EventsEntry(events=events))
-            self._send(Events(events=events))
+        dm_events = list(step.events)
+        events = party_events(step.before, step.after, HERO_PARTY, step.events)
+        if dm_events:
+            self.log.append(_events_record(events, dm_events))
+        if sent := dm_events if self._debug_view else events:
+            self._send(Events(events=sent))
         self._send(Snapshot(view=self._view()))
 
     async def _on_prompt(self, pending: PendingChoice) -> None:
@@ -256,12 +286,11 @@ class Game:
         self._send(Error(code="illegal_choice", message=str(error)))
 
     def _on_narration(self, actor_id: str, text: str) -> None:
-        if not self._debug_view and all(
-            creature.id != actor_id for creature in party_view(self.state, HERO_PARTY).creatures
-        ):
-            return
-        self.log.append(NarrationEntry(actor=actor_id, text=text))
-        self._send(Narration(actor=actor_id, text=text))
+        seen = any(creature.id == actor_id for creature in party_view(self.state, HERO_PARTY).creatures)
+        entry = NarrationEntry(actor=actor_id, text=text)
+        self.log.append(LogRecord(party=entry if seen else None, dm=entry))
+        if seen or self._debug_view:
+            self._send(Narration(actor=actor_id, text=text))
 
 
 class GameRegistry:
@@ -285,12 +314,12 @@ class GameRegistry:
         if save.encounter not in self.content.encounters:
             msg = f"save is for unknown encounter {save.encounter}"
             raise GameError("incompatible_save", msg)
-        log: list[LogEntry] = []
+        log: list[LogRecord] = []
         try:
             for step in replay(save, self.content):
-                events = party_events(step.before, step.after, HERO_PARTY, step.events, debug=self._debug_view)
-                if events:
-                    log.append(EventsEntry(events=events))
+                if step.events:
+                    events = party_events(step.before, step.after, HERO_PARTY, step.events)
+                    log.append(_events_record(events, list(step.events)))
                 state = step.after
         except (IncompatibleSave, IllegalChoice) as error:
             raise GameError("incompatible_save", str(error)) from error
@@ -308,7 +337,7 @@ class GameRegistry:
         for game in self._games.values():
             await game.close()
 
-    def _start(self, state: GameState, log: list[LogEntry], initial_events: Sequence[Event]) -> Game:
+    def _start(self, state: GameState, log: list[LogRecord], initial_events: Sequence[Event]) -> Game:
         game = Game(state, self.content, self._npcs, log=log, debug_view=self._debug_view)
         self._games[game.id] = game
         game.start(initial_events)

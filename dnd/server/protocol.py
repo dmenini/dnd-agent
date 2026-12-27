@@ -56,8 +56,15 @@ class Load(_Model):
     save: SaveFile
 
 
+class SetView(_Model):
+    """Switch the game between the party view and the DM view (exact stats, all creatures, all events)."""
+
+    type: Literal["set_view"] = "set_view"
+    debug: bool
+
+
 ClientMessage = Annotated[
-    NewGame | Join | Choose | PreviewMove | Say | Save | Load,
+    NewGame | Join | Choose | PreviewMove | Say | Save | Load | SetView,
     Field(discriminator="type"),
 ]
 

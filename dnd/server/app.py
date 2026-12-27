@@ -24,6 +24,7 @@ from dnd.server.protocol import (
     Saved,
     Say,
     ServerMessage,
+    SetView,
     parse_client_message,
 )
 
@@ -55,6 +56,8 @@ async def _act(message: ClientMessage, game: Game, connection: WebSocketConnecti
             game.say(text)
         case Save():
             await connection.send(Saved(save=game.save()))
+        case SetView(debug=debug):
+            game.set_view(debug=debug)
 
 
 async def _handle(
