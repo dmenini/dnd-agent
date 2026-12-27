@@ -26,7 +26,7 @@ ATTACK = AttackOption(label="Attack (longsword)", attack="longsword", targets=["
 SINGLE_ATTACK = AttackOption(label="Attack (longsword)", attack="longsword", targets=["wolf1"])
 USE = UseOption(label="Use (second wind)", cost="bonus_action", action="second_wind", targets=["hero"])
 MOVE = MoveOption(label="Move", reachable={"3,3": 5})
-SIMPLE = SimpleOption(type="dodge", label="Dodge")
+SIMPLE = SimpleOption(type="dodge", label="Dodge", cost="action")
 OPPORTUNITY = OpportunityAttackOption(label="Opportunity attack", attack="longsword", target="wolf1")
 
 

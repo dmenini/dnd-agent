@@ -4,7 +4,6 @@ import pytest
 
 from dnd.engine import apply, preview_move
 from dnd.engine.choices import (
-    SIMPLE_COSTS,
     AttackChoice,
     AttackOption,
     Choice,
@@ -14,7 +13,6 @@ from dnd.engine.choices import (
     OpportunityAttackOption,
     PendingChoice,
     SimpleChoice,
-    SimpleOption,
     UseOption,
 )
 from dnd.engine.events import ConditionAdded, ConditionRemoved, Event, Moved, TurnEnded, TurnStarted
@@ -243,11 +241,6 @@ def test_option_costs(arena: Arena) -> None:
     assert {"move", "attack", "dash", "disengage", "dodge", "use", "end_turn"} <= seen
     uses = {option.action: option.cost for option in state.pending.options if isinstance(option, UseOption)}
     assert uses["second_wind"] == "bonus_action"
-
-
-@pytest.mark.parametrize(("option_type", "cost"), list(SIMPLE_COSTS.items()))
-def test_simple_option_cost(option_type: str, cost: str) -> None:
-    assert SimpleOption(type=option_type, label="x").cost == cost  # type: ignore[arg-type]
 
 
 def test_opportunity_option_is_reaction(arena: Arena) -> None:

@@ -6,6 +6,8 @@ from pydantic import Field, model_validator
 
 from dnd.content.schema.common import Ability, ContentModel, DamageType, Expr
 
+ActionCost = Literal["action", "bonus_action", "reaction", "free"]
+
 
 class DamageEffect(ContentModel):
     type: Literal["damage"] = Field(description="Deals damage")
@@ -48,7 +50,7 @@ class ActionDef(ContentModel):
     id: str = Field(description="Action id")
     name: str = Field(description="Display name")
     description: str = Field(description="Rules text")
-    cost: Literal["action", "bonus_action", "reaction", "free"] = Field(description="Action economy cost")
+    cost: ActionCost = Field(description="Action economy cost")
     uses: str | None = Field(default=None, description="Resource id spent on use")
     target: Literal["self", "self_or_adjacent"] = Field(description="Who can be targeted")
     effects: list[Effect] = Field(description="Effects applied on use")

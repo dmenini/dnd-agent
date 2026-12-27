@@ -13,7 +13,7 @@ from dnd.engine.state import Creature, GameState
 from dnd.engine.stats import speed_ft
 from dnd.engine.visibility import knows
 
-END_TURN = SimpleOption(type="end_turn", label="End turn")
+END_TURN = SimpleOption(type="end_turn", label="End turn", cost="free")
 
 
 def turn_options(state: GameState, actor: Creature) -> list[Option]:
@@ -33,15 +33,15 @@ def turn_options(state: GameState, actor: Creature) -> list[Option]:
         options.extend(attack_options(state, actor))
         options.extend(
             [
-                SimpleOption(type="dash", label="Dash"),
-                SimpleOption(type="disengage", label="Disengage"),
-                SimpleOption(type="dodge", label="Dodge"),
+                SimpleOption(type="dash", label="Dash", cost="action"),
+                SimpleOption(type="disengage", label="Disengage", cost="action"),
+                SimpleOption(type="dodge", label="Dodge", cost="action"),
             ]
         )
     options.extend(use_options(state, actor))
     stand_up_cost = speed_ft(state, actor) // 2
     if "prone" in condition_ids(state, actor) and actor.budget.movement_left_ft >= stand_up_cost:
-        options.append(SimpleOption(type="stand_up", label=f"Stand up ({stand_up_cost} ft)"))
+        options.append(SimpleOption(type="stand_up", label=f"Stand up ({stand_up_cost} ft)", cost="movement"))
     options.append(END_TURN)
     return options
 

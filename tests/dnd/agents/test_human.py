@@ -11,7 +11,7 @@ END_TURN = SimpleChoice(type="end_turn")
 
 def _pending(kind: str = "turn") -> PendingChoice:
     return PendingChoice.model_validate(
-        {"actor": "hero", "kind": kind, "options": [SimpleOption(type="end_turn", label="End turn")]}
+        {"actor": "hero", "kind": kind, "options": [SimpleOption(type="end_turn", label="End turn", cost="free")]}
     )
 
 

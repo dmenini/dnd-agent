@@ -130,7 +130,7 @@ async def test_move_to_current_cell_is_skipped(arena: Arena) -> None:
 async def test_only_end_turn_skips_the_planner(arena: Arena) -> None:
     state, _ = arena(ROWS, ADJACENT, forced_rolls=WOLF_FIRST)
     view, pending = _wolf_turn(state)
-    idle = pending.model_copy(update={"options": [SimpleOption(type="end_turn", label="End turn")]})
+    idle = pending.model_copy(update={"options": [SimpleOption(type="end_turn", label="End turn", cost="free")]})
     planner = _FakePlanner([])
     assert await NpcController("wolf", PERSONA, planner).choose(view, idle) == END
     assert planner.briefs == []

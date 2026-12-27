@@ -1,23 +1,15 @@
 """Options offered to players and the choices they submit."""
 
-from typing import Annotated, Any, Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field
 
-from dnd.content import Cell
+from dnd.content import ActionCost, Cell
 
 MAX_WAYPOINTS = 10
 
 SimpleType = Literal["dash", "disengage", "dodge", "stand_up", "end_turn", "decline"]
-OptionCost = Literal["action", "bonus_action", "reaction", "movement", "free"]
-SIMPLE_COSTS: dict[str, OptionCost] = {
-    "dash": "action",
-    "disengage": "action",
-    "dodge": "action",
-    "stand_up": "movement",
-    "end_turn": "free",
-    "decline": "free",
-}
+OptionCost = Literal[ActionCost, "movement"]
 
 
 class _Model(BaseModel):
@@ -63,14 +55,7 @@ class UseOption(_Model):
 class SimpleOption(_Model):
     type: SimpleType
     label: str
-    cost: OptionCost = "free"  # replaced by SIMPLE_COSTS[type] when missing
-
-    @model_validator(mode="before")
-    @classmethod
-    def _default_cost(cls, data: Any) -> Any:
-        if isinstance(data, dict) and "cost" not in data and data.get("type") in SIMPLE_COSTS:
-            return {**data, "cost": SIMPLE_COSTS[data["type"]]}
-        return data
+    cost: OptionCost
 
 
 class OpportunityAttackOption(_Model):

@@ -243,6 +243,6 @@ def _offer_reaction(
                 attack=profile.id,
                 target=mover.id,
             ),
-            SimpleOption(type="decline", label="Decline"),
+            SimpleOption(type="decline", label="Decline", cost="free"),
         ],
     )
