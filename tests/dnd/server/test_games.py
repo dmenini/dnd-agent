@@ -6,8 +6,9 @@ import pytest
 import pytest_asyncio
 
 from dnd.agents import BasicPolicy, Controller, NpcController, PlanReport, ScriptedController, TurnPlan
+from dnd.agents.plan import EndTurnStep
 from dnd.content import ContentDB
-from dnd.engine import new_game, party_events, party_view, preview_move, replay
+from dnd.engine import apply, new_game, party_events, party_view, preview_move, replay
 from dnd.engine.choices import AttackChoice, Choice, MoveChoice, MoveOption, PendingChoice, SimpleChoice
 from dnd.engine.events import AttackRolled, DamageDealt, Event
 from dnd.engine.state import GameState
@@ -126,6 +127,14 @@ class CrashingController:
 class FakePlanner:
     async def plan(self, brief: str) -> TurnPlan:
         return TurnPlan(steps=[], narration="")
+
+
+class ConstantPlanner:
+    def __init__(self, plan: TurnPlan) -> None:
+        self._plan = plan
+
+    async def plan(self, brief: str) -> TurnPlan:
+        return self._plan
 
 
 def _npc_ids(state: GameState) -> list[str]:
@@ -748,6 +757,24 @@ def test_llm_npcs_control_every_non_hero(content: ContentDB) -> None:
     )
     assert set(controllers) == set(_npc_ids(state))
     assert all(isinstance(controller, NpcController) for controller in controllers.values())
+
+
+@pytest.mark.asyncio
+async def test_llm_npcs_forward_on_plan(content: ContentDB) -> None:
+    state, _ = new_game(content, "wolf_ambush", SEED)
+    while state.pending is not None and state.pending.actor not in _npc_ids(state):
+        state, _ = apply(state, END_TURN)
+    assert state.pending is not None
+    actor_id = state.pending.actor
+    plan = TurnPlan(steps=[EndTurnStep()], narration="It lunges.")
+    reports: list[tuple[str, PlanReport]] = []
+    controllers = llm_npcs(ConstantPlanner(plan))(
+        state,
+        content,
+        NpcHooks(on_narration=lambda actor, text: None, on_plan=lambda actor, report: reports.append((actor, report))),
+    )
+    await controllers[actor_id].choose(party_view(state, state.creatures[actor_id].party), state.pending)
+    assert [(actor, report.plan) for actor, report in reports] == [(actor_id, plan)]
 
 
 @pytest.mark.asyncio
