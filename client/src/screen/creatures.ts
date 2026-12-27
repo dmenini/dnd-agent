@@ -1,0 +1,38 @@
+import type { CreatureView, PartyView } from '../protocol/protocol';
+
+export type Tone = 'ember' | 'verd' | 'bronze';
+
+const HERO_TONES: Tone[] = ['ember', 'verd'];
+
+export function isFriendly(view: PartyView, creature: CreatureView): boolean {
+  return creature.party === view.party;
+}
+
+/** Friendly creatures sorted by id: the first is ember, the second verd, the rest bronze. */
+export function heroTone(view: PartyView, creatureId: string): Tone {
+  const heroIds = view.creatures
+    .filter((creature) => isFriendly(view, creature))
+    .map((creature) => creature.id)
+    .sort();
+  return HERO_TONES[heroIds.indexOf(creatureId)] ?? 'bronze';
+}
+
+/** A hero shows its initial; a foe shows the trailing number of its name, or its initial. */
+export function creatureLabel(
+  creature: CreatureView,
+  friendly: boolean
+): string {
+  const initial = creature.name.charAt(0).toUpperCase();
+  if (friendly) {
+    return initial;
+  }
+  const trailingNumber = /(\d+)\s*$/.exec(creature.name);
+  return trailingNumber ? trailingNumber[1]! : initial;
+}
+
+export function nameLookup(view: PartyView): (creatureId: string) => string {
+  const names = new Map(
+    view.creatures.map((creature) => [creature.id, creature.name])
+  );
+  return (creatureId) => names.get(creatureId) ?? creatureId;
+}

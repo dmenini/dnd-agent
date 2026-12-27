@@ -1,6 +1,12 @@
 import type { CreatureView, PartyView } from '../protocol/protocol';
+import {
+  creatureLabel,
+  heroTone,
+  isFriendly,
+  type Tone
+} from '../screen/creatures';
 
-export type Tone = 'ember' | 'verd' | 'bronze';
+export type { Tone };
 
 export interface SceneCell {
   x: number;
@@ -40,15 +46,9 @@ const HEALTH_PILL: Record<CreatureView['health'], string | null> = {
   near_death: 'near death',
   down: 'down'
 };
-const HERO_TONES: Tone[] = ['ember', 'verd'];
 
 function cellKey(x: number, y: number): string {
   return `${x},${y}`;
-}
-
-function foeLabel(name: string): string {
-  const trailingNumber = /(\d+)\s*$/.exec(name);
-  return trailingNumber ? trailingNumber[1]! : name.charAt(0).toUpperCase();
 }
 
 /** The cells the party sees. The DM view lists every floor cell in `visible_cells`, so it uses the party's own list. */
@@ -92,14 +92,10 @@ function buildCells(view: PartyView): SceneCell[] {
 
 function buildCreatureTokens(view: PartyView): SceneToken[] {
   const seen = partySight(view);
-  const heroIds = view.creatures
-    .filter((creature) => creature.party === view.party)
-    .map((creature) => creature.id)
-    .sort();
   const tokens: SceneToken[] = [];
   for (const creature of view.creatures) {
     const [x, y] = creature.position;
-    const isHero = creature.party === view.party;
+    const isHero = isFriendly(view, creature);
     if (!isHero && creature.dead) {
       continue;
     }
@@ -108,12 +104,8 @@ function buildCreatureTokens(view: PartyView): SceneToken[] {
       x,
       y,
       side: isHero ? 'hero' : 'foe',
-      label: isHero
-        ? creature.name.charAt(0).toUpperCase()
-        : foeLabel(creature.name),
-      tone: isHero
-        ? (HERO_TONES[heroIds.indexOf(creature.id)] ?? 'bronze')
-        : 'bronze',
+      label: creatureLabel(creature, isHero),
+      tone: heroTone(view, creature.id),
       active: creature.id === view.active_actor,
       down: creature.health === 'down' || creature.dead,
       ghost: false,
@@ -135,7 +127,7 @@ function buildGhostTokens(
       x: sighting.cell[0],
       y: sighting.cell[1],
       side: 'foe',
-      label: foeLabel(sighting.name),
+      label: creatureLabel({ name: sighting.name } as CreatureView, false),
       tone: 'bronze',
       active: false,
       down: false,
