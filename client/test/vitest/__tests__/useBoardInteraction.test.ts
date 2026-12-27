@@ -81,7 +81,8 @@ function setup(
   const store = reactive({
     movePreview: null as MovePreviewMessage | null,
     previewFailures: 0,
-    previewMove: vi.fn()
+    previewEpoch: 0,
+    previewMove: vi.fn(() => true)
   });
   const chosen: Choice[] = [];
   const board = useBoardInteraction({
@@ -403,4 +404,25 @@ it('with waypoints a failed preview reads out of reach', () => {
   rest();
   failPreview();
   expect(board.label.value).toBe(STRINGS.board.outOfReach);
+});
+
+it('a lost connection frees the preview queue for the next hover', async () => {
+  const { board, store, rest } = setup();
+  board.onHover([1, 2]);
+  rest();
+  expect(store.previewMove).toHaveBeenCalledTimes(1);
+  store.previewEpoch += 1;
+  await nextTick();
+  board.onHover([1, 3]);
+  rest();
+  expect(store.previewMove).toHaveBeenCalledTimes(2);
+});
+
+it('a pointer resting inside one square does not restart the rest delay', () => {
+  const { board, store } = setup();
+  board.onHover([1, 2]);
+  vi.advanceTimersByTime(REST_MS * 0.6);
+  board.onHover([1, 2]);
+  vi.advanceTimersByTime(REST_MS * 0.6);
+  expect(store.previewMove).toHaveBeenCalledTimes(1);
 });

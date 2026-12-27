@@ -178,3 +178,23 @@ it('MapBoard_shows_the_popover_and_forwards_its_events', async () => {
   });
   expect(wrapper.emitted('closePopover')).toHaveLength(1);
 });
+
+it('MapBoard_ignores_keys_pressed_inside_the_popover', async () => {
+  const wrapper = await mountBoard(makeView(5));
+  const chips: Chip[] = [
+    {
+      key: 1,
+      label: 'Longbow · Wolf 1',
+      cost: 'action',
+      mode: null,
+      choice: { type: 'attack', attack: 'longbow', target: 'wolf_1' }
+    }
+  ];
+  await wrapper.setProps({
+    popover: { cell: [1, 1], foeName: 'Wolf 1', chips }
+  });
+  const entry = wrapper.find('[data-test="popover-entry"]');
+  await entry.trigger('keydown', { key: 'Enter' });
+  await entry.trigger('keydown', { key: 'ArrowDown' });
+  expect(wrapper.emitted('boardKey')).toBeUndefined();
+});

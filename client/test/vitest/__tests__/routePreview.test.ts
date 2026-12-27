@@ -13,7 +13,9 @@ const THIRD: PreviewRequest = { to: [3, 1], via: [[2, 0]] };
 function setup() {
   const sent: PreviewRequest[] = [];
   const queue = createPreviewQueue({
-    send: (request) => sent.push(request),
+    send: (request) => {
+      sent.push(request);
+    },
     delayMs: DELAY_MS
   });
   return { queue, sent };
@@ -112,4 +114,31 @@ it('reset drops the wanted request and forgets the last answer', () => {
   queue.want(FIRST);
   vi.advanceTimersByTime(DELAY_MS);
   expect(sent).toEqual([FIRST, FIRST]);
+});
+
+it('a send that reports false is not left in flight', () => {
+  const sent: PreviewRequest[] = [];
+  const queue = createPreviewQueue({
+    send: (request) => {
+      sent.push(request);
+      return false;
+    },
+    delayMs: DELAY_MS
+  });
+  queue.want(FIRST);
+  vi.advanceTimersByTime(DELAY_MS);
+  queue.want(SECOND);
+  vi.advanceTimersByTime(DELAY_MS);
+  expect(sent).toEqual([FIRST, SECOND]);
+});
+
+it('abort forgets the request in flight so the next one can be sent', () => {
+  const { queue, sent } = setup();
+  queue.want(FIRST);
+  vi.advanceTimersByTime(DELAY_MS);
+  queue.abort();
+  queue.want(FIRST);
+  vi.advanceTimersByTime(DELAY_MS);
+  expect(sent).toEqual([FIRST, FIRST]);
+  expect(queue.settle()).toEqual(FIRST);
 });

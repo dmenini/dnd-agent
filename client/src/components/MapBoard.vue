@@ -188,7 +188,7 @@ onBeforeUnmount(() => {
     @pointermove="onPointerMove"
     @pointerleave="emit('hover', null)"
     @click="onClick"
-    @keydown="emit('boardKey', $event)"
+    @keydown.self="emit('boardKey', $event)"
     @focus="emit('boardFocus', true)"
     @blur="emit('boardFocus', false)"
   >

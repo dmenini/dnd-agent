@@ -84,6 +84,8 @@ export function createGameStore(
     // Route previews are fire-and-forget: a failed one is a normal answer, not an error to show.
     const previewFailures = ref(0);
     let previewInFlight = false;
+    // Rises each time the connection drops, so a preview that lost its reply is forgotten.
+    const previewEpoch = ref(0);
     let socket: GameSocketLike | null = null;
 
     function fail(code: string, message: string): void {
@@ -95,7 +97,9 @@ export function createGameStore(
         lastError.value = null;
       }
       if (!socket || !socket.send(message)) {
-        fail('not_connected', 'The connection to the server is closed');
+        if (!quiet) {
+          fail('not_connected', 'The connection to the server is closed');
+        }
         return false;
       }
       return true;
@@ -179,6 +183,10 @@ export function createGameStore(
         onOpen: handleOpen,
         onStatus: (next) => {
           status.value = next;
+          if (next !== 'open') {
+            previewInFlight = false;
+            previewEpoch.value += 1;
+          }
         }
       });
       socket.connect();
@@ -231,7 +239,7 @@ export function createGameStore(
       transmit({ type: 'say', text });
     }
 
-    function previewMove(to: Cell, via: Route = []): void {
+    function previewMove(to: Cell, via: Route = []): boolean {
       previewInFlight = transmit(
         {
           type: 'preview_move',
@@ -240,6 +248,7 @@ export function createGameStore(
         },
         true
       );
+      return previewInFlight;
     }
 
     function save(): void {
@@ -262,6 +271,7 @@ export function createGameStore(
       prompt,
       movePreview,
       previewFailures,
+      previewEpoch,
       npcPlan,
       lastSave,
       lastError,

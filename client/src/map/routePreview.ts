@@ -14,6 +14,8 @@ export interface PreviewQueue {
   want(request: PreviewRequest | null): void;
   /** A reply or a failure arrived. Returns the request it answers. */
   settle(): PreviewRequest | null;
+  /** The connection was lost: forget the request in flight and what was answered. What is wanted stays. */
+  abort(): void;
   /** Forget what is wanted and what was answered. A request in flight stays, so its reply still pairs up. */
   reset(): void;
 }
@@ -25,7 +27,8 @@ const DEFAULT_DELAY_MS = 100;
  * every reply belongs to it. A wanted request waits until the pointer has rested for `delayMs`.
  */
 export function createPreviewQueue(options: {
-  send: (request: PreviewRequest) => void;
+  /** Returns false when the request could not be sent; it is then not counted as in flight. */
+  send: (request: PreviewRequest) => void | boolean;
   delayMs?: number;
 }): PreviewQueue {
   const delayMs = options.delayMs ?? DEFAULT_DELAY_MS;
@@ -49,7 +52,9 @@ export function createPreviewQueue(options: {
       return;
     }
     inFlight = wanted;
-    options.send(wanted);
+    if (options.send(wanted) === false) {
+      inFlight = null;
+    }
   }
 
   return {
@@ -74,6 +79,11 @@ export function createPreviewQueue(options: {
         sendWanted();
       }
       return answered;
+    },
+    abort() {
+      cancelTimer();
+      inFlight = null;
+      lastSettledKey = null;
     },
     reset() {
       cancelTimer();

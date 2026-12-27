@@ -46,7 +46,9 @@ function setup() {
     sent,
     state,
     receive: (message: ServerMessage) => options.onMessage(message),
-    open: () => options.onOpen()
+    open: () => options.onOpen(),
+    setStatus: (next: Parameters<GameSocketOptions['onStatus']>[0]) =>
+      options.onStatus(next)
   };
 }
 
@@ -288,6 +290,24 @@ it('a move preview reply ends the in-flight state', () => {
   const { store, receive } = setup();
   store.previewMove([1, 2]);
   receive({ type: 'move_preview', path: [[1, 2]], feet: 5, provokes: [] });
+  receive(ILLEGAL_PREVIEW_ERROR);
+  expect(store.lastError?.code).toBe('illegal_choice');
+  expect(store.previewFailures).toBe(0);
+});
+
+it('previewMove on a closed socket reports false and shows no error', () => {
+  const { store, state } = setup();
+  state.open = false;
+  expect(store.previewMove([1, 2])).toBe(false);
+  expect(store.lastError).toBeNull();
+});
+
+it('a lost connection ends the in-flight preview and bumps the epoch', () => {
+  const { store, receive, setStatus } = setup();
+  store.previewMove([1, 2]);
+  const before = store.previewEpoch;
+  setStatus('closed');
+  expect(store.previewEpoch).toBe(before + 1);
   receive(ILLEGAL_PREVIEW_ERROR);
   expect(store.lastError?.code).toBe('illegal_choice');
   expect(store.previewFailures).toBe(0);

@@ -31,7 +31,8 @@ import type { Chip } from './chips';
 export interface BoardStore {
   movePreview: MovePreviewMessage | null;
   previewFailures: number;
-  previewMove(to: Cell, via: Cell[]): void;
+  previewEpoch: number;
+  previewMove(to: Cell, via: Cell[]): boolean;
 }
 
 interface PreviewRecord {
@@ -103,7 +104,20 @@ export function useBoardInteraction(input: {
   });
   onBeforeUnmount(() => queue.reset());
 
-  watch(wanted, (request) => queue.want(request), { flush: 'sync' });
+  // Watch the request's key, not the object: a pointer resting in one square must not restart the rest delay.
+  watch(
+    () => (wanted.value === null ? null : previewKey(wanted.value)),
+    () => queue.want(wanted.value),
+    { flush: 'sync' }
+  );
+  watch(
+    () => store.previewEpoch,
+    () => {
+      queue.abort();
+      record.value = null;
+    },
+    { flush: 'sync' }
+  );
   watch(
     () => store.movePreview,
     (reply) => {
@@ -213,6 +227,13 @@ export function useBoardInteraction(input: {
   }
 
   function onHover(cell: Cell | null): void {
+    const current = state.value.hover;
+    if (
+      current === cell ||
+      (current !== null && cell !== null && sameCell(current, cell))
+    ) {
+      return;
+    }
     state.value = { ...state.value, hover: active.value ? cell : null };
   }
 
