@@ -170,10 +170,11 @@ it('buildScene_omits_dead_monsters_but_keeps_downed_heroes', () => {
   expect(tokens[0]!.down).toBe(true);
 });
 
-it('buildScene_marks_foes_on_fogged_cells_as_unseen', () => {
+it('buildScene_marks_foes_outside_party_sight_as_unseen_in_the_dm_view', () => {
   const view = makeView({
     debug: true,
-    visible_cells: [[1, 1]],
+    visible_cells: ALL_CELLS,
+    party_visible_cells: [[1, 1]],
     creatures: [
       makeCreature({ position: [1, 1] }),
       makeCreature({
@@ -189,6 +190,29 @@ it('buildScene_marks_foes_on_fogged_cells_as_unseen', () => {
     buildScene(view).tokens.map((token) => [token.id, token.unseen])
   );
   expect(unseen).toEqual({ aria: false, wolf_1: true });
+});
+
+it('buildScene_fogs_cells_outside_party_sight_in_the_dm_view', () => {
+  const view = makeView({
+    debug: true,
+    visible_cells: ALL_CELLS,
+    party_visible_cells: [[1, 1]]
+  });
+  expect(findCell(view, 1, 1).fog).toBe(false);
+  expect(findCell(view, 3, 2).fog).toBe(true);
+});
+
+it('buildScene_lights_a_wall_next_to_a_visible_floor_cell', () => {
+  // The server lists floor cells only in visible_cells; walls are never in it.
+  const view = makeView({
+    walls: [
+      [0, 0],
+      [3, 2]
+    ],
+    visible_cells: [[1, 1]]
+  });
+  expect(findCell(view, 0, 0).fog).toBe(false);
+  expect(findCell(view, 3, 2).fog).toBe(true);
 });
 
 it('buildScene_draws_ghosts_from_last_seen', () => {

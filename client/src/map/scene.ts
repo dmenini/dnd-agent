@@ -51,9 +51,27 @@ function foeLabel(name: string): string {
   return trailingNumber ? trailingNumber[1]! : name.charAt(0).toUpperCase();
 }
 
+/** The cells the party sees. The DM view lists every floor cell in `visible_cells`, so it uses the party's own list. */
+function partySight(view: PartyView): Set<string> {
+  const cells = view.party_visible_cells ?? view.visible_cells;
+  return new Set(cells.map(([x, y]) => cellKey(x, y)));
+}
+
+/** The server lists floor cells only, so a wall is lit when a floor cell next to it is seen. */
+function touchesSeenFloor(x: number, y: number, seen: Set<string>): boolean {
+  for (let offsetY = -1; offsetY <= 1; offsetY += 1) {
+    for (let offsetX = -1; offsetX <= 1; offsetX += 1) {
+      if (seen.has(cellKey(x + offsetX, y + offsetY))) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 function buildCells(view: PartyView): SceneCell[] {
   const walls = new Set(view.walls.map(([x, y]) => cellKey(x, y)));
-  const visible = new Set(view.visible_cells.map(([x, y]) => cellKey(x, y)));
+  const seen = partySight(view);
   const cells: SceneCell[] = [];
   for (let y = 0; y < view.height; y += 1) {
     for (let x = 0; x < view.width; x += 1) {
@@ -63,7 +81,7 @@ function buildCells(view: PartyView): SceneCell[] {
         y,
         kind: isWall ? 'wall' : 'floor',
         variant: ((x * 7 + y * 13) % 3) as 0 | 1 | 2,
-        fog: !visible.has(cellKey(x, y)),
+        fog: isWall ? !touchesSeenFloor(x, y, seen) : !seen.has(cellKey(x, y)),
         shadowTop: !isWall && walls.has(cellKey(x, y - 1)),
         shadowLeft: !isWall && walls.has(cellKey(x - 1, y))
       });
@@ -73,7 +91,7 @@ function buildCells(view: PartyView): SceneCell[] {
 }
 
 function buildCreatureTokens(view: PartyView): SceneToken[] {
-  const visible = new Set(view.visible_cells.map(([x, y]) => cellKey(x, y)));
+  const seen = partySight(view);
   const heroIds = view.creatures
     .filter((creature) => creature.party === view.party)
     .map((creature) => creature.id)
@@ -99,7 +117,7 @@ function buildCreatureTokens(view: PartyView): SceneToken[] {
       active: creature.id === view.active_actor,
       down: creature.health === 'down' || creature.dead,
       ghost: false,
-      unseen: !isHero && !visible.has(cellKey(x, y)),
+      unseen: !isHero && !seen.has(cellKey(x, y)),
       pill: HEALTH_PILL[creature.health]
     });
   }

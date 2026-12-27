@@ -47,6 +47,8 @@ onMounted(async () => {
   await pixiApp.init({
     background: colorOf('table'),
     antialias: true,
+    resolution: window.devicePixelRatio,
+    autoDensity: true,
     resizeTo: host
   });
   await document.fonts?.load('600 20px "Source Serif 4"');
