@@ -211,9 +211,11 @@ async def main() -> None:
                         held.append(message)
                     continue
                 names = {creature.id: creature.name for creature in message.view.creatures}
-                for earlier in sorted(held, key=lambda earlier: isinstance(earlier, Prompt)):  # prompts last
-                    await _show(earlier, names, socket)
+                prompts = [earlier for earlier in held if isinstance(earlier, Prompt)]
+                for earlier in [*(earlier for earlier in held if not isinstance(earlier, Prompt)), message, *prompts]:
+                    await _show(earlier, names, socket)  # the log, then this snapshot, then the open prompt
                 held.clear()
+                continue
             if isinstance(message, Snapshot):
                 names = {creature.id: creature.name for creature in message.view.creatures}
             await _show(message, names, socket)
