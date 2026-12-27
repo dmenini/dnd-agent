@@ -123,7 +123,7 @@ def _in_range(state: GameState, attacker: Creature, target: Creature, profile: A
 def use_options(state: GameState, actor: Creature) -> list[UseOption]:
     """One option per action or consumable the actor can afford, with its targets."""
     return [
-        UseOption(label=action.name, action=action.id, targets=_use_targets(state, actor, action))
+        UseOption(label=action.name, cost=action.cost, action=action.id, targets=_use_targets(state, actor, action))
         for action in actor.actions
         if can_use(state, actor, action)
     ]

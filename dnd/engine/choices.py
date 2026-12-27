@@ -1,14 +1,23 @@
 """Options offered to players and the choices they submit."""
 
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from dnd.content import Cell
 
 MAX_WAYPOINTS = 10
 
 SimpleType = Literal["dash", "disengage", "dodge", "stand_up", "end_turn", "decline"]
+OptionCost = Literal["action", "bonus_action", "reaction", "movement", "free"]
+SIMPLE_COSTS: dict[str, OptionCost] = {
+    "dash": "action",
+    "disengage": "action",
+    "dodge": "action",
+    "stand_up": "movement",
+    "end_turn": "free",
+    "decline": "free",
+}
 
 
 class _Model(BaseModel):
@@ -29,6 +38,7 @@ class CellTactics(_Model):
 class MoveOption(_Model):
     type: Literal["move"] = "move"
     label: str
+    cost: OptionCost = "movement"
     reachable: dict[str, int]
     tactics: dict[str, CellTactics] = Field(default_factory=dict)  # "x,y" key; only cells with non-empty tactics
 
@@ -36,6 +46,7 @@ class MoveOption(_Model):
 class AttackOption(_Model):
     type: Literal["attack"] = "attack"
     label: str
+    cost: OptionCost = "action"
     attack: str
     targets: list[str]
 
@@ -43,6 +54,7 @@ class AttackOption(_Model):
 class UseOption(_Model):
     type: Literal["use"] = "use"
     label: str
+    cost: OptionCost
     action: str
     targets: list[str]
 
@@ -50,11 +62,20 @@ class UseOption(_Model):
 class SimpleOption(_Model):
     type: SimpleType
     label: str
+    cost: OptionCost = "free"  # replaced by SIMPLE_COSTS[type] when missing
+
+    @model_validator(mode="before")
+    @classmethod
+    def _default_cost(cls, data: Any) -> Any:
+        if isinstance(data, dict) and "cost" not in data and data.get("type") in SIMPLE_COSTS:
+            return {**data, "cost": SIMPLE_COSTS[data["type"]]}
+        return data
 
 
 class OpportunityAttackOption(_Model):
     type: Literal["opportunity_attack"] = "opportunity_attack"
     label: str
+    cost: OptionCost = "reaction"
     attack: str
     target: str
 

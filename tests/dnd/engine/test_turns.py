@@ -3,7 +3,20 @@ from collections.abc import Callable
 import pytest
 
 from dnd.engine import apply, preview_move
-from dnd.engine.choices import AttackChoice, Choice, IllegalChoice, MoveChoice, MoveOption, PendingChoice, SimpleChoice
+from dnd.engine.choices import (
+    SIMPLE_COSTS,
+    AttackChoice,
+    AttackOption,
+    Choice,
+    IllegalChoice,
+    MoveChoice,
+    MoveOption,
+    OpportunityAttackOption,
+    PendingChoice,
+    SimpleChoice,
+    SimpleOption,
+    UseOption,
+)
 from dnd.engine.events import ConditionAdded, ConditionRemoved, Event, Moved, TurnEnded, TurnStarted
 from dnd.engine.options import turn_options
 from dnd.engine.state import ActiveCondition, GameState
@@ -206,3 +219,41 @@ def test_dead_creature_turn_is_skipped(arena: Arena) -> None:
     assert state.creatures["wolf"].budget.reaction_available is True
     assert state.pending is not None
     assert state.pending.actor == "spare"
+
+
+def test_option_costs(arena: Arena) -> None:
+    adjacent = [("a", "hero", "character", "aria", (1, 1)), ("b", "wolf", "monster", "wolf", (2, 1))]
+    state, _ = arena(ROWS, adjacent, forced_rolls=[20, 1])
+    assert state.pending is not None
+    hero = state.creatures["hero"]
+    action_costs = {action.id: action.cost for action in hero.actions}
+    seen = set()
+    for option in state.pending.options:
+        seen.add(option.type)
+        if isinstance(option, MoveOption):
+            assert option.cost == "movement"
+        elif isinstance(option, AttackOption):
+            assert option.cost == "action"
+        elif isinstance(option, UseOption):
+            assert option.cost == action_costs[option.action]
+        elif option.type in {"dash", "disengage", "dodge"}:
+            assert option.cost == "action"
+        else:
+            assert (option.type, option.cost) == ("end_turn", "free")
+    assert {"move", "attack", "dash", "disengage", "dodge", "use", "end_turn"} <= seen
+    uses = {option.action: option.cost for option in state.pending.options if isinstance(option, UseOption)}
+    assert uses["second_wind"] == "bonus_action"
+
+
+@pytest.mark.parametrize(("option_type", "cost"), list(SIMPLE_COSTS.items()))
+def test_simple_option_cost(option_type: str, cost: str) -> None:
+    assert SimpleOption(type=option_type, label="x").cost == cost  # type: ignore[arg-type]
+
+
+def test_opportunity_option_is_reaction(arena: Arena) -> None:
+    duel = [("a", "hero", "character", "aria", (3, 2)), ("b", "wolf", "monster", "wolf", (4, 2))]
+    state, _ = arena(ROWS, duel, forced_rolls=[20, 1])
+    state, _ = apply(state, MoveChoice(to=(1, 2)))
+    assert state.pending is not None
+    assert [option.cost for option in state.pending.options] == ["reaction", "free"]
+    assert isinstance(state.pending.options[0], OpportunityAttackOption)
