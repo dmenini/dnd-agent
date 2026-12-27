@@ -5,7 +5,7 @@ from collections.abc import Callable
 import pytest
 from pydantic import ValidationError
 
-from dnd.agents import BasicPolicy, Controller, NpcController, Persona, PlannerError, TurnPlan
+from dnd.agents import BasicPolicy, Controller, NpcController, Persona, PlannerError, PlanReport, TurnPlan
 from dnd.agents.plan import AttackStep, EndTurnStep, MoveStep, SimpleStep
 from dnd.content import ContentDB
 from dnd.engine import apply, load_game, new_game, party_view, save_game
@@ -130,7 +130,7 @@ async def test_move_to_current_cell_is_skipped(arena: Arena) -> None:
 async def test_only_end_turn_skips_the_planner(arena: Arena) -> None:
     state, _ = arena(ROWS, ADJACENT, forced_rolls=WOLF_FIRST)
     view, pending = _wolf_turn(state)
-    idle = pending.model_copy(update={"options": [SimpleOption(type="end_turn", label="End turn")]})
+    idle = pending.model_copy(update={"options": [SimpleOption(type="end_turn", label="End turn", cost="free")]})
     planner = _FakePlanner([])
     assert await NpcController("wolf", PERSONA, planner).choose(view, idle) == END
     assert planner.briefs == []
@@ -247,6 +247,40 @@ async def test_narration_callback_and_memory_note(arena: Arena) -> None:
     await npc.choose(*_wolf_turn(state))
     assert narrations == [("wolf", "The wolf circles.")]
     assert 'you planned: flank — "The wolf circles."' in planner.briefs[1]
+
+
+@pytest.mark.asyncio
+async def test_plan_is_reported(arena: Arena) -> None:
+    state, _ = arena(ROWS, FAR, forced_rolls=WOLF_FIRST)
+    plans = [_plan(MoveStep(cell="P99"), narration="The wolf circles."), _plan(MoveStep(cell="P1"))]
+    reports: list[tuple[str, PlanReport]] = []
+    npc = NpcController(
+        "wolf", PERSONA, _FakePlanner(list(plans)), on_plan=lambda actor, report: reports.append((actor, report))
+    )
+    await npc.choose(*_wolf_turn(state))
+    assert [(actor, report.plan) for actor, report in reports] == [("wolf", plans[0]), ("wolf", plans[1])]
+    assert all(report.latency_s >= 0 for _, report in reports)
+
+
+@pytest.mark.parametrize(
+    ("make_planner", "timeout_s"), [(lambda: _FakePlanner([PlannerError("throttled")]), 20.0), (_SlowPlanner, 0.01)]
+)
+@pytest.mark.asyncio
+async def test_failed_plan_reports_nothing(
+    arena: Arena, make_planner: Callable[[], _FakePlanner | _SlowPlanner], timeout_s: float
+) -> None:
+    state, _ = arena(ROWS, FAR, forced_rolls=WOLF_FIRST)
+    reports: list[tuple[str, PlanReport]] = []
+    npc = NpcController(
+        "wolf",
+        PERSONA,
+        make_planner(),
+        plan_timeout_s=timeout_s,
+        on_plan=lambda actor, report: reports.append((actor, report)),
+    )
+    view, pending = _wolf_turn(state)
+    assert await npc.choose(view, pending) == await _basic(view, pending)
+    assert reports == []
 
 
 @pytest.mark.asyncio

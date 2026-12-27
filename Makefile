@@ -54,7 +54,7 @@ play-npc:
 	$(UV) run python -m dnd.server.play
 
 serve:
-	$(UV) run python -m dnd.server.serve
+	$(UV) run python -m dnd.server.serve --allow-dm-view
 
 start-qdrant:
 	docker run -d -p 6333:6333 -p 6334:6334 \

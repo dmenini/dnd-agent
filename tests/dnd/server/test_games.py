@@ -5,22 +5,25 @@ from collections.abc import AsyncIterator, Callable
 import pytest
 import pytest_asyncio
 
-from dnd.agents import BasicPolicy, Controller, NpcController, ScriptedController, TurnPlan
+from dnd.agents import BasicPolicy, Controller, NpcController, PlanReport, ScriptedController, TurnPlan
+from dnd.agents.plan import EndTurnStep
 from dnd.content import ContentDB
-from dnd.engine import new_game, party_events, party_view, preview_move, replay
+from dnd.engine import apply, new_game, party_events, party_view, preview_move, replay
 from dnd.engine.choices import AttackChoice, Choice, MoveChoice, MoveOption, PendingChoice, SimpleChoice
 from dnd.engine.events import AttackRolled, DamageDealt, Event
 from dnd.engine.state import GameState
 from dnd.engine.view import PartyView
-from dnd.server.games import HERO_PARTY, Game, GameError, GameRegistry, NpcFactory, basic_npcs, llm_npcs
+from dnd.server.games import HERO_PARTY, Game, GameError, GameRegistry, NpcFactory, NpcHooks, basic_npcs, llm_npcs
 from dnd.server.protocol import (
     Error,
     Events,
     EventsEntry,
     Joined,
     Log,
+    LogEntry,
     Narration,
     NarrationEntry,
+    NpcPlan,
     Prompt,
     ServerMessage,
     Snapshot,
@@ -72,6 +75,24 @@ class NarratingController:
         return await self._inner.choose(view, pending)
 
 
+class PlanningController:
+    """Reports a numbered plan through `on_plan` before each choice of the wrapped controller."""
+
+    def __init__(self, actor_id: str, inner: Controller, on_plan: Callable[[str, PlanReport], None]) -> None:
+        self._actor_id = actor_id
+        self._inner = inner
+        self._on_plan = on_plan
+        self.reports: list[PlanReport] = []
+
+    async def choose(self, view: PartyView, pending: PendingChoice) -> Choice:
+        report = PlanReport(
+            plan=TurnPlan(steps=[], narration=f"{self._actor_id} plan {len(self.reports)}"), latency_s=0.5
+        )
+        self.reports.append(report)
+        self._on_plan(self._actor_id, report)
+        return await self._inner.choose(view, pending)
+
+
 class GatedController:
     """Waits at its first choice until the test opens the gate."""
 
@@ -108,24 +129,50 @@ class FakePlanner:
         return TurnPlan(steps=[], narration="")
 
 
+class ConstantPlanner:
+    def __init__(self, plan: TurnPlan) -> None:
+        self._plan = plan
+
+    async def plan(self, brief: str) -> TurnPlan:
+        return self._plan
+
+
 def _npc_ids(state: GameState) -> list[str]:
     return [creature.id for creature in state.creatures.values() if creature.party != HERO_PARTY]
 
 
-def _factory(build: Callable[[str, Callable[[str, str], None]], Controller]) -> NpcFactory:
-    def factory(
-        state: GameState, content: ContentDB, on_narration: Callable[[str, str], None]
-    ) -> dict[str, Controller]:
-        return {creature_id: build(creature_id, on_narration) for creature_id in _npc_ids(state)}
+def _factory(build: Callable[[str, NpcHooks], Controller]) -> NpcFactory:
+    def factory(state: GameState, content: ContentDB, hooks: NpcHooks) -> dict[str, Controller]:
+        return {creature_id: build(creature_id, hooks) for creature_id in _npc_ids(state)}
 
     return factory
 
 
-def _fog_npcs(state: GameState, content: ContentDB, on_narration: Callable[[str, str], None]) -> dict[str, Controller]:
+def _fog_npcs(state: GameState, content: ContentDB, hooks: NpcHooks) -> dict[str, Controller]:
     return {
-        "biter": NarratingController("biter", BasicPolicy(), on_narration),
-        "lurker": NarratingController("lurker", ScriptedController([END_TURN] * 50), on_narration),
+        "biter": NarratingController("biter", BasicPolicy(), hooks.on_narration),
+        "lurker": NarratingController("lurker", ScriptedController([END_TURN] * 50), hooks.on_narration),
     }
+
+
+def _planning_fog_npcs() -> tuple[NpcFactory, dict[str, PlanningController]]:
+    """A fog arena factory whose NPCs report plans, and the controllers it builds, by actor id."""
+    planners: dict[str, PlanningController] = {}
+
+    def factory(state: GameState, content: ContentDB, hooks: NpcHooks) -> dict[str, Controller]:
+        planners["biter"] = PlanningController("biter", BasicPolicy(), hooks.on_plan)
+        planners["lurker"] = PlanningController("lurker", ScriptedController([END_TURN] * 50), hooks.on_plan)
+        return dict(planners)
+
+    return factory, planners
+
+
+def _sent_plans(messages: list[ServerMessage]) -> list[NpcPlan]:
+    return [message for message in messages if isinstance(message, NpcPlan)]
+
+
+def _last_plans(planners: dict[str, PlanningController]) -> dict[str, TurnPlan]:
+    return {actor_id: planner.reports[-1].plan for actor_id, planner in planners.items()}
 
 
 @pytest_asyncio.fixture
@@ -133,9 +180,13 @@ async def make_registry(content: ContentDB) -> AsyncIterator[RegistryMaker]:
     made: list[GameRegistry] = []
 
     def build(
-        npcs: NpcFactory = basic_npcs, game_content: ContentDB | None = None, *, debug_view: bool = False
+        npcs: NpcFactory = basic_npcs,
+        game_content: ContentDB | None = None,
+        *,
+        debug_view: bool = False,
+        allow_dm_view: bool = True,
     ) -> GameRegistry:
-        registry = GameRegistry(game_content or content, npcs, debug_view=debug_view)
+        registry = GameRegistry(game_content or content, npcs, debug_view=debug_view, allow_dm_view=allow_dm_view)
         made.append(registry)
         return registry
 
@@ -162,8 +213,38 @@ def _hero_steps(game: Game, content: ContentDB) -> list[list[Event]]:
     return [events for events in steps if events]
 
 
+def _raw_steps(game: Game, content: ContentDB) -> list[list[Event]]:
+    """The non-empty raw events of every step, recomputed from the save."""
+    return [list(step.events) for step in replay(game.save(), content) if step.events]
+
+
 def _sent_events(connection: FakeConnection) -> list[list[Event]]:
     return [message.events for message in connection.messages if isinstance(message, Events)]
+
+
+def _party_log(game: Game) -> list[LogEntry]:
+    return [record.party for record in game.log if record.party is not None]
+
+
+def _dm_log(game: Game) -> list[LogEntry]:
+    return [record.dm for record in game.log]
+
+
+def _last[T: ServerMessage](connection: FakeConnection, kind: type[T]) -> T:
+    return next(message for message in reversed(connection.messages) if isinstance(message, kind))
+
+
+async def _fog_game(
+    make_registry: RegistryMaker, fog_content: ContentDB, connection: FakeConnection, npcs: NpcFactory = _fog_npcs
+) -> Game:
+    """A fog arena game, attached to `connection`, after three hero turns."""
+    game = make_registry(npcs, fog_content).create(encounter="arena", seed=SEED)
+    await game.attach(connection)
+    for _ in range(3):
+        await game.settled()
+        _choose(game)
+    await game.settled()
+    return game
 
 
 @pytest.mark.asyncio
@@ -211,21 +292,21 @@ async def test_hidden_npc_narration_is_dropped(
     narrations = [message for message in connection.messages if isinstance(message, Narration)]
     assert narrations
     assert {message.actor for message in narrations} == {"biter"}
-    assert {entry.actor for entry in game.log if isinstance(entry, NarrationEntry)} == {"biter"}
+    assert {entry.actor for entry in _party_log(game) if isinstance(entry, NarrationEntry)} == {"biter"}
 
 
 @pytest.mark.asyncio
 async def test_visible_npc_narration_is_sent_and_logged(make_registry: RegistryMaker) -> None:
-    game = make_registry(_factory(lambda actor_id, say: NarratingController(actor_id, BasicPolicy(), say))).create(
-        seed=SEED
-    )
+    game = make_registry(
+        _factory(lambda actor_id, hooks: NarratingController(actor_id, BasicPolicy(), hooks.on_narration))
+    ).create(seed=SEED)
     connection = FakeConnection()
     await game.attach(connection)
     await game.settled()
     narrations = [message for message in connection.messages if isinstance(message, Narration)]
     # wolf_2 acts too, but out of the heroes' sight.
     assert list(dict.fromkeys(message.actor for message in narrations)) == ["wolf_1", "bandit_1", "bandit_2"]
-    logged = [entry for entry in game.log if isinstance(entry, NarrationEntry)]
+    logged = [entry for entry in _party_log(game) if isinstance(entry, NarrationEntry)]
     assert [(entry.actor, entry.text) for entry in logged] == [(message.actor, message.text) for message in narrations]
 
 
@@ -239,7 +320,7 @@ async def test_debug_view_sends_hidden_narration(
         await game.settled()
         _choose(game)
     await game.settled()
-    assert {entry.actor for entry in game.log if isinstance(entry, NarrationEntry)} == {"biter", "lurker"}
+    assert {entry.actor for entry in _dm_log(game) if isinstance(entry, NarrationEntry)} == {"biter", "lurker"}
 
 
 @pytest.mark.asyncio
@@ -248,7 +329,7 @@ async def test_debug_view_does_not_reach_npcs(
 ) -> None:
     recorder = RecordingController()
     registry = make_registry(
-        _factory(lambda actor_id, say: recorder), arena_content(FOG_ROWS, FOG_MEMBERS), debug_view=True
+        _factory(lambda actor_id, hooks: recorder), arena_content(FOG_ROWS, FOG_MEMBERS), debug_view=True
     )
     game = registry.create(encounter="arena", seed=SEED)
     await game.settled()
@@ -270,7 +351,7 @@ async def test_attach_sends_join_messages_in_order(make_registry: RegistryMaker)
     assert isinstance(joined, Joined)
     assert joined.game_id == game.id
     assert isinstance(log, Log)
-    assert log.entries == game.log
+    assert log.entries == _party_log(game)
     assert isinstance(snapshot, Snapshot)
     assert snapshot.view == party_view(game.state, HERO_PARTY)
     assert isinstance(prompt, Prompt)
@@ -315,7 +396,7 @@ async def test_detached_game_keeps_playing_npc_turns(make_registry: RegistryMake
     await game.settled()
     second_log = second.messages[1]
     assert isinstance(second_log, Log)
-    assert second_log.entries == game.log
+    assert second_log.entries == _party_log(game)
     assert len(second_log.entries) > len(first_log.entries)
 
 
@@ -349,7 +430,7 @@ async def test_join_mid_game_sees_log_then_new_steps_in_order(make_registry: Reg
     gated = GatedController()
     policy = BasicPolicy()
 
-    def npcs(state: GameState, content: ContentDB, on_narration: Callable[[str, str], None]) -> dict[str, Controller]:
+    def npcs(state: GameState, content: ContentDB, hooks: NpcHooks) -> dict[str, Controller]:
         controllers: dict[str, Controller] = dict.fromkeys(_npc_ids(state), policy)
         return controllers | {"bandit_2": gated}
 
@@ -499,7 +580,7 @@ async def test_finished_game_refuses_choose(
 
 @pytest.mark.asyncio
 async def test_crash_is_reported(make_registry: RegistryMaker, caplog: pytest.LogCaptureFixture) -> None:
-    game = make_registry(_factory(lambda actor_id, say: CrashingController())).create(seed=SEED)
+    game = make_registry(_factory(lambda actor_id, hooks: CrashingController())).create(seed=SEED)
     connection = FakeConnection()
     await game.attach(connection)
     with caplog.at_level(logging.ERROR):
@@ -561,7 +642,7 @@ async def test_create_unknown_encounter_is_bad_message(make_registry: RegistryMa
 
 @pytest.mark.asyncio
 async def test_join_after_crash_reports_crash(make_registry: RegistryMaker) -> None:
-    game = make_registry(_factory(lambda actor_id, say: CrashingController())).create(seed=SEED)
+    game = make_registry(_factory(lambda actor_id, hooks: CrashingController())).create(seed=SEED)
     await game.settled()
     assert game.status == "crashed"
     connection = FakeConnection()
@@ -583,8 +664,202 @@ async def test_get_unknown_game(make_registry: RegistryMaker) -> None:
     assert error.value.code == "no_game"
 
 
+@pytest.mark.asyncio
+async def test_set_view_on_needs_permission(make_registry: RegistryMaker) -> None:
+    game = make_registry(allow_dm_view=False).create(seed=SEED)
+    connection = FakeConnection()
+    await game.attach(connection)
+    await game.settled()
+    sent = len(connection.messages)
+    with pytest.raises(GameError) as error:
+        game.set_view(debug=True)
+    assert error.value.code == "dm_view_disabled"
+    assert game.debug_view is False
+    assert len(connection.messages) == sent
+
+
+@pytest.mark.asyncio
+async def test_set_view_off_needs_no_permission(make_registry: RegistryMaker) -> None:
+    game = make_registry(debug_view=True, allow_dm_view=False).create(seed=SEED)
+    connection = FakeConnection()
+    await game.attach(connection)
+    await game.settled()
+    game.set_view(debug=False)
+    await game.settled()
+    snapshot = connection.messages[-1]
+    assert isinstance(snapshot, Snapshot)
+    assert snapshot.view.debug is False
+
+
+@pytest.mark.asyncio
+async def test_set_view_on_sends_dm_log_and_snapshot(
+    make_registry: RegistryMaker, arena_content: Callable[..., ContentDB]
+) -> None:
+    connection = FakeConnection()
+    game = await _fog_game(make_registry, arena_content(FOG_ROWS, FOG_MEMBERS), connection)
+    game.set_view(debug=True)
+    await game.settled()
+    log, snapshot = connection.messages[-2:]
+    assert isinstance(log, Log)
+    assert NarrationEntry(actor="lurker", text="lurker growls") in log.entries
+    assert log.entries == _dm_log(game)
+    assert isinstance(snapshot, Snapshot)
+    assert snapshot.view.debug is True
+    assert game.debug_view is True
+
+
+@pytest.mark.asyncio
+async def test_set_view_off_returns_party_log(
+    make_registry: RegistryMaker, arena_content: Callable[..., ContentDB]
+) -> None:
+    fog_content = arena_content(FOG_ROWS, FOG_MEMBERS)
+    connection = FakeConnection()
+    game = await _fog_game(make_registry, fog_content, connection)
+    game.set_view(debug=True)
+    await game.settled()
+    _choose(game)
+    await game.settled()
+    game.set_view(debug=False)
+    await game.settled()
+    switched = len(connection.messages) - 2
+    party_log = _party_log(game)
+    for _ in range(2):
+        _choose(game)
+        await game.settled()
+    log, snapshot = connection.messages[switched : switched + 2]
+    assert isinstance(log, Log)
+    assert log.entries == party_log
+    assert "lurker" not in log.model_dump_json()
+    assert isinstance(snapshot, Snapshot)
+    assert snapshot.view.debug is False
+    after = connection.messages[switched:]
+    assert not any("lurker" in message.model_dump_json() for message in after)
+    sent = [message.events for message in after if isinstance(message, Events)]
+    assert sent
+    assert sent == _hero_steps(game, fog_content)[-len(sent) :]
+
+
+@pytest.mark.asyncio
+async def test_events_follow_the_view(make_registry: RegistryMaker, arena_content: Callable[..., ContentDB]) -> None:
+    fog_content = arena_content(FOG_ROWS, FOG_MEMBERS)
+    connection = FakeConnection()
+    game = await _fog_game(make_registry, fog_content, connection)
+    game.set_view(debug=True)
+    await game.settled()
+    switched = len(connection.messages)
+    _choose(game)
+    await game.settled()
+    sent = [message.events for message in connection.messages[switched:] if isinstance(message, Events)]
+    assert any("lurker" in event.model_dump_json() for events in sent for event in events)
+    assert sent == _raw_steps(game, fog_content)[-len(sent) :]
+
+
+@pytest.mark.asyncio
+async def test_load_then_set_view_shows_hidden_events(
+    make_registry: RegistryMaker, arena_content: Callable[..., ContentDB]
+) -> None:
+    fog_content = arena_content(FOG_ROWS, FOG_MEMBERS)
+    game = await _fog_game(make_registry, fog_content, FakeConnection())
+    loaded = make_registry(_fog_npcs, fog_content).load(game.save())
+    connection = FakeConnection()
+    await loaded.attach(connection)
+    await loaded.settled()
+    party_log = _last(connection, Log)
+    assert "lurker" not in party_log.model_dump_json()
+    loaded.set_view(debug=True)
+    await loaded.settled()
+    log = _last(connection, Log)
+    logged = [entry.events for entry in log.entries if isinstance(entry, EventsEntry)]
+    assert logged == _raw_steps(game, fog_content)
+    assert any("lurker" in event.model_dump_json() for events in logged for event in events)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("debug_view", [False, True])
+async def test_debug_view_flag_is_the_start_value(make_registry: RegistryMaker, debug_view: bool) -> None:
+    game = make_registry(debug_view=debug_view).create(seed=SEED)
+    assert game.debug_view is debug_view
+
+
 def test_llm_npcs_control_every_non_hero(content: ContentDB) -> None:
     state, _ = new_game(content, "wolf_ambush", SEED)
-    controllers = llm_npcs(FakePlanner())(state, content, lambda actor_id, text: None)
+    controllers = llm_npcs(FakePlanner())(
+        state, content, NpcHooks(on_narration=lambda actor_id, text: None, on_plan=lambda actor_id, report: None)
+    )
     assert set(controllers) == set(_npc_ids(state))
     assert all(isinstance(controller, NpcController) for controller in controllers.values())
+
+
+@pytest.mark.asyncio
+async def test_llm_npcs_forward_on_plan(content: ContentDB) -> None:
+    state, _ = new_game(content, "wolf_ambush", SEED)
+    while state.pending is not None and state.pending.actor not in _npc_ids(state):
+        state, _ = apply(state, END_TURN)
+    assert state.pending is not None
+    actor_id = state.pending.actor
+    plan = TurnPlan(steps=[EndTurnStep()], narration="It lunges.")
+    reports: list[tuple[str, PlanReport]] = []
+    controllers = llm_npcs(ConstantPlanner(plan))(
+        state,
+        content,
+        NpcHooks(on_narration=lambda actor, text: None, on_plan=lambda actor, report: reports.append((actor, report))),
+    )
+    await controllers[actor_id].choose(party_view(state, state.creatures[actor_id].party), state.pending)
+    assert [(actor, report.plan) for actor, report in reports] == [(actor_id, plan)]
+
+
+@pytest.mark.asyncio
+async def test_npc_plan_only_in_dm_view(make_registry: RegistryMaker, arena_content: Callable[..., ContentDB]) -> None:
+    npcs, planners = _planning_fog_npcs()
+    connection = FakeConnection()
+    game = await _fog_game(make_registry, arena_content(FOG_ROWS, FOG_MEMBERS), connection, npcs)
+    assert all(planner.reports for planner in planners.values())
+    assert _sent_plans(connection.messages) == []
+    switched = len(connection.messages)
+    game.set_view(debug=True)
+    await game.settled()
+    after_switch = connection.messages[switched:]
+    assert [message.type for message in after_switch] == ["log", "snapshot", "npc_plan", "npc_plan"]
+    assert {plan.actor: plan.plan for plan in _sent_plans(after_switch)} == _last_plans(planners)
+    assert all(plan.latency_s == 0.5 for plan in _sent_plans(after_switch))
+    planned = {actor_id: len(planner.reports) for actor_id, planner in planners.items()}
+    _choose(game)
+    await game.settled()
+    new_plans = _sent_plans(connection.messages[switched + len(after_switch) :])
+    expected = [
+        (actor_id, report.plan)
+        for actor_id, planner in planners.items()
+        for report in planner.reports[planned[actor_id] :]
+    ]
+    assert new_plans
+    assert sorted((plan.actor, plan.plan.narration) for plan in new_plans) == sorted(
+        (actor_id, plan.narration) for actor_id, plan in expected
+    )
+
+
+@pytest.mark.asyncio
+async def test_attach_in_dm_view_sends_dm_log_and_plans(
+    make_registry: RegistryMaker, arena_content: Callable[..., ContentDB]
+) -> None:
+    npcs, planners = _planning_fog_npcs()
+    game = await _fog_game(make_registry, arena_content(FOG_ROWS, FOG_MEMBERS), FakeConnection(), npcs)
+    game.set_view(debug=True)
+    await game.settled()
+    connection = FakeConnection()
+    await game.attach(connection)
+    await game.settled()
+    assert [message.type for message in connection.messages] == [
+        "joined",
+        "log",
+        "snapshot",
+        "npc_plan",
+        "npc_plan",
+        "prompt",
+    ]
+    _, log, snapshot, *plans, prompt = connection.messages
+    assert isinstance(log, Log)
+    assert log.entries == _dm_log(game)
+    assert isinstance(snapshot, Snapshot)
+    assert snapshot.view.debug is True
+    assert {plan.actor: plan.plan for plan in _sent_plans(plans)} == _last_plans(planners)
+    assert prompt == game._open_prompt

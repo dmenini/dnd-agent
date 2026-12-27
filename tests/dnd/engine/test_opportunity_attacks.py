@@ -38,7 +38,7 @@ def test_leaving_reach_offers_reaction(arena: Arena) -> None:
     assert (state.pending.kind, state.pending.actor) == ("reaction", "wolf")
     assert state.pending.options == [
         OpportunityAttackOption(label="Opportunity attack with Bite against Aria", attack="bite", target="hero"),
-        SimpleOption(type="decline", label="Decline"),
+        SimpleOption(type="decline", label="Decline", cost="free"),
     ]
     assert ReactionOffered(actor="wolf", trigger="opportunity_attack", against="hero") in events
     assert state.creatures["hero"].position == (3, 2)

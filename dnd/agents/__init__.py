@@ -5,7 +5,7 @@ from dnd.agents.brief import Persona
 from dnd.agents.human import HumanController, NotYourTurn
 from dnd.agents.memory import describe_event
 from dnd.agents.npc import NpcController
-from dnd.agents.plan import Planner, PlannerError, TurnPlan
+from dnd.agents.plan import Planner, PlannerError, PlanReport, TurnPlan
 from dnd.agents.policy import BasicPolicy
 from dnd.agents.scripted import ScriptedController, ScriptExhausted
 
@@ -17,6 +17,7 @@ __all__ = [
     "NpcController",
     "Observer",
     "Persona",
+    "PlanReport",
     "Planner",
     "PlannerError",
     "ScriptExhausted",

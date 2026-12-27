@@ -4,10 +4,10 @@ import pytest
 
 from dnd.content import Cell
 from dnd.engine import preview_move
-from dnd.engine.choices import AttackMode, MoveOption
+from dnd.engine.choices import AttackMode, AttackOption, MoveOption
 from dnd.engine.events import Event
 from dnd.engine.options import turn_options
-from dnd.engine.state import GameState
+from dnd.engine.state import ActiveCondition, GameState
 
 Arena = Callable[..., tuple[GameState, list[Event]]]
 
@@ -132,3 +132,45 @@ def test_shot_next_to_a_known_hostile_has_disadvantage(arena: Arena) -> None:
 def test_hidden_hostile_does_not_add_disadvantage(arena: Arena) -> None:
     move = _ranged_tactics(arena)
     assert "2,2" not in move.tactics
+
+
+MELEE_PAIR = [("a", "hero", "character", "aria", (2, 2)), ("b", "wolf", "monster", "wolf", (3, 2))]
+ARCHER_PAIR = [("a", "archer", "character", "bram", (2, 2)), ("b", "wolf", "monster", "wolf", (3, 2))]
+
+
+def _attack_options(state: GameState, actor_id: str) -> list[AttackOption]:
+    options = turn_options(state, state.creatures[actor_id])
+    return [option for option in options if isinstance(option, AttackOption)]
+
+
+def test_attack_option_has_advantage_on_prone_target(arena: Arena) -> None:
+    state, _ = arena(OPEN_ROWS, MELEE_PAIR, forced_rolls=HERO_FIRST)
+    state.creatures["wolf"].conditions.append(ActiveCondition(condition="prone", source="t", expires="never"))
+    (option,) = _attack_options(state, "hero")
+    assert option.modes == {"wolf": "advantage"}
+
+
+def test_attack_option_ranged_in_melee_has_disadvantage(arena: Arena) -> None:
+    state, _ = arena(OPEN_ROWS, ARCHER_PAIR, forced_rolls=HERO_FIRST)
+    longbow = next(option for option in _attack_options(state, "archer") if option.attack == "longbow")
+    assert longbow.modes == {"wolf": "disadvantage"}
+
+
+def test_attack_option_normal_mode_is_omitted(arena: Arena) -> None:
+    state, _ = arena(OPEN_ROWS, MELEE_PAIR, forced_rolls=HERO_FIRST)
+    (option,) = _attack_options(state, "hero")
+    assert option.modes == {}
+
+
+def test_attack_option_mode_matches_tactics_at_current_cell(arena: Arena) -> None:
+    state, _ = arena(OPEN_ROWS, ARCHER_PAIR, forced_rolls=HERO_FIRST)
+    state.creatures["wolf"].conditions.append(ActiveCondition(condition="prone", source="t", expires="never"))
+    options = _attack_options(state, "archer")
+    own_cell = state.creatures["archer"].position
+    tactics = _move_option(state, "archer").tactics[f"{own_cell[0]},{own_cell[1]}"]
+    seen = 0
+    for option in options:
+        for target, mode in option.modes.items():
+            assert AttackMode(attack=option.attack, target=target, mode=mode) in tactics.attack_modes
+            seen += 1
+    assert seen

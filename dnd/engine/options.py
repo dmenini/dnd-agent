@@ -13,7 +13,7 @@ from dnd.engine.state import Creature, GameState
 from dnd.engine.stats import speed_ft
 from dnd.engine.visibility import knows
 
-END_TURN = SimpleOption(type="end_turn", label="End turn")
+END_TURN = SimpleOption(type="end_turn", label="End turn", cost="free")
 
 
 def turn_options(state: GameState, actor: Creature) -> list[Option]:
@@ -33,15 +33,15 @@ def turn_options(state: GameState, actor: Creature) -> list[Option]:
         options.extend(attack_options(state, actor))
         options.extend(
             [
-                SimpleOption(type="dash", label="Dash"),
-                SimpleOption(type="disengage", label="Disengage"),
-                SimpleOption(type="dodge", label="Dodge"),
+                SimpleOption(type="dash", label="Dash", cost="action"),
+                SimpleOption(type="disengage", label="Disengage", cost="action"),
+                SimpleOption(type="dodge", label="Dodge", cost="action"),
             ]
         )
     options.extend(use_options(state, actor))
     stand_up_cost = speed_ft(state, actor) // 2
     if "prone" in condition_ids(state, actor) and actor.budget.movement_left_ft >= stand_up_cost:
-        options.append(SimpleOption(type="stand_up", label=f"Stand up ({stand_up_cost} ft)"))
+        options.append(SimpleOption(type="stand_up", label=f"Stand up ({stand_up_cost} ft)", cost="movement"))
     options.append(END_TURN)
     return options
 
@@ -50,11 +50,7 @@ def _move_tactics(state: GameState, actor: Creature, cells: list[Cell]) -> dict[
     """Per reachable and current cell: enemies that get an opportunity attack, attacks that roll with (dis)advantage."""
     provokers = provokers_by_cell(state, actor, cells)
     profiles = attack_profiles(actor) if actor.budget.actions >= 1 else []
-    targets = [
-        target
-        for target in state.creatures.values()
-        if target.is_alive and target.party != actor.party and knows(state, actor.party, target)
-    ]
+    targets = _known_hostiles(state, actor)
     scratch = state.model_copy(deep=True) if profiles and targets else None
     tactics: dict[str, CellTactics] = {}
     for cell in [actor.position, *cells]:
@@ -63,6 +59,14 @@ def _move_tactics(state: GameState, actor: Creature, cells: list[Cell]) -> dict[
         if entry.provokes or entry.attack_modes:
             tactics[f"{cell[0]},{cell[1]}"] = entry
     return tactics
+
+
+def _known_hostiles(state: GameState, actor: Creature) -> list[Creature]:
+    return [
+        target
+        for target in state.creatures.values()
+        if target.is_alive and target.party != actor.party and knows(state, actor.party, target)
+    ]
 
 
 def _attack_modes(
@@ -98,14 +102,26 @@ def _attack_modes(
 def attack_options(state: GameState, actor: Creature) -> list[AttackOption]:
     """One option per attack profile with at least one valid target, targets in creature order."""
     options = []
+    scratch: GameState | None = None
+    known_ids = [target.id for target in _known_hostiles(state, actor)]
     for profile in attack_profiles(actor):
         targets = [
             target.id
             for target in state.creatures.values()
             if target.is_alive and target.party != actor.party and _in_range(state, actor, target, profile)
         ]
-        if targets:
-            options.append(AttackOption(label=f"Attack with {profile.name}", attack=profile.id, targets=targets))
+        if not targets:
+            continue
+        if scratch is None:
+            scratch = state.model_copy(deep=True)
+        modes = {
+            mode.target: mode.mode
+            for mode in _attack_modes(scratch, actor.id, actor.position, known_ids, [profile])
+            if mode.target in targets
+        }
+        options.append(
+            AttackOption(label=f"Attack with {profile.name}", attack=profile.id, targets=targets, modes=modes)
+        )
     return options
 
 
@@ -123,7 +139,7 @@ def _in_range(state: GameState, attacker: Creature, target: Creature, profile: A
 def use_options(state: GameState, actor: Creature) -> list[UseOption]:
     """One option per action or consumable the actor can afford, with its targets."""
     return [
-        UseOption(label=action.name, action=action.id, targets=_use_targets(state, actor, action))
+        UseOption(label=action.name, cost=action.cost, action=action.id, targets=_use_targets(state, actor, action))
         for action in actor.actions
         if can_use(state, actor, action)
     ]

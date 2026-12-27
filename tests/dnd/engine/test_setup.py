@@ -62,3 +62,26 @@ def test_new_game_does_not_share_defs_with_content(content: ContentDB) -> None:
     assert aria.weapons[0] is not content.weapons[aria.weapons[0].id]
     assert state.creatures["wolf_1"].attacks[0] is not content.monsters["wolf"].attacks[0]
     assert state.conditions["prone"] is not content.conditions["prone"]
+
+
+def test_repeated_monster_names_are_numbered(content: ContentDB) -> None:
+    state, _ = new_game(content, "wolf_ambush", seed=1)
+    names = {creature_id: creature.name for creature_id, creature in state.creatures.items()}
+    assert names["wolf_1"] == "Wolf 1"
+    assert names["wolf_2"] == "Wolf 2"
+    assert names["bandit_1"] == "Bandit 1"
+    assert names["bandit_2"] == "Bandit 2"
+    assert names["aria"] == "Aria"
+
+
+def test_unique_monster_name_is_kept(arena: Callable[..., tuple[GameState, list[Event]]]) -> None:
+    state, _ = arena(
+        ["......", "......"],
+        [
+            ("a", "aria", "character", "aria", (0, 0)),
+            ("b", "wolf_a", "monster", "wolf", (3, 1)),
+            ("b", "wolf_b", "monster", "wolf", (4, 1)),
+            ("b", "bandit", "monster", "bandit", (5, 1)),
+        ],
+    )
+    assert [state.creatures[key].name for key in ("wolf_a", "wolf_b", "bandit")] == ["Wolf 1", "Wolf 2", "Bandit"]

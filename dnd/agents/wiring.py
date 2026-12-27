@@ -6,7 +6,7 @@ from typing import TypedDict, Unpack
 from dnd.agents.base import Controller
 from dnd.agents.brief import Persona
 from dnd.agents.npc import NpcController
-from dnd.agents.plan import Planner
+from dnd.agents.plan import Planner, PlanReport
 from dnd.content import ContentDB
 from dnd.engine.state import Creature, GameState
 
@@ -14,7 +14,7 @@ from dnd.engine.state import Creature, GameState
 def _persona(creature: Creature, content: ContentDB) -> Persona:
     if creature.kind == "monster":
         monster = content.monsters[creature.ref]
-        return Persona(name=monster.name, tactics=monster.tactics)
+        return Persona(name=creature.name, tactics=monster.tactics)
     return Persona(name=creature.name)
 
 
@@ -25,6 +25,7 @@ class ControllerOptions(TypedDict, total=False):
     memory_rounds: int
     plan_timeout_s: float
     on_narration: Callable[[str, str], None] | None
+    on_plan: Callable[[str, PlanReport], None] | None
 
 
 def npc_controllers(

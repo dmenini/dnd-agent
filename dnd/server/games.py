@@ -4,10 +4,11 @@ import asyncio
 import logging
 import secrets
 from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from typing import Literal, Protocol
 from uuid import uuid4
 
-from dnd.agents import BasicPolicy, Controller, HumanController, NotYourTurn, Planner
+from dnd.agents import BasicPolicy, Controller, HumanController, NotYourTurn, Planner, PlanReport
 from dnd.agents.wiring import npc_controllers
 from dnd.content import Cell, ContentDB
 from dnd.engine import IncompatibleSave, SaveFile, new_game, party_events, party_view, preview_move, replay, save_game
@@ -26,6 +27,7 @@ from dnd.server.protocol import (
     LogEntry,
     Narration,
     NarrationEntry,
+    NpcPlan,
     Prompt,
     SayEntry,
     ServerMessage,
@@ -41,12 +43,33 @@ CRASHED_MESSAGE = "the game stopped after an internal error"
 
 logger = logging.getLogger(__name__)
 
-NpcFactory = Callable[[GameState, ContentDB, Callable[[str, str], None]], dict[str, Controller]]
+
+@dataclass(frozen=True)
+class NpcHooks:
+    """Callbacks a game gives its NPC controllers: a narration line, and a valid plan."""
+
+    on_narration: Callable[[str, str], None]
+    on_plan: Callable[[str, PlanReport], None]
+
+
+NpcFactory = Callable[[GameState, ContentDB, NpcHooks], dict[str, Controller]]
 
 
 class Connection(Protocol):
     async def send(self, message: ServerMessage) -> None: ...
     async def close(self, code: int, reason: str) -> None: ...
+
+
+@dataclass(frozen=True)
+class LogRecord:
+    """One log line in both views. `party` is `None` when the party does not perceive it."""
+
+    party: LogEntry | None
+    dm: LogEntry
+
+
+def _events_record(party: list[Event], dm: list[Event]) -> LogRecord:
+    return LogRecord(party=EventsEntry(events=party) if party else None, dm=EventsEntry(events=dm))
 
 
 class GameError(Exception):
@@ -65,7 +88,7 @@ def _npc_ids(state: GameState) -> list[str]:
 def basic_npcs(
     state: GameState,
     content: ContentDB,  # noqa: ARG001
-    on_narration: Callable[[str, str], None],  # noqa: ARG001
+    hooks: NpcHooks,  # noqa: ARG001
 ) -> dict[str, Controller]:
     """`BasicPolicy` for every NPC."""
     return dict.fromkeys(_npc_ids(state), BasicPolicy())
@@ -74,13 +97,13 @@ def basic_npcs(
 def llm_npcs(planner: Planner) -> NpcFactory:
     """An `NpcController` with `planner` for every NPC, built party by party."""
 
-    def factory(
-        state: GameState, content: ContentDB, on_narration: Callable[[str, str], None]
-    ) -> dict[str, Controller]:
+    def factory(state: GameState, content: ContentDB, hooks: NpcHooks) -> dict[str, Controller]:
         parties = dict.fromkeys(creature.party for creature in state.creatures.values() if creature.party != HERO_PARTY)
         controllers: dict[str, Controller] = {}
         for party in parties:
-            controllers |= npc_controllers(state, content, party, planner, on_narration=on_narration)
+            controllers |= npc_controllers(
+                state, content, party, planner, on_narration=hooks.on_narration, on_plan=hooks.on_plan
+            )
         return controllers
 
     return factory
@@ -102,25 +125,32 @@ class Game:
         content: ContentDB,
         npcs: NpcFactory,
         *,
-        log: Sequence[LogEntry] = (),
+        log: Sequence[LogRecord] = (),
         debug_view: bool = False,
+        allow_dm_view: bool = False,
     ) -> None:
         self.id = uuid4().hex
         self.state = state
-        self.log: list[LogEntry] = list(log)
+        self.log: list[LogRecord] = list(log)
         self.status: Literal["running", "finished", "crashed"] = "running"
         self._debug_view = debug_view
+        self._allow_dm_view = allow_dm_view
         self._human = HumanController(self._on_prompt)
         self._prompt_count = 0
         self._open_prompt: Prompt | None = None
+        self._plans: dict[str, NpcPlan] = {}
         self._controllers: dict[str, Controller] = {
             creature.id: self._human for creature in state.creatures.values() if creature.party == HERO_PARTY
-        } | npcs(state, content, self._on_narration)
+        } | npcs(state, content, NpcHooks(on_narration=self._on_narration, on_plan=self._on_plan))
         self._settled = asyncio.Event()
         self._connection: Connection | None = None
         self._queue: asyncio.Queue[ServerMessage] | None = None
         self._pump: asyncio.Task[None] | None = None
         self._task: asyncio.Task[None] | None = None
+
+    @property
+    def debug_view(self) -> bool:
+        return self._debug_view
 
     def start(self, initial_events: Sequence[Event] = ()) -> None:
         self._task = asyncio.create_task(self._run(initial_events))
@@ -130,8 +160,10 @@ class Game:
         # No await until the new queue is installed: every step lands in the log copy or in a later message.
         queue: asyncio.Queue[ServerMessage] = asyncio.Queue()
         queue.put_nowait(Joined(game_id=self.id))
-        queue.put_nowait(Log(entries=list(self.log)))
+        queue.put_nowait(self._log_message())
         queue.put_nowait(Snapshot(view=self._view()))
+        for plan in self._dm_plans():
+            queue.put_nowait(plan)
         if self.status == "crashed":
             queue.put_nowait(Error(code="game_crashed", message=CRASHED_MESSAGE))
         if self._open_prompt is not None:
@@ -177,8 +209,22 @@ class Game:
         except IllegalChoice as error:
             raise GameError("illegal_choice", str(error)) from error
 
+    def set_view(self, *, debug: bool) -> None:
+        """Switch views and resend the log and the snapshot in the new view, behind the messages already queued.
+
+        Switching to the DM view needs `allow_dm_view`; switching back to the party view is always allowed.
+        """
+        if debug and not self._allow_dm_view:
+            raise GameError("dm_view_disabled", "this server does not allow the DM view")
+        self._debug_view = debug
+        self._send(self._log_message())
+        self._send(Snapshot(view=self._view()))
+        for plan in self._dm_plans():
+            self._send(plan)
+
     def say(self, text: str) -> None:
-        self.log.append(SayEntry(text=text))
+        entry = SayEntry(text=text)
+        self.log.append(LogRecord(party=entry, dm=entry))
 
     def save(self) -> SaveFile:
         return save_game(self.state)
@@ -231,16 +277,26 @@ class Game:
         if self._queue is not None:
             self._queue.put_nowait(message)
 
+    def _log_message(self) -> Log:
+        entries = (record.dm if self._debug_view else record.party for record in self.log)
+        return Log(entries=[entry for entry in entries if entry is not None])
+
+    def _dm_plans(self) -> list[NpcPlan]:
+        """The last plan of each NPC in the DM view, and nothing in the party view."""
+        return list(self._plans.values()) if self._debug_view else []
+
     def _view(self) -> PartyView:
         return party_view(self.state, HERO_PARTY, debug=self._debug_view)
 
     async def _emit(self, step: Step) -> None:
         # No await: the state, the log and the queue change together.
         self.state = step.after
-        events = party_events(step.before, step.after, HERO_PARTY, step.events, debug=self._debug_view)
-        if events:
-            self.log.append(EventsEntry(events=events))
-            self._send(Events(events=events))
+        dm_events = list(step.events)
+        events = party_events(step.before, step.after, HERO_PARTY, step.events)
+        if dm_events:
+            self.log.append(_events_record(events, dm_events))
+        if sent := dm_events if self._debug_view else events:
+            self._send(Events(events=sent))
         self._send(Snapshot(view=self._view()))
 
     async def _on_prompt(self, pending: PendingChoice) -> None:
@@ -256,21 +312,30 @@ class Game:
         self._send(Error(code="illegal_choice", message=str(error)))
 
     def _on_narration(self, actor_id: str, text: str) -> None:
-        if not self._debug_view and all(
-            creature.id != actor_id for creature in party_view(self.state, HERO_PARTY).creatures
-        ):
-            return
-        self.log.append(NarrationEntry(actor=actor_id, text=text))
-        self._send(Narration(actor=actor_id, text=text))
+        seen = any(creature.id == actor_id for creature in party_view(self.state, HERO_PARTY).creatures)
+        entry = NarrationEntry(actor=actor_id, text=text)
+        self.log.append(LogRecord(party=entry if seen else None, dm=entry))
+        if seen or self._debug_view:
+            self._send(Narration(actor=actor_id, text=text))
+
+    def _on_plan(self, actor_id: str, report: PlanReport) -> None:
+        # Not logged: a plan can name creatures the heroes do not see.
+        plan = NpcPlan(actor=actor_id, plan=report.plan, latency_s=report.latency_s)
+        self._plans[actor_id] = plan
+        if self._debug_view:
+            self._send(plan)
 
 
 class GameRegistry:
     """All games of this server process, by id."""
 
-    def __init__(self, content: ContentDB, npcs: NpcFactory, *, debug_view: bool = False) -> None:
+    def __init__(
+        self, content: ContentDB, npcs: NpcFactory, *, debug_view: bool = False, allow_dm_view: bool = False
+    ) -> None:
         self.content = content
         self._npcs = npcs
         self._debug_view = debug_view
+        self._allow_dm_view = allow_dm_view
         self._games: dict[str, Game] = {}
 
     def create(self, encounter: str | None = None, seed: int | None = None) -> Game:
@@ -285,12 +350,12 @@ class GameRegistry:
         if save.encounter not in self.content.encounters:
             msg = f"save is for unknown encounter {save.encounter}"
             raise GameError("incompatible_save", msg)
-        log: list[LogEntry] = []
+        log: list[LogRecord] = []
         try:
             for step in replay(save, self.content):
-                events = party_events(step.before, step.after, HERO_PARTY, step.events, debug=self._debug_view)
-                if events:
-                    log.append(EventsEntry(events=events))
+                if step.events:
+                    events = party_events(step.before, step.after, HERO_PARTY, step.events)
+                    log.append(_events_record(events, list(step.events)))
                 state = step.after
         except (IncompatibleSave, IllegalChoice) as error:
             raise GameError("incompatible_save", str(error)) from error
@@ -308,8 +373,10 @@ class GameRegistry:
         for game in self._games.values():
             await game.close()
 
-    def _start(self, state: GameState, log: list[LogEntry], initial_events: Sequence[Event]) -> Game:
-        game = Game(state, self.content, self._npcs, log=log, debug_view=self._debug_view)
+    def _start(self, state: GameState, log: list[LogRecord], initial_events: Sequence[Event]) -> Game:
+        game = Game(
+            state, self.content, self._npcs, log=log, debug_view=self._debug_view, allow_dm_view=self._allow_dm_view
+        )
         self._games[game.id] = game
         game.start(initial_events)
         return game

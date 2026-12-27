@@ -1,5 +1,6 @@
 """Build a new game from content."""
 
+from collections import Counter
 from collections.abc import Sequence
 
 from dnd.content import CharacterDef, ContentDB, EncounterDef, FeatureDef, MemberDef, MonsterDef, ResourceDef
@@ -21,10 +22,22 @@ def new_game(
 ) -> tuple[GameState, list[Event]]:
     encounter_def = content.encounters[encounter] if isinstance(encounter, str) else encounter
     dice = Dice(seed=seed, forced=list(forced_rolls))
+    monster_names = [
+        content.monsters[member.ref].name
+        for party in encounter_def.parties
+        for member in party.members
+        if member.kind == "monster"
+    ]
+    name_counts = Counter(monster_names)
+    next_number: dict[str, int] = {}
     creatures: dict[str, Creature] = {}
     for party in encounter_def.parties:
         for member in party.members:
-            creatures[member.id] = _build_creature(content, member, party.id)
+            creature = _build_creature(content, member, party.id)
+            if creature.kind == "monster" and name_counts[creature.name] > 1:
+                next_number[creature.name] = next_number.get(creature.name, 0) + 1
+                creature = creature.model_copy(update={"name": f"{creature.name} {next_number[creature.name]}"})
+            creatures[member.id] = creature
 
     entries = []
     for member_order, creature in enumerate(creatures.values()):

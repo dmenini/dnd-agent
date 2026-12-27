@@ -85,10 +85,13 @@ describe the old `agent/` package.
   `BasicPolicy`. `run_session` feeds party-filtered events (`party_events`) to controllers that implement `observe`.
   `make play-npc` runs a live headless encounter.
 - **Game server.** `make serve` starts a FastAPI WebSocket server with the defaults (`--npc llm`, which needs AWS
-  credentials). For other flags, run `uv run python -m dnd.server.serve --npc basic` (or `--debug-view`). Games live in a
-  `GameRegistry` by id and keep running when a client disconnects, so a client can reconnect. A client only gets
-  hero-party views and events, never the raw state, except in a saved file. Try it with
-  `uv run python -m dnd.server.client` (`--game ID` to rejoin, `--url`, `--seed`).
+  credentials). For other flags, run `uv run python -m dnd.server.serve --npc basic` (or `--debug-view`, the start
+  value of a per-game DM view). Games live in a `GameRegistry` by id and keep running when a client disconnects, so a
+  client can reconnect. A client only gets hero-party views and events, never the raw state, except in a saved file.
+  The DM view shows all creatures, exact stats and all events. A client switches the view with
+  `{"type": "set_view", "debug": true|false}`. Switching on needs `--allow-dm-view` (or `--debug-view`); `make serve`
+  passes it. In the DM view the server also sends `npc_plan`. Try it with
+  `uv run python -m dnd.server.client` (`--game ID` to rejoin, `--url`, `--seed`, `--dm` for the DM view).
 
 ## Architecture
 

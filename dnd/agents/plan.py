@@ -57,6 +57,13 @@ class TurnPlan(_Model):
     intent: str = Field(default="", description="What the creature wants to do on its next turn")
 
 
+class PlanReport(_Model):
+    """A valid plan and how long the planner took to return it."""
+
+    plan: TurnPlan
+    latency_s: float
+
+
 MAX_PLAN_STEPS: Final = 6
 """The controller ignores plan steps beyond this count."""
 

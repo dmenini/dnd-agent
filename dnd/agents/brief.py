@@ -6,8 +6,7 @@ from dnd.agents.candidates import Candidate
 from dnd.engine.choices import AttackOption, MoveOption, PendingChoice, SimpleOption, UseOption
 from dnd.engine.geometry import distance_ft
 from dnd.engine.profiles import AttackProfile
-from dnd.engine.state import Sighting
-from dnd.engine.view import CreatureView, PartyView
+from dnd.engine.view import CreatureView, PartyView, SightingView
 
 
 class Persona(BaseModel):
@@ -36,7 +35,7 @@ def _creature_line(creature: CreatureView, origin: CreatureView) -> str:
     )
 
 
-def _sighting_line(sighting: Sighting, origin: CreatureView) -> str:
+def _sighting_line(sighting: SightingView, origin: CreatureView) -> str:
     distance = distance_ft(origin.position, sighting.cell)
     return f"- {sighting.creature} last seen at {sighting.cell} in round {sighting.round}, {distance} ft away"
 

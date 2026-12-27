@@ -4,6 +4,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
+from dnd.agents.plan import TurnPlan
 from dnd.content import Cell
 from dnd.engine.choices import MAX_WAYPOINTS, Choice, PendingChoice
 from dnd.engine.events import Event
@@ -11,7 +12,14 @@ from dnd.engine.saves import SaveFile
 from dnd.engine.view import PartyView
 
 ErrorCode = Literal[
-    "bad_message", "no_game", "not_your_turn", "illegal_choice", "incompatible_save", "game_over", "game_crashed"
+    "bad_message",
+    "no_game",
+    "not_your_turn",
+    "illegal_choice",
+    "incompatible_save",
+    "game_over",
+    "game_crashed",
+    "dm_view_disabled",
 ]
 
 
@@ -56,8 +64,15 @@ class Load(_Model):
     save: SaveFile
 
 
+class SetView(_Model):
+    """Switch the game between the party view and the DM view (exact stats, all creatures, all events)."""
+
+    type: Literal["set_view"] = "set_view"
+    debug: bool
+
+
 ClientMessage = Annotated[
-    NewGame | Join | Choose | PreviewMove | Say | Save | Load,
+    NewGame | Join | Choose | PreviewMove | Say | Save | Load | SetView,
     Field(discriminator="type"),
 ]
 
@@ -127,6 +142,15 @@ class Narration(_Model):
     text: str
 
 
+class NpcPlan(_Model):
+    """The last valid plan of an NPC. DM view only: a plan can name creatures the heroes do not see."""
+
+    type: Literal["npc_plan"] = "npc_plan"
+    actor: str
+    plan: TurnPlan
+    latency_s: float
+
+
 class Saved(_Model):
     type: Literal["saved"] = "saved"
     save: SaveFile
@@ -139,6 +163,6 @@ class Error(_Model):
 
 
 ServerMessage = Annotated[
-    Joined | Log | Snapshot | Events | Prompt | MovePreviewMessage | Narration | Saved | Error,
+    Joined | Log | Snapshot | Events | Prompt | MovePreviewMessage | Narration | NpcPlan | Saved | Error,
     Field(discriminator="type"),
 ]

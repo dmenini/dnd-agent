@@ -4,8 +4,8 @@ from collections.abc import Callable
 import pytest
 
 from dnd.engine.choices import PendingChoice, SimpleOption
-from dnd.engine.state import ActiveCondition, GameState
-from dnd.engine.view import HealthState, health_state, party_view
+from dnd.engine.state import ActiveCondition, GameState, Sighting
+from dnd.engine.view import HealthState, SightingView, health_state, party_view
 
 Arena = Callable[..., tuple[GameState, list]]
 
@@ -86,7 +86,9 @@ def _floor(state: GameState) -> list[tuple[int, int]]:
 def test_pending_only_for_own_party(arena: Arena) -> None:
     state, _ = arena(ROWS, [ARIA, BRAM, WOLF])
     actor = state.creatures["bram"]
-    state.pending = PendingChoice(actor=actor.id, kind="turn", options=[SimpleOption(type="end_turn", label="End")])
+    state.pending = PendingChoice(
+        actor=actor.id, kind="turn", options=[SimpleOption(type="end_turn", label="End", cost="free")]
+    )
     own = party_view(state, actor.party)
     other_party = "foe" if actor.party == "hero" else "hero"
     other = party_view(state, other_party)
@@ -106,7 +108,54 @@ def test_party_view_does_not_mutate_state_and_serializes(arena: Arena) -> None:
 
 def test_hidden_pending_actor_is_not_revealed(arena: Arena) -> None:
     state, _ = arena(ROWS, [ARIA, WOLF])
-    state.pending = PendingChoice(actor="wolf", kind="turn", options=[SimpleOption(type="end_turn", label="End")])
+    state.pending = PendingChoice(
+        actor="wolf", kind="turn", options=[SimpleOption(type="end_turn", label="End", cost="free")]
+    )
     assert party_view(state, "hero").active_actor is None
     assert party_view(state, "hero", debug=True).active_actor == "wolf"
     assert party_view(state, "foe").active_actor == "wolf"
+
+
+def test_turn_order_hides_unseen_creatures(arena: Arena) -> None:
+    state, _ = arena(ROWS, [ARIA, WOLF])
+    view = party_view(state, "hero")
+    assert view.turn_order == ["aria"]
+    assert "wolf" not in view.turn_order
+    assert view.active_actor in {None, "aria"}
+    debug = party_view(state, "hero", debug=True)
+    assert set(debug.turn_order) == {"aria", "wolf"}
+    assert debug.turn_order == state.turn_order
+
+
+def test_turn_order_keeps_initiative_order(arena: Arena) -> None:
+    state, _ = arena(ROWS, [ARIA, BRAM, WOLF])
+    view = party_view(state, "hero")
+    assert view.turn_order == [cid for cid in state.turn_order if cid in {"aria", "bram", "wolf"}]
+
+
+def test_own_details_carry_budget(arena: Arena) -> None:
+    state, _ = arena(ROWS, [ARIA, BRAM, WOLF])
+    view = party_view(state, "hero")
+    by_id = {creature.id: creature for creature in view.creatures}
+    own = by_id["aria"].details
+    assert own is not None
+    assert own.budget == state.creatures["aria"].budget
+    assert by_id["wolf"].details is None
+
+
+def test_last_seen_has_names(arena: Arena) -> None:
+    state, _ = arena(ROWS, [ARIA, WOLF])
+    state.sightings["hero"] = [Sighting(creature="wolf", cell=(5, 1), round=1)]
+    view = party_view(state, "hero")
+    assert view.last_seen == [SightingView(creature="wolf", name=state.creatures["wolf"].name, cell=(5, 1), round=1)]
+
+
+def test_debug_view_has_party_sight(arena: Arena) -> None:
+    state, _ = arena(ROWS, [ARIA, WOLF])
+    plain = party_view(state, "hero")
+    assert plain.party_visible_cells is None
+    assert plain.debug is False
+    debug = party_view(state, "hero", debug=True)
+    assert debug.debug is True
+    assert debug.visible_cells == _floor(state)
+    assert debug.party_visible_cells == plain.visible_cells

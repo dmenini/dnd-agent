@@ -4,11 +4,12 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from dnd.content import Cell
+from dnd.content import ActionCost, Cell
 
 MAX_WAYPOINTS = 10
 
 SimpleType = Literal["dash", "disengage", "dodge", "stand_up", "end_turn", "decline"]
+OptionCost = Literal[ActionCost, "movement"]
 
 
 class _Model(BaseModel):
@@ -29,6 +30,7 @@ class CellTactics(_Model):
 class MoveOption(_Model):
     type: Literal["move"] = "move"
     label: str
+    cost: OptionCost = "movement"
     reachable: dict[str, int]
     tactics: dict[str, CellTactics] = Field(default_factory=dict)  # "x,y" key; only cells with non-empty tactics
 
@@ -36,13 +38,16 @@ class MoveOption(_Model):
 class AttackOption(_Model):
     type: Literal["attack"] = "attack"
     label: str
+    cost: OptionCost = "action"
     attack: str
     targets: list[str]
+    modes: dict[str, Literal["advantage", "disadvantage"]] = Field(default_factory=dict)
 
 
 class UseOption(_Model):
     type: Literal["use"] = "use"
     label: str
+    cost: OptionCost
     action: str
     targets: list[str]
 
@@ -50,11 +55,13 @@ class UseOption(_Model):
 class SimpleOption(_Model):
     type: SimpleType
     label: str
+    cost: OptionCost
 
 
 class OpportunityAttackOption(_Model):
     type: Literal["opportunity_attack"] = "opportunity_attack"
     label: str
+    cost: OptionCost = "reaction"
     attack: str
     target: str
 

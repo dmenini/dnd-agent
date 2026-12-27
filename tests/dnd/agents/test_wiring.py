@@ -29,7 +29,9 @@ def test_npc_controllers_use_monster_tactics(
     state, _ = arena(ROWS, MEMBERS)
     controllers = npc_controllers(state, content, "b", _NullPlanner())
     assert set(controllers) == {"wolf_1", "bandit_1"}
-    assert _persona(controllers["wolf_1"]) == Persona(name="Wolf", tactics=content.monsters["wolf"].tactics)
+    assert _persona(controllers["wolf_1"]) == Persona(
+        name=state.creatures["wolf_1"].name, tactics=content.monsters["wolf"].tactics
+    )
     assert _persona(controllers["bandit_1"]).tactics == content.monsters["bandit"].tactics
 
 
