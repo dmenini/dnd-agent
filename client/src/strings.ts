@@ -56,7 +56,13 @@ export const STRINGS = {
     withTarget: (label: string, target: string) => `${label} · ${target}`
   },
   board: {
-    lastSeen: (round: number) => `last seen · round ${round}`
+    lastSeen: (round: number) => `last seen · round ${round}`,
+    outOfReach: 'Out of reach',
+    clickToMove: 'click to move',
+    provokes: (names: string) => `provokes ${names}`,
+    endsNextTo: (names: string) => `ends next to ${names}`,
+    selectFoe: (name: string) => `${name} · click to select`,
+    hint: 'Click a square to move • Shift-click adds a waypoint • Esc cancels'
   },
   chronicle: {
     moves: (name: string, feet: number) => `${name} moves ${feet} ft`,
