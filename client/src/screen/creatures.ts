@@ -36,3 +36,15 @@ export function nameLookup(view: PartyView): (creatureId: string) => string {
   );
   return (creatureId) => names.get(creatureId) ?? creatureId;
 }
+
+const HEALTH_WORDS: Record<CreatureView['health'], string> = {
+  unhurt: 'unhurt',
+  hurt: 'hurt',
+  bloodied: 'bloodied',
+  near_death: 'near death',
+  down: 'down'
+};
+
+export function healthWord(health: CreatureView['health']): string {
+  return HEALTH_WORDS[health];
+}

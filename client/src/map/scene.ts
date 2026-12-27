@@ -1,6 +1,7 @@
 import type { CreatureView, PartyView } from '../protocol/protocol';
 import {
   creatureLabel,
+  healthWord,
   heroTone,
   isFriendly,
   type Tone
@@ -38,14 +39,6 @@ export interface Scene {
   cells: SceneCell[];
   tokens: SceneToken[];
 }
-
-const HEALTH_PILL: Record<CreatureView['health'], string | null> = {
-  unhurt: null,
-  hurt: 'hurt',
-  bloodied: 'bloodied',
-  near_death: 'near death',
-  down: 'down'
-};
 
 function cellKey(x: number, y: number): string {
   return `${x},${y}`;
@@ -110,7 +103,7 @@ function buildCreatureTokens(view: PartyView): SceneToken[] {
       down: creature.health === 'down' || creature.dead,
       ghost: false,
       unseen: !isHero && !seen.has(cellKey(x, y)),
-      pill: HEALTH_PILL[creature.health]
+      pill: creature.health === 'unhurt' ? null : healthWord(creature.health)
     });
   }
   return tokens;
