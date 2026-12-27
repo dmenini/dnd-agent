@@ -1,21 +1,21 @@
 import json
 from typing import Any, get_args
 
+import pytest
+
 from dnd.server.protocol import ClientMessage, ServerMessage
 from dnd.server.schema import SCHEMA_PATH, protocol_schema
 
 
 def _literal_types(union: Any) -> set[str]:
+    # `Annotated[A | B, Field(...)]`: the first arg is the `A | B` union, its args are the member models.
     members = get_args(get_args(union)[0])
     return {get_args(member.model_fields["type"].annotation)[0] for member in members}
 
 
-def _schema_types(schema: dict[str, Any]) -> set[str]:
-    return {
-        definition["properties"]["type"]["const"]
-        for definition in schema["$defs"].values()
-        if "const" in definition.get("properties", {}).get("type", {})
-    }
+def _message_definitions(schema: dict[str, Any], side: str) -> list[dict[str, Any]]:
+    references = schema["properties"][side]["oneOf"]
+    return [schema["$defs"][reference["$ref"].removeprefix("#/$defs/")] for reference in references]
 
 
 def test_committed_schema_is_current() -> None:
@@ -23,10 +23,9 @@ def test_committed_schema_is_current() -> None:
     assert committed == protocol_schema(), "client/src/protocol/schema.json is stale: run `make client-schema`"
 
 
-def test_every_message_type_is_in_the_schema() -> None:
-    client_types = _literal_types(ClientMessage)
-    server_types = _literal_types(ServerMessage)
-    assert len(client_types) == 8
-    assert len(server_types) == 10
-    assert {"events", "say"} <= client_types | server_types
-    assert _schema_types(protocol_schema()) >= client_types | server_types
+@pytest.mark.parametrize(("side", "union", "count"), [("client", ClientMessage, 8), ("server", ServerMessage, 10)])
+def test_every_message_type_is_in_the_schema(side: str, union: Any, count: int) -> None:
+    definitions = _message_definitions(protocol_schema(), side)
+    assert {definition["properties"]["type"]["const"] for definition in definitions} == _literal_types(union)
+    assert len(definitions) == count
+    assert all("type" in definition["required"] for definition in definitions)

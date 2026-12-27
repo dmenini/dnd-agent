@@ -91,6 +91,7 @@
         "name",
         "description",
         "cost",
+        "uses",
         "target",
         "effects"
       ],
@@ -116,6 +117,7 @@
         }
       },
       "required": [
+        "type",
         "actor",
         "action"
       ],
@@ -149,7 +151,8 @@
       },
       "required": [
         "type",
-        "condition"
+        "condition",
+        "expires"
       ],
       "title": "ApplyConditionEffect",
       "type": "object"
@@ -173,6 +176,7 @@
         }
       },
       "required": [
+        "type",
         "attack",
         "target"
       ],
@@ -256,9 +260,12 @@
         }
       },
       "required": [
+        "type",
         "label",
+        "cost",
         "attack",
-        "targets"
+        "targets",
+        "modes"
       ],
       "title": "AttackOption",
       "type": "object"
@@ -476,6 +483,7 @@
         }
       },
       "required": [
+        "type",
         "actor",
         "target",
         "attack",
@@ -536,6 +544,10 @@
           "type": "array"
         }
       },
+      "required": [
+        "provokes",
+        "attack_modes"
+      ],
       "title": "CellTactics",
       "type": "object"
     },
@@ -589,6 +601,7 @@
         }
       },
       "required": [
+        "type",
         "choice",
         "prompt_id"
       ],
@@ -614,6 +627,7 @@
         }
       },
       "required": [
+        "type",
         "target",
         "condition"
       ],
@@ -639,6 +653,7 @@
         }
       },
       "required": [
+        "type",
         "target",
         "condition"
       ],
@@ -686,7 +701,9 @@
       },
       "required": [
         "source",
-        "kind"
+        "kind",
+        "value",
+        "dice"
       ],
       "title": "Contribution",
       "type": "object"
@@ -797,6 +814,7 @@
         }
       },
       "required": [
+        "type",
         "target",
         "dead"
       ],
@@ -996,6 +1014,7 @@
         }
       },
       "required": [
+        "type",
         "target",
         "source",
         "amount",
@@ -1095,6 +1114,7 @@
         }
       },
       "required": [
+        "type",
         "actor",
         "roll",
         "successes",
@@ -1123,6 +1143,11 @@
           "type": "integer"
         }
       },
+      "required": [
+        "successes",
+        "failures",
+        "stable"
+      ],
       "title": "DeathSaves",
       "type": "object"
     },
@@ -1161,6 +1186,8 @@
         }
       },
       "required": [
+        "type",
+        "result",
         "winner",
         "round"
       ],
@@ -1213,6 +1240,7 @@
         }
       },
       "required": [
+        "type",
         "code",
         "message"
       ],
@@ -1307,6 +1335,7 @@
         }
       },
       "required": [
+        "type",
         "events"
       ],
       "title": "Events",
@@ -1400,6 +1429,7 @@
         }
       },
       "required": [
+        "type",
         "events"
       ],
       "title": "EventsEntry",
@@ -1493,6 +1523,7 @@
         }
       },
       "required": [
+        "type",
         "target",
         "source",
         "amount",
@@ -1544,6 +1575,7 @@
         }
       },
       "required": [
+        "type",
         "order"
       ],
       "title": "InitiativeRolled",
@@ -1564,6 +1596,7 @@
         }
       },
       "required": [
+        "type",
         "game_id"
       ],
       "title": "Join",
@@ -1584,6 +1617,7 @@
         }
       },
       "required": [
+        "type",
         "game_id"
       ],
       "title": "Joined",
@@ -1603,6 +1637,7 @@
         }
       },
       "required": [
+        "type",
         "save"
       ],
       "title": "Load",
@@ -1644,6 +1679,7 @@
         }
       },
       "required": [
+        "type",
         "entries"
       ],
       "title": "Log",
@@ -1692,7 +1728,9 @@
         }
       },
       "required": [
-        "to"
+        "type",
+        "to",
+        "via"
       ],
       "title": "MoveChoice",
       "type": "object"
@@ -1738,8 +1776,11 @@
         }
       },
       "required": [
+        "type",
         "label",
-        "reachable"
+        "cost",
+        "reachable",
+        "tactics"
       ],
       "title": "MoveOption",
       "type": "object"
@@ -1783,6 +1824,7 @@
         }
       },
       "required": [
+        "type",
         "path",
         "feet",
         "provokes"
@@ -1849,6 +1891,7 @@
         }
       },
       "required": [
+        "type",
         "actor",
         "path",
         "feet"
@@ -1875,6 +1918,7 @@
         }
       },
       "required": [
+        "type",
         "actor",
         "text"
       ],
@@ -1900,6 +1944,7 @@
         }
       },
       "required": [
+        "type",
         "actor",
         "text"
       ],
@@ -1940,6 +1985,11 @@
           "type": "string"
         }
       },
+      "required": [
+        "type",
+        "encounter",
+        "seed"
+      ],
       "title": "NewGame",
       "type": "object"
     },
@@ -1966,6 +2016,7 @@
         }
       },
       "required": [
+        "type",
         "actor",
         "plan",
         "latency_s"
@@ -1992,6 +2043,7 @@
         }
       },
       "required": [
+        "type",
         "attack",
         "target"
       ],
@@ -2033,7 +2085,9 @@
         }
       },
       "required": [
+        "type",
         "label",
+        "cost",
         "attack",
         "target"
       ],
@@ -2069,6 +2123,7 @@
         }
       },
       "required": [
+        "result",
         "winner",
         "round"
       ],
@@ -2333,7 +2388,9 @@
         }
       },
       "required": [
-        "to"
+        "type",
+        "to",
+        "via"
       ],
       "title": "PreviewMove",
       "type": "object"
@@ -2356,6 +2413,7 @@
         }
       },
       "required": [
+        "type",
         "prompt_id",
         "pending"
       ],
@@ -2386,6 +2444,7 @@
         }
       },
       "required": [
+        "type",
         "actor",
         "trigger",
         "against"
@@ -2416,6 +2475,7 @@
         }
       },
       "required": [
+        "type",
         "actor",
         "resource",
         "remaining"
@@ -2433,6 +2493,9 @@
           "type": "string"
         }
       },
+      "required": [
+        "type"
+      ],
       "title": "Save",
       "type": "object"
     },
@@ -2544,7 +2607,8 @@
         "type",
         "ability",
         "dc",
-        "on_failure"
+        "on_failure",
+        "on_success"
       ],
       "title": "SaveEffect",
       "type": "object"
@@ -2631,6 +2695,7 @@
         }
       },
       "required": [
+        "type",
         "save"
       ],
       "title": "Saved",
@@ -2693,6 +2758,7 @@
         }
       },
       "required": [
+        "type",
         "actor",
         "ability",
         "dc",
@@ -2720,6 +2786,7 @@
         }
       },
       "required": [
+        "type",
         "text"
       ],
       "title": "Say",
@@ -2740,6 +2807,7 @@
         }
       },
       "required": [
+        "type",
         "text"
       ],
       "title": "SayEntry",
@@ -2761,6 +2829,7 @@
         }
       },
       "required": [
+        "type",
         "debug"
       ],
       "title": "SetView",
@@ -2909,6 +2978,7 @@
         }
       },
       "required": [
+        "type",
         "view"
       ],
       "title": "Snapshot",
@@ -2943,6 +3013,13 @@
           "type": "boolean"
         }
       },
+      "required": [
+        "actions",
+        "bonus_actions",
+        "reaction_available",
+        "movement_left_ft",
+        "disengaged"
+      ],
       "title": "TurnBudget",
       "type": "object"
     },
@@ -2961,6 +3038,7 @@
         }
       },
       "required": [
+        "type",
         "actor"
       ],
       "title": "TurnEnded",
@@ -3017,7 +3095,8 @@
       },
       "required": [
         "steps",
-        "narration"
+        "narration",
+        "intent"
       ],
       "title": "TurnPlan",
       "type": "object"
@@ -3041,6 +3120,7 @@
         }
       },
       "required": [
+        "type",
         "actor",
         "round"
       ],
@@ -3066,6 +3146,7 @@
         }
       },
       "required": [
+        "type",
         "action",
         "target"
       ],
@@ -3109,6 +3190,7 @@
         }
       },
       "required": [
+        "type",
         "label",
         "cost",
         "action",
@@ -3267,7 +3349,11 @@
         "category",
         "kind",
         "damage",
-        "damage_type"
+        "damage_type",
+        "versatile_damage",
+        "properties",
+        "normal_range_ft",
+        "long_range_ft"
       ],
       "title": "WeaponDef",
       "type": "object"
