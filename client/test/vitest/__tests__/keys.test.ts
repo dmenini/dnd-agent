@@ -1,0 +1,55 @@
+import { expect, it } from 'vitest';
+import type { Chip } from '../../../src/screen/chips';
+import { keyAction } from '../../../src/screen/keys';
+
+const CHIPS: Chip[] = [
+  {
+    key: 1,
+    label: 'Dodge',
+    cost: 'action',
+    mode: null,
+    choice: { type: 'dodge' }
+  },
+  {
+    key: 2,
+    label: 'Dash',
+    cost: 'action',
+    mode: null,
+    choice: { type: 'dash' }
+  }
+];
+const END_TURN = { type: 'end_turn' } as const;
+const PLAIN = { ctrlKey: false, metaKey: false, altKey: false, typing: false };
+
+it('keyAction_chooses_the_chip_with_that_number', () => {
+  expect(keyAction({ key: '2', ...PLAIN }, CHIPS, END_TURN)).toEqual({
+    type: 'choose',
+    choice: { type: 'dash' }
+  });
+});
+
+it.each(['e', 'E'])('keyAction_ends_the_turn_on_%s', (key) => {
+  expect(keyAction({ key, ...PLAIN }, CHIPS, END_TURN)).toEqual({
+    type: 'choose',
+    choice: END_TURN
+  });
+});
+
+it('keyAction_ignores_e_when_the_turn_cannot_end', () => {
+  expect(keyAction({ key: 'e', ...PLAIN }, CHIPS, null)).toBeNull();
+});
+
+it.each([
+  ['ctrl', { ctrlKey: true }],
+  ['meta', { metaKey: true }],
+  ['alt', { altKey: true }],
+  ['typing', { typing: true }]
+])('keyAction_ignores_%s', (_name, override) => {
+  expect(
+    keyAction({ key: '1', ...PLAIN, ...override }, CHIPS, END_TURN)
+  ).toBeNull();
+});
+
+it('keyAction_ignores_a_number_with_no_chip', () => {
+  expect(keyAction({ key: '7', ...PLAIN }, CHIPS, END_TURN)).toBeNull();
+});

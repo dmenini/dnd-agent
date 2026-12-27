@@ -1,0 +1,151 @@
+import { flushPromises, mount } from '@vue/test-utils';
+import { createPinia, setActivePinia } from 'pinia';
+import { afterEach, expect, it, vi } from 'vitest';
+import GameScreen from '../../../src/pages/GameScreen.vue';
+import type { PartyView, PendingChoice } from '../../../src/protocol/protocol';
+import { useGameStore } from '../../../src/stores/GameStore';
+import { makeCreature, makeFoe, makeView } from '../factories';
+
+const PENDING = {
+  actor: 'aria',
+  kind: 'turn',
+  options: [
+    { type: 'move', cost: 'movement', label: 'Move', reachable: {} },
+    { type: 'dodge', cost: 'action', label: 'Dodge' },
+    { type: 'end_turn', cost: 'free', label: 'End turn' }
+  ]
+} as unknown as PendingChoice;
+
+function heroTurnView(): PartyView {
+  return makeView({
+    active_actor: 'aria',
+    turn_order: ['aria', 'wolf_1'],
+    creatures: [makeCreature(), makeFoe()],
+    pending: PENDING
+  });
+}
+
+function setup(
+  prepare: (store: ReturnType<typeof useGameStore>) => void = () => undefined
+) {
+  setActivePinia(createPinia());
+  const store = useGameStore();
+  vi.spyOn(store, 'connect').mockImplementation(() => undefined);
+  const newGame = vi
+    .spyOn(store, 'newGame')
+    .mockImplementation(() => undefined);
+  const forgetGame = vi
+    .spyOn(store, 'forgetGame')
+    .mockImplementation(() => undefined);
+  const choose = vi.spyOn(store, 'choose').mockImplementation(() => undefined);
+  prepare(store);
+  const wrapper = mount(GameScreen, {
+    attachTo: document.body,
+    global: { stubs: { MapBoard: true } }
+  });
+  return { store, wrapper, newGame, forgetGame, choose };
+}
+
+function playing(store: ReturnType<typeof useGameStore>): void {
+  store.status = 'open';
+  store.gameId = 'game-1';
+  store.view = heroTurnView();
+  store.prompt = { promptId: 4, pending: PENDING };
+}
+
+afterEach(() => {
+  document.body.innerHTML = '';
+});
+
+it('GameScreen_starts_a_game_once_when_the_socket_opens', async () => {
+  const { store, newGame } = setup();
+  expect(newGame).not.toHaveBeenCalled();
+  store.status = 'open';
+  await flushPromises();
+  store.lastError = null;
+  await flushPromises();
+  expect(newGame).toHaveBeenCalledTimes(1);
+});
+
+it('GameScreen_restarts_after_a_stale_game_id', async () => {
+  const { store, newGame, forgetGame } = setup();
+  store.gameId = 'old';
+  store.status = 'open';
+  store.lastError = { code: 'no_game', message: 'no game with id old' };
+  await flushPromises();
+  expect(forgetGame).toHaveBeenCalledTimes(1);
+  expect(newGame).toHaveBeenCalledTimes(1);
+});
+
+it('GameScreen_clicking_a_chip_sends_choose_with_its_choice', async () => {
+  const { wrapper, choose } = setup(playing);
+  await wrapper.find('[data-test="chip"]').trigger('click');
+  expect(choose).toHaveBeenCalledWith({ type: 'dodge' });
+});
+
+it('GameScreen_clicking_end_turn_sends_the_end_turn_choice', async () => {
+  const { wrapper, choose } = setup(playing);
+  await wrapper.find('[data-test="end-turn"]').trigger('click');
+  expect(choose).toHaveBeenCalledWith({ type: 'end_turn' });
+});
+
+it('GameScreen_pressing_a_number_key_sends_the_matching_choice', () => {
+  const { choose } = setup(playing);
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: '1' }));
+  expect(choose).toHaveBeenCalledWith({ type: 'dodge' });
+});
+
+it('GameScreen_pressing_e_ends_the_turn', () => {
+  const { choose } = setup(playing);
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'e' }));
+  expect(choose).toHaveBeenCalledWith({ type: 'end_turn' });
+});
+
+it('GameScreen_ignores_keys_typed_in_a_text_field', () => {
+  const { choose } = setup(playing);
+  const field = document.createElement('input');
+  document.body.appendChild(field);
+  field.dispatchEvent(
+    new KeyboardEvent('keydown', { key: '1', bubbles: true })
+  );
+  expect(choose).not.toHaveBeenCalled();
+});
+
+it('GameScreen_removes_the_key_listener_on_unmount', () => {
+  const { wrapper, choose } = setup(playing);
+  wrapper.unmount();
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: '1' }));
+  expect(choose).not.toHaveBeenCalled();
+});
+
+it('GameScreen_offers_no_chips_or_keys_when_the_view_has_no_pending_choice', async () => {
+  const { store, wrapper, choose } = setup(playing);
+  store.view = { ...heroTurnView(), pending: null };
+  await flushPromises();
+  expect(wrapper.findAll('[data-test="chip"]')).toHaveLength(0);
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: '1' }));
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'e' }));
+  expect(choose).not.toHaveBeenCalled();
+});
+
+it('GameScreen_restarts_when_the_server_forgets_a_running_game', async () => {
+  const { store, newGame, forgetGame } = setup(playing);
+  await flushPromises();
+  store.lastError = { code: 'no_game', message: 'no game with id game-1' };
+  await flushPromises();
+  expect(forgetGame).toHaveBeenCalledTimes(1);
+  expect(newGame).toHaveBeenCalledTimes(1);
+});
+
+it('GameScreen_new_fight_forgets_the_finished_game_and_starts_another', async () => {
+  const { store, wrapper, newGame, forgetGame } = setup(playing);
+  store.view = {
+    ...heroTurnView(),
+    pending: null,
+    outcome: { result: 'victory', winner: 'heroes', round: 3 }
+  };
+  await flushPromises();
+  await wrapper.find('[data-test="new-fight"]').trigger('click');
+  expect(forgetGame).toHaveBeenCalledTimes(1);
+  expect(newGame).toHaveBeenCalledTimes(1);
+});

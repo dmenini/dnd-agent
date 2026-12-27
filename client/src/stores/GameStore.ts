@@ -50,6 +50,14 @@ function readStoredGameId(): string | null {
   }
 }
 
+function clearStoredGameId(): void {
+  try {
+    sessionStorage.removeItem(GAME_ID_STORAGE_KEY);
+  } catch {
+    // Storage can be unavailable; there is nothing to clear then.
+  }
+}
+
 function writeStoredGameId(gameId: string): void {
   try {
     sessionStorage.setItem(GAME_ID_STORAGE_KEY, gameId);
@@ -92,6 +100,7 @@ export function createGameStore(
       switch (message.type) {
         case 'joined':
           gameId.value = message.game_id;
+          prompt.value = null;
           writeStoredGameId(message.game_id);
           break;
         case 'log':
@@ -99,6 +108,9 @@ export function createGameStore(
           break;
         case 'snapshot':
           view.value = message.view;
+          if (message.view.pending === null) {
+            prompt.value = null;
+          }
           break;
         case 'events': {
           const eventsMessage: Extract<ServerMessage, { type: 'events' }> =
@@ -174,6 +186,16 @@ export function createGameStore(
       });
     }
 
+    function forgetGame(): void {
+      gameId.value = null;
+      view.value = null;
+      log.value = [];
+      prompt.value = null;
+      movePreview.value = null;
+      npcPlan.value = null;
+      clearStoredGameId();
+    }
+
     function join(id: string): void {
       transmit({ type: 'join', game_id: id });
     }
@@ -183,11 +205,14 @@ export function createGameStore(
         fail('no_prompt', 'There is no choice to answer right now');
         return;
       }
-      transmit({
+      const sent = transmit({
         type: 'choose',
         prompt_id: prompt.value.promptId,
         choice
       });
+      if (sent) {
+        prompt.value = null;
+      }
     }
 
     function say(text: string): void {
@@ -227,6 +252,7 @@ export function createGameStore(
       connect,
       disconnect,
       newGame,
+      forgetGame,
       join,
       choose,
       say,

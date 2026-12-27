@@ -1,50 +1,7 @@
 import { expect, it } from 'vitest';
-import type { CreatureView, PartyView } from '../../../src/protocol/protocol';
+import type { PartyView } from '../../../src/protocol/protocol';
+import { ALL_CELLS, HEIGHT, WIDTH, makeCreature, makeView } from '../factories';
 import { buildScene } from '../../../src/map/scene';
-
-const WIDTH = 4;
-const HEIGHT = 3;
-const ALL_CELLS: [number, number][] = [];
-for (let y = 0; y < HEIGHT; y += 1) {
-  for (let x = 0; x < WIDTH; x += 1) {
-    ALL_CELLS.push([x, y]);
-  }
-}
-
-function makeCreature(overrides: Partial<CreatureView> = {}): CreatureView {
-  return {
-    id: 'aria',
-    name: 'Aria',
-    kind: 'character',
-    party: 'heroes',
-    position: [1, 1],
-    health: 'unhurt',
-    dead: false,
-    conditions: [],
-    details: null,
-    ...overrides
-  };
-}
-
-function makeView(overrides: Partial<PartyView> = {}): PartyView {
-  return {
-    party: 'heroes',
-    round: 1,
-    turn_order: [],
-    debug: false,
-    active_actor: null,
-    width: WIDTH,
-    height: HEIGHT,
-    walls: [],
-    visible_cells: ALL_CELLS,
-    party_visible_cells: null,
-    creatures: [],
-    pending: null,
-    outcome: null,
-    last_seen: [],
-    ...overrides
-  } as PartyView;
-}
 
 function findCell(view: PartyView, x: number, y: number) {
   return buildScene(view).cells.find((cell) => cell.x === x && cell.y === y)!;

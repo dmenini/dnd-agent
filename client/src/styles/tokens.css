@@ -42,6 +42,30 @@
   --color-parted-rule: #8d949a;
   --color-primary-hover: #a65d32;
   --color-primary-pressed: #844724;
+  /* One-off values from the DESIGN.md components section. Not --color-*: the drift test owns that prefix. */
+  --wash-ember:
+    linear-gradient(rgba(224, 138, 72, 0.16), rgba(224, 138, 72, 0.16)), #2c2622;
+  --wash-verd:
+    linear-gradient(rgba(134, 181, 169, 0.16), rgba(134, 181, 169, 0.16)),
+    #262826;
+  --wash-foe:
+    linear-gradient(rgba(194, 86, 74, 0.13), rgba(194, 86, 74, 0.13)), #2a2321;
+  --wash-plain: #2a2622;
+  --surface-medallion-from: #4a413a;
+  --surface-medallion-to: #2a2420;
+  --surface-foe-from: #6a3530;
+  --surface-foe-to: #3e201c;
+  --surface-chip: #312c28;
+  --surface-chip-hover: #3a342f;
+  --surface-input: #1f1c19;
+  --ink-narration: #efe4d3;
+  --line: rgba(236, 227, 214, 0.1);
+  --line-strong: rgba(236, 227, 214, 0.2);
+  --shadow-raised: 0 4px 12px rgba(0, 0, 0, 0.28);
+  --size-header: 56px;
+  --size-banner: 73px;
+  --size-table-column: 1000px;
+  --size-input: 52px;
   --font-display: 'Marcellus', serif;
   --font-body: 'Source Serif 4', serif;
 }
