@@ -103,6 +103,7 @@ def attack_options(state: GameState, actor: Creature) -> list[AttackOption]:
     """One option per attack profile with at least one valid target, targets in creature order."""
     options = []
     scratch: GameState | None = None
+    known_ids = [target.id for target in _known_hostiles(state, actor)]
     for profile in attack_profiles(actor):
         targets = [
             target.id
@@ -111,8 +112,8 @@ def attack_options(state: GameState, actor: Creature) -> list[AttackOption]:
         ]
         if not targets:
             continue
-        scratch = scratch or state.model_copy(deep=True)
-        known_ids = [target.id for target in _known_hostiles(state, actor)]
+        if scratch is None:
+            scratch = state.model_copy(deep=True)
         modes = {
             mode.target: mode.mode
             for mode in _attack_modes(scratch, actor.id, actor.position, known_ids, [profile])
