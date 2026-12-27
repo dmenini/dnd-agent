@@ -199,3 +199,11 @@ it.each(COMPLETE_MESSAGES)(
     expect(sent).toEqual([expected]);
   }
 );
+
+it('forgetGame clears the id and the stored key', () => {
+  sessionStorage.setItem(GAME_ID_STORAGE_KEY, 'old');
+  const { store } = setup();
+  store.forgetGame();
+  expect(store.gameId).toBeNull();
+  expect(sessionStorage.getItem(GAME_ID_STORAGE_KEY)).toBeNull();
+});

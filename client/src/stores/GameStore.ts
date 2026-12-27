@@ -50,6 +50,14 @@ function readStoredGameId(): string | null {
   }
 }
 
+function clearStoredGameId(): void {
+  try {
+    sessionStorage.removeItem(GAME_ID_STORAGE_KEY);
+  } catch {
+    // Storage can be unavailable; there is nothing to clear then.
+  }
+}
+
 function writeStoredGameId(gameId: string): void {
   try {
     sessionStorage.setItem(GAME_ID_STORAGE_KEY, gameId);
@@ -174,6 +182,11 @@ export function createGameStore(
       });
     }
 
+    function forgetGame(): void {
+      gameId.value = null;
+      clearStoredGameId();
+    }
+
     function join(id: string): void {
       transmit({ type: 'join', game_id: id });
     }
@@ -227,6 +240,7 @@ export function createGameStore(
       connect,
       disconnect,
       newGame,
+      forgetGame,
       join,
       choose,
       say,
