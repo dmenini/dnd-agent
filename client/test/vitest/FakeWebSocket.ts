@@ -44,12 +44,12 @@ export class FakeWebSocket {
     this.sent.push(data);
   }
 
-  close(): void {
+  close(code = 1000, reason = ''): void {
     if (this.readyState === FakeWebSocket.CLOSED) {
       return;
     }
     this.readyState = FakeWebSocket.CLOSED;
-    this.onclose?.(new Event('close') as CloseEvent);
+    this.onclose?.(new CloseEvent('close', { code, reason }));
   }
 
   /** Simulates the handshake finishing. */
@@ -63,8 +63,8 @@ export class FakeWebSocket {
     this.onmessage?.(new MessageEvent('message', { data: text }));
   }
 
-  /** Simulates the connection dropping. */
-  drop(): void {
-    this.close();
+  /** Simulates the connection dropping. Without arguments it is an abnormal close (1006). */
+  drop(code = 1006, reason = ''): void {
+    this.close(code, reason);
   }
 }

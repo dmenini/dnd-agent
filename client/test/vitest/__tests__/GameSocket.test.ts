@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { ServerMessage } from '../../../src/protocol/protocol';
 import {
+  CLOSE_CODE_POLICY_VIOLATION,
+  CLOSE_CODE_REPLACED,
   GameSocket,
   type SocketStatus
 } from '../../../src/services/GameSocket';
@@ -142,3 +144,23 @@ it('does not reconnect when disconnect() is called while a reconnect is pending'
 
   expect(FakeWebSocket.instances).toHaveLength(1);
 });
+
+it.each([
+  [CLOSE_CODE_REPLACED, '', 'this game was joined from another tab'],
+  [CLOSE_CODE_REPLACED, 'custom reason', 'custom reason'],
+  [CLOSE_CODE_POLICY_VIOLATION, '', 'the server refused this origin']
+])(
+  'does not reconnect after close code %i (reason %j) and reports it',
+  (code, reason, expectedError) => {
+    const { gameSocket, errors, statuses } = createGameSocket();
+    gameSocket.connect();
+    FakeWebSocket.latest().open();
+
+    FakeWebSocket.latest().close(code, reason);
+    vi.advanceTimersByTime(60_000);
+
+    expect(FakeWebSocket.instances).toHaveLength(1);
+    expect(errors).toEqual([expectedError]);
+    expect(statuses.at(-1)).toBe('closed');
+  }
+);

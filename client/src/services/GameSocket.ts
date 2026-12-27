@@ -24,6 +24,14 @@ const noMissingServerType: [MissingServerType] extends [never] ? true : never =
   true;
 void noMissingServerType;
 
+export const CLOSE_CODE_REPLACED = 4000;
+export const CLOSE_CODE_POLICY_VIOLATION = 1008;
+
+const FINAL_CLOSE_REASONS = new Map<number, string>([
+  [CLOSE_CODE_REPLACED, 'this game was joined from another tab'],
+  [CLOSE_CODE_POLICY_VIOLATION, 'the server refused this origin']
+]);
+
 export const INITIAL_RECONNECT_DELAY_MS = 500;
 export const MAX_RECONNECT_DELAY_MS = 8000;
 
@@ -59,12 +67,18 @@ export class GameSocket {
       this.options.onOpen();
     };
     socket.onmessage = (event) => this.handleFrame(event.data);
-    socket.onclose = () => {
+    socket.onclose = (event) => {
       if (this.socket !== socket) {
         return;
       }
       this.socket = null;
       this.options.onStatus('closed');
+      const finalReason = FINAL_CLOSE_REASONS.get(event.code);
+      if (finalReason !== undefined) {
+        this.stopped = true;
+        this.options.onError(event.reason || finalReason);
+        return;
+      }
       this.scheduleReconnect();
     };
   }
