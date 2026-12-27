@@ -18,6 +18,7 @@ import { nameLookup } from '../screen/creatures';
 import { buildInitiative } from '../screen/initiative';
 import { keyAction } from '../screen/keys';
 import { buildSheet, pickSheetHero } from '../screen/sheet';
+import { useBoardInteraction } from '../screen/useBoardInteraction';
 import { useGameStore } from '../stores/GameStore';
 
 const store = useGameStore();
@@ -42,6 +43,15 @@ const chips = computed(() =>
 const endTurn = computed(() =>
   view.value?.outcome ? null : endTurnChoice(openPending.value)
 );
+const board = useBoardInteraction({
+  view,
+  pending: openPending,
+  promptId: computed(() => store.prompt?.promptId ?? null),
+  chips,
+  nameOf,
+  store,
+  choose: (choice) => store.choose(choice)
+});
 const banner = computed(() => (view.value ? buildBanner(view.value) : null));
 const initiative = computed(() =>
   view.value ? buildInitiative(view.value) : []
@@ -108,6 +118,10 @@ function isTyping(target: EventTarget | null): boolean {
 }
 
 function onKeydown(event: KeyboardEvent): void {
+  if (event.key === 'Escape' && !isTyping(event.target)) {
+    board.onEscape();
+    return;
+  }
   const action = keyAction(
     {
       key: event.key,
@@ -152,9 +166,22 @@ onBeforeUnmount(() => {
         />
         <div v-else class="banner-placeholder"></div>
         <div class="boardwrap">
-          <MapBoard :view="view" />
+          <MapBoard
+            :view="view"
+            :overlay="board.overlay.value"
+            :label="board.label.value"
+            :popover="board.popover.value"
+            @hover="board.onHover"
+            @cell-click="board.onCellClick"
+            @board-key="board.onBoardKey"
+            @board-focus="board.onBoardFocus"
+            @pick="board.onPick"
+            @close-popover="board.onClosePopover"
+          />
         </div>
-        <p class="hint">{{ STRINGS.hint }}</p>
+        <p class="hint">
+          {{ board.hasMove.value ? STRINGS.board.hint : STRINGS.hint }}
+        </p>
       </main>
       <aside class="side">
         <SheetStrip :sheet="sheet" />

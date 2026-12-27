@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, expect, it, vi } from 'vitest';
 import GameScreen from '../../../src/pages/GameScreen.vue';
 import type { PartyView, PendingChoice } from '../../../src/protocol/protocol';
+import { STRINGS } from '../../../src/strings';
 import { useGameStore } from '../../../src/stores/GameStore';
 import { makeCreature, makeFoe, makeView } from '../factories';
 
@@ -10,7 +11,13 @@ const PENDING = {
   actor: 'aria',
   kind: 'turn',
   options: [
-    { type: 'move', cost: 'movement', label: 'Move', reachable: {} },
+    {
+      type: 'move',
+      cost: 'movement',
+      label: 'Move',
+      reachable: {},
+      tactics: {}
+    },
     { type: 'dodge', cost: 'action', label: 'Dodge' },
     { type: 'end_turn', cost: 'free', label: 'End turn' }
   ]
@@ -148,4 +155,31 @@ it('GameScreen_new_fight_forgets_the_finished_game_and_starts_another', async ()
   await wrapper.find('[data-test="new-fight"]').trigger('click');
   expect(forgetGame).toHaveBeenCalledTimes(1);
   expect(newGame).toHaveBeenCalledTimes(1);
+});
+
+it('GameScreen_shows_the_board_hint_when_a_move_is_on_offer', () => {
+  const { wrapper } = setup(playing);
+  expect(wrapper.find('.hint').text()).toBe(STRINGS.board.hint);
+});
+
+it('GameScreen_passes_the_hover_label_to_the_map', async () => {
+  const { wrapper } = setup(playing);
+  const map = wrapper.findComponent({ name: 'MapBoard' });
+  map.vm.$emit('hover', [0, 0]);
+  await flushPromises();
+  expect(map.props('label')).toBe(STRINGS.board.outOfReach);
+});
+
+it('GameScreen_a_map_click_on_a_square_out_of_reach_sends_nothing', async () => {
+  const { wrapper, choose } = setup(playing);
+  const map = wrapper.findComponent({ name: 'MapBoard' });
+  map.vm.$emit('cellClick', { cell: [0, 0], shift: false });
+  await flushPromises();
+  expect(choose).not.toHaveBeenCalled();
+});
+
+it('GameScreen_escape_does_not_send_a_choice', () => {
+  const { choose } = setup(playing);
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  expect(choose).not.toHaveBeenCalled();
 });
