@@ -8,6 +8,8 @@ export default defineConfig({
     execArgv: ['--no-experimental-webstorage'],
     clearMocks: true,
     restoreMocks: true,
+    // Vitest blanks CSS files by default; theme.ts reads tokens.css as raw text.
+    css: { include: [/tokens\.css/] },
     setupFiles: 'test/vitest/setup-file.ts',
     include: ['test/vitest/__tests__/**/*.{test,spec}.ts'],
     coverage: {
