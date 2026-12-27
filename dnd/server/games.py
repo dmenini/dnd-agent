@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from typing import Literal, Protocol
 from uuid import uuid4
 
-from dnd.agents import BasicPolicy, Controller, HumanController, NotYourTurn, Planner
+from dnd.agents import BasicPolicy, Controller, HumanController, NotYourTurn, Planner, PlanReport
 from dnd.agents.wiring import npc_controllers
 from dnd.content import Cell, ContentDB
 from dnd.engine import IncompatibleSave, SaveFile, new_game, party_events, party_view, preview_move, replay, save_game
@@ -27,6 +27,7 @@ from dnd.server.protocol import (
     LogEntry,
     Narration,
     NarrationEntry,
+    NpcPlan,
     Prompt,
     SayEntry,
     ServerMessage,
@@ -42,7 +43,16 @@ CRASHED_MESSAGE = "the game stopped after an internal error"
 
 logger = logging.getLogger(__name__)
 
-NpcFactory = Callable[[GameState, ContentDB, Callable[[str, str], None]], dict[str, Controller]]
+
+@dataclass(frozen=True)
+class NpcHooks:
+    """Callbacks a game gives its NPC controllers: a narration line, and a valid plan."""
+
+    on_narration: Callable[[str, str], None]
+    on_plan: Callable[[str, PlanReport], None]
+
+
+NpcFactory = Callable[[GameState, ContentDB, NpcHooks], dict[str, Controller]]
 
 
 class Connection(Protocol):
@@ -78,7 +88,7 @@ def _npc_ids(state: GameState) -> list[str]:
 def basic_npcs(
     state: GameState,
     content: ContentDB,  # noqa: ARG001
-    on_narration: Callable[[str, str], None],  # noqa: ARG001
+    hooks: NpcHooks,  # noqa: ARG001
 ) -> dict[str, Controller]:
     """`BasicPolicy` for every NPC."""
     return dict.fromkeys(_npc_ids(state), BasicPolicy())
@@ -87,13 +97,13 @@ def basic_npcs(
 def llm_npcs(planner: Planner) -> NpcFactory:
     """An `NpcController` with `planner` for every NPC, built party by party."""
 
-    def factory(
-        state: GameState, content: ContentDB, on_narration: Callable[[str, str], None]
-    ) -> dict[str, Controller]:
+    def factory(state: GameState, content: ContentDB, hooks: NpcHooks) -> dict[str, Controller]:
         parties = dict.fromkeys(creature.party for creature in state.creatures.values() if creature.party != HERO_PARTY)
         controllers: dict[str, Controller] = {}
         for party in parties:
-            controllers |= npc_controllers(state, content, party, planner, on_narration=on_narration)
+            controllers |= npc_controllers(
+                state, content, party, planner, on_narration=hooks.on_narration, on_plan=hooks.on_plan
+            )
         return controllers
 
     return factory
@@ -126,9 +136,10 @@ class Game:
         self._human = HumanController(self._on_prompt)
         self._prompt_count = 0
         self._open_prompt: Prompt | None = None
+        self._plans: dict[str, NpcPlan] = {}
         self._controllers: dict[str, Controller] = {
             creature.id: self._human for creature in state.creatures.values() if creature.party == HERO_PARTY
-        } | npcs(state, content, self._on_narration)
+        } | npcs(state, content, NpcHooks(on_narration=self._on_narration, on_plan=self._on_plan))
         self._settled = asyncio.Event()
         self._connection: Connection | None = None
         self._queue: asyncio.Queue[ServerMessage] | None = None
@@ -149,6 +160,8 @@ class Game:
         queue.put_nowait(Joined(game_id=self.id))
         queue.put_nowait(self._log_message())
         queue.put_nowait(Snapshot(view=self._view()))
+        for plan in self._dm_plans():
+            queue.put_nowait(plan)
         if self.status == "crashed":
             queue.put_nowait(Error(code="game_crashed", message=CRASHED_MESSAGE))
         if self._open_prompt is not None:
@@ -199,6 +212,8 @@ class Game:
         self._debug_view = debug
         self._send(self._log_message())
         self._send(Snapshot(view=self._view()))
+        for plan in self._dm_plans():
+            self._send(plan)
 
     def say(self, text: str) -> None:
         entry = SayEntry(text=text)
@@ -259,6 +274,10 @@ class Game:
         entries = (record.dm if self._debug_view else record.party for record in self.log)
         return Log(entries=[entry for entry in entries if entry is not None])
 
+    def _dm_plans(self) -> list[NpcPlan]:
+        """The last plan of each NPC in the DM view, and nothing in the party view."""
+        return list(self._plans.values()) if self._debug_view else []
+
     def _view(self) -> PartyView:
         return party_view(self.state, HERO_PARTY, debug=self._debug_view)
 
@@ -291,6 +310,13 @@ class Game:
         self.log.append(LogRecord(party=entry if seen else None, dm=entry))
         if seen or self._debug_view:
             self._send(Narration(actor=actor_id, text=text))
+
+    def _on_plan(self, actor_id: str, report: PlanReport) -> None:
+        # Not logged: a plan can name creatures the heroes do not see.
+        plan = NpcPlan(actor=actor_id, plan=report.plan, latency_s=report.latency_s)
+        self._plans[actor_id] = plan
+        if self._debug_view:
+            self._send(plan)
 
 
 class GameRegistry:

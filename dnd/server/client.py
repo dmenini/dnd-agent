@@ -38,6 +38,7 @@ from dnd.server.protocol import (
     Narration,
     NarrationEntry,
     NewGame,
+    NpcPlan,
     Prompt,
     Saved,
     SayEntry,
@@ -133,7 +134,7 @@ def _entry_lines(entry: LogEntry, names: dict[str, str]) -> list[str]:
             return [f"  you: {entry.text}"]
 
 
-def render_message(message: ServerMessage, names: dict[str, str]) -> list[str]:  # noqa: PLR0911
+def render_message(message: ServerMessage, names: dict[str, str]) -> list[str]:  # noqa: C901, PLR0911
     """Lines to print for one server message."""
     match message:
         case Events():
@@ -160,6 +161,9 @@ def render_message(message: ServerMessage, names: dict[str, str]) -> list[str]: 
             return ["saved"]
         case MovePreviewMessage():
             return [f"move preview: {len(message.path)} cells, {message.feet} ft"]
+        case NpcPlan():
+            name = names.get(message.actor, message.actor)
+            return [f"  plan {name} ({message.latency_s:.1f}s): {message.plan.narration}"]
 
 
 async def _ask_choice(pending: PendingChoice, read: Callable[[str], str]) -> Choice:

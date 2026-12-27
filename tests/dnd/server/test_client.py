@@ -1,5 +1,6 @@
 import pytest
 
+from dnd.agents import TurnPlan
 from dnd.engine.choices import (
     AttackChoice,
     AttackOption,
@@ -17,7 +18,7 @@ from dnd.engine.choices import (
 )
 from dnd.engine.events import TurnStarted
 from dnd.server.client import build_choice, option_lines, render_message
-from dnd.server.protocol import Error, Events, EventsEntry, Log, Narration, NarrationEntry, Prompt, SayEntry
+from dnd.server.protocol import Error, Events, EventsEntry, Log, Narration, NarrationEntry, NpcPlan, Prompt, SayEntry
 
 NAMES = {"hero": "Aldric", "wolf1": "Wolf", "wolf2": "Dire Wolf"}
 
@@ -79,6 +80,11 @@ def test_render_log_entries() -> None:
 
 def test_render_narration() -> None:
     assert render_message(Narration(actor="wolf1", text="Growl"), NAMES) == ["  » Growl"]
+
+
+def test_render_npc_plan() -> None:
+    plan = NpcPlan(actor="wolf1", plan=TurnPlan(steps=[], narration="It circles."), latency_s=1.25)
+    assert render_message(plan, NAMES) == ["  plan Wolf (1.2s): It circles."]
 
 
 def test_render_error() -> None:

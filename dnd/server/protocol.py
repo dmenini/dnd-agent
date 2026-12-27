@@ -4,6 +4,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
+from dnd.agents.plan import TurnPlan
 from dnd.content import Cell
 from dnd.engine.choices import MAX_WAYPOINTS, Choice, PendingChoice
 from dnd.engine.events import Event
@@ -134,6 +135,15 @@ class Narration(_Model):
     text: str
 
 
+class NpcPlan(_Model):
+    """The last valid plan of an NPC. DM view only: a plan can name creatures the heroes do not see."""
+
+    type: Literal["npc_plan"] = "npc_plan"
+    actor: str
+    plan: TurnPlan
+    latency_s: float
+
+
 class Saved(_Model):
     type: Literal["saved"] = "saved"
     save: SaveFile
@@ -146,6 +156,6 @@ class Error(_Model):
 
 
 ServerMessage = Annotated[
-    Joined | Log | Snapshot | Events | Prompt | MovePreviewMessage | Narration | Saved | Error,
+    Joined | Log | Snapshot | Events | Prompt | MovePreviewMessage | Narration | NpcPlan | Saved | Error,
     Field(discriminator="type"),
 ]

@@ -6,7 +6,7 @@ from typing import TypedDict, Unpack
 from dnd.agents.base import Controller
 from dnd.agents.brief import Persona
 from dnd.agents.npc import NpcController
-from dnd.agents.plan import Planner
+from dnd.agents.plan import Planner, PlanReport
 from dnd.content import ContentDB
 from dnd.engine.state import Creature, GameState
 
@@ -25,6 +25,7 @@ class ControllerOptions(TypedDict, total=False):
     memory_rounds: int
     plan_timeout_s: float
     on_narration: Callable[[str, str], None] | None
+    on_plan: Callable[[str, PlanReport], None] | None
 
 
 def npc_controllers(

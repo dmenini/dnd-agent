@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import time
 from collections.abc import Callable
 
 from pydantic import ValidationError
@@ -17,6 +18,7 @@ from dnd.agents.plan import (
     MoveStep,
     Planner,
     PlannerError,
+    PlanReport,
     PlanStep,
     SimpleStep,
     UseStep,
@@ -101,6 +103,7 @@ class NpcController:
         memory_rounds: int = 2,
         plan_timeout_s: float = 20.0,
         on_narration: Callable[[str, str], None] | None = None,
+        on_plan: Callable[[str, PlanReport], None] | None = None,
     ) -> None:
         self._actor_id = actor_id
         self._persona = persona
@@ -109,6 +112,7 @@ class NpcController:
         self._memory = Memory(rounds=memory_rounds)
         self._plan_timeout_s = plan_timeout_s
         self._on_narration = on_narration
+        self._on_plan = on_plan
         self._round: int | None = None
         self._steps: list[PlanStep] = []
         self._next_step = 0
@@ -160,12 +164,15 @@ class NpcController:
     async def _plan(self, view: PartyView, pending: PendingChoice) -> None:
         candidates = candidate_cells(view, pending, self._actor_id)
         brief = render_brief(view, pending, self._actor_id, self._persona, candidates, self._memory.lines(view.round))
+        started = time.monotonic()
         try:
             plan = await asyncio.wait_for(self._planner.plan(brief), self._plan_timeout_s)
         except (PlannerError, TimeoutError, ValidationError) as error:
             logger.warning("%s falls back for the rest of the turn: planner failed: %r", self._actor_id, error)
             self._falling_back = True
             return
+        if self._on_plan is not None:
+            self._on_plan(self._actor_id, PlanReport(plan=plan, latency_s=time.monotonic() - started))
         self._steps = plan.steps[:MAX_PLAN_STEPS]
         self._next_step = 0
         self._candidates = {candidate.id: candidate for candidate in candidates}
