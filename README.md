@@ -15,7 +15,8 @@ Run `make install` to install the developments requirements (including runtime r
 
 ### Browser client
 
-1. Run the server: `make serve`.
+1. Run the server: `make serve` (needs the AWS credentials above; without them run
+   `uv run python -m dnd.server.serve --npc basic --allow-origin http://localhost:5173`).
 2. Run the client: `make client-dev`.
 3. Open `http://localhost:5173`.
 
