@@ -73,6 +73,7 @@ export function buildChips(
     .flatMap((option) => draftsFromOption(option, nameOf))
     .map((draft, index) => ({
       ...draft,
+      cost: draft.cost.replace(/_/g, ' '),
       key: index < MAX_KEYED_CHIPS ? index + 1 : null
     }));
 }

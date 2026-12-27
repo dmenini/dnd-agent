@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import {
   creatureLabel,
   heroTone,
+  humanize,
   isFriendly,
   nameLookup
 } from '../../../src/screen/creatures';
@@ -49,4 +50,12 @@ it('nameLookup_falls_back_to_the_id', () => {
   const nameOf = nameLookup(makeView({ creatures: [makeCreature()] }));
   expect(nameOf('aria')).toBe('Aria');
   expect(nameOf('ghost_9')).toBe('ghost_9');
+});
+
+it.each([
+  ['second_wind', 'Second wind'],
+  ['bonus_action', 'Bonus action'],
+  ['dash', 'Dash']
+])('humanize_turns_%s_into_%s', (id, expected) => {
+  expect(humanize(id)).toBe(expected);
 });

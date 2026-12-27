@@ -100,3 +100,16 @@ it('endTurnChoice_is_null_without_the_option', () => {
   expect(endTurnChoice(pendingWith(END_TURN))).toEqual({ type: 'end_turn' });
   expect(endTurnChoice(null)).toBeNull();
 });
+
+it('buildChips_words_the_cost_for_reading', () => {
+  const use = {
+    type: 'use',
+    cost: 'bonus_action',
+    label: 'Second Wind',
+    action: 'second_wind',
+    targets: ['aria']
+  };
+  expect(buildChips(pendingWith(use), nameOf, false)[0]!.cost).toBe(
+    'bonus action'
+  );
+});

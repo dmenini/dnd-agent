@@ -102,3 +102,11 @@ it.each([
     percent
   );
 });
+
+it('buildSheet_words_resource_ids_for_reading', () => {
+  const hero = makeCreature({
+    details: details({ resources: { second_wind: 1, action_surge: 0 } })
+  });
+  const sheet = buildSheet(makeView({ creatures: [hero] }), 'aria')!;
+  expect(sheet.facts).toContain('Second wind 1 · Action surge 0');
+});

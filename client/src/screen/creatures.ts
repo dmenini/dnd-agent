@@ -48,3 +48,9 @@ const HEALTH_WORDS: Record<CreatureView['health'], string> = {
 export function healthWord(health: CreatureView['health']): string {
   return HEALTH_WORDS[health];
 }
+
+/** Turns a content id such as `second_wind` into text to read: "Second wind". */
+export function humanize(id: string): string {
+  const words = id.replace(/_/g, ' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}

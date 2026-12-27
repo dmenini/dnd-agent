@@ -1,0 +1,238 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import ActionChips from '../components/ActionChips.vue';
+import ChatInputStub from '../components/ChatInputStub.vue';
+import ChronicleThread from '../components/ChronicleThread.vue';
+import InitiativeStrip from '../components/InitiativeStrip.vue';
+import MapBoard from '../components/MapBoard.vue';
+import SheetStrip from '../components/SheetStrip.vue';
+import StatusBar from '../components/StatusBar.vue';
+import TurnBanner from '../components/TurnBanner.vue';
+import type { Choice } from '../protocol/protocol';
+import { nextStartAction } from '../screen/autostart';
+import { buildBanner } from '../screen/banner';
+import { buildChips, endTurnChoice } from '../screen/chips';
+import { buildChronicle } from '../screen/chronicle';
+import { nameLookup } from '../screen/creatures';
+import { buildInitiative } from '../screen/initiative';
+import { keyAction } from '../screen/keys';
+import { buildSheet, pickSheetHero } from '../screen/sheet';
+import { useGameStore } from '../stores/GameStore';
+
+const ENCOUNTER_NAME = 'Wolf Ambush';
+
+const store = useGameStore();
+const startRequested = ref(false);
+const sheetHeroId = ref<string | null>(null);
+
+const view = computed(() => store.view);
+const nameOf = computed(() =>
+  view.value ? nameLookup(view.value) : (id: string) => id
+);
+const openPending = computed(() => store.prompt?.pending ?? null);
+const chips = computed(() =>
+  buildChips(openPending.value, nameOf.value, view.value?.outcome != null)
+);
+const endTurn = computed(() =>
+  view.value?.outcome ? null : endTurnChoice(openPending.value)
+);
+const banner = computed(() => (view.value ? buildBanner(view.value) : null));
+const initiative = computed(() =>
+  view.value ? buildInitiative(view.value) : []
+);
+const chronicle = computed(() => buildChronicle(store.log, nameOf.value));
+const sheet = computed(() => {
+  if (!view.value || sheetHeroId.value === null) {
+    return null;
+  }
+  return buildSheet(view.value, sheetHeroId.value);
+});
+
+watch(
+  view,
+  (current) => {
+    if (current) {
+      sheetHeroId.value = pickSheetHero(current, sheetHeroId.value);
+    }
+  },
+  { immediate: true }
+);
+
+watch(
+  () => [store.status, store.gameId, store.view, store.lastError] as const,
+  ([status, gameId, currentView, error]) => {
+    if (status !== 'open') {
+      startRequested.value = false;
+    }
+    const action = nextStartAction({
+      status,
+      gameId,
+      hasView: currentView !== null,
+      errorCode: error?.code ?? null,
+      alreadyRequested: startRequested.value
+    });
+    if (action === null) {
+      return;
+    }
+    startRequested.value = true;
+    if (action === 'restart') {
+      store.forgetGame();
+    }
+    store.newGame();
+  },
+  { immediate: true }
+);
+
+function choose(choice: Choice): void {
+  store.choose(choice);
+}
+
+function isTyping(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) {
+    return false;
+  }
+  return (
+    ['INPUT', 'TEXTAREA'].includes(target.tagName) || target.isContentEditable
+  );
+}
+
+function onKeydown(event: KeyboardEvent): void {
+  const action = keyAction(
+    {
+      key: event.key,
+      ctrlKey: event.ctrlKey,
+      metaKey: event.metaKey,
+      altKey: event.altKey,
+      typing: isTyping(event.target)
+    },
+    chips.value,
+    endTurn.value
+  );
+  if (action) {
+    event.preventDefault();
+    choose(action.choice);
+  }
+}
+
+onMounted(() => {
+  store.connect();
+  window.addEventListener('keydown', onKeydown);
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKeydown);
+});
+</script>
+
+<template>
+  <div class="screen">
+    <header class="top">
+      <div class="brand">{{ ENCOUNTER_NAME }}</div>
+      <InitiativeStrip :entries="initiative" :round="view?.round ?? 1" />
+      <StatusBar :status="store.status" :error="store.lastError" />
+    </header>
+    <div class="body">
+      <main class="table">
+        <TurnBanner
+          v-if="banner"
+          :model="banner"
+          @end-turn="endTurn && choose(endTurn)"
+        />
+        <div v-else class="banner-placeholder"></div>
+        <div class="boardwrap">
+          <MapBoard :view="view" />
+        </div>
+        <p class="hint">Choose an action below, or press its number</p>
+      </main>
+      <aside class="side">
+        <SheetStrip :sheet="sheet" />
+        <ChronicleThread :items="chronicle" />
+        <div class="compose">
+          <ActionChips :chips="chips" @pick="choose" />
+          <ChatInputStub />
+        </div>
+      </aside>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.screen {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  background: var(--color-ground);
+}
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--size-header);
+  flex: none;
+  padding: 0 24px;
+  background: var(--color-bar);
+  border-bottom: 1px solid var(--line);
+}
+.brand {
+  width: 300px;
+  font-family: var(--font-display);
+  font-size: 16px;
+  color: var(--color-muted);
+}
+.top :deep(.status) {
+  width: 300px;
+  justify-content: flex-end;
+}
+.body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.table {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 0 1 var(--size-table-column);
+  min-width: 0;
+  padding: 16px 24px 14px;
+  background: var(--color-table);
+}
+.banner-placeholder {
+  height: var(--size-banner);
+  flex: none;
+}
+.boardwrap {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.boardwrap :deep(.map-board) {
+  min-height: 0;
+}
+.hint {
+  margin: 0;
+  text-align: center;
+  font-size: 12px;
+  color: var(--color-muted);
+}
+.side {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 300px;
+  min-height: 0;
+  padding-top: 16px;
+  background: var(--color-side);
+  border-left: 1px solid var(--line);
+}
+.side > :first-child {
+  margin: 0 16px;
+}
+.compose {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 16px 16px;
+  border-top: 1px solid var(--line);
+}
+</style>

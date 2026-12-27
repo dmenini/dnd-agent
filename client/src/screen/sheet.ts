@@ -1,5 +1,11 @@
 import type { CreatureView, PartyView } from '../protocol/protocol';
-import { healthWord, heroTone, isFriendly, type Tone } from './creatures';
+import {
+  healthWord,
+  heroTone,
+  humanize,
+  isFriendly,
+  type Tone
+} from './creatures';
 
 export interface PartyRow {
   id: string;
@@ -55,7 +61,7 @@ function factsOf(details: NonNullable<CreatureView['details']>): string[] {
     (attack) => `${attack.name} ${signed(attack.to_hit)} · ${attack.damage}`
   );
   const resources = Object.entries(details.resources).map(
-    ([name, left]) => `${name} ${left}`
+    ([name, left]) => `${humanize(name)} ${left}`
   );
   return resources.length > 0 ? [...facts, resources.join(' · ')] : facts;
 }
