@@ -99,7 +99,7 @@ def _attack_modes(
                 target = scratch.creatures[target_id]
                 result = query(
                     scratch,
-                    Query(kind="attack_roll", actor=actor_id, target=target_id, attack=profile, modes_only=True),
+                    Query(kind="attack_roll", actor=actor_id, target=target_id, attack=profile, adds="none"),
                 )
                 penalties = [
                     Contribution(source=source, kind="disadvantage")

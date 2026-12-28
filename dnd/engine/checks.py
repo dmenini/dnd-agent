@@ -46,10 +46,10 @@ def roll_check(
 
 
 def passive_score(state: GameState, actor: str, skill: Skill) -> int:
-    """10 + the check modifiers, +5 for advantage and -5 for disadvantage. Rolls no dice."""
+    """10 + the check modifiers (flat bonuses count, dice do not), +5 for advantage and -5 for disadvantage."""
     creature = state.creatures[actor]
     ability = SKILL_ABILITY[skill]
     parts = _base_parts(creature, ability, skill)
-    result = query(state, Query(kind="ability_check", actor=actor, ability=ability, skill=skill, modes_only=True))
+    result = query(state, Query(kind="ability_check", actor=actor, ability=ability, skill=skill, adds="constants"))
     mode_bonus = {"advantage": PASSIVE_MODE_BONUS, "disadvantage": -PASSIVE_MODE_BONUS, "normal": 0}[result.mode]
-    return PASSIVE_BASE + sum(part.value or 0 for part in parts) + mode_bonus
+    return PASSIVE_BASE + sum(part.value or 0 for part in parts) + result.add + mode_bonus

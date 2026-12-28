@@ -1,16 +1,20 @@
 """The single modifier pipeline: every rule that changes a roll or a stat goes through `query`."""
 
 from collections.abc import Iterable
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from dnd.content import Ability, DamageType, QueryKind, RollMode, Rule, Skill, SpellDef
+from dnd.content import Ability, DamageType, Expr, QueryKind, RollMode, Rule, Skill, SpellDef
+from dnd.content.expressions import DICE_TERM
 from dnd.engine.abilities import variables_for
 from dnd.engine.events import Contribution
 from dnd.engine.expressions import evaluate
 from dnd.engine.predicates import condition_ids, evaluate_predicate
 from dnd.engine.profiles import AttackProfile
 from dnd.engine.state import Creature, GameState
+
+AddMode = Literal["all", "constants", "none"]
 
 
 def roll_mode(contributions: list[Contribution]) -> RollMode:
@@ -34,7 +38,7 @@ class Query(BaseModel):
     skill: Skill | None = None
     spell: SpellDef | None = None
     spell_level: int = 0
-    modes_only: bool = False  # previews: only advantage and disadvantage matter, so roll no dice
+    adds: AddMode = "all"  # previews roll no dice: "none" skips every add, "constants" skips only dice terms
 
 
 class QueryResult(BaseModel):
@@ -91,9 +95,7 @@ def query(state: GameState, request: Query) -> QueryResult:
             ):
                 continue
             matched.append(rule)
-            contributions.extend(
-                _contributions(state, owner, source, rule, request.spell_level, modes_only=request.modes_only)
-            )
+            contributions.extend(_contributions(state, owner, source, rule, request.spell_level, adds=request.adds))
 
     set_values = [item.value for item in contributions if item.kind == "set" and item.value is not None]
     return QueryResult(
@@ -109,11 +111,17 @@ def query(state: GameState, request: Query) -> QueryResult:
     )
 
 
+def _add_applies(add: Expr, adds: AddMode) -> bool:
+    if adds == "constants":
+        return DICE_TERM.search(str(add)) is None
+    return adds == "all"
+
+
 def _contributions(
-    state: GameState, owner: Creature, source: str, rule: Rule, spell_level: int, *, modes_only: bool = False
+    state: GameState, owner: Creature, source: str, rule: Rule, spell_level: int, *, adds: AddMode = "all"
 ) -> list[Contribution]:
     found: list[Contribution] = []
-    if rule.add is not None and not modes_only:
+    if rule.add is not None and _add_applies(rule.add, adds):
         evaluated = evaluate(rule.add, variables_for(owner, spell_level=spell_level), state.dice)
         found.append(Contribution(source=source, kind="add", value=evaluated.total, dice=evaluated.dice))
     if rule.advantage:

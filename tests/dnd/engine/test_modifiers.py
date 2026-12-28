@@ -142,11 +142,11 @@ def test_listing_options_rolls_no_dice(arena: Arena, mocker: MockerFixture) -> N
     assert die.call_count == 0
 
 
-def test_modes_only_query_skips_added_dice(arena: Arena) -> None:
+def test_adds_none_query_skips_added_dice(arena: Arena) -> None:
     state = _duel(arena)
     state.creatures["aria"].conditions.append(_condition("blessed"))
     (profile, *_) = attack_profiles(state.creatures["aria"])
-    request = Query(kind="attack_roll", actor="aria", target="wolf_1", attack=profile, modes_only=True)
+    request = Query(kind="attack_roll", actor="aria", target="wolf_1", attack=profile, adds="none")
     counter_before = state.dice.counter
     result = query(state, request)
     assert (result.add, result.contributions, state.dice.counter) == (0, [], counter_before)

@@ -16,6 +16,7 @@ D20 = 11
 SKILL_BONUS = 2
 PASSIVE_BASE = 10
 PASSIVE_ADVANTAGE = 5
+FLAT_ADD = 5
 
 Arena = Callable[..., tuple[GameState, list[Event]]]
 
@@ -93,3 +94,9 @@ def test_check_event_hidden_from_other_party(game: GameState) -> None:
     rolled = _check(game, "dex", "stealth")
     assert rolled in party_events(game, game, "a", [rolled])
     assert party_events(game, game, "b", [rolled]) == []
+
+
+def test_passive_score_keeps_flat_adds(game: GameState) -> None:
+    torva = game.creatures["torva"]
+    torva.rules.append(SourcedRule(source="test", rule=Rule(affects="ability_check", skill="perception", add="5")))
+    assert passive_score(game, "torva", "perception") == PASSIVE_BASE + ability_mod(torva.abilities["wis"]) + FLAT_ADD
