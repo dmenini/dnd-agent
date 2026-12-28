@@ -106,7 +106,9 @@ def test_line_toward_own_cell_is_empty() -> None:
         ("cube", 15, "se", (1, 1)),
     ],
 )
-def test_blocked_indexes_match_area_cells(shape: str, size: int, direction: Direction | None, origin: Cell) -> None:
+def test_blocked_indexes_match_area_cells(
+    shape: AreaShape, size: int, direction: Direction | None, origin: Cell
+) -> None:
     offsets = template(shape, size, direction)
     blocked = blocked_indexes(BLOCKING_GRID, shape, size, origin, direction)
     assert blocked
