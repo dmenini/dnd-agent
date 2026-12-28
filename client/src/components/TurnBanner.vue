@@ -38,7 +38,7 @@ defineEmits<{ endTurn: []; newFight: [] }>();
         :key="pill.label"
         :dashed="pill.spent"
         :struck="pill.spent"
-        :class="{ spent: pill.spent }"
+        :class="{ spent: pill.spent, casting: pill.casting }"
         data-test="economy"
       >
         {{ pill.label }}
@@ -77,6 +77,11 @@ defineEmits<{ endTurn: []; newFight: [] }>();
 }
 .wash-ember {
   background: var(--wash-ember);
+}
+.casting {
+  border-color: var(--color-mist);
+  background: #3f3a4a;
+  color: var(--color-head);
 }
 .wash-mist {
   background: var(--wash-mist);

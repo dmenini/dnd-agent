@@ -132,3 +132,22 @@ it('buildBanner_hides_end_turn_when_the_option_is_missing', () => {
   const view = heroTurnView({ pending: pendingOf('turn', 'dodge') });
   expect(buildBanner(view).canEndTurn).toBe(false);
 });
+
+it('banner_says_what_is_being_cast', () => {
+  const banner = buildBanner(heroTurnView(), {
+    name: 'Magic Missile',
+    slot: 1,
+    cost: 'bonus_action'
+  });
+  expect(banner.subtitle).toBe('Casting Magic Missile at level 1');
+  expect(
+    banner.economy.filter((pill) => pill.casting).map((pill) => pill.label)
+  ).toEqual(['Bonus action']);
+  expect(
+    buildBanner(heroTurnView(), {
+      name: 'Fire Bolt',
+      slot: null,
+      cost: 'action'
+    }).subtitle
+  ).toBe('Casting Fire Bolt');
+});

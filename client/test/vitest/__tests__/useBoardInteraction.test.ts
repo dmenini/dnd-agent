@@ -9,7 +9,9 @@ import type {
 } from '../../../src/protocol/protocol';
 import { foeChoiceChips } from '../../../src/screen/chips';
 import { nameLookup } from '../../../src/screen/creatures';
+import { buildChips } from '../../../src/screen/chips';
 import { useBoardInteraction } from '../../../src/screen/useBoardInteraction';
+import { useCastFlow } from '../../../src/screen/useCastFlow';
 import { STRINGS } from '../../../src/strings';
 import { makeCreature, makeFoe, makeView } from '../factories';
 
@@ -456,4 +458,100 @@ it('a pointer resting inside one square does not restart the rest delay', () => 
   board.onHover([1, 2]);
   vi.advanceTimersByTime(REST_MS * 0.6);
   expect(store.previewMove).toHaveBeenCalledTimes(1);
+});
+
+function castSetup() {
+  const pending = ref<PendingChoice | null>({
+    actor: 'aria',
+    kind: 'turn',
+    options: [
+      {
+        type: 'move',
+        label: 'Move',
+        cost: 'movement',
+        reachable: { '1,1': 0, '1,2': 5 },
+        tactics: {}
+      },
+      {
+        type: 'cast',
+        cost: 'action',
+        label: 'Cast Fire Bolt',
+        name: 'Fire Bolt',
+        spell: 'fire_bolt',
+        level: 0,
+        slots: [],
+        target: 'creature',
+        targets: ['wolf_1'],
+        count: {},
+        shape: null,
+        size_ft: null,
+        range_ft: 15,
+        school: 'evocation',
+        description: '',
+        damage: '1d10 fire'
+      }
+    ]
+  } as unknown as PendingChoice);
+  const view = ref<PartyView | null>(
+    makeBoardView({
+      creatures: [
+        makeCreature({ id: 'aria', position: [1, 1] }),
+        makeFoe({ id: 'wolf_1', position: [3, 1] }),
+        makeFoe({ id: 'wolf_2', name: 'Wolf 2', position: [5, 3] })
+      ]
+    })
+  );
+  const promptId = ref<number | null>(1);
+  const nameOf = ref((id: string) => nameLookup(view.value!)(id));
+  const chosen: Choice[] = [];
+  const choose = (choice: Choice) => chosen.push(choice);
+  const cast = useCastFlow({ view, pending, promptId, nameOf, choose });
+  const board = useBoardInteraction({
+    view,
+    pending,
+    promptId,
+    foeChips: ref(foeChoiceChips(pending.value)),
+    nameOf,
+    store: reactive({
+      movePreview: null,
+      previewFailures: 0,
+      previewEpoch: 0,
+      previewMove: vi.fn(() => true)
+    }),
+    choose,
+    cast
+  });
+  cast.begin(buildChips(pending.value, nameOf.value, false)[0]!);
+  return { board, cast, chosen };
+}
+
+it('while_casting_a_click_on_a_square_does_not_move', () => {
+  const { board, chosen } = castSetup();
+  board.onCellClick({ cell: [1, 2], shift: false });
+  expect(chosen).toEqual([]);
+});
+
+it('while_casting_a_click_picks_a_legal_foe_and_a_right_click_drops_it', () => {
+  const { board, cast } = castSetup();
+  board.onCellClick({ cell: [3, 1], shift: false });
+  expect(cast.state.value?.targets).toEqual(['wolf_1']);
+  board.onCellContext([3, 1]);
+  expect(cast.state.value?.targets).toEqual([]);
+  board.onCellClick({ cell: [5, 3], shift: false });
+  expect(cast.state.value?.targets).toEqual([]);
+});
+
+it('while_casting_only_legal_foes_get_a_reticle_and_far_foes_say_why', () => {
+  const { board } = castSetup();
+  expect(board.overlay.value.reticles.map((reticle) => reticle.id)).toEqual([
+    'wolf_1'
+  ]);
+  board.onHover([5, 3]);
+  expect(board.label.value).toBe('Out of range: 20 ft of 15');
+});
+
+it('while_casting_escape_closes_the_intent', () => {
+  const { board, cast } = castSetup();
+  board.onEscape();
+  expect(cast.mode.value).toBe('idle');
 });

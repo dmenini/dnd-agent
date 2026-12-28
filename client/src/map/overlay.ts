@@ -21,6 +21,8 @@ export interface Overlay {
   waypoints: Cell[];
   hoverCell: Cell | null;
   reticles: { id: string; cell: Cell; state: ReticleState }[];
+  /** Darts picked per foe while casting; the board draws a count badge on each. */
+  darts: { id: string; count: number }[];
   focus: Cell | null;
 }
 
@@ -32,6 +34,7 @@ export const emptyOverlay: Overlay = {
   waypoints: [],
   hoverCell: null,
   reticles: [],
+  darts: [],
   focus: null
 };
 
@@ -125,6 +128,38 @@ export function buildOverlay(input: {
             ? 'hover'
             : 'idle'
     })),
+    darts: [],
     focus: boardFocused ? state.focus : null
+  };
+}
+
+/** The overlay while an intent is open: reticles only on legal targets, with the darts picked on each. */
+export function buildCastOverlay(input: {
+  view: PartyView;
+  targets: { id: string; cell: Cell; count: number }[];
+  hover: Cell | null;
+  focus: Cell | null;
+}): Overlay {
+  const { view, targets, hover, focus } = input;
+  const hoveredTarget = targets.find((target) => sameCell(target.cell, hover));
+  return {
+    ...emptyOverlay,
+    tone:
+      view.active_actor === null ? 'ember' : heroTone(view, view.active_actor),
+    hoverCell: hover,
+    reticles: targets.map((target) => ({
+      id: target.id,
+      cell: target.cell,
+      state:
+        target.count > 0
+          ? 'selected'
+          : target === hoveredTarget
+            ? 'hover'
+            : 'idle'
+    })),
+    darts: targets
+      .filter((target) => target.count > 0)
+      .map((target) => ({ id: target.id, count: target.count })),
+    focus
   };
 }

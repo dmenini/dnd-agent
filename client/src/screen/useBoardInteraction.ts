@@ -10,7 +10,12 @@ import {
   type InteractionState,
   type PreviewStatus
 } from '../map/interactionState';
-import { buildOverlay, emptyOverlay, type Overlay } from '../map/overlay';
+import {
+  buildCastOverlay,
+  buildOverlay,
+  emptyOverlay,
+  type Overlay
+} from '../map/overlay';
 import { cellVerdict, moveContext, verdictText } from '../map/reach';
 import {
   createPreviewQueue,
@@ -27,6 +32,7 @@ import type {
 } from '../protocol/protocol';
 import { STRINGS } from '../strings';
 import type { Chip } from './chips';
+import type { useCastFlow } from './useCastFlow';
 
 /** The part of the game store the board needs. */
 export interface BoardStore {
@@ -61,8 +67,9 @@ export function useBoardInteraction(input: {
   nameOf: Ref<(creatureId: string) => string>;
   store: BoardStore;
   choose: (choice: Choice) => void;
+  cast?: ReturnType<typeof useCastFlow>;
 }) {
-  const { view, pending, promptId, foeChips, nameOf, store } = input;
+  const { view, pending, promptId, foeChips, nameOf, store, cast } = input;
   const state = ref<InteractionState>(emptyState(null));
   const boardFocused = ref(false);
   const record = ref<PreviewRecord | null>(null);
@@ -77,6 +84,11 @@ export function useBoardInteraction(input: {
   const context = computed(() =>
     active.value ? moveContext(pending.value) : null
   );
+  const casting = computed(
+    () =>
+      cast !== undefined && cast.mode.value !== 'idle' && view.value !== null
+  );
+  const interactive = computed(() => active.value || casting.value);
   const targets = computed(() =>
     active.value && view.value ? foeTargets(view.value, foeChips.value) : []
   );
@@ -166,8 +178,27 @@ export function useBoardInteraction(input: {
       : null;
   });
 
-  const overlay = computed<Overlay>(() =>
-    active.value && view.value
+  const castHover = computed<Cell | null>(() => {
+    const cell = hoveredCell.value;
+    if (!casting.value || cell === null || cast === undefined) {
+      return null;
+    }
+    const onTarget = cast.reticleTargets.value.some((target) =>
+      sameCell(target.cell, cell)
+    );
+    return onTarget || cast.reasonFor(cell) !== null ? cell : null;
+  });
+
+  const overlay = computed<Overlay>(() => {
+    if (casting.value && cast !== undefined && view.value) {
+      return buildCastOverlay({
+        view: view.value,
+        targets: cast.reticleTargets.value,
+        hover: castHover.value,
+        focus: boardFocused.value ? state.value.focus : null
+      });
+    }
+    return active.value && view.value
       ? buildOverlay({
           view: view.value,
           context: context.value,
@@ -176,11 +207,23 @@ export function useBoardInteraction(input: {
           route: route.value,
           boardFocused: boardFocused.value
         })
-      : emptyOverlay
-  );
+      : emptyOverlay;
+  });
 
   const label = computed<string | null>(() => {
     const cell = hoveredCell.value;
+    if (casting.value && cast !== undefined) {
+      const target = cast.reticleTargets.value.find((item) =>
+        sameCell(item.cell, cell ?? [-1, -1])
+      );
+      if (target) {
+        return cast.state.value?.intent.kind === 'cast' &&
+          cast.state.value.intent.option.target === 'creatures'
+          ? STRINGS.board.addDart
+          : STRINGS.board.pickTarget;
+      }
+      return cell === null ? null : cast.reasonFor(cell);
+    }
     if (!active.value || !view.value || cell === null) {
       return null;
     }
@@ -213,6 +256,9 @@ export function useBoardInteraction(input: {
   });
 
   const popover = computed<BoardPopover | null>(() => {
+    if (casting.value) {
+      return null;
+    }
     const foe = targets.value.find(
       (target) => target.id === state.value.selectedFoe
     );
@@ -236,7 +282,7 @@ export function useBoardInteraction(input: {
     ) {
       return;
     }
-    state.value = { ...state.value, hover: active.value ? cell : null };
+    state.value = { ...state.value, hover: interactive.value ? cell : null };
   }
 
   function onCellClick(payload: { cell: Cell; shift: boolean }): void {
@@ -244,6 +290,19 @@ export function useBoardInteraction(input: {
       return;
     }
     const { cell, shift } = payload;
+    if (casting.value && cast !== undefined) {
+      if (cast.mode.value === 'aim') {
+        cast.clickAimCell(cell);
+      } else {
+        const target = cast.reticleTargets.value.find((item) =>
+          sameCell(item.cell, cell)
+        );
+        if (target) {
+          cast.clickFoe(target.id);
+        }
+      }
+      return;
+    }
     const outcome = resolveClick({
       cell,
       shift,
@@ -277,8 +336,17 @@ export function useBoardInteraction(input: {
     }
   }
 
+  function onCellContext(cell: Cell): void {
+    const target = cast?.reticleTargets.value.find((item) =>
+      sameCell(item.cell, cell)
+    );
+    if (casting.value && target) {
+      cast?.contextFoe(target.id);
+    }
+  }
+
   function onBoardKey(event: KeyboardEvent): void {
-    if (!active.value || !view.value) {
+    if (!interactive.value || !view.value) {
       return;
     }
     const step = ARROW_STEPS[event.key];
@@ -298,6 +366,19 @@ export function useBoardInteraction(input: {
         ),
         hover: null
       };
+    } else if (event.key === 'Enter' && casting.value && cast !== undefined) {
+      event.preventDefault();
+      const focus = state.value.focus;
+      const onTarget =
+        focus !== null &&
+        cast.reticleTargets.value.some((item) => sameCell(item.cell, focus));
+      if (cast.mode.value === 'aim' && focus !== null) {
+        cast.clickAimCell(focus);
+      } else if (onTarget && focus !== null) {
+        onCellClick({ cell: focus, shift: false });
+      } else {
+        cast.confirm();
+      }
     } else if (event.key === 'Enter' && state.value.focus !== null) {
       event.preventDefault();
       onCellClick({ cell: state.value.focus, shift: event.shiftKey });
@@ -311,6 +392,7 @@ export function useBoardInteraction(input: {
     hasMove,
     onHover,
     onCellClick,
+    onCellContext,
     onBoardKey,
     onBoardFocus: (focused: boolean) => {
       boardFocused.value = focused;
@@ -320,6 +402,10 @@ export function useBoardInteraction(input: {
       state.value = { ...state.value, selectedFoe: null };
     },
     onEscape: () => {
+      if (casting.value && cast !== undefined) {
+        cast.escape();
+        return;
+      }
       state.value = pressEscape(state.value);
     }
   };

@@ -246,21 +246,80 @@ it('GameScreen_a_press_on_the_board_keeps_the_popover', async () => {
   expect(map.props('popover')).not.toBeNull();
 });
 
-it('GameScreen_shows_a_notice_during_an_aim_step_only', async () => {
+const CAST_PENDING = {
+  actor: 'aria',
+  kind: 'turn',
+  options: [
+    { type: 'dodge', cost: 'action', label: 'Dodge' },
+    {
+      type: 'cast',
+      cost: 'action',
+      label: 'Cast Fire Bolt',
+      name: 'Fire Bolt',
+      spell: 'fire_bolt',
+      level: 0,
+      slots: [],
+      target: 'creature',
+      targets: ['wolf_1'],
+      count: {},
+      shape: null,
+      size_ft: null,
+      range_ft: 120,
+      school: 'evocation',
+      description: '',
+      damage: '1d10 fire'
+    },
+    { type: 'end_turn', cost: 'free', label: 'End turn' }
+  ]
+} as unknown as PendingChoice;
+
+function casting(store: ReturnType<typeof useGameStore>): void {
+  playing(store);
+  store.view = { ...heroTurnView(), pending: CAST_PENDING };
+  store.prompt = { promptId: 4, pending: CAST_PENDING };
+}
+
+it('GameScreen_shows_the_tray_in_place_of_the_chips_during_an_intent', async () => {
+  const { wrapper, choose } = setup(casting);
+  expect(wrapper.find('[data-test="cast-tray"]').exists()).toBe(false);
+  await wrapper.findAll('[data-test="chip"]')[1]!.trigger('click');
+  expect(wrapper.find('[data-test="cast-tray"]').exists()).toBe(true);
+  expect(wrapper.find('[data-test="chip"]').exists()).toBe(false);
+  expect(choose).not.toHaveBeenCalled();
+  await wrapper.find('[data-test="tray-confirm"]').trigger('click');
+  expect(choose).toHaveBeenCalledWith({
+    type: 'cast',
+    spell: 'fire_bolt',
+    slot: null,
+    targets: ['wolf_1']
+  });
+});
+
+it('GameScreen_no_longer_shows_the_unsupported_notice', async () => {
   const aimPending = {
     actor: 'aria',
     kind: 'aim',
-    options: [{ type: 'cancel', cost: 'free', label: 'Cancel' }]
+    options: [
+      {
+        type: 'aim',
+        cost: 'action',
+        label: 'Shatter',
+        spell: 'shatter',
+        slot: 2,
+        template: [[0, 0]],
+        aims: { '4,4': [] },
+        cells: {},
+        sculpt_max: 0
+      },
+      { type: 'cancel', cost: 'free', label: 'Cancel' }
+    ]
   } as unknown as PendingChoice;
   const { store, wrapper } = setup(playing);
-  await flushPromises();
-  expect(wrapper.find('[data-test="aim-notice"]').exists()).toBe(false);
   store.view = { ...heroTurnView(), pending: aimPending };
   store.prompt = { promptId: 5, pending: aimPending };
   await flushPromises();
-  expect(wrapper.find('[data-test="aim-notice"]').text()).toBe(
-    STRINGS.aimUnsupported
-  );
+  expect(wrapper.find('[data-test="aim-notice"]').exists()).toBe(false);
+  expect(wrapper.find('[data-test="cast-tray"]').text()).toContain('Shatter');
 });
 
 function boardStub(): HTMLElement {

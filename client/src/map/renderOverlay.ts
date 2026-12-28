@@ -1,4 +1,4 @@
-import { Container, Graphics } from 'pixi.js';
+import { Container, Graphics, Text } from 'pixi.js';
 import type { Cell } from '../protocol/protocol';
 import { BOARD_PADDING } from './fitScale';
 import type { Overlay } from './overlay';
@@ -92,6 +92,37 @@ function drawReticles(graphics: Graphics, overlay: Overlay): void {
   }
 }
 
+function drawDarts(
+  layer: Container,
+  graphics: Graphics,
+  overlay: Overlay
+): void {
+  for (const dart of overlay.darts) {
+    const reticle = overlay.reticles.find((item) => item.id === dart.id);
+    if (!reticle) {
+      continue;
+    }
+    const x = reticle.cell[0] * CELL_SIZE + 12;
+    const y = reticle.cell[1] * CELL_SIZE + 12;
+    graphics
+      .circle(x, y, 10)
+      .fill(colorOf('bone'))
+      .stroke({ width: 2, color: colorOf('table') });
+    const badge = new Text({
+      text: String(dart.count),
+      style: {
+        fontFamily: 'Source Serif 4',
+        fontSize: 13,
+        fontWeight: '600',
+        fill: colorOf('table')
+      }
+    });
+    badge.anchor.set(0.5);
+    badge.position.set(x, y);
+    layer.addChild(badge);
+  }
+}
+
 function drawFocus(graphics: Graphics, overlay: Overlay): void {
   if (overlay.focus === null) {
     return;
@@ -122,5 +153,6 @@ export function renderOverlay(stage: Container, overlay: Overlay): void {
   drawReticles(graphics, overlay);
   drawFocus(graphics, overlay);
   layer.addChild(graphics);
+  drawDarts(layer, graphics, overlay);
   stage.addChild(layer);
 }

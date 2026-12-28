@@ -4,6 +4,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import ActionChips from '../components/ActionChips.vue';
 import ChipTooltip from '../components/ChipTooltip.vue';
 import { buildTooltip } from '../screen/tooltip';
+import CastTray from '../components/CastTray.vue';
 import ChatInput from '../components/ChatInput.vue';
 import ChronicleThread from '../components/ChronicleThread.vue';
 import InitiativeStrip from '../components/InitiativeStrip.vue';
@@ -25,6 +26,7 @@ import { nameLookup } from '../screen/creatures';
 import { buildInitiative } from '../screen/initiative';
 import { keyAction } from '../screen/keys';
 import { buildSheet, pickSheetHero } from '../screen/sheet';
+import { useCastFlow } from '../screen/useCastFlow';
 import { useBoardInteraction } from '../screen/useBoardInteraction';
 import { useGameStore } from '../stores/GameStore';
 
@@ -53,12 +55,16 @@ const foeChips = computed(() =>
     ? new Map<string, Chip[]>()
     : foeChoiceChips(openPending.value)
 );
-const aiming = computed(
-  () => !view.value?.outcome && openPending.value?.kind === 'aim'
-);
 const endTurn = computed(() =>
   view.value?.outcome ? null : endTurnChoice(openPending.value)
 );
+const cast = useCastFlow({
+  view,
+  pending: openPending,
+  promptId: computed(() => store.prompt?.promptId ?? null),
+  nameOf,
+  choose: (choice) => store.choose(choice)
+});
 const board = useBoardInteraction({
   view,
   pending: openPending,
@@ -66,9 +72,12 @@ const board = useBoardInteraction({
   foeChips,
   nameOf,
   store,
-  choose: (choice) => store.choose(choice)
+  choose: (choice) => store.choose(choice),
+  cast
 });
-const banner = computed(() => (view.value ? buildBanner(view.value) : null));
+const banner = computed(() =>
+  view.value ? buildBanner(view.value, cast.casting.value) : null
+);
 const initiative = computed(() =>
   view.value ? buildInitiative(view.value) : []
 );
@@ -157,9 +166,7 @@ function onChipHover(chip: Chip | null, anchor: DOMRect | null): void {
 
 function pickChip(chip: Chip): void {
   hoveredChip.value = null;
-  if (chip.choice !== null) {
-    choose(chip.choice);
-  }
+  cast.begin(chip);
 }
 
 function onKeydown(event: KeyboardEvent): void {
@@ -195,6 +202,9 @@ function onKeydown(event: KeyboardEvent): void {
     event.preventDefault();
     if (action.type === 'choose') {
       choose(action.choice);
+    } else {
+      hoveredChip.value = null;
+      cast.beginIntent(action.intent);
     }
   }
 }
@@ -245,6 +255,7 @@ onBeforeUnmount(() => {
             :popover="board.popover.value"
             @hover="board.onHover"
             @cell-click="board.onCellClick"
+            @cell-context="board.onCellContext"
             @board-key="board.onBoardKey"
             @board-focus="board.onBoardFocus"
             @pick="board.onPick"
@@ -265,10 +276,20 @@ onBeforeUnmount(() => {
           "
         />
         <div class="compose">
-          <p v-if="aiming" class="notice" data-test="aim-notice">
-            {{ STRINGS.aimUnsupported }}
-          </p>
-          <ActionChips :chips="chips" @pick="pickChip" @hover="onChipHover" />
+          <CastTray
+            v-if="cast.tray.value"
+            :model="cast.tray.value"
+            @pick-slot="cast.pickSlot"
+            @remove-pick="cast.contextFoe"
+            @confirm="cast.confirm"
+            @back="cast.back"
+          />
+          <ActionChips
+            v-else
+            :chips="chips"
+            @pick="pickChip"
+            @hover="onChipHover"
+          />
           <ChatInput
             ref="chatInput"
             :busy="store.chatBusy"
@@ -354,11 +375,6 @@ onBeforeUnmount(() => {
 }
 .side > :first-child {
   margin: 0 16px;
-}
-.notice {
-  margin: 0;
-  font-size: 13px;
-  color: var(--color-bone);
 }
 .compose {
   display: flex;

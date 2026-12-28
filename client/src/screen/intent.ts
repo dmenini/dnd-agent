@@ -22,7 +22,7 @@ function chebyshev(from: [number, number], to: [number, number]): number {
   return Math.max(Math.abs(from[0] - to[0]), Math.abs(from[1] - to[1]));
 }
 
-function legalTargetIds(intent: Intent): string[] {
+export function legalTargetIds(intent: Intent): string[] {
   return intent.kind === 'cast' && intent.option.target === 'self'
     ? []
     : intent.option.targets;

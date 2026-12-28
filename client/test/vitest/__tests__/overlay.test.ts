@@ -4,7 +4,11 @@ import type {
   PartyView,
   PendingChoice
 } from '../../../src/protocol/protocol';
-import { buildOverlay, emptyOverlay } from '../../../src/map/overlay';
+import {
+  buildCastOverlay,
+  buildOverlay,
+  emptyOverlay
+} from '../../../src/map/overlay';
 import {
   emptyState,
   type InteractionState
@@ -199,4 +203,23 @@ it('buildOverlay draws no hover on an ally, a wall or a square outside the grid'
 it('buildOverlay keeps the hover on a foe and on a floor square out of reach', () => {
   expect(build({ state: { hover: [2, 1] } }).hoverCell).toEqual([2, 1]);
   expect(build({ state: { hover: [2, 0] } }).hoverCell).toEqual([2, 0]);
+});
+
+it('overlay_shows_reticles_only_for_legal_targets_with_dart_counts', () => {
+  const overlay = buildCastOverlay({
+    view: VIEW,
+    targets: [
+      { id: 'wolf_1', cell: [2, 1], count: 2 },
+      { id: 'wolf_2', cell: [3, 2], count: 0 }
+    ],
+    hover: [3, 2],
+    focus: null
+  });
+  expect(overlay.reticles).toEqual([
+    { id: 'wolf_1', cell: [2, 1], state: 'selected' },
+    { id: 'wolf_2', cell: [3, 2], state: 'hover' }
+  ]);
+  expect(overlay.darts).toEqual([{ id: 'wolf_1', count: 2 }]);
+  expect(overlay.reachCells).toEqual([]);
+  expect(overlay.tone).toBe('verd');
 });

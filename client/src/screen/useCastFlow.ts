@@ -1,0 +1,381 @@
+import { computed, ref, watch, type Ref } from 'vue';
+import { isLegalAim } from '../map/aim';
+import { resolveAimClick } from '../map/interactionState';
+import type {
+  AimOption,
+  Cell,
+  CastOption,
+  Choice,
+  PartyView,
+  PendingChoice
+} from '../protocol/protocol';
+import { STRINGS } from '../strings';
+import type { CastingInfo } from './banner';
+import type { Chip, Intent } from './chips';
+import {
+  addTarget,
+  beginIntent,
+  confirmText,
+  currentStep,
+  legalTargetIds,
+  needsSlot,
+  pickSlot as pickIntentSlot,
+  pruneTargets,
+  removeTarget,
+  targetCount,
+  type IntentState
+} from './intent';
+import { trayForAim, trayForIntent, type TrayModel } from './tray';
+
+export interface AimState {
+  at: Cell | null;
+  sculpt: string[];
+}
+
+export type CastMode = 'idle' | 'intent' | 'aim';
+
+function freshIntent(
+  intent: Intent,
+  pending: PendingChoice | null
+): Intent | null {
+  if (pending === null || pending.kind !== 'turn') {
+    return null;
+  }
+  for (const option of pending.options) {
+    if (
+      intent.kind === 'attack' &&
+      option.type === 'attack' &&
+      option.attack === intent.option.attack
+    ) {
+      return { kind: 'attack', option };
+    }
+    if (
+      intent.kind === 'use' &&
+      option.type === 'use' &&
+      option.action === intent.option.action
+    ) {
+      return { kind: 'use', option };
+    }
+    if (
+      intent.kind === 'cast' &&
+      option.type === 'cast' &&
+      option.spell === intent.option.spell
+    ) {
+      return { kind: 'cast', option };
+    }
+  }
+  return null;
+}
+
+/** The client side of casting and attacking: pick an action, then slot, targets and aim, then confirm. */
+export function useCastFlow(input: {
+  view: Ref<PartyView | null>;
+  pending: Ref<PendingChoice | null>;
+  promptId: Ref<number | null>;
+  nameOf: Ref<(creatureId: string) => string>;
+  choose: (choice: Choice) => void;
+}) {
+  const { view, pending, promptId, nameOf } = input;
+  const state = ref<IntentState | null>(null);
+  const aim = ref<AimState>({ at: null, sculpt: [] });
+  const lastCast = ref<CastOption | null>(null);
+
+  const aimOption = computed<AimOption | null>(() =>
+    view.value?.outcome == null && pending.value?.kind === 'aim'
+      ? (pending.value.options.find((option) => option.type === 'aim') ?? null)
+      : null
+  );
+  const mode = computed<CastMode>(() =>
+    aimOption.value !== null
+      ? 'aim'
+      : state.value !== null && view.value?.outcome == null
+        ? 'intent'
+        : 'idle'
+  );
+
+  function actorId(): string {
+    return pending.value?.actor ?? view.value?.active_actor ?? '';
+  }
+
+  function reset(): void {
+    state.value = null;
+    aim.value = { at: null, sculpt: [] };
+  }
+
+  watch(promptId, reset, { immediate: true });
+  watch(
+    pending,
+    (current) => {
+      if (state.value === null || view.value === null) {
+        return;
+      }
+      const fresh = freshIntent(state.value.intent, current);
+      if (fresh === null) {
+        state.value = null;
+        return;
+      }
+      let next = pruneTargets(
+        { ...state.value, intent: fresh },
+        legalTargetIds(fresh)
+      );
+      if (targetCount(next) === 1 && next.targets.length === 0) {
+        next = {
+          ...next,
+          targets: beginIntent(fresh, view.value, actorId()).targets
+        };
+      }
+      state.value = next;
+    },
+    { flush: 'sync' }
+  );
+
+  const legalTargets = computed<string[]>(() =>
+    mode.value === 'intent' && state.value !== null
+      ? legalTargetIds(state.value.intent)
+      : []
+  );
+
+  /** Legal foes with the darts picked on each. Cells come from the view. */
+  const reticleTargets = computed(() =>
+    legalTargets.value.flatMap((id) => {
+      const creature = view.value?.creatures.find((item) => item.id === id);
+      if (!creature || creature.dead) {
+        return [];
+      }
+      return [
+        {
+          id,
+          cell: creature.position,
+          count: state.value?.targets.filter((pick) => pick === id).length ?? 0
+        }
+      ];
+    })
+  );
+
+  function send(choice: Choice): void {
+    if (choice.type === 'cast' && state.value?.intent.kind === 'cast') {
+      lastCast.value = state.value.intent.option;
+    }
+    input.choose(choice);
+    state.value = null;
+  }
+
+  function isAimSpell(current: IntentState): boolean {
+    return (
+      current.intent.kind === 'cast' &&
+      (current.intent.option.target === 'area' ||
+        current.intent.option.target === 'cell')
+    );
+  }
+
+  /** An area or cell spell has nothing to pick on the client once the slot is known: the server asks for the aim next. */
+  function sendWhenNothingLeftToPick(): void {
+    const current = state.value;
+    if (
+      current !== null &&
+      isAimSpell(current) &&
+      currentStep(current) !== 'slot'
+    ) {
+      const { choice } = confirmText(current);
+      if (choice !== null) {
+        send(choice);
+      }
+    }
+  }
+
+  function beginIntentFrom(intent: Intent): void {
+    if (view.value === null) {
+      return;
+    }
+    state.value = beginIntent(intent, view.value, actorId());
+    sendWhenNothingLeftToPick();
+  }
+
+  function begin(chip: Chip): void {
+    if (chip.choice !== null) {
+      input.choose(chip.choice);
+    } else if (chip.intent !== null) {
+      beginIntentFrom(chip.intent);
+    }
+  }
+
+  function clickFoe(id: string): void {
+    if (
+      mode.value !== 'intent' ||
+      state.value === null ||
+      !legalTargets.value.includes(id)
+    ) {
+      return;
+    }
+    state.value = addTarget(state.value, id);
+  }
+
+  function contextFoe(id: string): void {
+    if (mode.value === 'intent' && state.value !== null) {
+      state.value = removeTarget(state.value, id);
+    }
+  }
+
+  function pickSlot(level: number): void {
+    if (state.value === null) {
+      return;
+    }
+    state.value = pickIntentSlot(state.value, level);
+    sendWhenNothingLeftToPick();
+  }
+
+  function clickAimCell(cell: Cell): void {
+    const option = aimOption.value;
+    if (option === null) {
+      return;
+    }
+    const outcome = resolveAimClick({
+      cell,
+      legal: isLegalAim(option, cell),
+      pinned: aim.value.at
+    });
+    if (outcome.type === 'pin') {
+      aim.value = { ...aim.value, at: outcome.cell };
+    } else if (outcome.type === 'confirm') {
+      confirm();
+    }
+  }
+
+  function toggleSculpt(id: string): void {
+    const option = aimOption.value;
+    if (option === null) {
+      return;
+    }
+    if (aim.value.sculpt.includes(id)) {
+      aim.value = {
+        ...aim.value,
+        sculpt: aim.value.sculpt.filter((item) => item !== id)
+      };
+    } else if (aim.value.sculpt.length < option.sculpt_max) {
+      aim.value = { ...aim.value, sculpt: [...aim.value.sculpt, id] };
+    }
+  }
+
+  function confirm(): void {
+    const option = aimOption.value;
+    if (option !== null) {
+      const at = aim.value.at;
+      if (at !== null && isLegalAim(option, at)) {
+        input.choose({ type: 'aim', at, sculpt: aim.value.sculpt });
+        aim.value = { at: null, sculpt: [] };
+      }
+      return;
+    }
+    if (state.value === null) {
+      return;
+    }
+    const { choice } = confirmText(state.value);
+    if (choice !== null) {
+      send(choice);
+    }
+  }
+
+  /** Back one step. At the aim step it sends the server's cancel. */
+  function back(): void {
+    if (aimOption.value !== null) {
+      input.choose({ type: 'cancel' });
+      aim.value = { at: null, sculpt: [] };
+      return;
+    }
+    const current = state.value;
+    if (current === null) {
+      return;
+    }
+    state.value =
+      needsSlot(current) && current.slot !== null
+        ? { ...current, slot: null, targets: [] }
+        : null;
+  }
+
+  const tray = computed<TrayModel | null>(() => {
+    if (view.value === null) {
+      return null;
+    }
+    if (aimOption.value !== null) {
+      const known =
+        lastCast.value?.spell === aimOption.value.spell ? lastCast.value : null;
+      return trayForAim(aimOption.value, aim.value, known);
+    }
+    return state.value === null
+      ? null
+      : trayForIntent(state.value, view.value, nameOf.value);
+  });
+
+  const casting = computed<CastingInfo | undefined>(() => {
+    if (aimOption.value !== null) {
+      const known =
+        lastCast.value?.spell === aimOption.value.spell ? lastCast.value : null;
+      return {
+        name: known?.name || aimOption.value.label,
+        slot: aimOption.value.slot,
+        cost: aimOption.value.cost
+      };
+    }
+    const intent = state.value?.intent;
+    return mode.value === 'intent' && intent?.kind === 'cast'
+      ? {
+          name: intent.option.name || intent.option.label,
+          slot: state.value!.slot,
+          cost: intent.option.cost
+        }
+      : undefined;
+  });
+
+  /** Why a foe has no reticle, for the board label; null when there is nothing to say. */
+  function reasonFor(cell: Cell): string | null {
+    const current = state.value;
+    if (mode.value !== 'intent' || current === null || view.value === null) {
+      return null;
+    }
+    const actor = view.value.creatures.find((item) => item.id === actorId());
+    const foe = view.value.creatures.find(
+      (item) =>
+        item.party !== view.value!.party &&
+        !item.dead &&
+        item.position[0] === cell[0] &&
+        item.position[1] === cell[1]
+    );
+    if (!actor || !foe || legalTargets.value.includes(foe.id)) {
+      return null;
+    }
+    if (current.intent.kind === 'cast') {
+      const feet =
+        5 *
+        Math.max(
+          Math.abs(actor.position[0] - foe.position[0]),
+          Math.abs(actor.position[1] - foe.position[1])
+        );
+      if (feet > current.intent.option.range_ft) {
+        return STRINGS.board.outOfRange(feet, current.intent.option.range_ft);
+      }
+    }
+    return null;
+  }
+
+  return {
+    state,
+    mode,
+    aim,
+    aimOption,
+    tray,
+    casting,
+    legalTargets,
+    reticleTargets,
+    begin,
+    beginIntent: beginIntentFrom,
+    clickFoe,
+    contextFoe,
+    pickSlot,
+    clickAimCell,
+    toggleSculpt,
+    confirm,
+    back,
+    escape: back,
+    reasonFor
+  };
+}

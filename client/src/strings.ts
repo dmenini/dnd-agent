@@ -6,8 +6,6 @@
 export const STRINGS = {
   tableTitle: 'Tactical table',
   hint: 'Choose an action below, or press its number',
-  aimUnsupported:
-    'Aiming a spell is not supported in this client yet. Cancel the cast.',
   round: (round: number) => `Round ${round}`,
   someone: 'Someone',
   buttons: {
@@ -37,6 +35,8 @@ export const STRINGS = {
     isActing: (name: string) => `${name} is acting`,
     waiting: 'Waiting for the table',
     reactionHint: 'Choose a reaction or skip',
+    casting: (spell: string, slot: number | null) =>
+      slot === null ? `Casting ${spell}` : `Casting ${spell} at level ${slot}`,
     victory: 'Victory',
     defeat: 'Defeat',
     breaksOff: 'The fight breaks off'
@@ -127,6 +127,11 @@ export const STRINGS = {
   board: {
     lastSeen: (round: number) => `last seen · round ${round}`,
     outOfReach: 'Out of reach',
+    addDart: 'Click to add a dart',
+    pickTarget: 'Click to select',
+    outOfRange: (feet: number, range: number) =>
+      `Out of range: ${feet} ft of ${range}`,
+    noLineOfSight: 'No line of sight',
     clickToMove: 'click to move',
     provokes: (names: string) => `provokes ${names}`,
     endsNextTo: (names: string) => `ends next to ${names}`,
