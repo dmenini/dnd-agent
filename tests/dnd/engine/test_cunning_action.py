@@ -7,13 +7,9 @@ from dnd.engine import apply, new_game
 from dnd.engine.choices import AttackChoice, IllegalChoice, SimpleChoice, SimpleOption
 from dnd.engine.events import AttackRolled
 from dnd.engine.state import GameState
+from tests.dnd.engine.conftest import BRAM_FIRST, CONCEALED_ROWS, FOUND_ROLL, MISS_ROLL
 
-CONCEALED_ROWS = ["#######", "#,....#", "#######"]
-MEMBERS = [("a", "bram", "character", "bram", (1, 1)), ("b", "wolf", "monster", "wolf", (5, 1))]
-BRAM_FIRST = [20, 1]
 STEALTH_ROLL = 15
-FOUND_ROLL = 15
-MISS_ROLL = 1
 CUNNING = FeatureDef(
     id="cunning_action",
     name="Cunning Action",
@@ -23,16 +19,15 @@ CUNNING = FeatureDef(
 
 
 @pytest.fixture
-def cunning_game(arena_content: Callable[..., ContentDB]) -> Callable[[bool], GameState]:
+def cunning_game(stealthy_content: Callable[[list[str]], ContentDB]) -> Callable[[bool], GameState]:
     def build(with_feature: bool) -> GameState:
-        content = arena_content(CONCEALED_ROWS, MEMBERS)
+        content = stealthy_content(CONCEALED_ROWS)
         if with_feature:
             fighter = content.classes["fighter"]
             content = content.extend(
                 classes={"fighter": fighter.model_copy(update={"features": [*fighter.features, CUNNING]})}
             )
-        bram = content.characters["bram"].model_copy(update={"skills": ["stealth"]})
-        state, _ = new_game(content.extend(characters={"bram": bram}), "arena", 1, forced_rolls=BRAM_FIRST)
+        state, _ = new_game(content, "arena", 1, forced_rolls=BRAM_FIRST)
         assert state.current_actor.id == "bram"
         return state
 
