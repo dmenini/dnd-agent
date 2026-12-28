@@ -9,6 +9,7 @@ from dnd.content import (
     ActionDef,
     ArmorDef,
     AttackDef,
+    BonusSimpleType,
     Boundary,
     Cell,
     ConditionDef,
@@ -17,6 +18,7 @@ from dnd.content import (
     DamageType,
     Mark,
     Rule,
+    Skill,
     SpellDef,
     TriggerDef,
     WeaponDef,
@@ -68,6 +70,7 @@ class ActiveCondition(BaseModel):
     end: ConditionEndPoint | None = None
     concentration: bool = False
     repeat_save: ActiveRepeatSave | None = None
+    stealth_dc: int | None = None
 
     def __deepcopy__(self, memo: dict[int, object] | None = None) -> Self:
         return self
@@ -126,6 +129,8 @@ class Creature(_Model):
     abilities: dict[Ability, int]
     proficiency_bonus: int
     saves: list[Ability]
+    skills: list[Skill] = Field(default_factory=list)
+    expertise: list[Skill] = Field(default_factory=list)
     max_hp: int
     hp: int
     speed_ft: int
@@ -155,6 +160,7 @@ class Creature(_Model):
     dead: bool = False
     marks: list[Mark] = Field(default_factory=list)
     reckless_condition: str | None = None
+    bonus_simple_actions: list[BonusSimpleType] = Field(default_factory=list)
 
     def add_mark(self, mark: Mark) -> None:
         if mark not in self.marks:

@@ -478,3 +478,42 @@ def test_attack_step_sets_reckless_and_bonus_from_the_option(
     pending = PendingChoice(actor="torva", kind="turn", options=[option])
     step = AttackStep(attack="axe", target="wolf", reckless=planned)
     assert _match(step, pending, {}) == expected
+
+
+HIDE_ROWS = ["############", "#..........#", "#,,........#", "#..........#", "############"]
+HIDE_MEMBERS = [("a", "kestrel", "character", "kestrel", (1, 2)), ("b", "wolf", "monster", "wolf", (9, 2))]
+
+
+@pytest.mark.parametrize(
+    ("step", "expected"),
+    [
+        (SimpleStep(type="hide"), SimpleChoice(type="hide", bonus=False)),
+        (SimpleStep(type="hide", bonus=True), SimpleChoice(type="hide", bonus=True)),
+    ],
+    ids=["action cost", "bonus cost"],
+)
+@pytest.mark.asyncio
+async def test_npc_executes_hide_step_with_option_cost(arena: Arena, step: SimpleStep, expected: Choice) -> None:
+    state, _ = arena(HIDE_ROWS, HIDE_MEMBERS, forced_rolls=HERO_FIRST)
+    assert state.pending is not None
+    offered = [option for option in state.pending.options if isinstance(option, SimpleOption) and option.type == "hide"]
+    assert {option.cost for option in offered} == {"action", "bonus_action"}
+    view = party_view(state, "a")
+    planner = _FakePlanner([_plan(step)])
+    choice = await NpcController("kestrel", PERSONA, planner).choose(view, state.pending)
+    assert choice == expected
+
+
+@pytest.mark.asyncio
+async def test_npc_hide_step_without_cost_takes_any_offered_option(arena: Arena) -> None:
+    state, _ = arena(HIDE_ROWS, HIDE_MEMBERS, forced_rolls=HERO_FIRST)
+    assert state.pending is not None
+    only_bonus = state.pending.model_copy(
+        update={
+            "options": [o for o in state.pending.options if not (isinstance(o, SimpleOption) and o.cost == "action")]
+        }
+    )
+    choice = await NpcController("kestrel", PERSONA, _FakePlanner([_plan(SimpleStep(type="hide"))])).choose(
+        party_view(state, "a"), only_bonus
+    )
+    assert choice == SimpleChoice(type="hide", bonus=True)

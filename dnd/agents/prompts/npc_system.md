@@ -7,3 +7,4 @@ You control one creature in a tactical battle. Act in character and follow the t
 - End the plan with an `end_turn` step.
 - Write one short narration line, in character, for the combat log.
 - Write a short intent that says what you want to do on your next turn.
+- A hidden creature cannot be seen or targeted. It is found when an enemy sees it and passive Perception meets its Stealth.

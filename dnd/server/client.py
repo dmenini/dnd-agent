@@ -23,10 +23,10 @@ from dnd.engine.choices import (
     OpportunityAttackOption,
     Option,
     PendingChoice,
-    SimpleChoice,
     SimpleOption,
     UseChoice,
     UseOption,
+    simple_choice_for,
 )
 from dnd.engine.events import Event, TurnStarted
 from dnd.server.protocol import (
@@ -186,7 +186,7 @@ def build_choice(option: Option, answer: str) -> Choice:  # noqa: PLR0911
             if answer.strip():
                 msg = "this option needs no answer"
                 raise ValueError(msg)
-            return SimpleChoice(type=option.type)
+            return simple_choice_for(option)
 
 
 def _event_lines(events: list[Event], names: dict[str, str]) -> list[str]:

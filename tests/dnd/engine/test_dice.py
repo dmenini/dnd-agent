@@ -1,6 +1,7 @@
 import pytest
 
-from dnd.engine.dice import Dice, RollMode
+from dnd.content import RollMode
+from dnd.engine.dice import Dice
 
 
 def test_same_seed_same_sequence() -> None:

@@ -4,7 +4,7 @@ from typing import Literal, Self
 
 from pydantic import Field, model_validator
 
-from dnd.content.schema.common import Ability, ContentModel, CreatureType, DamageType, Expr
+from dnd.content.schema.common import Ability, ContentModel, CreatureType, DamageType, Expr, Skill
 from dnd.content.schema.effects import ActionDef, AttackDef
 from dnd.content.schema.rules import Rule
 from dnd.content.schema.triggers import TriggerDef
@@ -16,6 +16,9 @@ def check_all_abilities(abilities: dict[Ability, int]) -> None:
     if set(abilities) != set(ABILITIES):
         msg = "abilities must contain exactly str, dex, con, int, wis and cha"
         raise ValueError(msg)
+
+
+BonusSimpleType = Literal["dash", "disengage", "hide"]
 
 
 class ResourceDef(ContentModel):
@@ -34,9 +37,15 @@ class FeatureDef(ContentModel):
     actions: list[ActionDef] = Field(default=[], description="Granted actions")
     resources: list[ResourceDef] = Field(default=[], description="Granted resources")
     options: list["FeatureDef"] = Field(default=[], description="A choice among options, e.g. fighting style")
+    replaces: str | None = Field(
+        default=None, description="Id of a feature of the same class or subclass that this one replaces when selected"
+    )
     reckless_attack: str | None = Field(
         default=None,
         description="Condition id applied until the bearer's next turn when it attacks recklessly first",
+    )
+    bonus_actions: list[BonusSimpleType] = Field(
+        default=[], description="Simple actions the bearer may also take as a bonus action"
     )
 
 
@@ -59,6 +68,7 @@ class ClassDef(ContentModel):
     weapon_proficiencies: list[str] = Field(description="Weapon proficiencies: `simple`, `martial` or a weapon id")
     features: list[FeatureDef] = Field(description="Class features")
     subclass_level: int = Field(description="Level at which a subclass is chosen")
+    skills: list[Skill] = Field(default=[], description="Skills every member of the class is proficient in")
     spellcasting: Spellcasting | None = Field(default=None, description="Spellcasting, if the class casts spells")
 
 
@@ -83,6 +93,8 @@ class CharacterDef(ContentModel):
     choices: dict[str, str] = Field(default={}, description="Feature id to chosen option id")
     speed_ft: int = Field(default=30, description="Walking speed in feet")
     spells: list[str] = Field(default=[], description="Known spell ids")
+    skills: list[Skill] = Field(default=[], description="Skill proficiencies besides the class skills")
+    expertise: list[Skill] = Field(default=[], description="Skills with doubled proficiency; each needs proficiency")
 
     @model_validator(mode="after")
     def _all_abilities(self) -> Self:
@@ -100,6 +112,7 @@ class MonsterDef(ContentModel):
     abilities: dict[Ability, int] = Field(description="Ability scores (all six)")
     proficiency_bonus: int = Field(description="Proficiency bonus")
     saves: list[Ability] = Field(default=[], description="Saving throw proficiencies")
+    skills: list[Skill] = Field(default=[], description="Skill proficiencies")
     resistances: list[DamageType] = Field(default=[], description="Resisted damage types")
     immunities: list[DamageType] = Field(default=[], description="Immune damage types")
     vulnerabilities: list[DamageType] = Field(default=[], description="Vulnerable damage types")

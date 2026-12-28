@@ -14,6 +14,7 @@ from dnd.engine.choices import (
     OpportunityAttackChoice,
     PendingChoice,
     SimpleChoice,
+    SimpleOption,
     UseChoice,
 )
 from dnd.engine.events import AttackRolled, Event
@@ -350,3 +351,39 @@ async def test_policy_looks_at_every_attack_for_a_standing_target(arena: Arena) 
     state.creatures["aria"].hp = 0
     choice = await _decide(state)
     assert choice == AttackChoice(attack="light_crossbow", target="bram")
+
+
+REED_ROWS = ["############", "#..........#", "#,,........#", "#..........#", "############"]
+KESTREL_IN_REEDS = [("a", "kestrel", "character", "kestrel", (1, 2)), ("b", "wolf", "monster", "wolf", (9, 2))]
+
+
+@pytest.mark.asyncio
+async def test_policy_hides_before_attacking_when_offered(arena: Arena) -> None:
+    state, _ = arena(REED_ROWS, KESTREL_IN_REEDS, forced_rolls=HERO_FIRST)
+    choice = await _decide(state)
+    assert choice == SimpleChoice(type="hide", bonus=True)
+
+
+@pytest.mark.asyncio
+async def test_policy_does_not_hide_twice(arena: Arena) -> None:
+    state, _ = arena(REED_ROWS, KESTREL_IN_REEDS, forced_rolls=[*HERO_FIRST, 20])  # the 20 is the Stealth roll
+    state, _ = apply(state, SimpleChoice(type="hide", bonus=True))
+    assert any(active.condition == "hidden" for active in state.creatures["kestrel"].conditions)
+    choice = await _decide(state)
+    assert isinstance(choice, MoveChoice)
+
+
+@pytest.mark.asyncio
+async def test_policy_attacks_instead_of_hiding_when_in_reach(arena: Arena) -> None:
+    members = [("a", "kestrel", "character", "kestrel", (1, 2)), ("b", "wolf", "monster", "wolf", (2, 2))]
+    state, _ = arena(REED_ROWS, members, forced_rolls=HERO_FIRST)
+    assert isinstance(await _decide(state), AttackChoice)
+
+
+@pytest.mark.asyncio
+async def test_policy_without_cunning_action_moves_instead_of_hiding(arena: Arena) -> None:
+    members = [("a", "wolf", "monster", "wolf", (1, 2)), ("b", "hero", "character", "aria", (9, 2))]
+    state, _ = arena(REED_ROWS, members, forced_rolls=HERO_FIRST)
+    assert state.pending is not None
+    assert any(isinstance(option, SimpleOption) and option.type == "hide" for option in state.pending.options)
+    assert isinstance(await _decide(state), MoveChoice)

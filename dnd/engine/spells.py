@@ -33,6 +33,7 @@ from dnd.engine.geometry import FEET_PER_SQUARE, NEIGHBOR_ORDER, distance_ft, li
 from dnd.engine.modifiers import Query, query
 from dnd.engine.profiles import AttackProfile
 from dnd.engine.state import Concentration, Creature, GameState
+from dnd.engine.stealth import is_hidden
 from dnd.engine.visibility import knows
 
 _MELEE_REACH_FT = 5
@@ -150,6 +151,7 @@ def _targets_of(state: GameState, actor: Creature, spell: SpellDef) -> list[str]
         and _on_side(side, actor, target)
         and (not creature_types or target.creature_type in creature_types)
         and _in_spell_range(state, actor, target, spell)
+        and not (target.party != actor.party and is_hidden(target))
         and ((isinstance(spell.target, CreatureTarget) and spell.save is None) or knows(state, actor.party, target))
     ]
 

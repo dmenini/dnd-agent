@@ -4,6 +4,7 @@ import pytest
 
 from dnd.agents.brief import Persona, _cast_line, _condition_text, render_brief
 from dnd.agents.candidates import candidate_cells
+from dnd.agents.llm import SYSTEM_PROMPT_PATH
 from dnd.content import ContentDB
 from dnd.engine import apply, party_view
 from dnd.engine.choices import AttackOption, CastChoice, CastOption, PendingChoice
@@ -207,3 +208,17 @@ def test_brief_lists_ability_descriptions(arena: Arena) -> None:
     brief = _brief(state)
     assert "Abilities:" in brief
     assert "- rage (Rage):" in brief
+
+
+def test_brief_lists_hide_with_its_cost(arena: Arena) -> None:
+    rows = ["############", "#..........#", "#,,........#", "#..........#", "############"]
+    members = [("a", "kestrel", "character", "kestrel", (1, 2)), ("b", "wolf", "monster", "wolf", (9, 2))]
+    state, _ = arena(rows, members, forced_rolls=[20, 1])
+    text = _brief(state)
+    assert "- hide (Hide)" in text
+    assert "- hide (Hide (bonus action)); set bonus = true" in text
+
+
+def test_system_prompt_explains_hidden_creatures() -> None:
+    prompt = SYSTEM_PROMPT_PATH.read_text(encoding="utf-8")
+    assert "A hidden creature cannot be seen or targeted." in prompt

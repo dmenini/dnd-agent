@@ -62,3 +62,17 @@
         - {id: briar_troll_1, kind: monster, ref: briar_troll, at: [12, 5]}
         - {id: wolf_1, kind: monster, ref: wolf, at: [10, 2]}
         - {id: wolf_2, kind: monster, ref: wolf, at: [10, 8]}
+- id: reed_ambush
+  map: reeds
+  parties:
+    - id: heroes
+      name: Heroes
+      members:
+        - {id: aria, kind: character, ref: aria, at: [2, 5]}
+        - {id: kestrel, kind: character, ref: kestrel, at: [4, 3]}
+    - id: raiders
+      name: Raiders
+      members:
+        - {id: bandit_1, kind: monster, ref: bandit, at: [13, 2]}
+        - {id: bandit_2, kind: monster, ref: bandit, at: [13, 7]}
+        - {id: scout_1, kind: monster, ref: scout, at: [12, 4]}

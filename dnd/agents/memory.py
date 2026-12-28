@@ -2,6 +2,7 @@
 
 from dnd.engine.events import (
     UNKNOWN,
+    AbilityCheckRolled,
     ActionTaken,
     AttackRolled,
     ConcentrationEnded,
@@ -49,6 +50,8 @@ def describe_event(names: dict[str, str], event: Event) -> str | None:  # noqa: 
             return f"{who(event.actor)} attacked {who(event.target)} with {event.attack}: {outcome}"
         case SavingThrowRolled():
             return f"{who(event.actor)} {'passed' if event.success else 'failed'} a {event.ability} save"
+        case AbilityCheckRolled():
+            return f"{who(event.actor)} made a {event.skill or event.ability} check"
         case DamageDealt():
             return f"{who(event.target)} took {event.amount} {event.damage_type} damage from {who(event.source)}"
         case Healed():

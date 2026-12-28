@@ -27,7 +27,7 @@ const CHIPS: Chip[] = [
     mode: null,
     group: 'action',
     tag: null,
-    choice: { type: 'dodge' },
+    choice: { type: 'dodge', bonus: false },
     intent: null
   }
 ];

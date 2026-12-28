@@ -4,7 +4,7 @@ from typing import Annotated, Final, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from dnd.content import Ability, Cell, DamageType
+from dnd.content import Ability, Cell, DamageType, Skill
 from dnd.engine.dice import D20Result
 
 UNKNOWN: Final = "unknown"
@@ -99,6 +99,16 @@ class SavingThrowRolled(_Model):
     total: int | None = Field(description="None when filtered for a party other than the creature's")
     success: bool
     purpose: SavePurpose
+
+
+class AbilityCheckRolled(_Model):
+    type: Literal["ability_check_rolled"] = "ability_check_rolled"
+    actor: str
+    ability: Ability
+    skill: Skill | None
+    d20: D20Result
+    contributions: list[Contribution]
+    total: int
 
 
 class DamageDealt(_Model):
@@ -210,6 +220,7 @@ Event = Annotated[
     | SpellCast
     | AttackRolled
     | SavingThrowRolled
+    | AbilityCheckRolled
     | DamageDealt
     | Healed
     | ConditionAdded

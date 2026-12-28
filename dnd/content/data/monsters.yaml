@@ -121,3 +121,15 @@
             - {type: damage, amount: "2", damage_type: piercing}
   attacks:
     - {id: claws, name: Claws, kind: melee, to_hit: 5, reach_ft: 5, damage: "2d6+4", damage_type: slashing}
+- id: scout
+  name: Scout
+  creature_type: humanoid
+  ac: 13
+  hp: 13
+  speed_ft: 30
+  abilities: {str: 10, dex: 18, con: 12, int: 10, wis: 14, cha: 10}
+  proficiency_bonus: 2
+  skills: [stealth, perception]
+  tactics: Patient ambusher. Keeps out of sight and shoots from cover, and slips away when a hero closes in.
+  attacks:
+    - {id: shortbow, name: Shortbow, kind: ranged, to_hit: 6, normal_range_ft: 80, long_range_ft: 320, damage: "1d6+4", damage_type: piercing}

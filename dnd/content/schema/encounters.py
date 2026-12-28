@@ -9,7 +9,9 @@ from dnd.content.schema.common import Cell, ContentModel
 
 class MapDef(ContentModel):
     id: str = Field(description="Map id")
-    rows: list[str] = Field(description="Grid rows: `#` wall, `.` floor; all rows have the same length")
+    rows: list[str] = Field(
+        description="Grid rows: `#` wall, `.` floor, `,` concealed floor; all rows have the same length"
+    )
 
     @field_validator("rows")
     @classmethod
@@ -20,8 +22,8 @@ class MapDef(ContentModel):
         if len({len(row) for row in rows}) != 1:
             msg = "all map rows must have the same length"
             raise ValueError(msg)
-        if any(set(row) - {"#", "."} for row in rows):
-            msg = "map rows may only contain '#' and '.'"
+        if any(set(row) - {"#", ".", ","} for row in rows):
+            msg = "map rows may only contain '#', '.' and ','"
             raise ValueError(msg)
         return rows
 

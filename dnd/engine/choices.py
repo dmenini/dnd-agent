@@ -1,5 +1,6 @@
 """Options offered to players and the choices they submit."""
 
+from collections.abc import Sequence
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -8,7 +9,7 @@ from dnd.content import ActionCost, AreaShape, Cell, CreatureType, SpellTargetKi
 
 MAX_WAYPOINTS = 10
 
-SimpleType = Literal["dash", "disengage", "dodge", "stand_up", "end_turn", "decline", "cancel"]
+SimpleType = Literal["dash", "disengage", "dodge", "hide", "stand_up", "end_turn", "decline", "cancel"]
 OptionCost = Literal[ActionCost, "movement"]
 
 
@@ -150,6 +151,22 @@ class AimChoice(_Model):
 
 class SimpleChoice(_Model):
     type: SimpleType
+    bonus: bool = False
+
+
+def simple_choice_for(option: SimpleOption) -> SimpleChoice:
+    """The choice that takes `option`: a bonus-action option gives a bonus-action choice."""
+    return SimpleChoice(type=option.type, bonus=option.cost == "bonus_action")
+
+
+def pick_simple_option(
+    options: Sequence[SimpleOption], simple_type: SimpleType, *, bonus: bool | None
+) -> SimpleOption | None:
+    """The offered option of `simple_type`. `bonus` picks that cost. `None` prefers the action version."""
+    offered = [option for option in options if option.type == simple_type]
+    if bonus is not None:
+        return next((option for option in offered if (option.cost == "bonus_action") == bonus), None)
+    return next((option for option in offered if option.cost != "bonus_action"), offered[0] if offered else None)
 
 
 class OpportunityAttackChoice(_Model):

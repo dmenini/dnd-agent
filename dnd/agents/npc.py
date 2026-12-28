@@ -41,6 +41,8 @@ from dnd.engine.choices import (
     SimpleOption,
     UseChoice,
     UseOption,
+    pick_simple_option,
+    simple_choice_for,
 )
 from dnd.engine.events import Event
 from dnd.engine.spells import is_offered
@@ -112,6 +114,15 @@ def _match_attack(step: AttackStep, pending: PendingChoice) -> Choice | None:
     )
 
 
+def _match_simple(step: SimpleStep, pending: PendingChoice) -> Choice | None:
+    """The offered option for a simple step, by the step's bonus flag."""
+    offered = [option for option in pending.options if isinstance(option, SimpleOption)]
+    chosen = pick_simple_option(offered, step.type, bonus=step.bonus)
+    if chosen is None:
+        return None
+    return simple_choice_for(chosen)
+
+
 def _match(step: PlanStep, pending: PendingChoice, candidates: dict[str, Candidate]) -> Choice | None:
     """The legal choice for a plan step, or None if the pending options do not allow it."""
     match step:
@@ -131,8 +142,7 @@ def _match(step: PlanStep, pending: PendingChoice, candidates: dict[str, Candida
             )
             return choice if is_offered(pending.options, pending.actor, choice) else None
         case SimpleStep():
-            offered = any(isinstance(option, SimpleOption) and option.type == step.type for option in pending.options)
-            return SimpleChoice(type=step.type) if offered else None
+            return _match_simple(step, pending)
         case EndTurnStep():
             return _END_TURN
 

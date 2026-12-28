@@ -37,11 +37,12 @@ from dnd.engine.events import (
 from dnd.engine.expressions import Evaluated, evaluate
 from dnd.engine.geometry import FEET_PER_SQUARE, can_step, distance_ft
 from dnd.engine.modifiers import Query, query, roll_mode
-from dnd.engine.predicates import ADJACENT_FT, is_incapacitated
+from dnd.engine.predicates import ADJACENT_FT, RollOutcome, is_incapacitated
 from dnd.engine.profiles import AttackProfile
 from dnd.engine.savingthrows import saving_throw
 from dnd.engine.state import ActiveCondition, ActiveRepeatSave, Creature, DeathSaves, GameState
 from dnd.engine.stats import armor_class, crit_threshold
+from dnd.engine.stealth import reveal
 
 Adjustment = Literal["none", "resisted", "vulnerable", "immune"]
 
@@ -162,8 +163,10 @@ def resolve_attack(
     )
     if target.party != attacker.party:
         attacker.add_mark("attacked_hostile")
-    triggers.fire(state, "made_attack", attacker, target, triggers.HookContext(attack=profile), events)
-    if not hit:
+    context = triggers.HookContext(attack=profile, outcome=RollOutcome(mode=d20.mode, hit=hit, crit=crit))
+    triggers.fire(state, "made_attack", attacker, target, context, events)
+    reveal(state, attacker, events)
+    if not hit or target.dead:
         return
     rolled = evaluate(profile.damage, variables_for(attacker, spell_level=spell_level), state.dice, crit=crit)
     bonus = query(
@@ -197,7 +200,7 @@ def resolve_attack(
         apply_effects(state, attacker, target, profile.on_hit, profile.id, events, spell=spell, spell_level=spell_level)
 
 
-def deal_damage(
+def deal_damage(  # noqa: PLR0913
     state: GameState,
     source: Creature,
     target: Creature,
@@ -209,9 +212,13 @@ def deal_damage(
     spell_level: int = 0,
     extra_variables: Mapping[str, int] | None = None,
     from_trigger: bool = False,
+    crit: bool = False,
 ) -> None:
-    """Roll damage with the source's variables, apply resistance, immunity or vulnerability, and take it."""
-    rolled = roll_damage(state, source, amount, spell_level=spell_level, extra_variables=extra_variables)
+    """Roll damage with the source's variables, apply resistance, immunity or vulnerability, and take it.
+
+    `crit` doubles the dice.
+    """
+    rolled = roll_damage(state, source, amount, spell_level=spell_level, extra_variables=extra_variables, crit=crit)
     apply_damage(
         state, source, target, rolled.total, rolled.dice, damage_type, events, spell=spell, from_trigger=from_trigger
     )
@@ -224,13 +231,14 @@ def roll_damage(
     *,
     spell_level: int = 0,
     extra_variables: Mapping[str, int] | None = None,
+    crit: bool = False,
 ) -> Evaluated:
     """Roll a damage expression with the source's variables. An area spell rolls once for all its targets.
 
     `extra_variables` adds expression variables, such as `damage` in a trigger.
     """
     variables = {**variables_for(source, spell_level=spell_level), **(extra_variables or {})}
-    return evaluate(amount, variables, state.dice)
+    return evaluate(amount, variables, state.dice, crit=crit)
 
 
 def apply_damage(
@@ -292,6 +300,7 @@ def take_damage(
     """
     if target.dead or amount <= 0:
         return
+    reveal(state, target, events)
     target.add_mark("took_damage")
     if target.hp == 0:
         _damage_while_down(state, target, amount, crit, events)
@@ -419,6 +428,15 @@ def _apply_condition(
     add_condition(state, target, instance, events)
 
 
+def _damage_type_of(effect: DamageEffect, attack: AttackProfile | None) -> DamageType:
+    if effect.damage_type != "weapon":
+        return effect.damage_type
+    if attack is None:
+        msg = "weapon damage needs the attack of the hook: content validation should have rejected this"
+        raise RuntimeError(msg)
+    return attack.damage_type
+
+
 def apply_effects(  # noqa: C901, PLR0913
     state: GameState,
     source: Creature,
@@ -434,6 +452,8 @@ def apply_effects(  # noqa: C901, PLR0913
     cure: str | None = None,
     extra_variables: Mapping[str, int] | None = None,
     from_trigger: bool = False,
+    crit: bool = False,
+    attack: AttackProfile | None = None,
 ) -> None:
     """Apply effects from `source` to `target`. `at` is the chosen cell of a teleport.
 
@@ -446,6 +466,8 @@ def apply_effects(  # noqa: C901, PLR0913
     `extra_variables` adds expression variables for damage and heal amounts, such as `damage` in a trigger.
 
     `from_trigger` says that a trigger applies these effects, so their damage fires no damage hooks.
+
+    `crit` doubles the dice of damage effects. `attack` is the attack of the hook: `weapon` damage takes its type.
     """
     extra = dict(extra_variables or {})
     for effect in effects:
@@ -456,12 +478,13 @@ def apply_effects(  # noqa: C901, PLR0913
                     source,
                     target,
                     effect.amount,
-                    effect.damage_type,
+                    _damage_type_of(effect, attack),
                     events,
                     spell=spell,
                     spell_level=spell_level,
                     extra_variables=extra,
                     from_trigger=from_trigger,
+                    crit=crit,
                 )
             case HealEffect():
                 rolled = evaluate(
@@ -494,6 +517,8 @@ def apply_effects(  # noqa: C901, PLR0913
                     cure=cure,
                     extra_variables=extra,
                     from_trigger=from_trigger,
+                    crit=crit,
+                    attack=attack,
                 )
             case PushEffect():
                 push(state, source, target, effect.distance_ft, events)

@@ -127,3 +127,11 @@ def test_line_of_sight_is_cached() -> None:
     assert line_of_sight(grid, (0, 1), (4, 1)) is False
     assert line_of_sight(grid, (0, 1), (4, 1)) is False
     assert line_of_sight.cache_info().hits == 1
+
+
+def test_concealed_cell_is_floor_and_clear() -> None:
+    grid = GridMap.from_rows(["#####", "#.,.#", "#####"])
+    assert grid.is_floor((2, 1))
+    assert grid.is_concealed((2, 1))
+    assert not grid.is_concealed((1, 1))
+    assert line_of_sight(grid, (1, 1), (3, 1))

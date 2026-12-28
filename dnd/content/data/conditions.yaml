@@ -65,7 +65,7 @@
   no_reactions: true
 - id: raging
   name: Raging
-  description: +2 damage with Strength melee attacks, advantage on Strength saving throws, and resistance to bludgeoning, piercing and slashing damage. Ends when unconscious, or at the end of a turn with no attack on a hostile creature and no damage taken.
+  description: +2 damage with Strength melee attacks, advantage on Strength checks and saving throws, and resistance to bludgeoning, piercing and slashing damage. Ends when unconscious, or at the end of a turn with no attack on a hostile creature and no damage taken.
   ends_when: [unconscious]
   rules:
     - affects: damage_roll
@@ -75,6 +75,7 @@
         type: all
         of: [{type: attack_is_melee}, {type: attack_uses_ability, ability: str}]
     - {affects: saving_throw, scope: self, ability: str, advantage: true}
+    - {affects: ability_check, scope: self, ability: str, advantage: true}
     - {affects: damage_taken, scope: self, resist: [bludgeoning, piercing, slashing]}
   triggers:
     - on: turn_end
@@ -109,3 +110,11 @@
 - id: exhaustion
   name: Exhaustion
   description: Level 1 exhaustion. It has no mechanical effect yet.
+- id: hidden
+  name: Hidden
+  description: Unseen by its enemies. Advantage on attack rolls. It ends when the creature attacks, casts or is found.
+  rules:
+    - {affects: attack_roll, scope: self, advantage: true}
+- id: sneak_attacked
+  name: Sneak Attacked
+  description: Marks that the creature used its once-per-turn Sneak Attack. It ends at the start of the creature's next turn.

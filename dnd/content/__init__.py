@@ -1,6 +1,7 @@
 from dnd.content.db import ContentDB, ContentError
 from dnd.content.loader import default_content, load_content
 from dnd.content.schema.common import (
+    SKILL_ABILITY,
     Ability,
     AreaShape,
     AttackKind,
@@ -9,12 +10,14 @@ from dnd.content.schema.common import (
     CreatureType,
     DamageType,
     Expr,
+    Skill,
     SpellSchool,
     SpellTargetKind,
     TargetSide,
 )
 from dnd.content.schema.conditions import ConditionDef
 from dnd.content.schema.creatures import (
+    BonusSimpleType,
     CharacterDef,
     ClassDef,
     FeatureDef,
@@ -39,7 +42,7 @@ from dnd.content.schema.effects import (
 )
 from dnd.content.schema.encounters import EncounterDef, MapDef, MemberDef, PartyDef
 from dnd.content.schema.items import ArmorDef, ConsumableDef, WeaponDef
-from dnd.content.schema.predicates import Mark, Predicate
+from dnd.content.schema.predicates import Mark, Predicate, RollMode
 from dnd.content.schema.rules import QueryKind, Rule
 from dnd.content.schema.spells import (
     AreaTarget,
@@ -56,6 +59,7 @@ from dnd.content.schema.spells import (
 from dnd.content.schema.triggers import Hook, TriggerDef
 
 __all__ = [
+    "SKILL_ABILITY",
     "Ability",
     "ActionCost",
     "ActionDef",
@@ -65,6 +69,7 @@ __all__ = [
     "ArmorDef",
     "AttackDef",
     "AttackKind",
+    "BonusSimpleType",
     "Boundary",
     "Cell",
     "CellTarget",
@@ -94,10 +99,12 @@ __all__ = [
     "RemoveConditionEffect",
     "RepeatSave",
     "ResourceDef",
+    "RollMode",
     "RoundsUntil",
     "Rule",
     "SaveEffect",
     "SelfTarget",
+    "Skill",
     "SpellDamage",
     "SpellDef",
     "SpellSave",

@@ -6,6 +6,8 @@ from pydantic import Field
 
 from dnd.content.schema.common import Ability, ContentModel, SpellSchool
 
+RollMode = Literal["normal", "advantage", "disadvantage"]
+
 Mark = Literal["attacked_hostile", "took_damage"]
 
 
@@ -98,6 +100,21 @@ class SelfIncapacitated(ContentModel):
     type: Literal["self_incapacitated"] = Field(description="The actor is incapacitated")
 
 
+class AttackHit(ContentModel):
+    type: Literal["attack_hit"] = Field(description="Only for made_attack: the attack roll hit")
+
+
+class AttackRollMode(ContentModel):
+    type: Literal["attack_roll_mode"] = Field(description="Only for made_attack: the d20 was rolled in this mode")
+    mode: RollMode = Field(description="Roll mode after advantage and disadvantage cancel out")
+
+
+class AttackIsFinesseOrRanged(ContentModel):
+    type: Literal["attack_is_finesse_or_ranged"] = Field(
+        description="The attack's weapon has the finesse property, or the attack is ranged"
+    )
+
+
 class AllOf(ContentModel):
     type: Literal["all"] = Field(description="All sub-predicates hold")
     of: list["Predicate"] = Field(description="Sub-predicates")
@@ -133,6 +150,9 @@ Predicate = Annotated[
     | ActorTurn
     | SourceVisible
     | SelfIncapacitated
+    | AttackHit
+    | AttackRollMode
+    | AttackIsFinesseOrRanged
     | AllOf
     | AnyOf
     | Not,

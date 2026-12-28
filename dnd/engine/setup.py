@@ -3,7 +3,16 @@
 from collections import Counter
 from collections.abc import Sequence
 
-from dnd.content import CharacterDef, ContentDB, EncounterDef, FeatureDef, MemberDef, MonsterDef, ResourceDef
+from dnd.content import (
+    BonusSimpleType,
+    CharacterDef,
+    ContentDB,
+    EncounterDef,
+    FeatureDef,
+    MemberDef,
+    MonsterDef,
+    ResourceDef,
+)
 from dnd.engine.abilities import ability_mod, proficiency_bonus, spell_bonuses
 from dnd.engine.dice import Dice
 from dnd.engine.events import Event, InitiativeEntry, InitiativeRolled
@@ -79,7 +88,10 @@ def _build_creature(content: ContentDB, member: MemberDef, party_id: str) -> Cre
 
 
 def _selected_features(features: list[FeatureDef], level: int, choices: dict[str, str]) -> list[tuple[str, FeatureDef]]:
-    """Return (source id, feature) pairs; a feature with options also yields its chosen option."""
+    """Return (source id, feature) pairs; a feature with options also yields its chosen option.
+
+    A selected feature drops the feature it `replaces`.
+    """
     selected: list[tuple[str, FeatureDef]] = []
     for feature in features:
         if feature.level > level:
@@ -88,7 +100,8 @@ def _selected_features(features: list[FeatureDef], level: int, choices: dict[str
         if feature.options:
             chosen = choices.get(feature.id)
             selected.extend((option.id, option) for option in feature.options if option.id == chosen)
-    return selected
+    replaced = {feature.replaces for _, feature in selected if feature.replaces is not None}
+    return [(source, feature) for source, feature in selected if feature.id not in replaced]
 
 
 def _build_character(content: ContentDB, member: MemberDef, party_id: str) -> Creature:
@@ -121,6 +134,9 @@ def _build_character(content: ContentDB, member: MemberDef, party_id: str) -> Cr
     ]
     actions = [action for _, feature in selected for action in feature.actions]
     reckless_condition = next((feature.reckless_attack for _, feature in selected if feature.reckless_attack), None)
+    bonus_simple_actions: list[BonusSimpleType] = list(
+        dict.fromkeys(action for _, feature in selected for action in feature.bonus_actions)
+    )
     resource_defs: list[ResourceDef] = [resource for _, feature in selected for resource in feature.resources]
     actions.extend(
         content.consumables[item_id].use.model_copy(update={"id": item_id})
@@ -142,6 +158,8 @@ def _build_character(content: ContentDB, member: MemberDef, party_id: str) -> Cr
         abilities=definition.abilities,
         proficiency_bonus=bonus,
         saves=list(class_def.saves),
+        skills=list(dict.fromkeys([*class_def.skills, *definition.skills])),
+        expertise=list(definition.expertise),
         max_hp=max_hp,
         hp=max_hp,
         speed_ft=definition.speed_ft,
@@ -165,6 +183,7 @@ def _build_character(content: ContentDB, member: MemberDef, party_id: str) -> Cr
         immunities=[],
         vulnerabilities=[],
         reckless_condition=reckless_condition,
+        bonus_simple_actions=bonus_simple_actions,
     )
 
 
@@ -180,6 +199,8 @@ def _build_monster(definition: MonsterDef, member: MemberDef, party_id: str) -> 
         abilities=definition.abilities,
         proficiency_bonus=definition.proficiency_bonus,
         saves=list(definition.saves),
+        skills=list(definition.skills),
+        expertise=[],
         max_hp=definition.hp,
         hp=definition.hp,
         speed_ft=definition.speed_ft,

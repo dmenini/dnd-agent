@@ -12,6 +12,7 @@ from dnd.engine.profiles import AttackProfile, attack_profiles
 from dnd.engine.spells import cast_options
 from dnd.engine.state import Creature, GameState
 from dnd.engine.stats import speed_ft
+from dnd.engine.stealth import can_hide, is_hidden
 from dnd.engine.visibility import knows
 
 END_TURN = SimpleOption(type="end_turn", label="End turn", cost="free")
@@ -39,6 +40,14 @@ def turn_options(state: GameState, actor: Creature) -> list[Option]:
                 SimpleOption(type="dodge", label="Dodge", cost="action"),
             ]
         )
+        if can_hide(state, actor):
+            options.append(SimpleOption(type="hide", label="Hide", cost="action"))
+    if actor.budget.bonus_actions >= 1 and state.current_actor.id == actor.id:
+        for action_id in actor.bonus_simple_actions:
+            if action_id == "hide" and not can_hide(state, actor):
+                continue
+            label = f"{action_id.capitalize()} (bonus action)"
+            options.append(SimpleOption(type=action_id, label=label, cost="bonus_action"))
     options.extend(use_options(state, actor))
     options.extend(cast_options(state, actor))
     stand_up_cost = speed_ft(state, actor) // 2
@@ -90,7 +99,7 @@ def _attack_modes(
                 target = scratch.creatures[target_id]
                 result = query(
                     scratch,
-                    Query(kind="attack_roll", actor=actor_id, target=target_id, attack=profile, modes_only=True),
+                    Query(kind="attack_roll", actor=actor_id, target=target_id, attack=profile, adds="none"),
                 )
                 penalties = [
                     Contribution(source=source, kind="disadvantage")
@@ -131,7 +140,10 @@ def attack_options(state: GameState, actor: Creature) -> list[AttackOption]:
         targets = [
             target.id
             for target in state.creatures.values()
-            if target.is_alive and target.party != actor.party and _in_range(state, actor, target, profile)
+            if target.is_alive
+            and target.party != actor.party
+            and not is_hidden(target)
+            and _in_range(state, actor, target, profile)
         ]
         if not targets:
             continue

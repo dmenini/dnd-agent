@@ -129,7 +129,8 @@ def _options_section(pending: PendingChoice) -> list[str]:
         elif isinstance(option, CastOption):
             lines.append(_cast_line(option))
         elif isinstance(option, SimpleOption):
-            lines.append(f"- {option.type} ({option.label})")
+            bonus = "; set bonus = true" if option.cost == "bonus_action" else ""
+            lines.append(f"- {option.type} ({option.label}){bonus}")
     return lines
 
 

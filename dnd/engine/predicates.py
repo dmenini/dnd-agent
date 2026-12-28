@@ -1,14 +1,19 @@
 """Evaluation of rule predicates against a query's actor and target."""
 
-from dnd.content import SpellDef, WeaponDef
+from dataclasses import dataclass
+
+from dnd.content import RollMode, SpellDef, WeaponDef
 from dnd.content.schema.predicates import (
     ActorTurn,
     AllOf,
     AllyAdjacentToTarget,
     AnyOf,
+    AttackHit,
+    AttackIsFinesseOrRanged,
     AttackIsMelee,
     AttackIsRanged,
     AttackIsWeapon,
+    AttackRollMode,
     AttackUsesAbility,
     Marked,
     Not,
@@ -32,6 +37,15 @@ from dnd.engine.profiles import AttackProfile
 from dnd.engine.state import Creature, GameState
 
 ADJACENT_FT = 5
+
+
+@dataclass(frozen=True)
+class RollOutcome:
+    """How an attack roll turned out: the mode the d20 was rolled in, and whether it hit or crit."""
+
+    mode: RollMode
+    hit: bool
+    crit: bool
 
 
 def condition_ids(state: GameState, creature: Creature) -> list[str]:
@@ -90,9 +104,11 @@ def evaluate_predicate(  # noqa: C901, PLR0911, PLR0912
     attack: AttackProfile | None,
     spell: SpellDef | None = None,
     source: Creature | None = None,
+    *,
+    outcome: RollOutcome | None = None,
 ) -> bool:
     def check(inner: Predicate) -> bool:
-        return evaluate_predicate(state, inner, actor, target, attack, spell, source)
+        return evaluate_predicate(state, inner, actor, target, attack, spell, source, outcome=outcome)
 
     match predicate:
         case WearingArmor():
@@ -105,6 +121,14 @@ def evaluate_predicate(  # noqa: C901, PLR0911, PLR0912
             return attack is not None and attack.kind == "ranged"
         case AttackIsWeapon():
             return attack is not None and attack.source == "weapon"
+        case AttackHit():
+            return outcome is not None and outcome.hit
+        case AttackRollMode(mode=mode):
+            return outcome is not None and outcome.mode == mode
+        case AttackIsFinesseOrRanged():
+            return attack is not None and (
+                attack.kind == "ranged" or (attack.weapon is not None and "finesse" in attack.weapon.properties)
+            )
         case TargetWearsMetalArmor():
             return target is not None and target.armor is not None and target.armor.metal
         case SpellSchoolIs(school=school):

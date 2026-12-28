@@ -13,7 +13,9 @@ ActionCost = Literal["action", "bonus_action", "reaction", "free"]
 class DamageEffect(ContentModel):
     type: Literal["damage"] = Field(description="Deals damage")
     amount: Expr = Field(description="Damage expression")
-    damage_type: DamageType = Field(description="Damage type")
+    damage_type: DamageType | Literal["weapon"] = Field(
+        description="Damage type; `weapon` takes the type of the hook's attack (attack-hook triggers only)"
+    )
 
 
 class HealEffect(ContentModel):

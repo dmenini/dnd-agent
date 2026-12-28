@@ -1,11 +1,10 @@
 """Deterministic, seedable dice."""
 
 import random
-from typing import Literal
 
 from pydantic import BaseModel, Field
 
-RollMode = Literal["normal", "advantage", "disadvantage"]
+from dnd.content import RollMode
 
 
 class D20Result(BaseModel):

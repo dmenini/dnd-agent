@@ -19,7 +19,7 @@ from dnd.engine.state import (
     TurnBudget,
 )
 from dnd.engine.stats import armor_class, speed_ft
-from dnd.engine.visibility import sees
+from dnd.engine.visibility import knows, sees
 
 HealthState = Literal["unhurt", "hurt", "bloodied", "near_death", "down"]
 
@@ -160,16 +160,15 @@ def party_view(state: GameState, party: str, *, debug: bool = False) -> PartyVie
     # A fight that breaks off has no winner and keeps the fog.
     over = state.outcome is not None and state.outcome.winner is not None
     visible = floor if debug or over else [cell for cell in floor if sees(state, party, cell)]
-    visible_set = set(visible)
 
     creatures = [
         _creature_view(state, creature, party, debug=debug, with_details=debug or creature.party == party)
         for creature in state.creatures.values()
-        if debug or creature.party == party or creature.position in visible_set
+        if debug or over or knows(state, party, creature)
     ]
     pending = state.pending
     actor = state.creatures[pending.actor] if pending is not None else None
-    actor_known = actor is not None and (debug or actor.party == party or actor.position in visible_set)
+    actor_known = actor is not None and (debug or over or knows(state, party, actor))
     own_pending = (
         pending.model_copy(deep=True) if pending is not None and state.creatures[pending.actor].party == party else None
     )

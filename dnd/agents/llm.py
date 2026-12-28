@@ -36,10 +36,10 @@ from dnd.engine.choices import (
     OpportunityAttackOption,
     Option,
     PendingChoice,
-    SimpleChoice,
     SimpleOption,
     UseChoice,
     UseOption,
+    simple_choice_for,
 )
 from dnd.engine.view import PartyView
 
@@ -116,7 +116,7 @@ def _build_choice(reply: ResolverReply, option: Option, view: PartyView, pending
     target = reply.target if reply.target is not None else _single_target(option)
     match option:
         case SimpleOption():
-            return SimpleChoice(type=option.type)
+            return simple_choice_for(option)
         case AttackOption() if target is not None:
             return AttackChoice(
                 attack=option.attack,
@@ -142,7 +142,7 @@ def _answers_from_numbers(numbers: list[int], view: PartyView, pending: PendingC
             continue
         option = pending.options[number - 1]
         if isinstance(option, SimpleOption):
-            answers.append(Answer(label=option.label, choice=SimpleChoice(type=option.type)))
+            answers.append(Answer(label=option.label, choice=simple_choice_for(option)))
         elif not isinstance(option, MoveOption):
             answers.extend(target_answers([option], names, MAX_ANSWERS))
     return answers[:MAX_ANSWERS]

@@ -364,7 +364,7 @@ export function useCastFlow(input: {
   /** Back one step. At the aim step it sends the server's cancel. */
   function back(): void {
     if (aimOption.value !== null) {
-      if (input.choose({ type: 'cancel' })) {
+      if (input.choose({ type: 'cancel', bonus: false })) {
         aim.value = { at: null, sculpt: [] };
       }
       return;

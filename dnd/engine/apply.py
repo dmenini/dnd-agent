@@ -29,6 +29,7 @@ from dnd.engine.sightings import update_sightings
 from dnd.engine.spells import aim_option, check_aim, is_offered, needs_aim, resolve_aim, resolve_cast
 from dnd.engine.state import CastInProgress, Creature, GameState, TurnBudget
 from dnd.engine.stats import speed_ft
+from dnd.engine.stealth import find_hidden, hide, reveal
 from dnd.engine.turns import check_encounter_end, end_turn
 
 
@@ -58,7 +59,10 @@ def _validate(state: GameState, pending: PendingChoice, choice: Choice) -> None:
                 raise IllegalChoice(msg)
             preview_move(state, pending.actor, choice.to, choice.via)
         case SimpleChoice():
-            matched = any(isinstance(o, SimpleOption) and o.type == choice.type for o in pending.options)
+            matched = any(
+                isinstance(o, SimpleOption) and o.type == choice.type and (o.cost == "bonus_action") == choice.bonus
+                for o in pending.options
+            )
         case AttackChoice():
             matched = any(
                 isinstance(o, AttackOption)
@@ -152,6 +156,7 @@ def _attack(state: GameState, actor: Creature, choice: AttackChoice, events: lis
 
 def _offer_turn(state: GameState, events: list[Event]) -> None:
     """Offer the current actor its turn options, unless the encounter is over or the actor is down."""
+    find_hidden(state, events)
     if check_encounter_end(state, events):
         return
     actor = state.current_actor
@@ -225,6 +230,7 @@ def _cast(state: GameState, actor: Creature, choice: CastChoice, events: list[Ev
         return True
     _spend_spell_cost(actor, spell)
     resolve_cast(state, actor, choice, events)
+    reveal(state, actor, events)
     return False
 
 
@@ -237,6 +243,7 @@ def _aim(state: GameState, actor: Creature, choice: AimChoice, events: list[Even
     spell = next(spell for spell in actor.spells if spell.id == cast.spell)
     _spend_spell_cost(actor, spell)
     resolve_aim(state, actor, spell, cast.slot, choice, events)
+    reveal(state, actor, events)
 
 
 def _spend_spell_cost(actor: Creature, spell: SpellDef) -> None:
@@ -247,15 +254,22 @@ def _spend_spell_cost(actor: Creature, spell: SpellDef) -> None:
         actor.budget.cast_leveled_action_spell = True
 
 
+def _spend_action(budget: TurnBudget, choice: SimpleChoice) -> None:
+    if choice.bonus:
+        budget.bonus_actions -= 1
+    else:
+        budget.actions -= 1
+
+
 def _simple_action(state: GameState, actor: Creature, choice: SimpleChoice, events: list[Event]) -> None:
     budget = actor.budget
     events.append(ActionTaken(actor=actor.id, action=choice.type))
     match choice.type:
         case "dash":
-            budget.actions -= 1
+            _spend_action(budget, choice)
             budget.movement_left_ft += speed_ft(state, actor)
         case "disengage":
-            budget.actions -= 1
+            _spend_action(budget, choice)
             budget.disengaged = True
         case "dodge":
             budget.actions -= 1
@@ -268,6 +282,9 @@ def _simple_action(state: GameState, actor: Creature, choice: SimpleChoice, even
                 target=actor,
             )
             add_condition(state, actor, dodging, events)
+        case "hide":
+            _spend_action(budget, choice)
+            hide(state, actor, events)
         case "stand_up":
             budget.movement_left_ft -= speed_ft(state, actor) // 2
             remove_conditions(state, actor, lambda active: active.condition != "prone", events)

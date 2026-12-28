@@ -5,6 +5,7 @@ import type {
   PendingChoice,
   UseOption
 } from '../protocol/protocol';
+import { simpleChoice } from '../services/choices';
 import { STRINGS } from '../strings';
 
 export type Intent =
@@ -118,7 +119,7 @@ function draftsFromOption(option: Option): ChipDraft[] {
           mode: null,
           group: OTHER_SIMPLE_TYPES.has(option.type) ? 'other' : 'action',
           tag: null,
-          choice: { type: option.type },
+          choice: simpleChoice(option),
           intent: null
         }
       ];
@@ -196,5 +197,5 @@ export function endTurnChoice(pending: PendingChoice | null): Choice | null {
   const hasEndTurn = pending?.options.some(
     (option) => option.type === 'end_turn'
   );
-  return hasEndTurn ? { type: 'end_turn' } : null;
+  return hasEndTurn ? { type: 'end_turn', bonus: false } : null;
 }

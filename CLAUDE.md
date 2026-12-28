@@ -75,7 +75,7 @@ describe the old `agent/` package.
 - **Determinism.** Dice are seeded per draw. A save is the seed plus the list of choices, and it replays exactly.
   `load_game` refuses a save from another engine or content version.
 - **Fog of war.** `party_view(state, party)` is what a controller or client may see: the union of what conscious
-  party members see, with enemy stats hidden (`debug=True` shows them). Never give a controller the raw `GameState`.
+  party members see (minus hidden enemies), with enemy stats hidden (`debug=True` shows them). Never give a controller the raw `GameState`.
   When a fight ends with a winner, the view lights the whole board and shows every creature (enemy stats stay hidden).
   `PartyView.last_seen` holds where the party last saw enemies it cannot see now. With no contact for
   `disengage_after_rounds` (default 3) full rounds, the encounter ends as `disengaged`, with no winner.
@@ -87,6 +87,15 @@ describe the old `agent/` package.
 - **Triggers.** Triggers (`on:` an event, optional `when`, `effects`) live in content on features and conditions.
   `fire()` in `dnd/engine/triggers.py` runs them from engine hooks; they report through the normal events. Damage
   resistance comes from `Rule.resist` through `query()` and from the monster `resistances` field.
+- **Skills and checks.** `roll_check` and `passive_score` in `dnd/engine/checks.py` roll and score ability checks.
+  Rules reach them through the `ability_check` query kind and `Rule.skill`.
+- **Hide and concealment.** Map cells marked `,` are concealed. The Hide action (`dnd/engine/stealth.py`) rolls Stealth
+  once and adds the `hidden` condition with that total as the DC. The found-check (passive Perception against the DC)
+  runs after each choice and at the start of each turn, not per move step. Use `knows` in `dnd/engine/visibility.py`
+  for any "can the party see X" logic: it removes hidden creatures for enemy parties.
+- **Sneak Attack and Cunning Action.** Sneak Attack is a `made_attack` trigger; see `rogue.yaml`. `FeatureDef.replaces`
+  swaps a lower-level feature for a better one, and `FeatureDef.bonus_actions` gives bonus-action simple options.
+  A `SimpleChoice` carries `bonus`, as an `AttackChoice` does.
 - **Controllers.** `async choose(view, pending) -> Choice`. `run_session` in `dnd/server/session.py` drives a game
   with one controller per actor id.
 - **NPC controllers.** `NpcController` plans a turn with one LLM call (Strands, Bedrock Sonnet 5.5) and falls back to

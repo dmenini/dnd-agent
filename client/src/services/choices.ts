@@ -1,6 +1,16 @@
-import type { Choice, Options } from '../protocol/protocol';
+import type { Choice, Options, SimpleOption } from '../protocol/protocol';
 
 export type Option = Options[number];
+
+/** The choice for a simple option. Only a bonus-action option is paid for with the bonus action. */
+export function simpleChoice(
+  option: Pick<SimpleOption, 'type' | 'cost'>
+): Choice {
+  return {
+    type: option.type,
+    bonus: option.cost === 'bonus_action'
+  };
+}
 
 function parseCell(key: string): [number, number] | null {
   const [column, row] = key.split(',').map(Number);
@@ -52,6 +62,6 @@ export function choiceFromOption(option: Option): Choice | null {
         target: option.target
       };
     default:
-      return { type: option.type };
+      return simpleChoice(option);
   }
 }

@@ -27,6 +27,8 @@ from dnd.engine.choices import (
     SimpleOption,
     UseChoice,
     UseOption,
+    pick_simple_option,
+    simple_choice_for,
 )
 from dnd.engine.geometry import distance_ft
 from dnd.engine.spells import is_offered
@@ -107,7 +109,7 @@ def _allows(option: Option, choice: Choice) -> bool:
         case MoveChoice(), MoveOption():
             return f"{choice.to[0]},{choice.to[1]}" in option.reachable
         case SimpleChoice(), SimpleOption():
-            return option.type == choice.type
+            return simple_choice_for(option) == choice
         case AttackChoice(), AttackOption():
             return (
                 option.attack == choice.attack
@@ -219,7 +221,7 @@ def fallback_question(view: PartyView, pending: PendingChoice, text: str = _DEFA
         if room <= 0:
             break
         if isinstance(option, SimpleOption):
-            answers.append(Answer(label=option.label, choice=SimpleChoice(type=option.type)))
+            answers.append(Answer(label=option.label, choice=simple_choice_for(option)))
         else:
             answers.extend(target_answers([option], names, room))
     if not answers and (move := _first_move(pending)) is not None:
@@ -295,8 +297,20 @@ def _verb_used(text: str, verbs: frozenset[str]) -> bool:
     return any(_phrase_matches(text, verb) for verb in verbs)
 
 
+_SIMPLE_SYNONYMS: dict[str, tuple[str, ...]] = {"hide": ("sneak", "duck", "conceal")}
+
+
+def _one_per_type(options: list[SimpleOption], text: str) -> list[SimpleOption]:
+    """One option per type: the bonus-action version when the text says "bonus", else the action version."""
+    bonus = True if "bonus" in text else None
+    picked = (
+        pick_simple_option(options, simple_type, bonus=bonus) for simple_type in dict.fromkeys(o.type for o in options)
+    )
+    return [option for option in picked if option is not None]
+
+
 def _simple_matches(option: SimpleOption, text: str) -> bool:
-    phrases = {option.label.lower(), option.type.replace("_", " ")}
+    phrases = {option.label.lower(), option.type.replace("_", " "), *_SIMPLE_SYNONYMS.get(option.type, ())}
     return any(_phrase_matches(text, phrase) for phrase in phrases)
 
 
@@ -348,15 +362,18 @@ class KeywordTextResolver:
         mentioned = _mentioned(view, text)
 
         phrase_text = _normalised(text)
-        simple = [
-            option
-            for option in pending.options
-            if isinstance(option, SimpleOption) and _simple_matches(option, phrase_text)
-        ]
+        simple = _one_per_type(
+            [
+                option
+                for option in pending.options
+                if isinstance(option, SimpleOption) and _simple_matches(option, phrase_text)
+            ],
+            phrase_text,
+        )
         targeted = self._targeted(view, pending, tokens, phrase_text, mentioned)
         other_verbs = targeted is not None or bool(tokens & _MOVE_VERBS) or bool(tokens & _ATTACK_VERBS)
         if len(simple) == 1 and not other_verbs:
-            return Matched(choice=SimpleChoice(type=simple[0].type))
+            return Matched(choice=simple_choice_for(simple[0]))
         if simple:
             return fallback_question(view, pending, _COMPOUND_QUESTION)
         if targeted is not None:

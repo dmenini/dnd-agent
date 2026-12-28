@@ -1,5 +1,88 @@
 {
   "$defs": {
+    "AbilityCheckRolled": {
+      "additionalProperties": false,
+      "properties": {
+        "ability": {
+          "enum": [
+            "str",
+            "dex",
+            "con",
+            "int",
+            "wis",
+            "cha"
+          ],
+          "title": "Ability",
+          "type": "string"
+        },
+        "actor": {
+          "title": "Actor",
+          "type": "string"
+        },
+        "contributions": {
+          "items": {
+            "$ref": "#/$defs/Contribution"
+          },
+          "title": "Contributions",
+          "type": "array"
+        },
+        "d20": {
+          "$ref": "#/$defs/D20Result"
+        },
+        "skill": {
+          "anyOf": [
+            {
+              "enum": [
+                "acrobatics",
+                "animal_handling",
+                "arcana",
+                "athletics",
+                "deception",
+                "history",
+                "insight",
+                "intimidation",
+                "investigation",
+                "medicine",
+                "nature",
+                "perception",
+                "performance",
+                "persuasion",
+                "religion",
+                "sleight_of_hand",
+                "stealth",
+                "survival"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Skill"
+        },
+        "total": {
+          "title": "Total",
+          "type": "integer"
+        },
+        "type": {
+          "const": "ability_check_rolled",
+          "default": "ability_check_rolled",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "actor",
+        "ability",
+        "skill",
+        "d20",
+        "contributions",
+        "total"
+      ],
+      "title": "AbilityCheckRolled",
+      "type": "object"
+    },
     "ActionDef": {
       "additionalProperties": false,
       "properties": {
@@ -110,9 +193,12 @@
                   "all": "#/$defs/AllOf",
                   "ally_adjacent_to_target": "#/$defs/AllyAdjacentToTarget",
                   "any": "#/$defs/AnyOf",
+                  "attack_hit": "#/$defs/AttackHit",
+                  "attack_is_finesse_or_ranged": "#/$defs/AttackIsFinesseOrRanged",
                   "attack_is_melee": "#/$defs/AttackIsMelee",
                   "attack_is_ranged": "#/$defs/AttackIsRanged",
                   "attack_is_weapon": "#/$defs/AttackIsWeapon",
+                  "attack_roll_mode": "#/$defs/AttackRollMode",
                   "attack_uses_ability": "#/$defs/AttackUsesAbility",
                   "marked": "#/$defs/Marked",
                   "not": "#/$defs/Not",
@@ -188,6 +274,15 @@
                 },
                 {
                   "$ref": "#/$defs/SelfIncapacitated"
+                },
+                {
+                  "$ref": "#/$defs/AttackHit"
+                },
+                {
+                  "$ref": "#/$defs/AttackRollMode"
+                },
+                {
+                  "$ref": "#/$defs/AttackIsFinesseOrRanged"
                 },
                 {
                   "$ref": "#/$defs/AllOf"
@@ -427,9 +522,12 @@
                 "all": "#/$defs/AllOf",
                 "ally_adjacent_to_target": "#/$defs/AllyAdjacentToTarget",
                 "any": "#/$defs/AnyOf",
+                "attack_hit": "#/$defs/AttackHit",
+                "attack_is_finesse_or_ranged": "#/$defs/AttackIsFinesseOrRanged",
                 "attack_is_melee": "#/$defs/AttackIsMelee",
                 "attack_is_ranged": "#/$defs/AttackIsRanged",
                 "attack_is_weapon": "#/$defs/AttackIsWeapon",
+                "attack_roll_mode": "#/$defs/AttackRollMode",
                 "attack_uses_ability": "#/$defs/AttackUsesAbility",
                 "marked": "#/$defs/Marked",
                 "not": "#/$defs/Not",
@@ -505,6 +603,15 @@
               },
               {
                 "$ref": "#/$defs/SelfIncapacitated"
+              },
+              {
+                "$ref": "#/$defs/AttackHit"
+              },
+              {
+                "$ref": "#/$defs/AttackRollMode"
+              },
+              {
+                "$ref": "#/$defs/AttackIsFinesseOrRanged"
               },
               {
                 "$ref": "#/$defs/AllOf"
@@ -565,6 +672,7 @@
               "disengage": "#/$defs/SimpleChoice",
               "dodge": "#/$defs/SimpleChoice",
               "end_turn": "#/$defs/SimpleChoice",
+              "hide": "#/$defs/SimpleChoice",
               "move": "#/$defs/MoveChoice",
               "opportunity_attack": "#/$defs/OpportunityAttackChoice",
               "stand_up": "#/$defs/SimpleChoice",
@@ -621,9 +729,12 @@
                 "all": "#/$defs/AllOf",
                 "ally_adjacent_to_target": "#/$defs/AllyAdjacentToTarget",
                 "any": "#/$defs/AnyOf",
+                "attack_hit": "#/$defs/AttackHit",
+                "attack_is_finesse_or_ranged": "#/$defs/AttackIsFinesseOrRanged",
                 "attack_is_melee": "#/$defs/AttackIsMelee",
                 "attack_is_ranged": "#/$defs/AttackIsRanged",
                 "attack_is_weapon": "#/$defs/AttackIsWeapon",
+                "attack_roll_mode": "#/$defs/AttackRollMode",
                 "attack_uses_ability": "#/$defs/AttackUsesAbility",
                 "marked": "#/$defs/Marked",
                 "not": "#/$defs/Not",
@@ -699,6 +810,15 @@
               },
               {
                 "$ref": "#/$defs/SelfIncapacitated"
+              },
+              {
+                "$ref": "#/$defs/AttackHit"
+              },
+              {
+                "$ref": "#/$defs/AttackRollMode"
+              },
+              {
+                "$ref": "#/$defs/AttackIsFinesseOrRanged"
               },
               {
                 "$ref": "#/$defs/AllOf"
@@ -826,6 +946,38 @@
         "reckless"
       ],
       "title": "AttackChoice",
+      "type": "object"
+    },
+    "AttackHit": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "attack_hit",
+          "description": "Only for made_attack: the attack roll hit",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "AttackHit",
+      "type": "object"
+    },
+    "AttackIsFinesseOrRanged": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "attack_is_finesse_or_ranged",
+          "description": "The attack's weapon has the finesse property, or the attack is ranged",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "AttackIsFinesseOrRanged",
       "type": "object"
     },
     "AttackIsMelee": {
@@ -1171,6 +1323,33 @@
         "rules"
       ],
       "title": "AttackProfile",
+      "type": "object"
+    },
+    "AttackRollMode": {
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "description": "Roll mode after advantage and disadvantage cancel out",
+          "enum": [
+            "normal",
+            "advantage",
+            "disadvantage"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "type": {
+          "const": "attack_roll_mode",
+          "description": "Only for made_attack: the d20 was rolled in this mode",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "mode"
+      ],
+      "title": "AttackRollMode",
       "type": "object"
     },
     "AttackRolled": {
@@ -1750,6 +1929,7 @@
               "disengage": "#/$defs/SimpleChoice",
               "dodge": "#/$defs/SimpleChoice",
               "end_turn": "#/$defs/SimpleChoice",
+              "hide": "#/$defs/SimpleChoice",
               "move": "#/$defs/MoveChoice",
               "opportunity_attack": "#/$defs/OpportunityAttackChoice",
               "stand_up": "#/$defs/SimpleChoice",
@@ -2410,24 +2590,32 @@
           "title": "Amount"
         },
         "damage_type": {
-          "description": "Damage type",
-          "enum": [
-            "acid",
-            "bludgeoning",
-            "cold",
-            "fire",
-            "force",
-            "lightning",
-            "necrotic",
-            "piercing",
-            "poison",
-            "psychic",
-            "radiant",
-            "slashing",
-            "thunder"
+          "anyOf": [
+            {
+              "enum": [
+                "acid",
+                "bludgeoning",
+                "cold",
+                "fire",
+                "force",
+                "lightning",
+                "necrotic",
+                "piercing",
+                "poison",
+                "psychic",
+                "radiant",
+                "slashing",
+                "thunder"
+              ],
+              "type": "string"
+            },
+            {
+              "const": "weapon",
+              "type": "string"
+            }
           ],
-          "title": "Damage Type",
-          "type": "string"
+          "description": "Damage type; `weapon` takes the type of the hook's attack (attack-hook triggers only)",
+          "title": "Damage Type"
         },
         "type": {
           "const": "damage",
@@ -2666,6 +2854,7 @@
           "items": {
             "discriminator": {
               "mapping": {
+                "ability_check_rolled": "#/$defs/AbilityCheckRolled",
                 "action_taken": "#/$defs/ActionTaken",
                 "attack_rolled": "#/$defs/AttackRolled",
                 "concentration_ended": "#/$defs/ConcentrationEnded",
@@ -2716,6 +2905,9 @@
               },
               {
                 "$ref": "#/$defs/SavingThrowRolled"
+              },
+              {
+                "$ref": "#/$defs/AbilityCheckRolled"
               },
               {
                 "$ref": "#/$defs/DamageDealt"
@@ -2776,6 +2968,7 @@
           "items": {
             "discriminator": {
               "mapping": {
+                "ability_check_rolled": "#/$defs/AbilityCheckRolled",
                 "action_taken": "#/$defs/ActionTaken",
                 "attack_rolled": "#/$defs/AttackRolled",
                 "concentration_ended": "#/$defs/ConcentrationEnded",
@@ -2826,6 +3019,9 @@
               },
               {
                 "$ref": "#/$defs/SavingThrowRolled"
+              },
+              {
+                "$ref": "#/$defs/AbilityCheckRolled"
               },
               {
                 "$ref": "#/$defs/DamageDealt"
@@ -3494,9 +3690,12 @@
               "all": "#/$defs/AllOf",
               "ally_adjacent_to_target": "#/$defs/AllyAdjacentToTarget",
               "any": "#/$defs/AnyOf",
+              "attack_hit": "#/$defs/AttackHit",
+              "attack_is_finesse_or_ranged": "#/$defs/AttackIsFinesseOrRanged",
               "attack_is_melee": "#/$defs/AttackIsMelee",
               "attack_is_ranged": "#/$defs/AttackIsRanged",
               "attack_is_weapon": "#/$defs/AttackIsWeapon",
+              "attack_roll_mode": "#/$defs/AttackRollMode",
               "attack_uses_ability": "#/$defs/AttackUsesAbility",
               "marked": "#/$defs/Marked",
               "not": "#/$defs/Not",
@@ -3572,6 +3771,15 @@
             },
             {
               "$ref": "#/$defs/SelfIncapacitated"
+            },
+            {
+              "$ref": "#/$defs/AttackHit"
+            },
+            {
+              "$ref": "#/$defs/AttackRollMode"
+            },
+            {
+              "$ref": "#/$defs/AttackIsFinesseOrRanged"
             },
             {
               "$ref": "#/$defs/AllOf"
@@ -3918,6 +4126,7 @@
                 "disengage": "#/$defs/SimpleOption",
                 "dodge": "#/$defs/SimpleOption",
                 "end_turn": "#/$defs/SimpleOption",
+                "hide": "#/$defs/SimpleOption",
                 "move": "#/$defs/MoveOption",
                 "opportunity_attack": "#/$defs/OpportunityAttackOption",
                 "stand_up": "#/$defs/SimpleOption",
@@ -4319,7 +4528,7 @@
             }
           ],
           "default": null,
-          "description": "For saving_throw only: restrict to this ability",
+          "description": "For saving_throw and ability_check: restrict to this ability",
           "title": "Ability"
         },
         "add": {
@@ -4352,6 +4561,7 @@
             "damage_roll",
             "crit_threshold",
             "saving_throw",
+            "ability_check",
             "speed",
             "sculpt_count",
             "healing",
@@ -4449,6 +4659,39 @@
           "description": "Overrides the result with this value",
           "title": "Set"
         },
+        "skill": {
+          "anyOf": [
+            {
+              "enum": [
+                "acrobatics",
+                "animal_handling",
+                "arcana",
+                "athletics",
+                "deception",
+                "history",
+                "insight",
+                "intimidation",
+                "investigation",
+                "medicine",
+                "nature",
+                "perception",
+                "performance",
+                "persuasion",
+                "religion",
+                "sleight_of_hand",
+                "stealth",
+                "survival"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "For ability_check only: restrict to this skill",
+          "title": "Skill"
+        },
         "vulnerable": {
           "default": [],
           "description": "For damage_taken only: damage types doubled",
@@ -4482,9 +4725,12 @@
                   "all": "#/$defs/AllOf",
                   "ally_adjacent_to_target": "#/$defs/AllyAdjacentToTarget",
                   "any": "#/$defs/AnyOf",
+                  "attack_hit": "#/$defs/AttackHit",
+                  "attack_is_finesse_or_ranged": "#/$defs/AttackIsFinesseOrRanged",
                   "attack_is_melee": "#/$defs/AttackIsMelee",
                   "attack_is_ranged": "#/$defs/AttackIsRanged",
                   "attack_is_weapon": "#/$defs/AttackIsWeapon",
+                  "attack_roll_mode": "#/$defs/AttackRollMode",
                   "attack_uses_ability": "#/$defs/AttackUsesAbility",
                   "marked": "#/$defs/Marked",
                   "not": "#/$defs/Not",
@@ -4562,6 +4808,15 @@
                   "$ref": "#/$defs/SelfIncapacitated"
                 },
                 {
+                  "$ref": "#/$defs/AttackHit"
+                },
+                {
+                  "$ref": "#/$defs/AttackRollMode"
+                },
+                {
+                  "$ref": "#/$defs/AttackIsFinesseOrRanged"
+                },
+                {
                   "$ref": "#/$defs/AllOf"
                 },
                 {
@@ -4586,6 +4841,7 @@
         "scope",
         "when",
         "ability",
+        "skill",
         "add",
         "advantage",
         "disadvantage",
@@ -4777,6 +5033,7 @@
                 "disengage": "#/$defs/SimpleChoice",
                 "dodge": "#/$defs/SimpleChoice",
                 "end_turn": "#/$defs/SimpleChoice",
+                "hide": "#/$defs/SimpleChoice",
                 "move": "#/$defs/MoveChoice",
                 "opportunity_attack": "#/$defs/OpportunityAttackChoice",
                 "stand_up": "#/$defs/SimpleChoice",
@@ -5091,11 +5348,17 @@
     "SimpleChoice": {
       "additionalProperties": false,
       "properties": {
+        "bonus": {
+          "default": false,
+          "title": "Bonus",
+          "type": "boolean"
+        },
         "type": {
           "enum": [
             "dash",
             "disengage",
             "dodge",
+            "hide",
             "stand_up",
             "end_turn",
             "decline",
@@ -5106,7 +5369,8 @@
         }
       },
       "required": [
-        "type"
+        "type",
+        "bonus"
       ],
       "title": "SimpleChoice",
       "type": "object"
@@ -5134,6 +5398,7 @@
             "dash",
             "disengage",
             "dodge",
+            "hide",
             "stand_up",
             "end_turn",
             "decline",
@@ -5154,6 +5419,19 @@
     "SimpleStep": {
       "additionalProperties": false,
       "properties": {
+        "bonus": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Dash, disengage and hide: true to use the bonus-action version the brief offers; otherwise null",
+          "title": "Bonus"
+        },
         "kind": {
           "const": "simple",
           "default": "simple",
@@ -5167,6 +5445,7 @@
             "dash",
             "disengage",
             "dodge",
+            "hide",
             "stand_up"
           ],
           "title": "Type",
@@ -5175,7 +5454,8 @@
       },
       "required": [
         "kind",
-        "type"
+        "type",
+        "bonus"
       ],
       "title": "SimpleStep",
       "type": "object"

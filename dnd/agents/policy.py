@@ -16,8 +16,10 @@ from dnd.engine.choices import (
     OpportunityAttackOption,
     PendingChoice,
     SimpleChoice,
+    SimpleOption,
     UseChoice,
     UseOption,
+    simple_choice_for,
 )
 from dnd.engine.geometry import distance_ft
 from dnd.engine.view import CreatureView, PartyView
@@ -39,21 +41,26 @@ class BasicPolicy:
         actor = next(creature for creature in view.creatures if creature.id == pending.actor)
         enemies = [creature for creature in view.creatures if creature.party != actor.party and not creature.dead]
 
-        prepared = self._rage(pending, actor, enemies) or self._cast(view, pending, actor, enemies)
+        attacks = [option for option in pending.options if isinstance(option, AttackOption)]
+        prepared = (
+            self._rage(pending, actor, enemies)
+            or self._cast(view, pending, actor, enemies)
+            or self._hide(pending, enemies, attacks)
+        )
         if prepared is not None:
             return prepared
 
-        attacks = [
+        candidates = [
             (option, enemy)
             for option in pending.options
             if isinstance(option, AttackOption)
             for enemy in enemies
             if enemy.id in option.targets
         ]
-        if attacks:
+        if candidates:
             # A downed enemy only after every enemy that is still up; then the action attack before the bonus attack.
             option, target = min(
-                attacks,
+                candidates,
                 key=lambda pair: (
                     pair[1].health == "down",
                     pair[0].cost != "action",
@@ -75,6 +82,21 @@ class BasicPolicy:
             if destination is not None:
                 return MoveChoice(to=destination)
         return SimpleChoice(type="end_turn")
+
+    @staticmethod
+    def _hide(pending: PendingChoice, enemies: list[CreatureView], attacks: list[AttackOption]) -> Choice | None:
+        """Hide with a bonus action (Cunning Action) while no attack can reach an enemy yet. Never spends the action."""
+        offered = [
+            option
+            for option in pending.options
+            if isinstance(option, SimpleOption) and option.type == "hide" and option.cost == "bonus_action"
+        ]
+        if not offered or not enemies:
+            return None
+        enemy_ids = {enemy.id for enemy in enemies}
+        if any(enemy_ids & set(option.targets) for option in attacks):
+            return None
+        return simple_choice_for(offered[0])
 
     @staticmethod
     def _healthy(actor: CreatureView) -> bool:

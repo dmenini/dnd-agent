@@ -10,7 +10,7 @@ const CHIPS: Chip[] = [
     mode: null,
     group: 'action',
     tag: null,
-    choice: { type: 'dodge' },
+    choice: { type: 'dodge', bonus: false },
     intent: null
   },
   {
@@ -20,17 +20,17 @@ const CHIPS: Chip[] = [
     mode: null,
     group: 'action',
     tag: null,
-    choice: { type: 'dash' },
+    choice: { type: 'dash', bonus: false },
     intent: null
   }
 ];
-const END_TURN = { type: 'end_turn' } as const;
+const END_TURN = { type: 'end_turn', bonus: false } as const;
 const PLAIN = { ctrlKey: false, metaKey: false, altKey: false, typing: false };
 
 it('keyAction_chooses_the_chip_with_that_number', () => {
   expect(keyAction({ key: '2', ...PLAIN }, CHIPS, END_TURN)).toEqual({
     type: 'choose',
-    choice: { type: 'dash' }
+    choice: { type: 'dash', bonus: false }
   });
 });
 
