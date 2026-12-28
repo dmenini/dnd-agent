@@ -333,7 +333,8 @@ it('overlay_says_why_a_cell_is_not_a_legal_aim', () => {
       option: SHATTER,
       aim: { at: null, sculpt: [] },
       hover: cell,
-      focus: null
+      focus: null,
+      rangeFeet: 15
     }).aim!.illegalReason;
   expect(hover([2, 1])).toBeNull();
   expect(hover([2, 2])).toBe('No line of sight');
@@ -367,6 +368,21 @@ it('overlay_takes_the_range_from_the_spell_and_names_occupied_cells', () => {
   expect(reason([2, 2], 30)).toBe('No line of sight');
   expect(reason([3, 1], 30)).toBe('Occupied');
   expect(reason([5, 0], 30)).toBe('No line of sight');
+});
+
+it('overlay_names_no_range_when_the_spell_range_is_unknown', () => {
+  const view = makeView({
+    active_actor: 'bram',
+    creatures: [makeCreature({ id: 'bram', name: 'Bram', position: [0, 0] })]
+  });
+  const reason = buildAimOverlay({
+    view,
+    option: SHATTER,
+    aim: { at: null, sculpt: [] },
+    hover: [9, 9],
+    focus: null
+  }).aim!.illegalReason;
+  expect(reason).toBeNull();
 });
 
 it('overlay_shows_a_ghost_of_the_caster_for_a_cell_spell', () => {

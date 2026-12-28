@@ -208,18 +208,15 @@ function illegalReasonFor(
   if (Object.keys(option.aims).length === 0 || isLegalAim(option, hover)) {
     return null;
   }
-  const reach =
-    rangeFeet !== null && rangeFeet > 0
-      ? rangeFeet
-      : Math.max(...legal.map((cell) => distanceFeet(caster, cell)));
   const feet = distanceFeet(caster, hover);
-  if (feet > reach) {
-    return STRINGS.board.outOfRange(feet, reach);
+  if (rangeFeet !== null && rangeFeet > 0 && feet > rangeFeet) {
+    return STRINGS.board.outOfRange(feet, rangeFeet);
   }
   if (occupied && option.template.length === 0) {
     return STRINGS.board.occupied;
   }
-  return STRINGS.board.noLineOfSight;
+  // Without the spell range the reason is unknown, so no range is quoted.
+  return rangeFeet === null ? null : STRINGS.board.noLineOfSight;
 }
 
 /** The overlay at the aim step: legal cells, the area under the pointer or the pinned cell, and who it hits. */
