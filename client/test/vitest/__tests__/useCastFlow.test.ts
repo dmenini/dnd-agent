@@ -52,11 +52,33 @@ function setup(pendingValue: PendingChoice = turn(castOption(), DODGE)) {
   const pending = ref<PendingChoice | null>(pendingValue);
   const promptId = ref<number | null>(1);
   const chosen: Choice[] = [];
-  const choose = vi.fn((choice: Choice) => chosen.push(choice));
+  const socket = { open: true };
+  const choose = vi.fn((choice: Choice) => {
+    chosen.push(choice);
+    return socket.open;
+  });
+  const lastError = ref<unknown>(null);
   const nameOf = ref((id: string) => id);
-  const flow = useCastFlow({ view, pending, promptId, nameOf, choose });
+  const flow = useCastFlow({
+    view,
+    pending,
+    promptId,
+    nameOf,
+    choose,
+    lastError
+  });
   const chips = () => buildChips(pending.value, nameOf.value, false);
-  return { flow, view, pending, promptId, chosen, choose, chips };
+  return {
+    flow,
+    view,
+    pending,
+    promptId,
+    chosen,
+    choose,
+    chips,
+    socket,
+    lastError
+  };
 }
 
 it('begin_starts_an_intent_for_a_cast_chip', () => {
@@ -245,15 +267,78 @@ it('the_aim_step_reads_back_as_cancel_in_the_tray', () => {
   expect(flow.casting.value).toMatchObject({ name: 'Shatter', slot: 2 });
 });
 
-it('the_area_stays_outlined_for_a_moment_after_the_aim_is_sent', () => {
+const ACCEPTED_VIEW = { ...VIEW, pending: null } as PartyView;
+
+it('the_outline_starts_when_the_server_accepts_the_aim_and_then_fades', async () => {
   vi.useFakeTimers();
-  const { flow } = aimSetup();
+  const { flow, view } = aimSetup();
   flow.clickAimCell([2, 0]);
   flow.clickAimCell([2, 0]);
+  await nextTick();
+  expect(flow.afterCast.value).toEqual([]);
+  view.value = { ...ACCEPTED_VIEW };
+  await nextTick();
   expect(flow.afterCast.value).toEqual([[2, 0]]);
   vi.advanceTimersByTime(AFTER_CAST_MS);
   expect(flow.afterCast.value).toEqual([]);
   vi.useRealTimers();
+});
+
+it.each([
+  [
+    'an_error_arrives',
+    (parts: ReturnType<typeof aimSetup>) => {
+      parts.lastError.value = { code: 'illegal_choice' };
+    }
+  ],
+  [
+    'the_prompt_changes',
+    (parts: ReturnType<typeof aimSetup>) => {
+      parts.promptId.value = 2;
+    }
+  ]
+])('no_outline_when_%s_before_the_server_accepts', async (_name, disturb) => {
+  vi.useFakeTimers();
+  const parts = aimSetup();
+  parts.flow.clickAimCell([2, 0]);
+  parts.flow.clickAimCell([2, 0]);
+  disturb(parts);
+  await nextTick();
+  parts.view.value = { ...ACCEPTED_VIEW };
+  await nextTick();
+  expect(parts.flow.afterCast.value).toEqual([]);
+  vi.useRealTimers();
+});
+
+it('a_confirm_that_was_not_sent_keeps_the_aim_and_shows_no_outline', async () => {
+  const { flow, view, socket } = aimSetup();
+  socket.open = false;
+  flow.clickAimCell([2, 0]);
+  flow.clickAimCell([2, 0]);
+  expect(flow.aim.value.at).toEqual([2, 0]);
+  view.value = { ...ACCEPTED_VIEW };
+  await nextTick();
+  expect(flow.afterCast.value).toEqual([]);
+});
+
+it('a_cancel_that_was_not_sent_keeps_the_aim', () => {
+  const { flow, socket } = aimSetup();
+  flow.clickAimCell([2, 0]);
+  socket.open = false;
+  flow.back();
+  expect(flow.aim.value.at).toEqual([2, 0]);
+});
+
+it('send_keeps_the_intent_when_the_choice_was_not_sent', () => {
+  const { flow, chips, socket, choose } = setup();
+  socket.open = false;
+  flow.begin(chips().find((chip) => chip.label === 'Magic Missile')!);
+  flow.clickFoe('wolf_1');
+  flow.clickFoe('wolf_1');
+  flow.clickFoe('wolf_1');
+  flow.confirm();
+  expect(choose).toHaveBeenCalled();
+  expect(flow.state.value).not.toBeNull();
 });
 
 it('moving_the_pin_drops_sculpt_picks_outside_the_new_area', () => {

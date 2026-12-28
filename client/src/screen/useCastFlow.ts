@@ -76,7 +76,10 @@ export function useCastFlow(input: {
   pending: Ref<PendingChoice | null>;
   promptId: Ref<number | null>;
   nameOf: Ref<(creatureId: string) => string>;
-  choose: (choice: Choice) => void;
+  /** True when the choice went out; false when it did not (the socket is closed). */
+  choose: (choice: Choice) => boolean;
+  /** The last server or connection error; a new one rejects the aim that waits for an answer. */
+  lastError?: Ref<unknown>;
 }) {
   const { view, pending, promptId, nameOf } = input;
   const state = ref<IntentState | null>(null);
@@ -89,6 +92,27 @@ export function useCastFlow(input: {
       clearTimeout(afterCastTimer);
     }
   });
+
+  /** The cells of an aim the server has not answered yet. */
+  let awaitedArea: Cell[] | null = null;
+
+  watch(view, () => {
+    if (awaitedArea !== null) {
+      const cells = awaitedArea;
+      awaitedArea = null;
+      outlineArea(cells);
+    }
+  });
+  watch(promptId, () => {
+    awaitedArea = null;
+  });
+  if (input.lastError !== undefined) {
+    watch(input.lastError, (error) => {
+      if (error !== null) {
+        awaitedArea = null;
+      }
+    });
+  }
 
   function outlineArea(cells: Cell[]): void {
     if (afterCastTimer !== null) {
@@ -184,8 +208,9 @@ export function useCastFlow(input: {
     if (choice.type === 'cast' && state.value?.intent.kind === 'cast') {
       lastCast.value = state.value.intent.option;
     }
-    input.choose(choice);
-    state.value = null;
+    if (input.choose(choice)) {
+      state.value = null;
+    }
   }
 
   function isAimSpell(current: IntentState): boolean {
@@ -306,13 +331,15 @@ export function useCastFlow(input: {
     if (option !== null) {
       const at = aim.value.at;
       if (at !== null && isLegalAim(option, at)) {
-        input.choose({
+        const sent = input.choose({
           type: 'aim',
           at,
           sculpt: sculptInside(option, at, aim.value.sculpt)
         });
-        outlineArea(hitCells(option, at));
-        aim.value = { at: null, sculpt: [] };
+        if (sent) {
+          awaitedArea = hitCells(option, at);
+          aim.value = { at: null, sculpt: [] };
+        }
       }
       return;
     }
@@ -328,8 +355,9 @@ export function useCastFlow(input: {
   /** Back one step. At the aim step it sends the server's cancel. */
   function back(): void {
     if (aimOption.value !== null) {
-      input.choose({ type: 'cancel' });
-      aim.value = { at: null, sculpt: [] };
+      if (input.choose({ type: 'cancel' })) {
+        aim.value = { at: null, sculpt: [] };
+      }
       return;
     }
     const current = state.value;

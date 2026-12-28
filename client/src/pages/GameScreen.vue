@@ -63,7 +63,8 @@ const cast = useCastFlow({
   pending: openPending,
   promptId: computed(() => store.prompt?.promptId ?? null),
   nameOf,
-  choose: (choice) => store.choose(choice)
+  choose: (choice) => store.choose(choice),
+  lastError: computed(() => store.lastError)
 });
 const hintItems = computed<readonly string[]>(() => {
   if (cast.mode.value === 'aim') {

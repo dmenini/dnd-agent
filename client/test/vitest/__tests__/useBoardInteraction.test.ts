@@ -503,7 +503,10 @@ function castSetup(castOverrides: object = {}) {
   const promptId = ref<number | null>(1);
   const nameOf = ref((id: string) => nameLookup(view.value!)(id));
   const chosen: Choice[] = [];
-  const choose = (choice: Choice) => chosen.push(choice);
+  const choose = (choice: Choice) => {
+    chosen.push(choice);
+    return true;
+  };
   const cast = useCastFlow({ view, pending, promptId, nameOf, choose });
   const board = useBoardInteraction({
     view,
@@ -578,7 +581,10 @@ it('while_aiming_enter_on_the_board_confirms_when_the_focus_is_not_a_legal_cell'
   const promptId = ref<number | null>(1);
   const nameOf = ref((id: string) => id);
   const chosen: Choice[] = [];
-  const choose = (choice: Choice) => chosen.push(choice);
+  const choose = (choice: Choice) => {
+    chosen.push(choice);
+    return true;
+  };
   const cast = useCastFlow({ view, pending, promptId, nameOf, choose });
   const board = useBoardInteraction({
     view,
@@ -653,7 +659,10 @@ function aimBoardSetup(sculptMax: number) {
   const promptId = ref<number | null>(1);
   const nameOf = ref((id: string) => id);
   const chosen: Choice[] = [];
-  const choose = (choice: Choice) => chosen.push(choice);
+  const choose = (choice: Choice) => {
+    chosen.push(choice);
+    return true;
+  };
   const cast = useCastFlow({ view, pending, promptId, nameOf, choose });
   const board = useBoardInteraction({
     view,

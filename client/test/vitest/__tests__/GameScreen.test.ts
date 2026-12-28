@@ -44,7 +44,7 @@ function setup(
   const forgetGame = vi
     .spyOn(store, 'forgetGame')
     .mockImplementation(() => undefined);
-  const choose = vi.spyOn(store, 'choose').mockImplementation(() => undefined);
+  const choose = vi.spyOn(store, 'choose').mockImplementation(() => true);
   prepare(store);
   const wrapper = mount(GameScreen, {
     attachTo: document.body,
