@@ -164,7 +164,18 @@ export type Type13 = "load";
 export type Debug = boolean;
 export type Type14 = "set_view";
 export type ServerMessage =
-  Joined | Log | Snapshot | Events1 | Prompt | MovePreviewMessage | Narration | NpcPlan | Saved | Error;
+  | Joined
+  | Log
+  | Snapshot
+  | Events1
+  | Prompt
+  | MovePreviewMessage
+  | Narration
+  | NpcPlan
+  | EntryMessage
+  | ChatStatus
+  | Saved
+  | Error;
 export type GameId1 = string;
 export type Type15 = "joined";
 export type Actor = string;
@@ -325,9 +336,20 @@ export type Text1 = string;
 export type Type36 = "narration";
 export type Text2 = string;
 export type Type37 = "say";
-export type Entries = (EventsEntry | NarrationEntry | SayEntry)[];
-export type Type38 = "log";
-export type Type39 = "snapshot";
+export type PromptId1 = number;
+/**
+ * @minItems 1
+ * @maxItems 4
+ */
+export type Answers = [Answer] | [Answer, Answer] | [Answer, Answer, Answer] | [Answer, Answer, Answer, Answer];
+export type Choice1 =
+  MoveChoice | AttackChoice | UseChoice | CastChoice | AimChoice | SimpleChoice | OpportunityAttackChoice;
+export type Label = string;
+export type Text3 = string;
+export type Type38 = "question";
+export type Entries = (EventsEntry | NarrationEntry | SayEntry | QuestionEntry)[];
+export type Type39 = "log";
+export type Type40 = "snapshot";
 export type ActiveActor = string | null;
 export type Conditions = string[];
 export type Dead1 = boolean;
@@ -364,7 +386,7 @@ export type DamageType1 =
 /**
  * Deals damage
  */
-export type Type40 = "damage";
+export type Type41 = "damage";
 /**
  * Healing expression
  */
@@ -372,7 +394,7 @@ export type Amount3 = number | string;
 /**
  * Restores hit points
  */
-export type Type41 = "heal";
+export type Type42 = "heal";
 /**
  * Condition id
  */
@@ -384,11 +406,11 @@ export type Expires = "start_of_turn" | "never";
 /**
  * Applies a condition
  */
-export type Type42 = "apply_condition";
+export type Type43 = "apply_condition";
 /**
  * Grants one extra action this turn
  */
-export type Type43 = "grant_action";
+export type Type44 = "grant_action";
 /**
  * Push distance in feet
  */
@@ -396,11 +418,11 @@ export type DistanceFt = number;
 /**
  * Pushes the target away from the actor
  */
-export type Type44 = "push";
+export type Type45 = "push";
 /**
  * Moves the actor to the chosen cell
  */
-export type Type45 = "teleport";
+export type Type46 = "teleport";
 /**
  * Save ability
  */
@@ -424,7 +446,7 @@ export type OnSuccess = (
 /**
  * Target makes a saving throw
  */
-export type Type46 = "save";
+export type Type47 = "save";
 /**
  * Effects applied on use
  */
@@ -534,23 +556,23 @@ export type When =
 /**
  * Actor wears non-shield armor
  */
-export type Type47 = "wearing_armor";
+export type Type48 = "wearing_armor";
 /**
  * Actor wields a shield
  */
-export type Type48 = "wielding_shield";
+export type Type49 = "wielding_shield";
 /**
  * The attack is a melee attack
  */
-export type Type49 = "attack_is_melee";
+export type Type50 = "attack_is_melee";
 /**
  * The attack is a ranged attack
  */
-export type Type50 = "attack_is_ranged";
+export type Type51 = "attack_is_ranged";
 /**
  * Exactly one weapon in hand, melee and not two-handed (a shield is allowed)
  */
-export type Type51 = "wielding_one_handed_melee_only";
+export type Type52 = "wielding_one_handed_melee_only";
 /**
  * Condition id
  */
@@ -558,7 +580,7 @@ export type Condition3 = string;
 /**
  * Actor has the condition
  */
-export type Type52 = "self_has_condition";
+export type Type53 = "self_has_condition";
 /**
  * Condition id
  */
@@ -566,11 +588,11 @@ export type Condition4 = string;
 /**
  * Target has the condition
  */
-export type Type53 = "target_has_condition";
+export type Type54 = "target_has_condition";
 /**
  * An ally of the actor, not incapacitated, is within 5 ft of the target
  */
-export type Type54 = "ally_adjacent_to_target";
+export type Type55 = "ally_adjacent_to_target";
 /**
  * Maximum distance in feet
  */
@@ -578,15 +600,15 @@ export type Feet1 = number;
 /**
  * Distance from actor to target is at most `feet`
  */
-export type Type55 = "target_within";
+export type Type56 = "target_within";
 /**
  * The attack is a weapon attack
  */
-export type Type56 = "attack_is_weapon";
+export type Type57 = "attack_is_weapon";
 /**
  * Target wears metal armor
  */
-export type Type57 = "target_wears_metal_armor";
+export type Type58 = "target_wears_metal_armor";
 /**
  * Spell school
  */
@@ -602,11 +624,11 @@ export type School =
 /**
  * The spell belongs to the school
  */
-export type Type58 = "spell_school";
+export type Type59 = "spell_school";
 /**
  * The spell affects an area
  */
-export type Type59 = "spell_is_area";
+export type Type60 = "spell_is_area";
 /**
  * Sub-predicate
  */
@@ -630,7 +652,7 @@ export type Of2 =
 /**
  * The sub-predicate does not hold
  */
-export type Type60 = "not";
+export type Type61 = "not";
 /**
  * Sub-predicates
  */
@@ -655,7 +677,7 @@ export type Of1 = (
 /**
  * Any sub-predicate holds
  */
-export type Type61 = "any";
+export type Type62 = "any";
 /**
  * Sub-predicates
  */
@@ -680,7 +702,7 @@ export type Of = (
 /**
  * All sub-predicates hold
  */
-export type Type62 = "all";
+export type Type63 = "all";
 export type Rules = Rule[];
 export type Source3 = "weapon" | "spell";
 export type ToHit = number;
@@ -784,25 +806,25 @@ export type PartyVisibleCells = [number, number][] | null;
 export type Actor14 = string;
 export type Kind4 = "turn" | "reaction" | "aim";
 export type Cost1 = "action" | "bonus_action" | "reaction" | "free" | "movement";
-export type Label = string;
+export type Label1 = string;
 export type Attack3 = string;
 export type Mode1 = "advantage" | "disadvantage";
 export type Target10 = string;
 export type AttackModes = AttackMode[];
 export type Provokes = string[];
-export type Type63 = "move";
+export type Type64 = "move";
 export type Attack4 = string;
 export type Cost2 = "action" | "bonus_action" | "reaction" | "free" | "movement";
-export type Label1 = string;
+export type Label2 = string;
 export type Targets1 = string[];
-export type Type64 = "attack";
+export type Type65 = "attack";
 export type Action2 = string;
 export type Cost3 = "action" | "bonus_action" | "reaction" | "free" | "movement";
-export type Label2 = string;
-export type Targets2 = string[];
-export type Type65 = "use";
-export type Cost4 = "action" | "bonus_action" | "reaction" | "free" | "movement";
 export type Label3 = string;
+export type Targets2 = string[];
+export type Type66 = "use";
+export type Cost4 = "action" | "bonus_action" | "reaction" | "free" | "movement";
+export type Label4 = string;
 export type Level = number;
 export type RangeFt = number;
 export type Shape = "cone" | "cube" | "sphere" | "line" | null;
@@ -811,22 +833,22 @@ export type Slots = number[];
 export type Spell2 = string;
 export type Target11 = "self" | "creature" | "creatures" | "area" | "cell";
 export type Targets3 = string[];
-export type Type66 = "cast";
+export type Type67 = "cast";
 export type Cost5 = "action" | "bonus_action" | "reaction" | "free" | "movement";
-export type Label4 = string;
+export type Label5 = string;
 export type SculptMax = number;
 export type Slot2 = number | null;
 export type Spell3 = string;
 export type Template = [number, number][];
-export type Type67 = "aim";
+export type Type68 = "aim";
 export type Cost6 = "action" | "bonus_action" | "reaction" | "free" | "movement";
-export type Label5 = string;
-export type Type68 = "dash" | "disengage" | "dodge" | "stand_up" | "end_turn" | "decline" | "cancel";
+export type Label6 = string;
+export type Type69 = "dash" | "disengage" | "dodge" | "stand_up" | "end_turn" | "decline" | "cancel";
 export type Attack5 = string;
 export type Cost7 = "action" | "bonus_action" | "reaction" | "free" | "movement";
-export type Label6 = string;
+export type Label7 = string;
 export type Target12 = string;
-export type Type69 = "opportunity_attack";
+export type Type70 = "opportunity_attack";
 export type Options = (
   MoveOption | AttackOption | UseOption | CastOption | AimOption | SimpleOption | OpportunityAttackOption
 )[];
@@ -856,16 +878,16 @@ export type Events2 = (
   | TurnEnded
   | EncounterEnded
 )[];
-export type Type70 = "events";
-export type PromptId1 = number;
-export type Type71 = "prompt";
+export type Type71 = "events";
+export type PromptId2 = number;
+export type Type72 = "prompt";
 export type Feet2 = number;
 export type Path2 = [number, number][];
 export type Provokes1 = string[];
-export type Type72 = "move_preview";
+export type Type73 = "move_preview";
 export type Actor15 = string;
-export type Text3 = string;
-export type Type73 = "narration";
+export type Text4 = string;
+export type Type74 = "narration";
 export type Actor16 = string;
 export type LatencyS = number;
 /**
@@ -935,7 +957,7 @@ export type Kind9 = "simple";
 /**
  * Which simple action to take
  */
-export type Type74 = "dash" | "disengage" | "dodge" | "stand_up";
+export type Type75 = "dash" | "disengage" | "dodge" | "stand_up";
 /**
  * Step kind: end the turn
  */
@@ -944,8 +966,12 @@ export type Kind10 = "end_turn";
  * Ordered steps to take this turn
  */
 export type Steps = (MoveStep | AttackStep | UseStep | CastStep | SimpleStep | EndTurnStep)[];
-export type Type75 = "npc_plan";
-export type Type76 = "saved";
+export type Type76 = "npc_plan";
+export type Entry = EventsEntry | NarrationEntry | SayEntry | QuestionEntry;
+export type Type77 = "entry";
+export type Busy = boolean;
+export type Type78 = "chat_status";
+export type Type79 = "saved";
 export type Code =
   | "bad_message"
   | "no_game"
@@ -954,9 +980,10 @@ export type Code =
   | "incompatible_save"
   | "game_over"
   | "game_crashed"
-  | "dm_view_disabled";
+  | "dm_view_disabled"
+  | "chat_busy";
 export type Message = string;
-export type Type77 = "error";
+export type Type80 = "error";
 
 export interface Protocol {
   client: ClientMessage;
@@ -1046,7 +1073,7 @@ export interface Joined {
 }
 export interface Log {
   entries: Entries;
-  type: Type38;
+  type: Type39;
 }
 export interface EventsEntry {
   events: Events;
@@ -1201,8 +1228,24 @@ export interface SayEntry {
   text: Text2;
   type: Type37;
 }
+/**
+ * A clarifying question for the open prompt `prompt_id`; its answers are choices of that prompt.
+ */
+export interface QuestionEntry {
+  prompt_id: PromptId1;
+  question: Question;
+  type: Type38;
+}
+export interface Question {
+  answers: Answers;
+  text: Text3;
+}
+export interface Answer {
+  choice: Choice1;
+  label: Label;
+}
 export interface Snapshot {
-  type: Type39;
+  type: Type40;
   view: PartyView;
 }
 export interface PartyView {
@@ -1260,33 +1303,33 @@ export interface ActionDef {
 export interface DamageEffect {
   amount: Amount2;
   damage_type: DamageType1;
-  type: Type40;
+  type: Type41;
 }
 export interface HealEffect {
   amount: Amount3;
-  type: Type41;
+  type: Type42;
 }
 export interface ApplyConditionEffect {
   condition: Condition2;
   expires: Expires;
-  type: Type42;
+  type: Type43;
 }
 export interface GrantActionEffect {
-  type: Type43;
+  type: Type44;
 }
 export interface PushEffect {
   distance_ft: DistanceFt;
-  type: Type44;
+  type: Type45;
 }
 export interface TeleportEffect {
-  type: Type45;
+  type: Type46;
 }
 export interface SaveEffect {
   ability: Ability1;
   dc: Dc1;
   on_failure: OnFailure;
   on_success: OnSuccess;
-  type: Type46;
+  type: Type47;
 }
 export interface AttackProfile {
   damage: Damage;
@@ -1318,59 +1361,59 @@ export interface Rule {
   when: When;
 }
 export interface WearingArmor {
-  type: Type47;
-}
-export interface WieldingShield {
   type: Type48;
 }
-export interface AttackIsMelee {
+export interface WieldingShield {
   type: Type49;
 }
-export interface AttackIsRanged {
+export interface AttackIsMelee {
   type: Type50;
 }
-export interface WieldingOneHandedMeleeOnly {
+export interface AttackIsRanged {
   type: Type51;
+}
+export interface WieldingOneHandedMeleeOnly {
+  type: Type52;
 }
 export interface SelfHasCondition {
   condition: Condition3;
-  type: Type52;
+  type: Type53;
 }
 export interface TargetHasCondition {
   condition: Condition4;
-  type: Type53;
+  type: Type54;
 }
 export interface AllyAdjacentToTarget {
-  type: Type54;
+  type: Type55;
 }
 export interface TargetWithin {
   feet: Feet1;
-  type: Type55;
-}
-export interface AttackIsWeapon {
   type: Type56;
 }
-export interface TargetWearsMetalArmor {
+export interface AttackIsWeapon {
   type: Type57;
+}
+export interface TargetWearsMetalArmor {
+  type: Type58;
 }
 export interface SpellSchoolIs {
   school: School;
-  type: Type58;
+  type: Type59;
 }
 export interface SpellIsArea {
-  type: Type59;
+  type: Type60;
 }
 export interface AllOf {
   of: Of;
-  type: Type62;
+  type: Type63;
 }
 export interface AnyOf {
   of: Of1;
-  type: Type61;
+  type: Type62;
 }
 export interface Not {
   of: Of2;
-  type: Type60;
+  type: Type61;
 }
 export interface WeaponDef {
   category: Category;
@@ -1422,10 +1465,10 @@ export interface PendingChoice {
 }
 export interface MoveOption {
   cost: Cost1;
-  label: Label;
+  label: Label1;
   reachable: Reachable;
   tactics: Tactics;
-  type: Type63;
+  type: Type64;
 }
 export interface Reachable {
   [k: string]: number;
@@ -1445,10 +1488,10 @@ export interface AttackMode {
 export interface AttackOption {
   attack: Attack4;
   cost: Cost2;
-  label: Label1;
+  label: Label2;
   modes: Modes;
   targets: Targets1;
-  type: Type64;
+  type: Type65;
 }
 export interface Modes {
   [k: string]: "advantage" | "disadvantage";
@@ -1456,14 +1499,14 @@ export interface Modes {
 export interface UseOption {
   action: Action2;
   cost: Cost3;
-  label: Label2;
+  label: Label3;
   targets: Targets2;
-  type: Type65;
+  type: Type66;
 }
 export interface CastOption {
   cost: Cost4;
   count: Count;
-  label: Label3;
+  label: Label4;
   level: Level;
   range_ft: RangeFt;
   shape: Shape;
@@ -1472,7 +1515,7 @@ export interface CastOption {
   spell: Spell2;
   target: Target11;
   targets: Targets3;
-  type: Type66;
+  type: Type67;
 }
 export interface Count {
   [k: string]: number;
@@ -1484,12 +1527,12 @@ export interface AimOption {
   aims: Aims;
   cells: Cells;
   cost: Cost5;
-  label: Label4;
+  label: Label5;
   sculpt_max: SculptMax;
   slot: Slot2;
   spell: Spell3;
   template: Template;
-  type: Type67;
+  type: Type68;
 }
 export interface Aims {
   [k: string]: number[];
@@ -1499,35 +1542,35 @@ export interface Cells {
 }
 export interface SimpleOption {
   cost: Cost6;
-  label: Label5;
-  type: Type68;
+  label: Label6;
+  type: Type69;
 }
 export interface OpportunityAttackOption {
   attack: Attack5;
   cost: Cost7;
-  label: Label6;
+  label: Label7;
   target: Target12;
-  type: Type69;
+  type: Type70;
 }
 export interface Events1 {
   events: Events2;
-  type: Type70;
+  type: Type71;
 }
 export interface Prompt {
   pending: PendingChoice;
-  prompt_id: PromptId1;
-  type: Type71;
+  prompt_id: PromptId2;
+  type: Type72;
 }
 export interface MovePreviewMessage {
   feet: Feet2;
   path: Path2;
   provokes: Provokes1;
-  type: Type72;
+  type: Type73;
 }
 export interface Narration {
   actor: Actor15;
-  text: Text3;
-  type: Type73;
+  text: Text4;
+  type: Type74;
 }
 /**
  * The last valid plan of an NPC. DM view only: a plan can name creatures the heroes do not see.
@@ -1536,7 +1579,7 @@ export interface NpcPlan {
   actor: Actor16;
   latency_s: LatencyS;
   plan: TurnPlan;
-  type: Type75;
+  type: Type76;
 }
 export interface TurnPlan {
   intent: Intent;
@@ -1566,17 +1609,31 @@ export interface CastStep {
 }
 export interface SimpleStep {
   kind: Kind9;
-  type: Type74;
+  type: Type75;
 }
 export interface EndTurnStep {
   kind: Kind10;
 }
+/**
+ * One new log entry, live.
+ */
+export interface EntryMessage {
+  entry: Entry;
+  type: Type77;
+}
+/**
+ * Whether a typed line is being resolved. The client blocks `say` while `busy`.
+ */
+export interface ChatStatus {
+  busy: Busy;
+  type: Type78;
+}
 export interface Saved {
   save: SaveFile;
-  type: Type76;
+  type: Type79;
 }
 export interface Error {
   code: Code;
   message: Message;
-  type: Type77;
+  type: Type80;
 }

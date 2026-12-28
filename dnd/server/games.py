@@ -9,6 +9,7 @@ from typing import Literal, Protocol
 from uuid import uuid4
 
 from dnd.agents import BasicPolicy, Controller, HumanController, NotYourTurn, Planner, PlanReport
+from dnd.agents.resolver import Ask, Matched, Resolution, TextResolver, fallback_question
 from dnd.agents.wiring import npc_controllers
 from dnd.content import Cell, ContentDB
 from dnd.engine import IncompatibleSave, SaveFile, new_game, party_events, party_view, preview_move, replay, save_game
@@ -18,6 +19,8 @@ from dnd.engine.movement import MovePreview
 from dnd.engine.state import GameState
 from dnd.engine.view import PartyView
 from dnd.server.protocol import (
+    ChatStatus,
+    EntryMessage,
     Error,
     ErrorCode,
     Events,
@@ -29,6 +32,7 @@ from dnd.server.protocol import (
     NarrationEntry,
     NpcPlan,
     Prompt,
+    QuestionEntry,
     SayEntry,
     ServerMessage,
     Snapshot,
@@ -40,6 +44,7 @@ DEFAULT_ENCOUNTER = "wolf_ambush"
 REPLACED_CODE = 4000
 REPLACED_REASON = "replaced"
 CRASHED_MESSAGE = "the game stopped after an internal error"
+NO_OPTIONS_MESSAGE = "no option can be offered for that text"
 
 logger = logging.getLogger(__name__)
 
@@ -125,6 +130,7 @@ class Game:
         content: ContentDB,
         npcs: NpcFactory,
         *,
+        resolver: TextResolver,
         log: Sequence[LogRecord] = (),
         debug_view: bool = False,
         allow_dm_view: bool = False,
@@ -135,6 +141,8 @@ class Game:
         self.status: Literal["running", "finished", "crashed"] = "running"
         self._debug_view = debug_view
         self._allow_dm_view = allow_dm_view
+        self._resolver = resolver
+        self._chat_task: asyncio.Task[None] | None = None
         self._human = HumanController(self._on_prompt)
         self._prompt_count = 0
         self._open_prompt: Prompt | None = None
@@ -162,6 +170,7 @@ class Game:
         queue.put_nowait(Joined(game_id=self.id))
         queue.put_nowait(self._log_message())
         queue.put_nowait(Snapshot(view=self._view()))
+        queue.put_nowait(ChatStatus(busy=self._chat_busy))
         for plan in self._dm_plans():
             queue.put_nowait(plan)
         if self.status == "crashed":
@@ -222,9 +231,20 @@ class Game:
         for plan in self._dm_plans():
             self._send(plan)
 
+    @property
+    def _chat_busy(self) -> bool:
+        return self._chat_task is not None and not self._chat_task.done()
+
     def say(self, text: str) -> None:
-        entry = SayEntry(text=text)
-        self.log.append(LogRecord(party=entry, dm=entry))
+        """Log the line and, while a hero prompt is open, resolve it in the background into a choice or a question."""
+        if self._chat_busy:
+            raise GameError("chat_busy", "the last message is still being resolved")
+        self._log_entry(SayEntry(text=text))
+        prompt = self._open_prompt
+        if prompt is None:
+            return
+        self._send(ChatStatus(busy=True))
+        self._chat_task = asyncio.create_task(self._resolve(text, prompt))
 
     def save(self) -> SaveFile:
         return save_game(self.state)
@@ -236,7 +256,7 @@ class Game:
             await self._queue.join()
 
     async def close(self) -> None:
-        tasks = [task for task in (self._task, self._pump) if task is not None]
+        tasks = [task for task in (self._task, self._pump, self._chat_task) if task is not None]
         for task in tasks:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
@@ -260,6 +280,43 @@ class Game:
             self.status = "finished"
         finally:
             self._settled.set()
+
+    def _log_entry(self, entry: LogEntry) -> None:
+        self.log.append(LogRecord(party=entry, dm=entry))
+        self._send(EntryMessage(entry=entry))
+
+    async def _resolve(self, text: str, prompt: Prompt) -> None:
+        """Resolve `text` for `prompt`. The result is dropped when `prompt` is no longer the open prompt."""
+        try:
+            resolution = await self._resolution(text, prompt)
+            if resolution is None or self._open_prompt is not prompt:
+                return
+            match resolution:
+                case Matched(choice=choice):
+                    try:
+                        self.choose(choice, prompt.prompt_id)
+                    except GameError:
+                        logger.debug("dropped a resolved choice", exc_info=True)
+                case Ask(question=question):
+                    self._log_entry(QuestionEntry(question=question, prompt_id=prompt.prompt_id))
+        finally:
+            self._send(ChatStatus(busy=False))
+
+    async def _resolution(self, text: str, prompt: Prompt) -> Resolution | None:
+        """The resolver's answer; a question on an unexpected failure; `None` after an `Error` when nothing fits."""
+        try:
+            try:
+                return await self._resolver.resolve(self._view(), prompt.pending, text)
+            except ValueError:
+                raise  # `fallback_question` found no option to offer: do not retry it
+            except Exception:
+                logger.exception("the text resolver failed")
+                return fallback_question(self._view(), prompt.pending)
+        except ValueError:
+            logger.warning("no option can be offered for the open prompt", exc_info=True)
+            if self._open_prompt is prompt:
+                self._send(Error(code="illegal_choice", message=NO_OPTIONS_MESSAGE))
+            return None
 
     async def _send_all(self, connection: Connection, queue: asyncio.Queue[ServerMessage]) -> None:
         while True:
@@ -330,10 +387,17 @@ class GameRegistry:
     """All games of this server process, by id."""
 
     def __init__(
-        self, content: ContentDB, npcs: NpcFactory, *, debug_view: bool = False, allow_dm_view: bool = False
+        self,
+        content: ContentDB,
+        npcs: NpcFactory,
+        *,
+        resolver: TextResolver,
+        debug_view: bool = False,
+        allow_dm_view: bool = False,
     ) -> None:
         self.content = content
         self._npcs = npcs
+        self._resolver = resolver
         self._debug_view = debug_view
         self._allow_dm_view = allow_dm_view
         self._games: dict[str, Game] = {}
@@ -375,7 +439,13 @@ class GameRegistry:
 
     def _start(self, state: GameState, log: list[LogRecord], initial_events: Sequence[Event]) -> Game:
         game = Game(
-            state, self.content, self._npcs, log=log, debug_view=self._debug_view, allow_dm_view=self._allow_dm_view
+            state,
+            self.content,
+            self._npcs,
+            resolver=self._resolver,
+            log=log,
+            debug_view=self._debug_view,
+            allow_dm_view=self._allow_dm_view,
         )
         self._games[game.id] = game
         game.start(initial_events)

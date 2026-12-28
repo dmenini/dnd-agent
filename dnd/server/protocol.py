@@ -2,9 +2,10 @@
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, TypeAdapter
 
 from dnd.agents.plan import TurnPlan
+from dnd.agents.resolver import Question
 from dnd.content import Cell
 from dnd.engine.choices import MAX_WAYPOINTS, Choice, PendingChoice
 from dnd.engine.events import Event
@@ -20,6 +21,7 @@ ErrorCode = Literal[
     "game_over",
     "game_crashed",
     "dm_view_disabled",
+    "chat_busy",
 ]
 
 
@@ -52,7 +54,7 @@ class PreviewMove(_Model):
 
 class Say(_Model):
     type: Literal["say"] = "say"
-    text: str = Field(max_length=500)
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
 
 
 class Save(_Model):
@@ -100,7 +102,15 @@ class SayEntry(_Model):
     text: str
 
 
-LogEntry = Annotated[EventsEntry | NarrationEntry | SayEntry, Field(discriminator="type")]
+class QuestionEntry(_Model):
+    """A clarifying question for the open prompt `prompt_id`; its answers are choices of that prompt."""
+
+    type: Literal["question"] = "question"
+    question: Question
+    prompt_id: int
+
+
+LogEntry = Annotated[EventsEntry | NarrationEntry | SayEntry | QuestionEntry, Field(discriminator="type")]
 
 
 class Joined(_Model):
@@ -151,6 +161,20 @@ class NpcPlan(_Model):
     latency_s: float
 
 
+class EntryMessage(_Model):
+    """One new log entry, live."""
+
+    type: Literal["entry"] = "entry"
+    entry: LogEntry
+
+
+class ChatStatus(_Model):
+    """Whether a typed line is being resolved. The client blocks `say` while `busy`."""
+
+    type: Literal["chat_status"] = "chat_status"
+    busy: bool
+
+
 class Saved(_Model):
     type: Literal["saved"] = "saved"
     save: SaveFile
@@ -163,6 +187,17 @@ class Error(_Model):
 
 
 ServerMessage = Annotated[
-    Joined | Log | Snapshot | Events | Prompt | MovePreviewMessage | Narration | NpcPlan | Saved | Error,
+    Joined
+    | Log
+    | Snapshot
+    | Events
+    | Prompt
+    | MovePreviewMessage
+    | Narration
+    | NpcPlan
+    | EntryMessage
+    | ChatStatus
+    | Saved
+    | Error,
     Field(discriminator="type"),
 ]

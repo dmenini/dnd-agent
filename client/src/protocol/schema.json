@@ -389,6 +389,65 @@
       "title": "AllyAdjacentToTarget",
       "type": "object"
     },
+    "Answer": {
+      "additionalProperties": false,
+      "properties": {
+        "choice": {
+          "discriminator": {
+            "mapping": {
+              "aim": "#/$defs/AimChoice",
+              "attack": "#/$defs/AttackChoice",
+              "cancel": "#/$defs/SimpleChoice",
+              "cast": "#/$defs/CastChoice",
+              "dash": "#/$defs/SimpleChoice",
+              "decline": "#/$defs/SimpleChoice",
+              "disengage": "#/$defs/SimpleChoice",
+              "dodge": "#/$defs/SimpleChoice",
+              "end_turn": "#/$defs/SimpleChoice",
+              "move": "#/$defs/MoveChoice",
+              "opportunity_attack": "#/$defs/OpportunityAttackChoice",
+              "stand_up": "#/$defs/SimpleChoice",
+              "use": "#/$defs/UseChoice"
+            },
+            "propertyName": "type"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/MoveChoice"
+            },
+            {
+              "$ref": "#/$defs/AttackChoice"
+            },
+            {
+              "$ref": "#/$defs/UseChoice"
+            },
+            {
+              "$ref": "#/$defs/CastChoice"
+            },
+            {
+              "$ref": "#/$defs/AimChoice"
+            },
+            {
+              "$ref": "#/$defs/SimpleChoice"
+            },
+            {
+              "$ref": "#/$defs/OpportunityAttackChoice"
+            }
+          ],
+          "title": "Choice"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        }
+      },
+      "required": [
+        "label",
+        "choice"
+      ],
+      "title": "Answer",
+      "type": "object"
+    },
     "AnyOf": {
       "additionalProperties": false,
       "properties": {
@@ -1204,6 +1263,28 @@
       "title": "CellTactics",
       "type": "object"
     },
+    "ChatStatus": {
+      "additionalProperties": false,
+      "description": "Whether a typed line is being resolved. The client blocks `say` while `busy`.",
+      "properties": {
+        "busy": {
+          "title": "Busy",
+          "type": "boolean"
+        },
+        "type": {
+          "const": "chat_status",
+          "default": "chat_status",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "busy"
+      ],
+      "title": "ChatStatus",
+      "type": "object"
+    },
     "Choose": {
       "additionalProperties": false,
       "properties": {
@@ -1873,6 +1954,50 @@
       "title": "EndTurnStep",
       "type": "object"
     },
+    "EntryMessage": {
+      "additionalProperties": false,
+      "description": "One new log entry, live.",
+      "properties": {
+        "entry": {
+          "discriminator": {
+            "mapping": {
+              "events": "#/$defs/EventsEntry",
+              "narration": "#/$defs/NarrationEntry",
+              "question": "#/$defs/QuestionEntry",
+              "say": "#/$defs/SayEntry"
+            },
+            "propertyName": "type"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/EventsEntry"
+            },
+            {
+              "$ref": "#/$defs/NarrationEntry"
+            },
+            {
+              "$ref": "#/$defs/SayEntry"
+            },
+            {
+              "$ref": "#/$defs/QuestionEntry"
+            }
+          ],
+          "title": "Entry"
+        },
+        "type": {
+          "const": "entry",
+          "default": "entry",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "entry"
+      ],
+      "title": "EntryMessage",
+      "type": "object"
+    },
     "Error": {
       "additionalProperties": false,
       "properties": {
@@ -1885,7 +2010,8 @@
             "incompatible_save",
             "game_over",
             "game_crashed",
-            "dm_view_disabled"
+            "dm_view_disabled",
+            "chat_busy"
           ],
           "title": "Code",
           "type": "string"
@@ -2338,6 +2464,7 @@
               "mapping": {
                 "events": "#/$defs/EventsEntry",
                 "narration": "#/$defs/NarrationEntry",
+                "question": "#/$defs/QuestionEntry",
                 "say": "#/$defs/SayEntry"
               },
               "propertyName": "type"
@@ -2351,6 +2478,9 @@
               },
               {
                 "$ref": "#/$defs/SayEntry"
+              },
+              {
+                "$ref": "#/$defs/QuestionEntry"
               }
             ]
           },
@@ -3274,6 +3404,57 @@
       "title": "Pushed",
       "type": "object"
     },
+    "Question": {
+      "additionalProperties": false,
+      "properties": {
+        "answers": {
+          "items": {
+            "$ref": "#/$defs/Answer"
+          },
+          "maxItems": 4,
+          "minItems": 1,
+          "title": "Answers",
+          "type": "array"
+        },
+        "text": {
+          "maxLength": 200,
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text",
+        "answers"
+      ],
+      "title": "Question",
+      "type": "object"
+    },
+    "QuestionEntry": {
+      "additionalProperties": false,
+      "description": "A clarifying question for the open prompt `prompt_id`; its answers are choices of that prompt.",
+      "properties": {
+        "prompt_id": {
+          "title": "Prompt Id",
+          "type": "integer"
+        },
+        "question": {
+          "$ref": "#/$defs/Question"
+        },
+        "type": {
+          "const": "question",
+          "default": "question",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "question",
+        "prompt_id"
+      ],
+      "title": "QuestionEntry",
+      "type": "object"
+    },
     "ReactionOffered": {
       "additionalProperties": false,
       "properties": {
@@ -3854,6 +4035,7 @@
       "properties": {
         "text": {
           "maxLength": 500,
+          "minLength": 1,
           "title": "Text",
           "type": "string"
         },
@@ -4801,6 +4983,8 @@
     "server": {
       "discriminator": {
         "mapping": {
+          "chat_status": "#/$defs/ChatStatus",
+          "entry": "#/$defs/EntryMessage",
           "error": "#/$defs/Error",
           "events": "#/$defs/Events",
           "joined": "#/$defs/Joined",
@@ -4838,6 +5022,12 @@
         },
         {
           "$ref": "#/$defs/NpcPlan"
+        },
+        {
+          "$ref": "#/$defs/EntryMessage"
+        },
+        {
+          "$ref": "#/$defs/ChatStatus"
         },
         {
           "$ref": "#/$defs/Saved"

@@ -9,12 +9,26 @@ from starlette.testclient import WebSocketTestSession
 from starlette.websockets import WebSocketDisconnect
 
 from dnd.agents import BasicPolicy
+from dnd.agents.resolver import KeywordTextResolver
 from dnd.content import default_content
 from dnd.engine.choices import SimpleChoice
 from dnd.engine.events import EncounterEnded
 from dnd.server.app import create_app
 from dnd.server.games import GameRegistry, basic_npcs
-from dnd.server.protocol import Choose, Error, Events, Joined, Log, Prompt, Saved, ServerMessage, Snapshot
+from dnd.server.protocol import (
+    ChatStatus,
+    Choose,
+    EntryMessage,
+    Error,
+    Events,
+    Joined,
+    Log,
+    Prompt,
+    Saved,
+    SayEntry,
+    ServerMessage,
+    Snapshot,
+)
 
 SEED = 6  # wolf_ambush: four raiders act, then Bram, then Aria
 END_TURN = SimpleChoice(type="end_turn")
@@ -36,8 +50,8 @@ ALLOWED_ORIGINS = {"http://127.0.0.1:8000", "http://localhost:8000"}
 
 
 @pytest.fixture
-def client() -> Iterator[TestClient]:
-    registry = GameRegistry(default_content(), basic_npcs, allow_dm_view=True)
+def client(keyword_resolver: KeywordTextResolver) -> Iterator[TestClient]:
+    registry = GameRegistry(default_content(), basic_npcs, resolver=keyword_resolver, allow_dm_view=True)
     with TestClient(create_app(registry)) as test_client:
         yield test_client
 
@@ -193,8 +207,8 @@ def test_set_view_message(client: TestClient) -> None:
     assert snapshot.view.debug is True
 
 
-def test_set_view_without_permission_is_refused() -> None:
-    registry = GameRegistry(default_content(), basic_npcs)
+def test_set_view_without_permission_is_refused(keyword_resolver: KeywordTextResolver) -> None:
+    registry = GameRegistry(default_content(), basic_npcs, resolver=keyword_resolver)
     with TestClient(create_app(registry)) as test_client, test_client.websocket_connect("/ws") as socket:
         socket.send_text(f'{{"type": "new_game", "seed": {SEED}}}')
         receive_until(socket, Prompt)
@@ -226,8 +240,8 @@ def test_unexpected_error_is_logged_and_closes_socket(
 
 
 @pytest.mark.parametrize("headers", [{}, {"origin": "http://127.0.0.1:8000"}, {"origin": "http://localhost:8000"}])
-def test_local_or_missing_origin_is_accepted(headers: dict[str, str]) -> None:
-    registry = GameRegistry(default_content(), basic_npcs)
+def test_local_or_missing_origin_is_accepted(headers: dict[str, str], keyword_resolver: KeywordTextResolver) -> None:
+    registry = GameRegistry(default_content(), basic_npcs, resolver=keyword_resolver)
     with (
         TestClient(create_app(registry, allowed_origins=ALLOWED_ORIGINS)) as test_client,
         test_client.websocket_connect("/ws", headers=headers) as socket,
@@ -244,8 +258,10 @@ def test_local_or_missing_origin_is_accepted(headers: dict[str, str]) -> None:
         (None, "http://127.0.0.1:8000"),
     ],
 )
-def test_foreign_origin_is_refused(allowed_origins: set[str] | None, origin: str) -> None:
-    registry = GameRegistry(default_content(), basic_npcs)
+def test_foreign_origin_is_refused(
+    allowed_origins: set[str] | None, origin: str, keyword_resolver: KeywordTextResolver
+) -> None:
+    registry = GameRegistry(default_content(), basic_npcs, resolver=keyword_resolver)
     with (
         TestClient(create_app(registry, allowed_origins=allowed_origins)) as test_client,
         pytest.raises(WebSocketDisconnect) as refused,
@@ -253,3 +269,16 @@ def test_foreign_origin_is_refused(allowed_origins: set[str] | None, origin: str
     ):
         pass
     assert refused.value.code == 1008
+
+
+def test_say_over_socket_resolves_typed_text_into_the_choice(client: TestClient) -> None:
+    with client.websocket_connect("/ws") as socket:
+        socket.send_text(f'{{"type": "new_game", "seed": {SEED}}}')
+        first = receive_until(socket, Prompt)
+        socket.send_text('{"type": "say", "text": "end turn"}')
+        entry = receive_until(socket, EntryMessage)
+        assert entry.entry == SayEntry(text="end turn")
+        assert receive_until(socket, ChatStatus).busy is True
+        assert receive_until(socket, ChatStatus).busy is False
+        second = receive_until(socket, Prompt)
+    assert second.prompt_id == first.prompt_id + 1

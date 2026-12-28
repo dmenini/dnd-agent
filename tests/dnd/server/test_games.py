@@ -4,9 +4,11 @@ from collections.abc import AsyncIterator, Callable
 
 import pytest
 import pytest_asyncio
+from pytest_mock import MockerFixture
 
 from dnd.agents import BasicPolicy, Controller, NpcController, PlanReport, ScriptedController, TurnPlan
 from dnd.agents.plan import EndTurnStep
+from dnd.agents.resolver import Answer, Ask, Matched, Question, Resolution, TextResolver
 from dnd.content import ContentDB
 from dnd.engine import apply, new_game, party_events, party_view, preview_move, replay
 from dnd.engine.choices import AttackChoice, Choice, MoveChoice, MoveOption, PendingChoice, SimpleChoice
@@ -15,6 +17,8 @@ from dnd.engine.state import GameState
 from dnd.engine.view import PartyView
 from dnd.server.games import HERO_PARTY, Game, GameError, GameRegistry, NpcFactory, NpcHooks, basic_npcs, llm_npcs
 from dnd.server.protocol import (
+    ChatStatus,
+    EntryMessage,
     Error,
     Events,
     EventsEntry,
@@ -25,6 +29,8 @@ from dnd.server.protocol import (
     NarrationEntry,
     NpcPlan,
     Prompt,
+    QuestionEntry,
+    SayEntry,
     ServerMessage,
     Snapshot,
 )
@@ -124,6 +130,24 @@ class CrashingController:
         raise RuntimeError(msg)
 
 
+class FakeResolver:
+    """Returns `result`, or raises it when it is an exception. With `gated`, waits for the test at each call."""
+
+    def __init__(self, result: Resolution | Exception, *, gated: bool = False) -> None:
+        self.result = result
+        self.reached = asyncio.Event()
+        self.gate = asyncio.Event()
+        if not gated:
+            self.gate.set()
+
+    async def resolve(self, view: PartyView, pending: PendingChoice, text: str) -> Resolution:
+        self.reached.set()
+        await self.gate.wait()
+        if isinstance(self.result, Exception):
+            raise self.result
+        return self.result
+
+
 class FakePlanner:
     async def plan(self, brief: str) -> TurnPlan:
         return TurnPlan(steps=[], narration="")
@@ -176,7 +200,7 @@ def _last_plans(planners: dict[str, PlanningController]) -> dict[str, TurnPlan]:
 
 
 @pytest_asyncio.fixture
-async def make_registry(content: ContentDB) -> AsyncIterator[RegistryMaker]:
+async def make_registry(content: ContentDB, keyword_resolver: TextResolver) -> AsyncIterator[RegistryMaker]:
     made: list[GameRegistry] = []
 
     def build(
@@ -185,8 +209,11 @@ async def make_registry(content: ContentDB) -> AsyncIterator[RegistryMaker]:
         *,
         debug_view: bool = False,
         allow_dm_view: bool = True,
+        resolver: TextResolver = keyword_resolver,
     ) -> GameRegistry:
-        registry = GameRegistry(game_content or content, npcs, debug_view=debug_view, allow_dm_view=allow_dm_view)
+        registry = GameRegistry(
+            game_content or content, npcs, resolver=resolver, debug_view=debug_view, allow_dm_view=allow_dm_view
+        )
         made.append(registry)
         return registry
 
@@ -346,8 +373,8 @@ async def test_attach_sends_join_messages_in_order(make_registry: RegistryMaker)
     connection = FakeConnection()
     await game.attach(connection)
     await game.settled()
-    assert [message.type for message in connection.messages] == ["joined", "log", "snapshot", "prompt"]
-    joined, log, snapshot, prompt = connection.messages
+    assert [message.type for message in connection.messages] == ["joined", "log", "snapshot", "chat_status", "prompt"]
+    joined, log, snapshot, _, prompt = connection.messages
     assert isinstance(joined, Joined)
     assert joined.game_id == game.id
     assert isinstance(log, Log)
@@ -648,7 +675,7 @@ async def test_join_after_crash_reports_crash(make_registry: RegistryMaker) -> N
     connection = FakeConnection()
     await game.attach(connection)
     await game.settled()
-    assert [message.type for message in connection.messages] == ["joined", "log", "snapshot", "error"]
+    assert [message.type for message in connection.messages] == ["joined", "log", "snapshot", "chat_status", "error"]
     last = connection.messages[-1]
     assert isinstance(last, Error)
     assert last.code == "game_crashed"
@@ -852,14 +879,178 @@ async def test_attach_in_dm_view_sends_dm_log_and_plans(
         "joined",
         "log",
         "snapshot",
+        "chat_status",
         "npc_plan",
         "npc_plan",
         "prompt",
     ]
-    _, log, snapshot, *plans, prompt = connection.messages
+    _, log, snapshot, _, *plans, prompt = connection.messages
     assert isinstance(log, Log)
     assert log.entries == _dm_log(game)
     assert isinstance(snapshot, Snapshot)
     assert snapshot.view.debug is True
     assert {plan.actor: plan.plan for plan in _sent_plans(plans)} == _last_plans(planners)
     assert prompt == game._open_prompt
+
+
+QUESTION = Question(text="Which?", answers=[Answer(label="End turn", choice=END_TURN)])
+
+
+async def _say_game(make_registry: RegistryMaker, resolver: FakeResolver) -> tuple[Game, FakeConnection]:
+    """A game attached to a connection, at the first hero prompt, whose text resolver is `resolver`."""
+    game = make_registry(resolver=resolver).create(seed=SEED)
+    connection = FakeConnection()
+    await game.attach(connection)
+    await game.settled()
+    return game, connection
+
+
+async def _finish_chat(game: Game) -> None:
+    assert game._chat_task is not None
+    await game._chat_task
+    await game.settled()
+
+
+def _statuses(connection: FakeConnection) -> list[bool]:
+    return [message.busy for message in connection.messages if isinstance(message, ChatStatus)]
+
+
+@pytest.mark.asyncio
+async def test_say_without_prompt_only_logs(make_registry: RegistryMaker) -> None:
+    resolver = FakeResolver(Matched(choice=END_TURN))
+    game = make_registry(resolver=resolver).create(seed=SEED)
+    connection = FakeConnection()
+    await game.attach(connection)
+    game.say("hello")  # the game task has not run yet: no prompt is open
+    await game.settled()
+    assert _party_log(game)[0] == SayEntry(text="hello")
+    assert not resolver.reached.is_set()
+    assert _statuses(connection) == [False]
+    assert EntryMessage(entry=SayEntry(text="hello")) in connection.messages
+
+
+@pytest.mark.asyncio
+async def test_say_matched_submits_choice(make_registry: RegistryMaker) -> None:
+    game, connection = await _say_game(make_registry, FakeResolver(Matched(choice=END_TURN)))
+    first = game._open_prompt
+    history = len(game.state.history)
+    game.say("end my turn")
+    assert game._chat_busy
+    await _finish_chat(game)
+    assert game._open_prompt is not first
+    assert _statuses(connection) == [False, True, False]
+    assert SayEntry(text="end my turn") in _party_log(game)
+    assert len(game.state.history) > history
+
+
+@pytest.mark.asyncio
+async def test_say_ask_logs_question_with_prompt_id(make_registry: RegistryMaker) -> None:
+    game, connection = await _say_game(make_registry, FakeResolver(Ask(question=QUESTION)))
+    prompt = game._open_prompt
+    assert prompt is not None
+    game.say("hmm")
+    await game._chat_task  # type: ignore[misc]
+    entry = QuestionEntry(question=QUESTION, prompt_id=prompt.prompt_id)
+    assert _party_log(game) == [*_party_log(game)[:-1], entry]
+    assert _dm_log(game)[-1] == entry
+    assert EntryMessage(entry=entry) in connection.messages
+    assert game._open_prompt is prompt
+    assert _statuses(connection) == [False, True, False]
+
+
+@pytest.mark.asyncio
+async def test_stale_result_dropped_when_prompt_changes(make_registry: RegistryMaker) -> None:
+    resolver = FakeResolver(Matched(choice=END_TURN), gated=True)
+    game, connection = await _say_game(make_registry, resolver)
+    game.say("end my turn")
+    await resolver.reached.wait()
+    _choose(game)  # a `Choose` arrives while the resolver waits
+    await game.settled()
+    second = game._open_prompt
+    assert second is not None
+    resolver.gate.set()
+    await game._chat_task  # type: ignore[misc]
+    assert game._open_prompt is second
+    assert not any(isinstance(message, Error) for message in connection.messages)
+    assert _statuses(connection) == [False, True, False]
+
+
+@pytest.mark.asyncio
+async def test_second_say_while_busy_raises_chat_busy(make_registry: RegistryMaker) -> None:
+    resolver = FakeResolver(Ask(question=QUESTION), gated=True)
+    game, _ = await _say_game(make_registry, resolver)
+    game.say("one")
+    with pytest.raises(GameError) as refused:
+        game.say("two")
+    assert refused.value.code == "chat_busy"
+    assert [entry for entry in _party_log(game) if isinstance(entry, SayEntry)] == [SayEntry(text="one")]
+    resolver.gate.set()
+    await game._chat_task  # type: ignore[misc]
+    game.say("three")  # idle again
+
+
+@pytest.mark.asyncio
+async def test_resolver_exception_becomes_question(
+    make_registry: RegistryMaker, caplog: pytest.LogCaptureFixture
+) -> None:
+    game, connection = await _say_game(make_registry, FakeResolver(RuntimeError("boom")))
+    game.say("do something")
+    await game._chat_task  # type: ignore[misc]
+    assert "the text resolver failed" in caplog.text
+    assert isinstance(_party_log(game)[-1], QuestionEntry)
+    assert _statuses(connection) == [False, True, False]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("raised_by_resolver", [True, False])
+async def test_no_option_to_offer_sends_error_without_retry(
+    make_registry: RegistryMaker, mocker: MockerFixture, *, raised_by_resolver: bool
+) -> None:
+    failure: Exception = RuntimeError("boom")
+    if raised_by_resolver:
+        failure = ValueError("no option")
+    game, connection = await _say_game(make_registry, FakeResolver(failure))
+    fallback = mocker.patch("dnd.server.games.fallback_question", side_effect=ValueError("no option"))
+    game.say("do something")
+    await game._chat_task  # type: ignore[misc]
+    assert fallback.call_count == (0 if raised_by_resolver else 1)
+    errors = [message for message in connection.messages if isinstance(message, Error)]
+    assert len(errors) == 1
+    assert not any(isinstance(entry, QuestionEntry) for entry in _party_log(game))
+    assert _statuses(connection) == [False, True, False]
+
+
+@pytest.mark.asyncio
+async def test_choose_refused_while_resolving_is_swallowed(make_registry: RegistryMaker, mocker: MockerFixture) -> None:
+    game, connection = await _say_game(make_registry, FakeResolver(Matched(choice=END_TURN)))
+    mocker.patch.object(game, "choose", side_effect=GameError("game_over", "the encounter is over"))
+    game.say("end my turn")
+    await game._chat_task  # type: ignore[misc]
+    assert not any(isinstance(message, Error) for message in connection.messages)
+    assert _statuses(connection) == [False, True, False]
+
+
+@pytest.mark.asyncio
+async def test_close_cancels_resolution(make_registry: RegistryMaker) -> None:
+    resolver = FakeResolver(Ask(question=QUESTION), gated=True)
+    game, _connection = await _say_game(make_registry, resolver)
+    game.say("one")
+    await resolver.reached.wait()
+    await game.close()
+    assert game._chat_task is not None
+    assert game._chat_task.cancelled()
+
+
+@pytest.mark.asyncio
+async def test_attach_sends_busy_status(make_registry: RegistryMaker) -> None:
+    resolver = FakeResolver(Ask(question=QUESTION), gated=True)
+    game, _ = await _say_game(make_registry, resolver)
+    game.say("one")
+    rejoined = FakeConnection()
+    await game.attach(rejoined)
+    await game.settled()
+    assert _statuses(rejoined) == [True]
+    resolver.gate.set()
+    await game._chat_task  # type: ignore[misc]
+    await game.settled()
+    assert _statuses(rejoined) == [True, False]

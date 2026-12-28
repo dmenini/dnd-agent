@@ -30,7 +30,9 @@ from dnd.engine.choices import (
 )
 from dnd.engine.events import Event, TurnStarted
 from dnd.server.protocol import (
+    ChatStatus,
     Choose,
+    EntryMessage,
     Error,
     Events,
     EventsEntry,
@@ -44,6 +46,7 @@ from dnd.server.protocol import (
     NewGame,
     NpcPlan,
     Prompt,
+    QuestionEntry,
     Saved,
     SayEntry,
     ServerMessage,
@@ -178,6 +181,8 @@ def _entry_lines(entry: LogEntry, names: dict[str, str]) -> list[str]:
             return [f"  » {entry.text}"]
         case SayEntry():
             return [f"  you: {entry.text}"]
+        case QuestionEntry():
+            return [f"  ? {entry.question.text}", *(f"    - {answer.label}" for answer in entry.question.answers)]
 
 
 def render_message(message: ServerMessage, names: dict[str, str]) -> list[str]:  # noqa: C901, PLR0911
@@ -189,6 +194,10 @@ def render_message(message: ServerMessage, names: dict[str, str]) -> list[str]: 
             return [line for entry in message.entries for line in _entry_lines(entry, names)]
         case Narration():
             return [f"  » {message.text}"]
+        case EntryMessage():
+            return _entry_lines(message.entry, names)
+        case ChatStatus():
+            return []
         case Error():
             return [f"! {message.code}: {message.message}"]
         case Joined():

@@ -4,15 +4,20 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
+from dnd.agents.resolver import Answer, Question
+from dnd.engine.choices import SimpleChoice
 from dnd.engine.dice import D20Result
 from dnd.engine.events import AttackRolled
 from dnd.server.protocol import (
+    ChatStatus,
     Choose,
+    EntryMessage,
     Events,
     Join,
     Load,
     NewGame,
     PreviewMove,
+    QuestionEntry,
     Save,
     Say,
     SetView,
@@ -50,12 +55,20 @@ INVALID_MESSAGES = [
     json.dumps({"type": "choose", "choice": {"type": "end_turn"}}),
     json.dumps({"type": "preview_move", "to": [0, 0], "via": [[0, 1]] * 11}),
     json.dumps({"type": "say", "text": "x" * 501}),
+    json.dumps({"type": "say", "text": ""}),
+    json.dumps({"type": "say", "text": "   \n"}),
 ]
 
 
 @pytest.mark.parametrize(("payload", "expected_type"), VALID_MESSAGES)
 def test_parse_client_message(payload: dict[str, Any], expected_type: type) -> None:
     assert isinstance(parse_client_message(json.dumps(payload)), expected_type)
+
+
+def test_say_text_is_stripped() -> None:
+    message = parse_client_message(json.dumps({"type": "say", "text": "  hello \n"}))
+    assert isinstance(message, Say)
+    assert message.text == "hello"
 
 
 @pytest.mark.parametrize("raw", INVALID_MESSAGES)
@@ -77,10 +90,22 @@ EVENT = AttackRolled(
 )
 
 
-@pytest.mark.parametrize(
-    ("message", "expected_type"), [(Events(events=[EVENT]), "events"), (SetView(debug=True), "set_view")]
+QUESTION_ENTRY = QuestionEntry(
+    question=Question(text="Which?", answers=[Answer(label="End", choice=SimpleChoice(type="end_turn"))]),
+    prompt_id=4,
 )
-def test_message_round_trips(message: Events | SetView, expected_type: str) -> None:
+
+
+@pytest.mark.parametrize(
+    ("message", "expected_type"),
+    [
+        (Events(events=[EVENT]), "events"),
+        (SetView(debug=True), "set_view"),
+        (EntryMessage(entry=QUESTION_ENTRY), "entry"),
+        (ChatStatus(busy=True), "chat_status"),
+    ],
+)
+def test_message_round_trips(message: Events | SetView | EntryMessage | ChatStatus, expected_type: str) -> None:
     restored = type(message).model_validate_json(message.model_dump_json())
     assert restored == message
     assert json.loads(message.model_dump_json())["type"] == expected_type

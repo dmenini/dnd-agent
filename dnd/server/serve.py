@@ -5,7 +5,8 @@ from pathlib import Path
 
 import uvicorn
 
-from dnd.agents.llm import NpcLlmSettings, StrandsPlanner
+from dnd.agents.llm import NpcLlmSettings, StrandsPlanner, StrandsTextResolver, TextResolverSettings
+from dnd.agents.resolver import FallbackResolver, KeywordTextResolver, TextResolver
 from dnd.content import default_content
 from dnd.server.app import create_app
 from dnd.server.games import GameRegistry, NpcFactory, basic_npcs, llm_npcs
@@ -33,8 +34,13 @@ def main() -> None:
     )
     args = parser.parse_args()
     npcs: NpcFactory = basic_npcs if args.npc == "basic" else llm_npcs(StrandsPlanner(NpcLlmSettings()))
+    resolver: TextResolver = KeywordTextResolver()
+    if args.npc == "llm":
+        resolver = FallbackResolver(StrandsTextResolver(TextResolverSettings()), resolver)
     allow_dm_view = args.allow_dm_view or args.debug_view  # a game that starts in the DM view may return to it
-    registry = GameRegistry(default_content(), npcs, debug_view=args.debug_view, allow_dm_view=allow_dm_view)
+    registry = GameRegistry(
+        default_content(), npcs, resolver=resolver, debug_view=args.debug_view, allow_dm_view=allow_dm_view
+    )
     allowed_origins = build_allowed_origins(args.port, args.allow_origin)
     uvicorn.run(create_app(registry, STATIC_DIR, allowed_origins), host=args.host, port=args.port)
 

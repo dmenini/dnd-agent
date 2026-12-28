@@ -11,6 +11,8 @@ export const SERVER_MESSAGE_TYPES = [
   'move_preview',
   'narration',
   'npc_plan',
+  'entry',
+  'chat_status',
   'saved',
   'error'
 ] as const satisfies readonly ServerMessage['type'][];

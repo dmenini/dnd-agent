@@ -130,6 +130,9 @@ export function buildChronicle(
       items.push({ kind: 'narration', actor: entry.actor, text: entry.text });
     } else if (entry.type === 'say') {
       items.push({ kind: 'say', text: entry.text });
+    } else if (entry.type === 'question') {
+      // Rendered by the chat panel, not the chronicle.
+      continue;
     } else {
       for (const event of entry.events) {
         if (event.type === 'turn_started' && event.round !== lastRound) {
