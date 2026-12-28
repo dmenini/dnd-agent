@@ -12,6 +12,8 @@ from dnd.content import Cell
 from dnd.engine.choices import (
     AttackChoice,
     AttackOption,
+    CastChoice,
+    CastOption,
     Choice,
     MoveChoice,
     MoveOption,
@@ -59,8 +61,10 @@ def option_lines(pending: PendingChoice, names: dict[str, str]) -> list[str]:
     lines = []
     for number, option in enumerate(pending.options, start=1):
         line = f"{number}. {option.label}"
-        if isinstance(option, AttackOption | UseOption):
+        if isinstance(option, AttackOption | UseOption | CastOption):
             line += f" -> {_target_names(option.targets, names)}"
+            if isinstance(option, CastOption) and option.slots:
+                line += f" (answer: slot level, then target numbers; slots {option.slots})"
         elif isinstance(option, OpportunityAttackOption):
             line += f" -> {names.get(option.target, option.target)}"
         elif isinstance(option, MoveOption):
@@ -93,6 +97,27 @@ def _parse_cell(text: str) -> Cell:
         raise ValueError(msg) from None
 
 
+def _build_cast(option: CastOption, answer: str) -> CastChoice:
+    parts = answer.split()
+    slot = None
+    if option.slots:
+        if not parts:
+            msg = f"enter a slot level ({', '.join(map(str, option.slots))}) and target numbers"
+            raise ValueError(msg)
+        try:
+            slot = int(parts.pop(0))
+        except ValueError:
+            msg = "the first answer is the slot level"
+            raise ValueError(msg) from None
+    if option.target == "self":
+        return CastChoice(spell=option.spell, slot=slot)
+    if not parts:
+        msg = "enter target numbers"
+        raise ValueError(msg)
+    targets = [_pick_target(option.targets, part) for part in parts]
+    return CastChoice(spell=option.spell, slot=slot, targets=targets)
+
+
 def build_choice(option: Option, answer: str) -> Choice:
     """Turn the player's answer for one option into a choice. Raises `ValueError` for bad input."""
     match option:
@@ -108,6 +133,8 @@ def build_choice(option: Option, answer: str) -> Choice:
                 msg = "enter x,y"
                 raise ValueError(msg)
             return MoveChoice(to=cells[-1], via=cells[:-1])
+        case CastOption():
+            return _build_cast(option, answer)
         case SimpleOption():
             if answer.strip():
                 msg = "this option needs no answer"

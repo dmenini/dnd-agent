@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from dnd.content import Ability, DamageType, Effect, WeaponDef
+from dnd.content import Ability, DamageType, Effect, Rule, WeaponDef
 from dnd.engine.abilities import ability_mod
 from dnd.engine.events import Contribution
 from dnd.engine.state import Creature
@@ -30,6 +30,7 @@ class AttackProfile(BaseModel):
     on_hit: list[Effect]
     weapon: WeaponDef | None
     source: Literal["weapon", "spell"] = "weapon"
+    rules: list[Rule] = []
 
 
 def attack_profiles(creature: Creature) -> list[AttackProfile]:

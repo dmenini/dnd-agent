@@ -52,6 +52,13 @@ class ActionTaken(_Model):
     action: str
 
 
+class SpellCast(_Model):
+    type: Literal["spell_cast"] = "spell_cast"
+    actor: str
+    spell: str
+    slot: int | None
+
+
 class AttackRolled(_Model):
     type: Literal["attack_rolled"] = "attack_rolled"
     actor: str
@@ -170,6 +177,7 @@ Event = Annotated[
     | TurnStarted
     | Moved
     | ActionTaken
+    | SpellCast
     | AttackRolled
     | SavingThrowRolled
     | DamageDealt

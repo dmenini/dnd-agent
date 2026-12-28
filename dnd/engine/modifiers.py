@@ -2,7 +2,7 @@
 
 from pydantic import BaseModel, ConfigDict
 
-from dnd.content import Ability, QueryKind, Rule
+from dnd.content import Ability, QueryKind, Rule, SpellDef
 from dnd.engine.abilities import variables_for
 from dnd.engine.dice import RollMode
 from dnd.engine.events import Contribution
@@ -29,6 +29,8 @@ class Query(BaseModel):
     target: str | None = None
     attack: AttackProfile | None = None
     ability: Ability | None = None
+    spell: SpellDef | None = None
+    spell_level: int = 0
 
 
 class QueryResult(BaseModel):
@@ -60,14 +62,19 @@ def query(state: GameState, request: Query) -> QueryResult:
 
     contributions: list[Contribution] = []
     for owner, scope in owners:
-        for source, rule in _rules_of(state, owner):
+        rules = _rules_of(state, owner)
+        if scope == "self" and request.attack is not None:
+            rules.extend((request.attack.id, rule) for rule in request.attack.rules)
+        for source, rule in rules:
             if rule.affects != request.kind or rule.scope != scope:
                 continue
             if request.kind == "saving_throw" and rule.ability is not None and rule.ability != request.ability:
                 continue
-            if rule.when is not None and not evaluate_predicate(state, rule.when, actor, target, request.attack):
+            if rule.when is not None and not evaluate_predicate(
+                state, rule.when, actor, target, request.attack, request.spell
+            ):
                 continue
-            contributions.extend(_contributions(state, owner, source, rule))
+            contributions.extend(_contributions(state, owner, source, rule, request.spell_level))
 
     set_values = [item.value for item in contributions if item.kind == "set" and item.value is not None]
     return QueryResult(
@@ -80,10 +87,10 @@ def query(state: GameState, request: Query) -> QueryResult:
     )
 
 
-def _contributions(state: GameState, owner: Creature, source: str, rule: Rule) -> list[Contribution]:
+def _contributions(state: GameState, owner: Creature, source: str, rule: Rule, spell_level: int) -> list[Contribution]:
     found: list[Contribution] = []
     if rule.add is not None:
-        evaluated = evaluate(rule.add, variables_for(owner), state.dice)
+        evaluated = evaluate(rule.add, variables_for(owner, spell_level=spell_level), state.dice)
         found.append(Contribution(source=source, kind="add", value=evaluated.total, dice=evaluated.dice))
     if rule.advantage:
         found.append(Contribution(source=source, kind="advantage"))

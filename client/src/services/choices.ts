@@ -36,6 +36,8 @@ export function choiceFromOption(option: Option): Choice | null {
         ? null
         : { type: 'use', action: option.action, target };
     }
+    case 'cast':
+      return null;
     case 'opportunity_attack':
       return {
         type: 'opportunity_attack',

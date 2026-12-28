@@ -3,7 +3,7 @@
 from collections.abc import Collection
 from typing import Literal
 
-from dnd.content import Ability, DamageType, Effect
+from dnd.content import Ability, DamageType, Effect, SpellDef
 from dnd.content.schema.effects import (
     ApplyConditionEffect,
     DamageEffect,
@@ -76,9 +76,26 @@ def _adjust(target: Creature, damage_type: DamageType, amount: int) -> tuple[int
 
 
 def resolve_attack(
-    state: GameState, attacker: Creature, target: Creature, profile: AttackProfile, events: list[Event]
+    state: GameState,
+    attacker: Creature,
+    target: Creature,
+    profile: AttackProfile,
+    events: list[Event],
+    *,
+    spell: SpellDef | None = None,
+    spell_level: int = 0,
 ) -> None:
-    result = query(state, Query(kind="attack_roll", actor=attacker.id, target=target.id, attack=profile))
+    result = query(
+        state,
+        Query(
+            kind="attack_roll",
+            actor=attacker.id,
+            target=target.id,
+            attack=profile,
+            spell=spell,
+            spell_level=spell_level,
+        ),
+    )
     penalties = [
         Contribution(source=source, kind="disadvantage")
         for source in ranged_penalties(state, attacker, target, profile)
@@ -110,8 +127,18 @@ def resolve_attack(
     )
     if not hit:
         return
-    rolled = evaluate(profile.damage, variables_for(attacker), state.dice, crit=crit)
-    bonus = query(state, Query(kind="damage_roll", actor=attacker.id, target=target.id, attack=profile))
+    rolled = evaluate(profile.damage, variables_for(attacker, spell_level=spell_level), state.dice, crit=crit)
+    bonus = query(
+        state,
+        Query(
+            kind="damage_roll",
+            actor=attacker.id,
+            target=target.id,
+            attack=profile,
+            spell=spell,
+            spell_level=spell_level,
+        ),
+    )
     raw_amount = max(0, rolled.total + bonus.add)
     amount, adjustment = _adjust(target, profile.damage_type, raw_amount)
     events.append(
@@ -129,6 +156,35 @@ def resolve_attack(
     take_damage(target, amount, crit, events)
     if target.is_alive:
         apply_effects(state, attacker, target, profile.on_hit, profile.id, events)
+
+
+def deal_damage(
+    state: GameState,
+    source: Creature,
+    target: Creature,
+    amount: int | str,
+    damage_type: DamageType,
+    events: list[Event],
+    *,
+    spell_level: int = 0,
+) -> None:
+    """Roll damage with the source's variables, apply resistance, immunity or vulnerability, and take it."""
+    rolled = evaluate(amount, variables_for(source, spell_level=spell_level), state.dice)
+    raw_amount = max(0, rolled.total)
+    adjusted, adjustment = _adjust(target, damage_type, raw_amount)
+    events.append(
+        DamageDealt(
+            target=target.id,
+            source=source.id,
+            amount=adjusted,
+            raw_amount=raw_amount,
+            damage_type=damage_type,
+            dice=rolled.dice,
+            contributions=[],
+            adjustment=adjustment,
+        )
+    )
+    take_damage(target, adjusted, False, events)  # noqa: FBT003
 
 
 def take_damage(target: Creature, amount: int, crit: bool, events: list[Event]) -> None:  # noqa: FBT001
@@ -226,22 +282,7 @@ def apply_effects(
     for effect in effects:
         match effect:
             case DamageEffect():
-                rolled = evaluate(effect.amount, variables_for(source), state.dice)
-                raw_amount = max(0, rolled.total)
-                amount, adjustment = _adjust(target, effect.damage_type, raw_amount)
-                events.append(
-                    DamageDealt(
-                        target=target.id,
-                        source=source.id,
-                        amount=amount,
-                        raw_amount=raw_amount,
-                        damage_type=effect.damage_type,
-                        dice=rolled.dice,
-                        contributions=[],
-                        adjustment=adjustment,
-                    )
-                )
-                take_damage(target, amount, False, events)  # noqa: FBT003
+                deal_damage(state, source, target, effect.amount, effect.damage_type, events)
             case HealEffect():
                 rolled = evaluate(effect.amount, variables_for(source), state.dice)
                 heal(target, rolled.total, events, source=source.id, dice=rolled.dice)

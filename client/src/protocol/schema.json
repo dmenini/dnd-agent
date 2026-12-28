@@ -132,6 +132,212 @@
       "title": "ActionTaken",
       "type": "object"
     },
+    "AllOf": {
+      "additionalProperties": false,
+      "properties": {
+        "of": {
+          "description": "Sub-predicates",
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "all": "#/$defs/AllOf",
+                "ally_adjacent_to_target": "#/$defs/AllyAdjacentToTarget",
+                "any": "#/$defs/AnyOf",
+                "attack_is_melee": "#/$defs/AttackIsMelee",
+                "attack_is_ranged": "#/$defs/AttackIsRanged",
+                "attack_is_weapon": "#/$defs/AttackIsWeapon",
+                "not": "#/$defs/Not",
+                "self_has_condition": "#/$defs/SelfHasCondition",
+                "spell_is_area": "#/$defs/SpellIsArea",
+                "spell_school": "#/$defs/SpellSchoolIs",
+                "target_has_condition": "#/$defs/TargetHasCondition",
+                "target_wears_metal_armor": "#/$defs/TargetWearsMetalArmor",
+                "target_within": "#/$defs/TargetWithin",
+                "wearing_armor": "#/$defs/WearingArmor",
+                "wielding_one_handed_melee_only": "#/$defs/WieldingOneHandedMeleeOnly",
+                "wielding_shield": "#/$defs/WieldingShield"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/WearingArmor"
+              },
+              {
+                "$ref": "#/$defs/WieldingShield"
+              },
+              {
+                "$ref": "#/$defs/AttackIsMelee"
+              },
+              {
+                "$ref": "#/$defs/AttackIsRanged"
+              },
+              {
+                "$ref": "#/$defs/WieldingOneHandedMeleeOnly"
+              },
+              {
+                "$ref": "#/$defs/SelfHasCondition"
+              },
+              {
+                "$ref": "#/$defs/TargetHasCondition"
+              },
+              {
+                "$ref": "#/$defs/AllyAdjacentToTarget"
+              },
+              {
+                "$ref": "#/$defs/TargetWithin"
+              },
+              {
+                "$ref": "#/$defs/AttackIsWeapon"
+              },
+              {
+                "$ref": "#/$defs/TargetWearsMetalArmor"
+              },
+              {
+                "$ref": "#/$defs/SpellSchoolIs"
+              },
+              {
+                "$ref": "#/$defs/SpellIsArea"
+              },
+              {
+                "$ref": "#/$defs/AllOf"
+              },
+              {
+                "$ref": "#/$defs/AnyOf"
+              },
+              {
+                "$ref": "#/$defs/Not"
+              }
+            ]
+          },
+          "title": "Of",
+          "type": "array"
+        },
+        "type": {
+          "const": "all",
+          "description": "All sub-predicates hold",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "of"
+      ],
+      "title": "AllOf",
+      "type": "object"
+    },
+    "AllyAdjacentToTarget": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "ally_adjacent_to_target",
+          "description": "An ally of the actor, not incapacitated, is within 5 ft of the target",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "AllyAdjacentToTarget",
+      "type": "object"
+    },
+    "AnyOf": {
+      "additionalProperties": false,
+      "properties": {
+        "of": {
+          "description": "Sub-predicates",
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "all": "#/$defs/AllOf",
+                "ally_adjacent_to_target": "#/$defs/AllyAdjacentToTarget",
+                "any": "#/$defs/AnyOf",
+                "attack_is_melee": "#/$defs/AttackIsMelee",
+                "attack_is_ranged": "#/$defs/AttackIsRanged",
+                "attack_is_weapon": "#/$defs/AttackIsWeapon",
+                "not": "#/$defs/Not",
+                "self_has_condition": "#/$defs/SelfHasCondition",
+                "spell_is_area": "#/$defs/SpellIsArea",
+                "spell_school": "#/$defs/SpellSchoolIs",
+                "target_has_condition": "#/$defs/TargetHasCondition",
+                "target_wears_metal_armor": "#/$defs/TargetWearsMetalArmor",
+                "target_within": "#/$defs/TargetWithin",
+                "wearing_armor": "#/$defs/WearingArmor",
+                "wielding_one_handed_melee_only": "#/$defs/WieldingOneHandedMeleeOnly",
+                "wielding_shield": "#/$defs/WieldingShield"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/WearingArmor"
+              },
+              {
+                "$ref": "#/$defs/WieldingShield"
+              },
+              {
+                "$ref": "#/$defs/AttackIsMelee"
+              },
+              {
+                "$ref": "#/$defs/AttackIsRanged"
+              },
+              {
+                "$ref": "#/$defs/WieldingOneHandedMeleeOnly"
+              },
+              {
+                "$ref": "#/$defs/SelfHasCondition"
+              },
+              {
+                "$ref": "#/$defs/TargetHasCondition"
+              },
+              {
+                "$ref": "#/$defs/AllyAdjacentToTarget"
+              },
+              {
+                "$ref": "#/$defs/TargetWithin"
+              },
+              {
+                "$ref": "#/$defs/AttackIsWeapon"
+              },
+              {
+                "$ref": "#/$defs/TargetWearsMetalArmor"
+              },
+              {
+                "$ref": "#/$defs/SpellSchoolIs"
+              },
+              {
+                "$ref": "#/$defs/SpellIsArea"
+              },
+              {
+                "$ref": "#/$defs/AllOf"
+              },
+              {
+                "$ref": "#/$defs/AnyOf"
+              },
+              {
+                "$ref": "#/$defs/Not"
+              }
+            ]
+          },
+          "title": "Of",
+          "type": "array"
+        },
+        "type": {
+          "const": "any",
+          "description": "Any sub-predicate holds",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "of"
+      ],
+      "title": "AnyOf",
+      "type": "object"
+    },
     "ApplyConditionEffect": {
       "additionalProperties": false,
       "properties": {
@@ -189,6 +395,54 @@
         "target"
       ],
       "title": "AttackChoice",
+      "type": "object"
+    },
+    "AttackIsMelee": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "attack_is_melee",
+          "description": "The attack is a melee attack",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "AttackIsMelee",
+      "type": "object"
+    },
+    "AttackIsRanged": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "attack_is_ranged",
+          "description": "The attack is a ranged attack",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "AttackIsRanged",
+      "type": "object"
+    },
+    "AttackIsWeapon": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "attack_is_weapon",
+          "description": "The attack is a weapon attack",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "AttackIsWeapon",
       "type": "object"
     },
     "AttackMode": {
@@ -394,6 +648,14 @@
           "title": "Reach Ft",
           "type": "integer"
         },
+        "rules": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Rule"
+          },
+          "title": "Rules",
+          "type": "array"
+        },
         "source": {
           "default": "weapon",
           "enum": [
@@ -439,7 +701,8 @@
         "damage_type",
         "on_hit",
         "weapon",
-        "source"
+        "source",
+        "rules"
       ],
       "title": "AttackProfile",
       "type": "object"
@@ -552,6 +815,158 @@
       "title": "AttackStep",
       "type": "object"
     },
+    "CastChoice": {
+      "additionalProperties": false,
+      "properties": {
+        "slot": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Slot"
+        },
+        "spell": {
+          "title": "Spell",
+          "type": "string"
+        },
+        "targets": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Targets",
+          "type": "array"
+        },
+        "type": {
+          "const": "cast",
+          "default": "cast",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "spell",
+        "slot",
+        "targets"
+      ],
+      "title": "CastChoice",
+      "type": "object"
+    },
+    "CastOption": {
+      "additionalProperties": false,
+      "properties": {
+        "cost": {
+          "enum": [
+            "action",
+            "bonus_action",
+            "reaction",
+            "free",
+            "movement"
+          ],
+          "title": "Cost",
+          "type": "string"
+        },
+        "count": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "title": "Count",
+          "type": "object"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "level": {
+          "title": "Level",
+          "type": "integer"
+        },
+        "range_ft": {
+          "title": "Range Ft",
+          "type": "integer"
+        },
+        "shape": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Shape"
+        },
+        "size_ft": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Size Ft"
+        },
+        "slots": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Slots",
+          "type": "array"
+        },
+        "spell": {
+          "title": "Spell",
+          "type": "string"
+        },
+        "target": {
+          "enum": [
+            "self",
+            "creature",
+            "creatures",
+            "area",
+            "cell"
+          ],
+          "title": "Target",
+          "type": "string"
+        },
+        "targets": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Targets",
+          "type": "array"
+        },
+        "type": {
+          "const": "cast",
+          "default": "cast",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "label",
+        "cost",
+        "spell",
+        "level",
+        "slots",
+        "target",
+        "targets",
+        "count",
+        "shape",
+        "size_ft",
+        "range_ft"
+      ],
+      "title": "CastOption",
+      "type": "object"
+    },
     "CellTactics": {
       "additionalProperties": false,
       "properties": {
@@ -584,6 +999,7 @@
           "discriminator": {
             "mapping": {
               "attack": "#/$defs/AttackChoice",
+              "cast": "#/$defs/CastChoice",
               "dash": "#/$defs/SimpleChoice",
               "decline": "#/$defs/SimpleChoice",
               "disengage": "#/$defs/SimpleChoice",
@@ -605,6 +1021,9 @@
             },
             {
               "$ref": "#/$defs/UseChoice"
+            },
+            {
+              "$ref": "#/$defs/CastChoice"
             },
             {
               "$ref": "#/$defs/SimpleChoice"
@@ -1294,6 +1713,7 @@
                 "reaction_offered": "#/$defs/ReactionOffered",
                 "resource_spent": "#/$defs/ResourceSpent",
                 "saving_throw_rolled": "#/$defs/SavingThrowRolled",
+                "spell_cast": "#/$defs/SpellCast",
                 "turn_ended": "#/$defs/TurnEnded",
                 "turn_started": "#/$defs/TurnStarted"
               },
@@ -1311,6 +1731,9 @@
               },
               {
                 "$ref": "#/$defs/ActionTaken"
+              },
+              {
+                "$ref": "#/$defs/SpellCast"
               },
               {
                 "$ref": "#/$defs/AttackRolled"
@@ -1388,6 +1811,7 @@
                 "reaction_offered": "#/$defs/ReactionOffered",
                 "resource_spent": "#/$defs/ResourceSpent",
                 "saving_throw_rolled": "#/$defs/SavingThrowRolled",
+                "spell_cast": "#/$defs/SpellCast",
                 "turn_ended": "#/$defs/TurnEnded",
                 "turn_started": "#/$defs/TurnStarted"
               },
@@ -1405,6 +1829,9 @@
               },
               {
                 "$ref": "#/$defs/ActionTaken"
+              },
+              {
+                "$ref": "#/$defs/SpellCast"
               },
               {
                 "$ref": "#/$defs/AttackRolled"
@@ -2019,6 +2446,98 @@
       "title": "NewGame",
       "type": "object"
     },
+    "Not": {
+      "additionalProperties": false,
+      "properties": {
+        "of": {
+          "description": "Sub-predicate",
+          "discriminator": {
+            "mapping": {
+              "all": "#/$defs/AllOf",
+              "ally_adjacent_to_target": "#/$defs/AllyAdjacentToTarget",
+              "any": "#/$defs/AnyOf",
+              "attack_is_melee": "#/$defs/AttackIsMelee",
+              "attack_is_ranged": "#/$defs/AttackIsRanged",
+              "attack_is_weapon": "#/$defs/AttackIsWeapon",
+              "not": "#/$defs/Not",
+              "self_has_condition": "#/$defs/SelfHasCondition",
+              "spell_is_area": "#/$defs/SpellIsArea",
+              "spell_school": "#/$defs/SpellSchoolIs",
+              "target_has_condition": "#/$defs/TargetHasCondition",
+              "target_wears_metal_armor": "#/$defs/TargetWearsMetalArmor",
+              "target_within": "#/$defs/TargetWithin",
+              "wearing_armor": "#/$defs/WearingArmor",
+              "wielding_one_handed_melee_only": "#/$defs/WieldingOneHandedMeleeOnly",
+              "wielding_shield": "#/$defs/WieldingShield"
+            },
+            "propertyName": "type"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/WearingArmor"
+            },
+            {
+              "$ref": "#/$defs/WieldingShield"
+            },
+            {
+              "$ref": "#/$defs/AttackIsMelee"
+            },
+            {
+              "$ref": "#/$defs/AttackIsRanged"
+            },
+            {
+              "$ref": "#/$defs/WieldingOneHandedMeleeOnly"
+            },
+            {
+              "$ref": "#/$defs/SelfHasCondition"
+            },
+            {
+              "$ref": "#/$defs/TargetHasCondition"
+            },
+            {
+              "$ref": "#/$defs/AllyAdjacentToTarget"
+            },
+            {
+              "$ref": "#/$defs/TargetWithin"
+            },
+            {
+              "$ref": "#/$defs/AttackIsWeapon"
+            },
+            {
+              "$ref": "#/$defs/TargetWearsMetalArmor"
+            },
+            {
+              "$ref": "#/$defs/SpellSchoolIs"
+            },
+            {
+              "$ref": "#/$defs/SpellIsArea"
+            },
+            {
+              "$ref": "#/$defs/AllOf"
+            },
+            {
+              "$ref": "#/$defs/AnyOf"
+            },
+            {
+              "$ref": "#/$defs/Not"
+            }
+          ],
+          "title": "Of"
+        },
+        "type": {
+          "const": "not",
+          "description": "The sub-predicate does not hold",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "of"
+      ],
+      "title": "Not",
+      "type": "object"
+    },
     "NpcPlan": {
       "additionalProperties": false,
       "description": "The last valid plan of an NPC. DM view only: a plan can name creatures the heroes do not see.",
@@ -2329,6 +2848,7 @@
             "discriminator": {
               "mapping": {
                 "attack": "#/$defs/AttackOption",
+                "cast": "#/$defs/CastOption",
                 "dash": "#/$defs/SimpleOption",
                 "decline": "#/$defs/SimpleOption",
                 "disengage": "#/$defs/SimpleOption",
@@ -2350,6 +2870,9 @@
               },
               {
                 "$ref": "#/$defs/UseOption"
+              },
+              {
+                "$ref": "#/$defs/CastOption"
               },
               {
                 "$ref": "#/$defs/SimpleOption"
@@ -2531,6 +3054,206 @@
       "title": "ResourceSpent",
       "type": "object"
     },
+    "Rule": {
+      "additionalProperties": false,
+      "properties": {
+        "ability": {
+          "anyOf": [
+            {
+              "enum": [
+                "str",
+                "dex",
+                "con",
+                "int",
+                "wis",
+                "cha"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "For saving_throw only: restrict to this ability",
+          "title": "Ability"
+        },
+        "add": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Value added to the result",
+          "title": "Add"
+        },
+        "advantage": {
+          "default": false,
+          "description": "Grants advantage",
+          "title": "Advantage",
+          "type": "boolean"
+        },
+        "affects": {
+          "description": "Which query this rule modifies",
+          "enum": [
+            "armor_class",
+            "attack_roll",
+            "damage_roll",
+            "crit_threshold",
+            "saving_throw",
+            "speed",
+            "sculpt_count"
+          ],
+          "title": "Affects",
+          "type": "string"
+        },
+        "auto_crit": {
+          "default": false,
+          "description": "Hits are automatic critical hits",
+          "title": "Auto Crit",
+          "type": "boolean"
+        },
+        "auto_fail": {
+          "default": false,
+          "description": "Automatically fails (saving throws)",
+          "title": "Auto Fail",
+          "type": "boolean"
+        },
+        "disadvantage": {
+          "default": false,
+          "description": "Imposes disadvantage",
+          "title": "Disadvantage",
+          "type": "boolean"
+        },
+        "scope": {
+          "default": "self",
+          "description": "`self`: the owner is the query's actor. `incoming`: the owner is the query's target",
+          "enum": [
+            "self",
+            "incoming"
+          ],
+          "title": "Scope",
+          "type": "string"
+        },
+        "set": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Overrides the result with this value",
+          "title": "Set"
+        },
+        "when": {
+          "anyOf": [
+            {
+              "discriminator": {
+                "mapping": {
+                  "all": "#/$defs/AllOf",
+                  "ally_adjacent_to_target": "#/$defs/AllyAdjacentToTarget",
+                  "any": "#/$defs/AnyOf",
+                  "attack_is_melee": "#/$defs/AttackIsMelee",
+                  "attack_is_ranged": "#/$defs/AttackIsRanged",
+                  "attack_is_weapon": "#/$defs/AttackIsWeapon",
+                  "not": "#/$defs/Not",
+                  "self_has_condition": "#/$defs/SelfHasCondition",
+                  "spell_is_area": "#/$defs/SpellIsArea",
+                  "spell_school": "#/$defs/SpellSchoolIs",
+                  "target_has_condition": "#/$defs/TargetHasCondition",
+                  "target_wears_metal_armor": "#/$defs/TargetWearsMetalArmor",
+                  "target_within": "#/$defs/TargetWithin",
+                  "wearing_armor": "#/$defs/WearingArmor",
+                  "wielding_one_handed_melee_only": "#/$defs/WieldingOneHandedMeleeOnly",
+                  "wielding_shield": "#/$defs/WieldingShield"
+                },
+                "propertyName": "type"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/WearingArmor"
+                },
+                {
+                  "$ref": "#/$defs/WieldingShield"
+                },
+                {
+                  "$ref": "#/$defs/AttackIsMelee"
+                },
+                {
+                  "$ref": "#/$defs/AttackIsRanged"
+                },
+                {
+                  "$ref": "#/$defs/WieldingOneHandedMeleeOnly"
+                },
+                {
+                  "$ref": "#/$defs/SelfHasCondition"
+                },
+                {
+                  "$ref": "#/$defs/TargetHasCondition"
+                },
+                {
+                  "$ref": "#/$defs/AllyAdjacentToTarget"
+                },
+                {
+                  "$ref": "#/$defs/TargetWithin"
+                },
+                {
+                  "$ref": "#/$defs/AttackIsWeapon"
+                },
+                {
+                  "$ref": "#/$defs/TargetWearsMetalArmor"
+                },
+                {
+                  "$ref": "#/$defs/SpellSchoolIs"
+                },
+                {
+                  "$ref": "#/$defs/SpellIsArea"
+                },
+                {
+                  "$ref": "#/$defs/AllOf"
+                },
+                {
+                  "$ref": "#/$defs/AnyOf"
+                },
+                {
+                  "$ref": "#/$defs/Not"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Predicate evaluated against the query's actor and target",
+          "title": "When"
+        }
+      },
+      "required": [
+        "affects",
+        "scope",
+        "when",
+        "ability",
+        "add",
+        "advantage",
+        "disadvantage",
+        "set",
+        "auto_fail",
+        "auto_crit"
+      ],
+      "title": "Rule",
+      "type": "object"
+    },
     "Save": {
       "additionalProperties": false,
       "properties": {
@@ -2685,6 +3408,7 @@
             "discriminator": {
               "mapping": {
                 "attack": "#/$defs/AttackChoice",
+                "cast": "#/$defs/CastChoice",
                 "dash": "#/$defs/SimpleChoice",
                 "decline": "#/$defs/SimpleChoice",
                 "disengage": "#/$defs/SimpleChoice",
@@ -2706,6 +3430,9 @@
               },
               {
                 "$ref": "#/$defs/UseChoice"
+              },
+              {
+                "$ref": "#/$defs/CastChoice"
               },
               {
                 "$ref": "#/$defs/SimpleChoice"
@@ -2875,6 +3602,28 @@
         "text"
       ],
       "title": "SayEntry",
+      "type": "object"
+    },
+    "SelfHasCondition": {
+      "additionalProperties": false,
+      "properties": {
+        "condition": {
+          "description": "Condition id",
+          "title": "Condition",
+          "type": "string"
+        },
+        "type": {
+          "const": "self_has_condition",
+          "description": "Actor has the condition",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "condition"
+      ],
+      "title": "SelfHasCondition",
       "type": "object"
     },
     "SetView": {
@@ -3048,6 +3797,152 @@
       "title": "Snapshot",
       "type": "object"
     },
+    "SpellCast": {
+      "additionalProperties": false,
+      "properties": {
+        "actor": {
+          "title": "Actor",
+          "type": "string"
+        },
+        "slot": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Slot"
+        },
+        "spell": {
+          "title": "Spell",
+          "type": "string"
+        },
+        "type": {
+          "const": "spell_cast",
+          "default": "spell_cast",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "actor",
+        "spell",
+        "slot"
+      ],
+      "title": "SpellCast",
+      "type": "object"
+    },
+    "SpellIsArea": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "spell_is_area",
+          "description": "The spell affects an area",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "SpellIsArea",
+      "type": "object"
+    },
+    "SpellSchoolIs": {
+      "additionalProperties": false,
+      "properties": {
+        "school": {
+          "description": "Spell school",
+          "enum": [
+            "abjuration",
+            "conjuration",
+            "divination",
+            "enchantment",
+            "evocation",
+            "illusion",
+            "necromancy",
+            "transmutation"
+          ],
+          "title": "School",
+          "type": "string"
+        },
+        "type": {
+          "const": "spell_school",
+          "description": "The spell belongs to the school",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "school"
+      ],
+      "title": "SpellSchoolIs",
+      "type": "object"
+    },
+    "TargetHasCondition": {
+      "additionalProperties": false,
+      "properties": {
+        "condition": {
+          "description": "Condition id",
+          "title": "Condition",
+          "type": "string"
+        },
+        "type": {
+          "const": "target_has_condition",
+          "description": "Target has the condition",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "condition"
+      ],
+      "title": "TargetHasCondition",
+      "type": "object"
+    },
+    "TargetWearsMetalArmor": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "target_wears_metal_armor",
+          "description": "Target wears metal armor",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "TargetWearsMetalArmor",
+      "type": "object"
+    },
+    "TargetWithin": {
+      "additionalProperties": false,
+      "properties": {
+        "feet": {
+          "description": "Maximum distance in feet",
+          "title": "Feet",
+          "type": "integer"
+        },
+        "type": {
+          "const": "target_within",
+          "description": "Distance from actor to target is at most `feet`",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "feet"
+      ],
+      "title": "TargetWithin",
+      "type": "object"
+    },
     "TeleportEffect": {
       "additionalProperties": false,
       "properties": {
@@ -3077,6 +3972,16 @@
           "title": "Bonus Actions",
           "type": "integer"
         },
+        "cast_bonus_action_spell": {
+          "default": false,
+          "title": "Cast Bonus Action Spell",
+          "type": "boolean"
+        },
+        "cast_leveled_action_spell": {
+          "default": false,
+          "title": "Cast Leveled Action Spell",
+          "type": "boolean"
+        },
         "disengaged": {
           "default": false,
           "title": "Disengaged",
@@ -3098,7 +4003,9 @@
         "bonus_actions",
         "reaction_available",
         "movement_left_ft",
-        "disengaged"
+        "disengaged",
+        "cast_bonus_action_spell",
+        "cast_leveled_action_spell"
       ],
       "title": "TurnBudget",
       "type": "object"
@@ -3436,6 +4343,54 @@
         "long_range_ft"
       ],
       "title": "WeaponDef",
+      "type": "object"
+    },
+    "WearingArmor": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "wearing_armor",
+          "description": "Actor wears non-shield armor",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "WearingArmor",
+      "type": "object"
+    },
+    "WieldingOneHandedMeleeOnly": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "wielding_one_handed_melee_only",
+          "description": "Exactly one weapon in hand, melee and not two-handed (a shield is allowed)",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "WieldingOneHandedMeleeOnly",
+      "type": "object"
+    },
+    "WieldingShield": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "wielding_shield",
+          "description": "Actor wields a shield",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "WieldingShield",
       "type": "object"
     }
   },

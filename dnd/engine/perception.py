@@ -22,6 +22,7 @@ from dnd.engine.events import (
     ReactionOffered,
     ResourceSpent,
     SavingThrowRolled,
+    SpellCast,
     TurnEnded,
     TurnStarted,
 )
@@ -76,7 +77,7 @@ def _perceive(perceiver: _Perceiver, event: Event) -> Event | None:  # noqa: C90
     match event:
         case InitiativeRolled():
             return event.model_copy(update={"order": [entry for entry in event.order if perceiver.knows(entry.actor)]})
-        case TurnStarted() | TurnEnded() | ActionTaken() | DeathSaveRolled():
+        case TurnStarted() | TurnEnded() | ActionTaken() | SpellCast() | DeathSaveRolled():
             return event if perceiver.knows(event.actor) else None
         case SavingThrowRolled():
             if not perceiver.knows(event.actor):

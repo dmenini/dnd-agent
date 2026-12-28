@@ -1,8 +1,10 @@
 """The engine's single entry point."""
 
+from dnd.content import ActionCost
 from dnd.engine.choices import (
     AttackChoice,
     AttackOption,
+    CastChoice,
     Choice,
     IllegalChoice,
     MoveChoice,
@@ -21,7 +23,8 @@ from dnd.engine.movement import continue_move, preview_move, walk
 from dnd.engine.options import turn_options
 from dnd.engine.profiles import AttackProfile, attack_profiles
 from dnd.engine.sightings import update_sightings
-from dnd.engine.state import ActiveCondition, Creature, GameState
+from dnd.engine.spells import is_offered, resolve_cast
+from dnd.engine.state import ActiveCondition, Creature, GameState, TurnBudget
 from dnd.engine.stats import speed_ft
 from dnd.engine.turns import check_encounter_end, end_turn
 
@@ -63,6 +66,8 @@ def _validate(state: GameState, pending: PendingChoice, choice: Choice) -> None:
                 isinstance(o, UseOption) and o.action == choice.action and choice.target in o.targets
                 for o in pending.options
             )
+        case CastChoice():
+            matched = is_offered(pending.options, pending.actor, choice)
         case OpportunityAttackChoice():
             matched = any(
                 isinstance(o, OpportunityAttackOption) and o.attack == choice.attack and o.target == choice.target
@@ -98,6 +103,8 @@ def _dispatch(state: GameState, pending: PendingChoice, choice: Choice, events: 
             return
         case UseChoice():
             _use(state, actor, choice, events)
+        case CastChoice():
+            _cast(state, actor, choice, events)
     _offer_turn(state, events)
 
 
@@ -135,16 +142,7 @@ def _resume_move(state: GameState, events: list[Event]) -> None:
 
 def _use(state: GameState, actor: Creature, choice: UseChoice, events: list[Event]) -> None:
     action = next(action for action in actor.actions if action.id == choice.action)
-    budget = actor.budget
-    match action.cost:
-        case "action":
-            budget.actions -= 1
-        case "bonus_action":
-            budget.bonus_actions -= 1
-        case "reaction":
-            budget.reaction_available = False
-        case "free":
-            pass
+    spend_cost(actor.budget, action.cost)
     if action.uses is not None:
         actor.resources[action.uses] -= 1
         events.append(ResourceSpent(actor=actor.id, resource=action.uses, remaining=actor.resources[action.uses]))
@@ -154,6 +152,28 @@ def _use(state: GameState, actor: Creature, choice: UseChoice, events: list[Even
             del actor.items[action.id]
     events.append(ActionTaken(actor=actor.id, action=action.id))
     apply_effects(state, actor, state.creatures[choice.target], action.effects, action.id, events)
+
+
+def spend_cost(budget: TurnBudget, cost: ActionCost) -> None:
+    match cost:
+        case "action":
+            budget.actions -= 1
+        case "bonus_action":
+            budget.bonus_actions -= 1
+        case "reaction":
+            budget.reaction_available = False
+        case "free":
+            pass
+
+
+def _cast(state: GameState, actor: Creature, choice: CastChoice, events: list[Event]) -> None:
+    spell = next(spell for spell in actor.spells if spell.id == choice.spell)
+    spend_cost(actor.budget, spell.cost)
+    if spell.cost == "bonus_action":
+        actor.budget.cast_bonus_action_spell = True
+    if spell.cost == "action" and spell.level > 0:
+        actor.budget.cast_leveled_action_spell = True
+    resolve_cast(state, actor, choice, events)
 
 
 def _simple_action(state: GameState, actor: Creature, choice: SimpleChoice, events: list[Event]) -> None:

@@ -36,6 +36,8 @@ function draftsFromOption(
         mode: null,
         choice: { type: 'use', action: option.action, target }
       }));
+    case 'cast':
+      return [];
     case 'opportunity_attack':
       return [
         {

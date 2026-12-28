@@ -52,6 +52,21 @@ class UseOption(_Model):
     targets: list[str]
 
 
+class CastOption(_Model):
+    type: Literal["cast"] = "cast"
+    label: str
+    cost: OptionCost
+    spell: str
+    level: int
+    slots: list[int] = Field(default_factory=list)  # castable slot levels; empty for cantrips
+    target: Literal["self", "creature", "creatures", "area", "cell"]
+    targets: list[str] = Field(default_factory=list)
+    count: dict[int, int] = Field(default_factory=dict)  # slot level (0 for cantrips) -> targets to pick
+    shape: str | None = None
+    size_ft: int | None = None
+    range_ft: int
+
+
 class SimpleOption(_Model):
     type: SimpleType
     label: str
@@ -67,7 +82,7 @@ class OpportunityAttackOption(_Model):
 
 
 Option = Annotated[
-    MoveOption | AttackOption | UseOption | SimpleOption | OpportunityAttackOption,
+    MoveOption | AttackOption | UseOption | CastOption | SimpleOption | OpportunityAttackOption,
     Field(discriminator="type"),
 ]
 
@@ -90,6 +105,13 @@ class UseChoice(_Model):
     target: str
 
 
+class CastChoice(_Model):
+    type: Literal["cast"] = "cast"
+    spell: str
+    slot: int | None = None
+    targets: list[str] = Field(default_factory=list)
+
+
 class SimpleChoice(_Model):
     type: SimpleType
 
@@ -101,7 +123,7 @@ class OpportunityAttackChoice(_Model):
 
 
 Choice = Annotated[
-    MoveChoice | AttackChoice | UseChoice | SimpleChoice | OpportunityAttackChoice,
+    MoveChoice | AttackChoice | UseChoice | CastChoice | SimpleChoice | OpportunityAttackChoice,
     Field(discriminator="type"),
 ]
 

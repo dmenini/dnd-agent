@@ -1,6 +1,6 @@
 """Evaluation of rule predicates against a query's actor and target."""
 
-from dnd.content import WeaponDef
+from dnd.content import SpellDef, WeaponDef
 from dnd.content.schema.predicates import (
     AllOf,
     AllyAdjacentToTarget,
@@ -11,7 +11,10 @@ from dnd.content.schema.predicates import (
     Not,
     Predicate,
     SelfHasCondition,
+    SpellIsArea,
+    SpellSchoolIs,
     TargetHasCondition,
+    TargetWearsMetalArmor,
     TargetWithin,
     WearingArmor,
     WieldingOneHandedMeleeOnly,
@@ -65,9 +68,10 @@ def evaluate_predicate(  # noqa: C901, PLR0911, PLR0912
     actor: Creature,
     target: Creature | None,
     attack: AttackProfile | None,
+    spell: SpellDef | None = None,
 ) -> bool:
     def check(inner: Predicate) -> bool:
-        return evaluate_predicate(state, inner, actor, target, attack)
+        return evaluate_predicate(state, inner, actor, target, attack, spell)
 
     match predicate:
         case WearingArmor():
@@ -80,6 +84,12 @@ def evaluate_predicate(  # noqa: C901, PLR0911, PLR0912
             return attack is not None and attack.kind == "ranged"
         case AttackIsWeapon():
             return attack is not None and attack.source == "weapon"
+        case TargetWearsMetalArmor():
+            return target is not None and target.armor is not None and target.armor.metal
+        case SpellSchoolIs(school=school):
+            return spell is not None and spell.school == school
+        case SpellIsArea():
+            return spell is not None and spell.target.type == "area"
         case WieldingOneHandedMeleeOnly():
             return len(actor.weapons) == 1 and _is_one_handed_melee(actor, actor.weapons[0])
         case SelfHasCondition(condition=condition):

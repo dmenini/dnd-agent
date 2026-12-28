@@ -39,6 +39,8 @@ class TurnBudget(_Model):
     reaction_available: bool = True
     movement_left_ft: int = 0
     disengaged: bool = False
+    cast_bonus_action_spell: bool = False
+    cast_leveled_action_spell: bool = False
 
 
 class DeathSaves(_Model):
