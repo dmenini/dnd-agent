@@ -35,14 +35,17 @@ def _cube(steps: int, direction: Direction | None) -> list[Cell]:
 
 
 def _cone(steps: int, direction: Direction | None) -> list[Cell]:
-    """Cells within `steps` squares whose centers lie within 45 degrees of the direction, edges included."""
+    """Cells within `steps` squares whose centers lie within atan(1/2) of the direction, edges included.
+
+    The SRD cone is as wide as it is long, so its half-angle is atan(1/2). The test is exact: 4 * cross^2 <= dot^2.
+    """
     step_x, step_y = _direction_step(direction)
-    length_squared = step_x**2 + step_y**2
     cells: list[Cell] = []
     for y in range(-steps, steps + 1):
         for x in range(-steps, steps + 1):
             along = x * step_x + y * step_y
-            if (x, y) != (0, 0) and along > 0 and 2 * along**2 >= (x**2 + y**2) * length_squared:
+            across = x * step_y - y * step_x
+            if along > 0 and 4 * across**2 <= along**2:
                 cells.append((x, y))
     return cells
 

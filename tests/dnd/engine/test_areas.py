@@ -4,22 +4,20 @@ from dnd.content.schema.common import Cell
 from dnd.engine.areas import DIRECTIONS, Direction, area_cells, blocked_indexes, line_cells, template
 from dnd.engine.geometry import NEIGHBOR_ORDER, GridMap
 
-# C = caster at (0, 3), x = hit. 15 cells: 3 + 5 + 7 across the three columns.
+# C = caster at (0, 2), x = hit. 7 cells: 1 + 3 + 3 across the three columns.
 CONE_EAST_15 = [
-    "...x",
+    "....",
     "..xx",
-    ".xxx",
     "Cxxx",
-    ".xxx",
     "..xx",
-    "...x",
+    "....",
 ]
-# C = caster at (0, 0). The 90 degree wedge is the whole quadrant, axes included: 15 cells.
+# C = caster at (0, 0). 9 cells: a 3x3 block on the diagonal.
 CONE_SOUTHEAST_15 = [
-    "Cxxx",
-    "xxxx",
-    "xxxx",
-    "xxxx",
+    "C...",
+    ".xxx",
+    ".xxx",
+    ".xxx",
 ]
 BLOCKING_GRID = GridMap.from_rows(
     [
@@ -42,11 +40,11 @@ def _draw(cells: set[Cell], caster: Cell, rows: int, cols: int) -> list[str]:
 
 @pytest.mark.parametrize(
     ("direction", "caster", "expected"),
-    [("e", (0, 3), CONE_EAST_15), ("se", (0, 0), CONE_SOUTHEAST_15)],
+    [("e", (0, 2), CONE_EAST_15), ("se", (0, 0), CONE_SOUTHEAST_15)],
 )
 def test_cone_templates(direction: Direction, caster: Cell, expected: list[str]) -> None:
     cells = {(caster[0] + dx, caster[1] + dy) for dx, dy in template("cone", 15, direction)}
-    assert len(cells) == 15
+    assert len(cells) == (7 if direction == "e" else 9)
     assert _draw(cells, caster, len(expected), len(expected[0])) == expected
 
 
