@@ -109,6 +109,7 @@ def _build_character(content: ContentDB, member: MemberDef, party_id: str) -> Cr
         "spell_attack": spell_attack,
         "spell_dc": spell_dc,
         "spell_level": 0,
+        "damage": 0,
     }
     variables.update({f"{ability}_mod": ability_mod(score) for ability, score in definition.abilities.items()})
     con_mod = variables["con_mod"]

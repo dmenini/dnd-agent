@@ -15,6 +15,7 @@ from dnd.content.schema.effects import (
     SplitHealEffect,
     TeleportEffect,
 )
+from dnd.engine import triggers  # a cycle with triggers: use module attributes only
 from dnd.engine.abilities import variables_for
 from dnd.engine.durations import (
     add_condition,
@@ -150,6 +151,7 @@ def resolve_attack(
             crit=crit,
         )
     )
+    triggers.fire(state, "made_attack", attacker, target, triggers.HookContext(attack=profile), events)
     if not hit:
         return
     rolled = evaluate(profile.damage, variables_for(attacker, spell_level=spell_level), state.dice, crit=crit)
@@ -178,8 +180,8 @@ def resolve_attack(
             adjustment=adjustment,
         )
     )
-    take_damage(state, target, amount, crit, events)
-    if target.is_alive:
+    take_damage(state, target, amount, crit, events, source=attacker, attack=profile)
+    if target.is_alive and not attacker.dead:
         apply_effects(state, attacker, target, profile.on_hit, profile.id, events, spell=spell, spell_level=spell_level)
 
 
@@ -192,15 +194,31 @@ def deal_damage(
     events: list[Event],
     *,
     spell_level: int = 0,
+    extra_variables: Mapping[str, int] | None = None,
+    attack: AttackProfile | None = None,
+    from_trigger: bool = False,
 ) -> None:
     """Roll damage with the source's variables, apply resistance, immunity or vulnerability, and take it."""
-    rolled = roll_damage(state, source, amount, spell_level=spell_level)
-    apply_damage(state, source, target, rolled.total, rolled.dice, damage_type, events)
+    rolled = roll_damage(state, source, amount, spell_level=spell_level, extra_variables=extra_variables)
+    apply_damage(
+        state, source, target, rolled.total, rolled.dice, damage_type, events, attack=attack, from_trigger=from_trigger
+    )
 
 
-def roll_damage(state: GameState, source: Creature, amount: int | str, *, spell_level: int = 0) -> Evaluated:
-    """Roll a damage expression with the source's variables. An area spell rolls once for all its targets."""
-    return evaluate(amount, variables_for(source, spell_level=spell_level), state.dice)
+def roll_damage(
+    state: GameState,
+    source: Creature,
+    amount: int | str,
+    *,
+    spell_level: int = 0,
+    extra_variables: Mapping[str, int] | None = None,
+) -> Evaluated:
+    """Roll a damage expression with the source's variables. An area spell rolls once for all its targets.
+
+    `extra_variables` adds expression variables, such as `damage` in a trigger.
+    """
+    variables = {**variables_for(source, spell_level=spell_level), **(extra_variables or {})}
+    return evaluate(amount, variables, state.dice)
 
 
 def apply_damage(
@@ -211,6 +229,9 @@ def apply_damage(
     dice: list[int],
     damage_type: DamageType,
     events: list[Event],
+    *,
+    attack: AttackProfile | None = None,
+    from_trigger: bool = False,
 ) -> None:
     """Apply resistance, immunity or vulnerability to rolled damage, report it and take it."""
     raw_amount = max(0, total)
@@ -227,16 +248,50 @@ def apply_damage(
             adjustment=adjustment,
         )
     )
-    take_damage(state, target, adjusted, False, events)  # noqa: FBT003
+    take_damage(
+        state,
+        target,
+        adjusted,
+        False,  # noqa: FBT003
+        events,
+        source=source,
+        attack=attack,
+        from_trigger=from_trigger,
+    )
 
 
-def take_damage(state: GameState, target: Creature, amount: int, crit: bool, events: list[Event]) -> None:  # noqa: FBT001
-    """Reduce hit points and apply the 0-HP rules: monsters die, characters fall unconscious or die."""
+def take_damage(
+    state: GameState,
+    target: Creature,
+    amount: int,
+    crit: bool,  # noqa: FBT001
+    events: list[Event],
+    *,
+    source: Creature | None = None,
+    attack: AttackProfile | None = None,
+    from_trigger: bool = False,
+) -> None:
+    """Reduce hit points and apply the 0-HP rules, then fire `took_damage` and `dealt_damage`.
+
+    Zero damage is not taking damage, so it fires nothing. Damage from a trigger fires no damage hooks again,
+    so two creatures that answer damage with damage cannot loop.
+    """
     if target.dead or amount <= 0:
         return
     if target.hp == 0:
         _damage_while_down(state, target, amount, crit, events)
+    else:
+        _lose_hit_points(state, target, amount, events)
+    if from_trigger:
         return
+    context = triggers.HookContext(attack=attack, damage=amount)
+    triggers.fire(state, "took_damage", target, source, context, events)
+    if source is not None:
+        triggers.fire(state, "dealt_damage", source, target, context, events)
+
+
+def _lose_hit_points(state: GameState, target: Creature, amount: int, events: list[Event]) -> None:
+    """Reduce hit points from above 0: monsters at 0 die, characters fall unconscious or die of massive damage."""
     previous_hp = target.hp
     target.hp = max(0, target.hp - amount)
     if target.hp > 0:
@@ -363,6 +418,7 @@ def apply_effects(  # noqa: C901, PLR0913
     spell_level: int = 0,
     cure: str | None = None,
     extra_variables: Mapping[str, int] | None = None,
+    from_trigger: bool = False,
 ) -> None:
     """Apply effects from `source` to `target`. `at` is the chosen cell of a teleport.
 
@@ -373,13 +429,23 @@ def apply_effects(  # noqa: C901, PLR0913
     `save_dc` is the DC of the save these effects hang on, if any: a repeated save snapshots it.
 
     `extra_variables` adds expression variables for damage and heal amounts, such as `damage` in a trigger.
+
+    `from_trigger` says that a trigger applies these effects, so their damage fires no damage hooks.
     """
     extra = dict(extra_variables or {})
     for effect in effects:
         match effect:
             case DamageEffect():
-                rolled = evaluate(effect.amount, {**variables_for(source), **extra}, state.dice)
-                apply_damage(state, source, target, rolled.total, rolled.dice, effect.damage_type, events)
+                deal_damage(
+                    state,
+                    source,
+                    target,
+                    effect.amount,
+                    effect.damage_type,
+                    events,
+                    extra_variables=extra,
+                    from_trigger=from_trigger,
+                )
             case HealEffect():
                 rolled = evaluate(
                     effect.amount, {**variables_for(source, spell_level=spell_level), **extra}, state.dice
@@ -410,6 +476,7 @@ def apply_effects(  # noqa: C901, PLR0913
                     spell_level=spell_level,
                     cure=cure,
                     extra_variables=extra,
+                    from_trigger=from_trigger,
                 )
             case PushEffect():
                 push(state, source, target, effect.distance_ft, events)

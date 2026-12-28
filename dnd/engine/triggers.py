@@ -3,7 +3,7 @@
 from pydantic import BaseModel, ConfigDict
 
 from dnd.content import Hook, TriggerDef
-from dnd.engine.combat import apply_effects
+from dnd.engine import combat  # combat fires hooks through this module: both use module attributes, never names
 from dnd.engine.events import Event
 from dnd.engine.predicates import condition_ids, evaluate_predicate
 from dnd.engine.profiles import AttackProfile
@@ -58,4 +58,13 @@ def fire(
         target = owner if trigger.target == "self" else other
         if target is None:
             continue
-        apply_effects(state, owner, target, trigger.effects, source, events, extra_variables={"damage": context.damage})
+        combat.apply_effects(
+            state,
+            owner,
+            target,
+            trigger.effects,
+            source,
+            events,
+            extra_variables={"damage": context.damage},
+            from_trigger=True,
+        )

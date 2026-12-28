@@ -2,13 +2,25 @@ from collections.abc import Callable, Sequence
 
 import pytest
 
-from dnd.content import ConditionDef, ContentDB, FeatureDef, Hook, TriggerDef
+from dnd.content import ConditionDef, ContentDB, DamageType, FeatureDef, Hook, MonsterDef, TriggerDef
 from dnd.engine import apply, new_game
-from dnd.engine.choices import SimpleChoice
+from dnd.engine.choices import AimChoice, AttackChoice, CastChoice, MoveChoice, OpportunityAttackChoice, SimpleChoice
+from dnd.engine.combat import resolve_attack
 from dnd.engine.durations import remove_conditions
-from dnd.engine.events import ConditionRemoved, DeathSaveRolled, Event, Healed, TurnEnded
+from dnd.engine.events import (
+    ConditionAdded,
+    ConditionRemoved,
+    DamageDealt,
+    DeathSaveRolled,
+    Event,
+    Healed,
+    TurnEnded,
+)
+from dnd.engine.profiles import attack_profiles
 from dnd.engine.state import ActiveCondition, ConditionEndPoint, GameState, SourcedTrigger
 from dnd.engine.triggers import HookContext, fire
+
+Arena = Callable[..., tuple[GameState, list[Event]]]
 
 ROWS = ["########", "#......#", "########"]
 MEMBERS = [
@@ -177,3 +189,187 @@ def test_damage_variable_in_trigger_expression(game: Game) -> None:
     fire(state, "dealt_damage", wolf, state.creatures["aria"], HookContext(damage=6), events)
     (healed,) = _healed(events, "wolf")
     assert healed.amount == 3
+
+
+THORNS = TriggerDef.model_validate(
+    {
+        "on": "took_damage",
+        "when": {"type": "attack_is_melee"},
+        "target": "other",
+        "effects": [{"type": "damage", "amount": 2, "damage_type": "piercing"}],
+    }
+)
+LIFE_STEAL_FULL = TriggerDef.model_validate({"on": "dealt_damage", "effects": [{"type": "heal", "amount": "damage"}]})
+HEAL_ON_ATTACK = TriggerDef.model_validate({"on": "made_attack", "effects": [{"type": "heal", "amount": 2}]})
+THORNY_HP = 30
+HIT = 15
+MISS = 1
+LONGSWORD_DIE = 4
+FAIL = 1
+DUEL_ROWS = ["#########", "#.......#", "#.......#", "#.......#", "#########"]
+
+
+def _monster(
+    monster_id: str,
+    triggers: Sequence[TriggerDef],
+    *,
+    resistances: Sequence[DamageType] = (),
+    immunities: Sequence[DamageType] = (),
+) -> MonsterDef:
+    """A test monster with AC 10, 30 HP, a 10-damage claw that knocks prone, a 3-damage spit, and `triggers`."""
+    return MonsterDef.model_validate(
+        {
+            "id": monster_id,
+            "name": monster_id.title(),
+            "creature_type": "plant",
+            "ac": 10,
+            "hp": THORNY_HP,
+            "speed_ft": 30,
+            "abilities": {"str": 10, "dex": 10, "con": 10, "int": 10, "wis": 10, "cha": 10},
+            "proficiency_bonus": 2,
+            "resistances": list(resistances),
+            "immunities": list(immunities),
+            "traits": [{"id": f"{monster_id}_trait", "name": "Trait", "description": "Test", "triggers": triggers}],
+            "attacks": [
+                {
+                    "id": "claw",
+                    "name": "Claw",
+                    "kind": "melee",
+                    "to_hit": 5,
+                    "damage": "10",
+                    "damage_type": "slashing",
+                    "on_hit": [{"type": "apply_condition", "condition": "prone"}],
+                },
+                {
+                    "id": "spit",
+                    "name": "Spit",
+                    "kind": "ranged",
+                    "to_hit": 5,
+                    "normal_range_ft": 30,
+                    "long_range_ft": 60,
+                    "damage": "3",
+                    "damage_type": "acid",
+                },
+            ],
+        }
+    )
+
+
+THORNY = _monster("thorny", [THORNS])
+
+
+def _attack(state: GameState, attacker: str, target: str, attack: str, rolls: Sequence[int]) -> list[Event]:
+    state.dice.forced.extend(rolls)
+    profile = next(profile for profile in attack_profiles(state.creatures[attacker]) if profile.id == attack)
+    events: list[Event] = []
+    resolve_attack(state, state.creatures[attacker], state.creatures[target], profile, events)
+    return events
+
+
+def _damage(events: list[Event]) -> list[tuple[str, str, int]]:
+    return [(event.target, event.source, event.amount) for event in events if isinstance(event, DamageDealt)]
+
+
+def test_thorns_hits_a_melee_attacker(arena: Arena) -> None:
+    members = [("a", "aria", "character", "aria", (1, 1)), ("b", "thorny", "monster", "thorny", (2, 1))]
+    state, _ = arena(DUEL_ROWS, members, forced_rolls=[20, 1, HIT, LONGSWORD_DIE], monsters={"thorny": THORNY})
+    state, events = apply(state, AttackChoice(attack="longsword", target="thorny"))
+    assert _damage(events) == [("thorny", "aria", LONGSWORD_DIE + 3), ("aria", "thorny", 2)]
+    assert state.creatures["aria"].hp == state.creatures["aria"].max_hp - 2
+
+
+def test_thorns_ignores_a_ranged_attack(arena: Arena) -> None:
+    members = [("a", "spitter", "monster", "thorny", (1, 1)), ("b", "thorny", "monster", "thorny", (5, 1))]
+    state, _ = arena(DUEL_ROWS, members, forced_rolls=[20, 1], monsters={"thorny": THORNY})
+    events = _attack(state, "spitter", "thorny", "spit", [HIT])
+    assert _damage(events) == [("thorny", "spitter", 3)]
+
+
+def test_thorns_ignores_a_save_spell(arena: Arena) -> None:
+    members = [("a", "wren", "character", "wren", (1, 1)), ("b", "thorny", "monster", "thorny", (2, 1))]
+    state, _ = arena(DUEL_ROWS, members, forced_rolls=[20, 1, 2, 2, 2, FAIL], monsters={"thorny": THORNY})
+    state, _ = apply(state, CastChoice(spell="burning_hands", slot=1))
+    state, events = apply(state, AimChoice(at=(2, 1)))
+    assert _damage(events) == [("thorny", "wren", 6)]
+    assert state.creatures["wren"].hp == state.creatures["wren"].max_hp
+
+
+def test_thorns_answers_an_opportunity_attack(arena: Arena) -> None:
+    members = [("a", "aria", "character", "aria", (3, 2)), ("b", "thorny", "monster", "thorny", (4, 2))]
+    state, _ = arena(DUEL_ROWS, members, forced_rolls=[1, 20, HIT, LONGSWORD_DIE], monsters={"thorny": THORNY})
+    state, _ = apply(state, MoveChoice(to=(6, 2)))
+    assert state.pending is not None
+    assert (state.pending.kind, state.pending.actor) == ("reaction", "aria")
+    state, events = apply(state, OpportunityAttackChoice(attack="longsword", target="thorny"))
+    assert _damage(events) == [("thorny", "aria", LONGSWORD_DIE + 3), ("aria", "thorny", 2)]
+    assert state.creatures["aria"].hp == state.creatures["aria"].max_hp - 2
+
+
+def test_two_thorny_creatures_do_not_loop(arena: Arena) -> None:
+    members = [("a", "thorny_1", "monster", "thorny", (1, 1)), ("b", "thorny_2", "monster", "thorny", (2, 1))]
+    state, _ = arena(DUEL_ROWS, members, forced_rolls=[20, 1], monsters={"thorny": THORNY})
+    events = _attack(state, "thorny_1", "thorny_2", "claw", [HIT])
+    assert _damage(events) == [("thorny_2", "thorny_1", 10), ("thorny_1", "thorny_2", 2)]
+
+
+def test_thorns_can_kill_the_attacker(arena: Arena) -> None:
+    members = [("a", "clawer", "monster", "clawer", (1, 1)), ("b", "thorny", "monster", "thorny", (2, 1))]
+    monsters = {"thorny": THORNY, "clawer": _monster("clawer", [])}
+    state, _ = arena(DUEL_ROWS, members, forced_rolls=[20, 1], monsters=monsters)
+    state.creatures["clawer"].hp = 1
+    events = _attack(state, "clawer", "thorny", "claw", [HIT])
+    assert state.creatures["clawer"].dead
+    assert not any(isinstance(event, ConditionAdded) for event in events)
+
+
+def test_life_steal_heals_by_damage_dealt(arena: Arena) -> None:
+    members = [("a", "leech", "monster", "leech", (1, 1)), ("b", "stone", "monster", "stone", (2, 1))]
+    monsters = {"leech": _monster("leech", [LIFE_STEAL_FULL]), "stone": _monster("stone", [], resistances=["slashing"])}
+    state, _ = arena(DUEL_ROWS, members, forced_rolls=[20, 1], monsters=monsters)
+    state.creatures["leech"].hp = HURT_HP
+    events = _attack(state, "leech", "stone", "claw", [HIT])
+    (healed,) = _healed(events, "leech")
+    assert healed.amount == 5
+    assert state.creatures["stone"].hp == THORNY_HP - 5
+
+
+def test_zero_damage_fires_nothing(arena: Arena) -> None:
+    immune = _monster("immune", [THORNS], immunities=["slashing"])
+    members = [("a", "aria", "character", "aria", (1, 1)), ("b", "immune", "monster", "immune", (2, 1))]
+    state, _ = arena(DUEL_ROWS, members, forced_rolls=[20, 1, HIT, LONGSWORD_DIE], monsters={"immune": immune})
+    state, events = apply(state, AttackChoice(attack="longsword", target="immune"))
+    assert _damage(events) == [("immune", "aria", 0)]
+    assert state.creatures["aria"].hp == state.creatures["aria"].max_hp
+
+
+def test_made_attack_fires_on_a_miss(arena: Arena) -> None:
+    members = [("a", "eager", "monster", "eager", (1, 1)), ("b", "thorny", "monster", "thorny", (2, 1))]
+    monsters = {"thorny": THORNY, "eager": _monster("eager", [HEAL_ON_ATTACK])}
+    state, _ = arena(DUEL_ROWS, members, forced_rolls=[20, 1], monsters=monsters)
+    state.creatures["eager"].hp = HURT_HP
+    events = _attack(state, "eager", "thorny", "claw", [MISS])
+    assert _damage(events) == []
+    (healed,) = _healed(events, "eager")
+    assert healed.amount == 2
+
+
+def test_trigger_that_removes_its_own_condition_does_not_stop_the_next(game: Game) -> None:
+    fading = ConditionDef(
+        id="fading",
+        name="Fading",
+        description="Ends itself and heals 3 at the start of the turn",
+        triggers=[
+            TriggerDef.model_validate(
+                {"on": "turn_start", "effects": [{"type": "remove_condition", "conditions": ["fading"]}]}
+            ),
+            TriggerDef.model_validate({"on": "turn_start", "effects": [{"type": "heal", "amount": 3}]}),
+        ],
+    )
+    state = game(conditions=[fading])
+    wolf = state.creatures["wolf"]
+    wolf.hp = HURT_HP
+    wolf.conditions.append(ActiveCondition(condition="fading", source="test"))
+    events: list[Event] = []
+    fire(state, "turn_start", wolf, None, HookContext(), events)
+    assert ConditionRemoved(target="wolf", condition="fading") in events
+    assert len(_healed(events, "wolf")) == 1
