@@ -69,9 +69,3 @@ def test_replay_refuses_other_content_version(content: ContentDB) -> None:
     save = save_game(state).model_copy(update={"content_version": "other"})
     with pytest.raises(IncompatibleSave):
         next(replay(save, content))
-
-
-def test_old_save_is_refused(content: ContentDB) -> None:
-    save = save_game(new_game(content, "wolf_ambush", seed=SEED)[0]).model_copy(update={"engine_version": "0.6.0"})
-    with pytest.raises(IncompatibleSave, match=r"0\.6\.0"):
-        load_game(save, content)

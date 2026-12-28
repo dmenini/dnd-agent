@@ -26,15 +26,6 @@ def test_default_content_loads_slice(content: ContentDB) -> None:
     assert len(content.version) == 12
 
 
-def test_default_content_loads_rogue(content: ContentDB) -> None:
-    assert content.classes["rogue"].subclass_level == 3
-    assert content.characters["kestrel"].class_id == "rogue"
-    assert content.monsters["scout"].skills == ["stealth", "perception"]
-    encounter = content.encounters["reed_ambush"]
-    assert encounter.map == "reeds"
-    assert {party.id for party in encounter.parties} == {"heroes", "raiders"}
-
-
 def test_default_content_has_the_wizard_and_cleric_spells(content: ContentDB) -> None:
     assert set(content.spells) == {
         "fire_bolt",

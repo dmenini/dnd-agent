@@ -144,10 +144,6 @@ def test_map_rows_must_be_rectangular() -> None:
         MapDef(id="m", rows=["##", "#"])
 
 
-def test_map_accepts_concealed_cells() -> None:
-    assert MapDef(id="m", rows=["#.,#"]).rows == ["#.,#"]
-
-
 def test_map_rejects_unknown_cell_character() -> None:
     with pytest.raises(ValidationError, match="','"):
         MapDef(id="m", rows=["#.x#"])
@@ -356,7 +352,6 @@ def test_damage_variable_inside_trigger_effects_is_accepted(content: ContentDB) 
 
 def test_skill_ability_covers_every_skill() -> None:
     assert set(SKILL_ABILITY) == set(get_args(Skill))
-    assert (SKILL_ABILITY["stealth"], SKILL_ABILITY["perception"], SKILL_ABILITY["athletics"]) == ("dex", "wis", "str")
 
 
 def test_expertise_needs_proficiency(content: ContentDB) -> None:

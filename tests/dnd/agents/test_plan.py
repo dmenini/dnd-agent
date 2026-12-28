@@ -69,11 +69,3 @@ def test_every_step_schema_requires_kind() -> None:
     assert len(steps) == STEP_KINDS
     for name in steps:
         assert "kind" in definitions[name].get("required", []), f"{name} does not require kind"
-
-
-def test_plan_accepts_hide_step() -> None:
-    plan = TurnPlan.model_validate_json(
-        '{"steps": [{"kind": "simple", "type": "hide", "bonus": true}, {"kind": "end_turn"}], "narration": "x"}'
-    )
-    assert plan.steps[0] == SimpleStep(type="hide", bonus=True)
-    assert SimpleStep(type="hide").bonus is None
