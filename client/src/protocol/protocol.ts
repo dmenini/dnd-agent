@@ -909,9 +909,29 @@ export type Kind7 = "use";
  */
 export type Target14 = string;
 /**
+ * Area spell: creature id the blast should hit. Misty Step: candidate cell id, such as P2
+ */
+export type Focus = string | null;
+/**
+ * Step kind: cast a spell
+ */
+export type Kind8 = "cast";
+/**
+ * Spell slot level to spend, or null for a cantrip
+ */
+export type Slot3 = number | null;
+/**
+ * Spell id offered in the brief
+ */
+export type Spell4 = string;
+/**
+ * Creature ids to target; empty for area, cell and self spells
+ */
+export type Targets4 = string[];
+/**
  * Step kind: a simple action
  */
-export type Kind8 = "simple";
+export type Kind9 = "simple";
 /**
  * Which simple action to take
  */
@@ -919,11 +939,11 @@ export type Type74 = "dash" | "disengage" | "dodge" | "stand_up";
 /**
  * Step kind: end the turn
  */
-export type Kind9 = "end_turn";
+export type Kind10 = "end_turn";
 /**
  * Ordered steps to take this turn
  */
-export type Steps = (MoveStep | AttackStep | UseStep | SimpleStep | EndTurnStep)[];
+export type Steps = (MoveStep | AttackStep | UseStep | CastStep | SimpleStep | EndTurnStep)[];
 export type Type75 = "npc_plan";
 export type Type76 = "saved";
 export type Code =
@@ -1537,12 +1557,19 @@ export interface UseStep {
   kind: Kind7;
   target: Target14;
 }
-export interface SimpleStep {
+export interface CastStep {
+  focus: Focus;
   kind: Kind8;
+  slot: Slot3;
+  spell: Spell4;
+  targets: Targets4;
+}
+export interface SimpleStep {
+  kind: Kind9;
   type: Type74;
 }
 export interface EndTurnStep {
-  kind: Kind9;
+  kind: Kind10;
 }
 export interface Saved {
   save: SaveFile;

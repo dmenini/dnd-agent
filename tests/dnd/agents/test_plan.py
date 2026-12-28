@@ -17,7 +17,7 @@ PLAN_JSON = """
 """
 
 UNSAFE_KEYS = ("prefixItems", "patternProperties")
-STEP_KINDS = 5
+STEP_KINDS = 6
 SCHEMA_KEYS = ("type", "anyOf", "oneOf", "allOf", "$ref", "const", "enum")
 
 

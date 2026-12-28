@@ -81,3 +81,20 @@ def test_brief_lists_last_seen_enemies(arena: Arena) -> None:
     brief = _brief(state)
     assert "# Enemies last seen\n- wolf last seen at (3, 1) in round 3, 10 ft away\n" in brief
     assert brief.index("# Enemies you can see") < brief.index("# Enemies last seen") < brief.index("# Options now")
+
+
+def test_brief_lists_cast_options(arena: Arena) -> None:
+    members = [("a", "wren", "character", "wren", (2, 2)), ("b", "wolf", "monster", "wolf", (4, 2))]
+    state, _ = arena(ROWS, members, forced_rolls=[20, 1])
+    brief = _brief(state)
+    assert "- cast fire_bolt" in brief
+    assert "cantrip" in brief
+    assert "targets from: wolf" in brief
+    assert "- cast shatter (" in brief
+    assert "sphere 10 ft, range 60 ft" in brief
+    assert "slots 2" in brief
+    assert "cone 15 ft" in brief
+    assert "- cast misty_step" in brief
+    assert "candidate cell id" in brief
+    assert "- cast magic_missile" in brief
+    assert "slot 1: 3" in brief

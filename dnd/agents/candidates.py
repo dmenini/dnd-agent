@@ -5,7 +5,7 @@ from typing import Final
 from pydantic import BaseModel, ConfigDict
 
 from dnd.content import Cell
-from dnd.engine.choices import MoveOption, PendingChoice
+from dnd.engine.choices import AimOption, CastOption, MoveOption, PendingChoice
 from dnd.engine.geometry import GridMap, distance_ft, line_of_sight
 from dnd.engine.profiles import AttackProfile
 from dnd.engine.view import CreatureView, PartyView
@@ -13,6 +13,8 @@ from dnd.engine.view import CreatureView, PartyView
 MAX_CANDIDATES: Final = 12
 _CELLS_PER_ENEMY: Final = 3
 _ADJACENT_FT: Final = 5
+_ALLY_PENALTY: Final = 1000
+_MIN_ENEMIES_HIT: Final = 2
 
 
 class Candidate(BaseModel):
@@ -137,3 +139,77 @@ def candidate_cells(view: PartyView, pending: PendingChoice, actor_id: str) -> l
         tags = _tags(cell, feet, grid, profiles, enemies, move, generated_for.get(cell, []), labels)
         candidates.append(Candidate(id=f"P{index}", cell=cell, feet=feet, tags=tags))
     return candidates
+
+
+def decode_aim(option: AimOption, key: str, width: int, height: int) -> frozenset[Cell]:
+    """The cells an aim hits: `cells[key]`, else the template around the aim cell minus blocked offsets, on the map."""
+    if key in option.cells:
+        hit = list(option.cells[key])
+    else:
+        origin = _parse_cell(key)
+        blocked = set(option.aims.get(key, []))
+        hit = [
+            (origin[0] + dx, origin[1] + dy) for index, (dx, dy) in enumerate(option.template) if index not in blocked
+        ]
+        if not option.template:
+            hit = [origin]
+    return frozenset((x, y) for x, y in hit if 0 <= x < width and 0 <= y < height)
+
+
+def _aim_hits(view: PartyView, option: AimOption, actor_id: str, key: str) -> tuple[list[str], list[str]]:
+    """Known living enemies and allies (the caster is an ally) in an aim, each sorted by id."""
+    actor = next(creature for creature in view.creatures if creature.id == actor_id)
+    cells = decode_aim(option, key, view.width, view.height)
+    inside = [creature for creature in view.creatures if not creature.dead and creature.position in cells]
+    enemies = sorted(creature.id for creature in inside if creature.party != actor.party)
+    allies = sorted(creature.id for creature in inside if creature.party == actor.party)
+    return enemies, allies
+
+
+def score_aims(view: PartyView, option: AimOption, actor_id: str) -> list[tuple[str, int, int]]:
+    """(aim key, known enemies hit, known allies hit), best first.
+
+    Allies beyond `sculpt_max` cost a lot. Ties go to fewer allies, then the key.
+    """
+    scored: list[tuple[str, int, int]] = []
+    for key in option.aims.keys() | option.cells.keys():
+        enemies, allies = _aim_hits(view, option, actor_id, key)
+        scored.append((key, len(enemies), len(allies)))
+
+    def rank(item: tuple[str, int, int]) -> tuple[int, int, str]:
+        key, enemies, allies = item
+        return (-(enemies - max(0, allies - option.sculpt_max) * _ALLY_PENALTY), allies, key)
+
+    return sorted(scored, key=rank)
+
+
+def best_aim(
+    view: PartyView, option: AimOption, actor_id: str, focus: str | None = None
+) -> tuple[Cell, list[str]] | None:
+    """The best qualifying aim and the allies to sculpt out of it, or None.
+
+    An aim qualifies when it hits at least two known enemies and no more allies than `sculpt_max`.
+    With `focus`, the best qualifying aim that hits that creature wins; else the best qualifying aim.
+    """
+    qualifying = [
+        (key, _aim_hits(view, option, actor_id, key))
+        for key, enemies, allies in score_aims(view, option, actor_id)
+        if enemies >= _MIN_ENEMIES_HIT and allies <= option.sculpt_max
+    ]
+    preferred = [item for item in qualifying if focus is not None and focus in item[1][0]]
+    chosen = (preferred or qualifying)[:1]
+    return None if not chosen else (_parse_cell(chosen[0][0]), chosen[0][1][1])
+
+
+def worth_aiming(view: PartyView, option: CastOption, actor_id: str) -> bool:
+    """True if at least two known enemies are within the spell's range plus its size, so an aim may exist."""
+    actor = next(creature for creature in view.creatures if creature.id == actor_id)
+    reach = option.range_ft + (option.size_ft or 0)
+    near = [
+        creature
+        for creature in view.creatures
+        if creature.party != actor.party
+        and not creature.dead
+        and distance_ft(actor.position, creature.position) <= reach
+    ]
+    return len(near) >= _MIN_ENEMIES_HIT

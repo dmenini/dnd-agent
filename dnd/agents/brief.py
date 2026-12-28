@@ -3,7 +3,7 @@
 from pydantic import BaseModel, ConfigDict
 
 from dnd.agents.candidates import Candidate
-from dnd.engine.choices import AttackOption, MoveOption, PendingChoice, SimpleOption, UseOption
+from dnd.engine.choices import AttackOption, CastOption, MoveOption, PendingChoice, SimpleOption, UseOption
 from dnd.engine.geometry import distance_ft
 from dnd.engine.profiles import AttackProfile
 from dnd.engine.view import CreatureView, PartyView, SightingView
@@ -56,6 +56,25 @@ def _you_section(actor: CreatureView, persona: Persona, pending: PendingChoice) 
     return lines
 
 
+def _cast_line(option: CastOption) -> str:
+    slots = f"slots {', '.join(str(slot) for slot in option.slots)}" if option.slots else "cantrip"
+    head = f"- cast {option.spell} ({option.label}): level {option.level}, {slots}"
+    match option.target:
+        case "creature" | "creatures":
+            counts = ", ".join(f"slot {slot}: {count}" for slot, count in sorted(option.count.items()) if slot)
+            count = f" ({counts})" if counts else ""
+            return f"{head}, targets{count} from: {', '.join(option.targets) or 'nobody'}"
+        case "area":
+            area = f"{option.shape} {option.size_ft} ft, range {option.range_ft} ft"
+            return f"{head}, {area}; give focus = a creature id to hit"
+        case "cell":
+            return (
+                f"{head}, teleport to a cell within {option.range_ft} ft; give focus = a candidate cell id such as P1"
+            )
+        case _:
+            return f"{head}, on yourself"
+
+
 def _options_section(pending: PendingChoice) -> list[str]:
     lines = ["# Options now"]
     for option in pending.options:
@@ -63,6 +82,8 @@ def _options_section(pending: PendingChoice) -> list[str]:
             lines.append(f"- attack {option.attack} ({option.label}) on: {', '.join(option.targets) or 'nobody'}")
         elif isinstance(option, UseOption):
             lines.append(f"- use {option.action} ({option.label}) on: {', '.join(option.targets) or 'nobody'}")
+        elif isinstance(option, CastOption):
+            lines.append(_cast_line(option))
         elif isinstance(option, SimpleOption):
             lines.append(f"- {option.type} ({option.label})")
     return lines

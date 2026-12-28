@@ -39,6 +39,19 @@ class UseStep(_Step):
     target: str = Field(description="Creature id of the target, as listed in the brief")
 
 
+class CastStep(_Step):
+    kind: Literal["cast"] = Field(default="cast", description="Step kind: cast a spell")
+    spell: str = Field(description="Spell id offered in the brief")
+    slot: int | None = Field(default=None, description="Spell slot level to spend, or null for a cantrip")
+    targets: list[str] = Field(
+        default_factory=list, description="Creature ids to target; empty for area, cell and self spells"
+    )
+    focus: str | None = Field(
+        default=None,
+        description="Area spell: creature id the blast should hit. Misty Step: candidate cell id, such as P2",
+    )
+
+
 class SimpleStep(_Step):
     kind: Literal["simple"] = Field(default="simple", description="Step kind: a simple action")
     type: Literal["dash", "disengage", "dodge", "stand_up"] = Field(description="Which simple action to take")
@@ -48,7 +61,7 @@ class EndTurnStep(_Step):
     kind: Literal["end_turn"] = Field(default="end_turn", description="Step kind: end the turn")
 
 
-PlanStep = Annotated[MoveStep | AttackStep | UseStep | SimpleStep | EndTurnStep, Field(discriminator="kind")]
+PlanStep = Annotated[MoveStep | AttackStep | UseStep | CastStep | SimpleStep | EndTurnStep, Field(discriminator="kind")]
 
 
 class TurnPlan(_Model):

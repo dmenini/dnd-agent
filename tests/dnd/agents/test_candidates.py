@@ -2,11 +2,13 @@ from collections.abc import Callable
 
 import pytest
 
-from dnd.agents.candidates import MAX_CANDIDATES, Candidate, candidate_cells
-from dnd.engine import party_view
+from dnd.agents.candidates import MAX_CANDIDATES, Candidate, best_aim, candidate_cells, decode_aim, score_aims
+from dnd.engine import apply, party_view
+from dnd.engine.choices import AimOption, CastChoice
 from dnd.engine.events import Event
 from dnd.engine.geometry import GridMap, line_of_sight
 from dnd.engine.state import GameState, Sighting
+from dnd.engine.view import PartyView
 
 Arena = Callable[..., tuple[GameState, list[Event]]]
 
@@ -147,3 +149,65 @@ def test_candidates_stay_within_cap_with_sightings(arena: Arena) -> None:
     assert "toward last seen wolf_5" in tags
     assert "toward last seen wolf_6" in tags
     assert "retreat" in candidates[-1].tags
+
+
+SPELL_ROWS = [
+    "##############",
+    "#.......#....#",
+    "#.......#....#",
+    "#.......#....#",
+    "#.......#....#",
+    "#.......#....#",
+    "##############",
+]
+WREN = ("a", "wren", "character", "wren", (2, 3))
+ARIA = ("a", "aria", "character", "aria", (3, 5))
+
+
+def _wolf(wolf_id: str, at: tuple[int, int]) -> tuple[str, str, str, str, tuple[int, int]]:
+    return ("b", wolf_id, "monster", "wolf", at)
+
+
+def _aim_step(arena: Arena, members: list[tuple[str, str, str, str, tuple[int, int]]]) -> tuple[PartyView, AimOption]:
+    state, _ = arena(SPELL_ROWS, members, forced_rolls=[20, *[1] * (len(members) - 1)])
+    state, _ = apply(state, CastChoice(spell="shatter", slot=2))
+    assert state.pending is not None
+    option = next(option for option in state.pending.options if isinstance(option, AimOption))
+    return party_view(state, "a"), option
+
+
+def test_decode_aim_clips_to_the_map_and_drops_blocked_cells() -> None:
+    option = AimOption(label="x", cost="action", spell="shatter", slot=2, template=[(0, 0), (1, 0), (-1, 0)])
+    option = option.model_copy(update={"aims": {"0,0": [1], "3,3": []}})
+    assert decode_aim(option, "0,0", 5, 5) == {(0, 0)}  # (1, 0) is blocked and (-1, 0) is off the map
+    assert decode_aim(option, "3,3", 5, 5) == {(3, 3), (4, 3), (2, 3)}
+    assert decode_aim(option, "3,3", 4, 5) == {(3, 3), (2, 3)}
+    cone = option.model_copy(update={"template": [], "cells": {"2,2": [(2, 2), (3, 2), (9, 9)]}})
+    assert decode_aim(cone, "2,2", 5, 5) == {(2, 2), (3, 2)}
+
+
+def test_score_aims_counts_enemies_and_allies_and_pins_the_order(arena: Arena) -> None:
+    members = [WREN, ARIA, _wolf("wolf_1", (6, 3)), _wolf("wolf_2", (7, 3))]
+    view, option = _aim_step(arena, members)
+    scores = score_aims(view, option, "wren")
+    by_key = {key: (enemies, allies) for key, enemies, allies in scores}
+    assert by_key["6,3"] == (2, 0)
+    assert by_key["5,5"] == (2, 1)  # both wolves and Aria
+    best = [item for item in scores if item[1:] == (2, 0)]
+    assert scores[: len(best)] == best
+    assert [key for key, _, _ in best] == sorted(key for key, _, _ in best)  # ties sort by key
+    assert scores[len(best)][1:] != (2, 0)
+
+
+def test_best_aim_needs_two_enemies_and_sculpts_allies(arena: Arena) -> None:
+    view, option = _aim_step(arena, [WREN, ARIA, _wolf("wolf_1", (6, 3)), _wolf("wolf_2", (7, 3))])
+    best = best_aim(view, option, "wren")
+    assert best is not None
+    assert best[1] == []
+    assert best_aim(view, option, "wren", focus="wolf_2") is not None
+    single_view, single_option = _aim_step(arena, [WREN, ARIA, _wolf("wolf_1", (6, 3))])
+    assert best_aim(single_view, single_option, "wren") is None
+    sculpting = option.model_copy(update={"sculpt_max": 1})
+    with_ally = best_aim(view, sculpting, "wren", focus="wolf_1")
+    assert with_ally is not None
+    assert with_ally[1] == []  # the best aim still hits no ally: fewer allies win ties

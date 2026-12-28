@@ -11,7 +11,7 @@ from collections.abc import Awaitable, Callable
 
 from dnd.agents import BasicPolicy, Controller, Planner, TurnPlan, describe_event
 from dnd.agents.llm import NpcLlmSettings, StrandsPlanner
-from dnd.agents.plan import AttackStep, EndTurnStep, MoveStep, PlanStep, SimpleStep, UseStep
+from dnd.agents.plan import AttackStep, CastStep, EndTurnStep, MoveStep, PlanStep, SimpleStep, UseStep
 from dnd.agents.wiring import npc_controllers
 from dnd.content import default_content
 from dnd.engine import new_game
@@ -32,6 +32,8 @@ def _describe_step(step: PlanStep) -> str:
             return f"attack {step.target} with {step.attack}"
         case UseStep():
             return f"use {step.action} on {step.target}"
+        case CastStep():
+            return f"cast {step.spell} at {', '.join(step.targets) or step.focus or 'self'}"
         case SimpleStep():
             return f"simple {step.type}"
         case EndTurnStep():

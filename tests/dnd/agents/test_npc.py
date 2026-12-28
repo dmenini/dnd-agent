@@ -6,11 +6,15 @@ import pytest
 from pydantic import ValidationError
 
 from dnd.agents import BasicPolicy, Controller, NpcController, Persona, PlannerError, PlanReport, TurnPlan
-from dnd.agents.plan import AttackStep, EndTurnStep, MoveStep, SimpleStep
-from dnd.content import ContentDB
+from dnd.agents.candidates import candidate_cells
+from dnd.agents.npc import _match
+from dnd.agents.plan import AttackStep, CastStep, EndTurnStep, MoveStep, SimpleStep
+from dnd.content import Cell, ContentDB
 from dnd.engine import apply, load_game, new_game, party_view, save_game
 from dnd.engine.choices import (
+    AimChoice,
     AttackChoice,
+    CastChoice,
     Choice,
     MoveChoice,
     OpportunityAttackChoice,
@@ -18,7 +22,7 @@ from dnd.engine.choices import (
     SimpleChoice,
     SimpleOption,
 )
-from dnd.engine.events import Event
+from dnd.engine.events import DamageDealt, Event
 from dnd.engine.state import GameState
 from dnd.engine.view import PartyView
 from dnd.server.session import Step, run_session
@@ -75,7 +79,9 @@ class _SlowPlanner:
         return TurnPlan(steps=[EndTurnStep()], narration="")
 
 
-def _plan(*steps: MoveStep | AttackStep | SimpleStep | EndTurnStep, narration: str = "", intent: str = "") -> TurnPlan:
+def _plan(
+    *steps: MoveStep | AttackStep | CastStep | SimpleStep | EndTurnStep, narration: str = "", intent: str = ""
+) -> TurnPlan:
     return TurnPlan(steps=list(steps), narration=narration, intent=intent)
 
 
@@ -305,3 +311,94 @@ async def test_full_encounter_with_npc_controllers(content: ContentDB, caplog: p
     assert any("re-plans" in message for message in caplog.messages)
     assert any("falls back" in message for message in caplog.messages)
     assert load_game(save_game(final), content).model_dump() == final.model_dump()
+
+
+SPELL_ROWS = [
+    "##############",
+    "#.......#....#",
+    "#.......#....#",
+    "#.......#....#",
+    "#.......#....#",
+    "#.......#....#",
+    "##############",
+]
+WREN = ("a", "wren", "character", "wren", (2, 3))
+WOLVES = [("b", "wolf_1", "monster", "wolf", (6, 3)), ("b", "wolf_2", "monster", "wolf", (7, 3))]
+SHATTER = CastStep(spell="shatter", slot=2, focus="wolf_2")
+
+
+async def _wren_cast_then_aim(
+    arena: Arena, planner: _FakePlanner | _ConstantPlanner, members: list[tuple[str, str, str, str, Cell]]
+) -> tuple[NpcController, GameState, Choice, Choice]:
+    state, _ = arena(SPELL_ROWS, members, forced_rolls=[20, *[1] * (len(members) - 1)])
+    npc = NpcController("wren", Persona(name="Wren"), planner)
+    assert state.pending is not None
+    cast = await npc.choose(party_view(state, "a"), state.pending)
+    state, _ = apply(state, cast)
+    assert state.pending is not None
+    assert state.pending.kind == "aim"
+    aim = await npc.choose(party_view(state, "a"), state.pending)
+    return npc, state, cast, aim
+
+
+@pytest.mark.asyncio
+async def test_npc_answers_aim_step_without_llm(arena: Arena) -> None:
+    planner = _ConstantPlanner(_plan(SHATTER, EndTurnStep()))
+    _, state, cast, aim = await _wren_cast_then_aim(arena, planner, [WREN, *WOLVES])
+    assert cast == CastChoice(spell="shatter", slot=2)
+    assert isinstance(aim, AimChoice)
+    assert planner.calls == 1
+    state, events = apply(state, aim)
+    assert {event.target for event in events if isinstance(event, DamageDealt)} == {"wolf_1", "wolf_2"}
+
+
+@pytest.mark.asyncio
+async def test_npc_cancels_when_no_aim_scores(arena: Arena) -> None:
+    planner = _ConstantPlanner(_plan(SHATTER, EndTurnStep()))
+    npc, state, _, aim = await _wren_cast_then_aim(arena, planner, [WREN, WOLVES[0]])
+    assert aim == SimpleChoice(type="cancel")
+    state, _ = apply(state, aim)
+    assert state.pending is not None
+    assert await npc.choose(party_view(state, "a"), state.pending) == END  # the plan goes on after the cancel
+    assert planner.calls == 1
+
+
+@pytest.mark.asyncio
+async def test_npc_casts_misty_step_to_a_candidate_cell(arena: Arena) -> None:
+    state, _ = arena(SPELL_ROWS, [WREN, WOLVES[0]], forced_rolls=[20, 1])
+    view = party_view(state, "a")
+    assert state.pending is not None
+    cell = next(candidate for candidate in candidate_cells(view, state.pending, "wren") if candidate.id == "P1")
+    planner = _ConstantPlanner(_plan(CastStep(spell="misty_step", slot=2, focus="P1"), EndTurnStep()))
+    npc = NpcController("wren", Persona(name="Wren"), planner)
+    cast = await npc.choose(view, state.pending)
+    state, _ = apply(state, cast)
+    assert state.pending is not None
+    aim = await npc.choose(party_view(state, "a"), state.pending)
+    assert aim == AimChoice(at=cell.cell)
+    unknown = _ConstantPlanner(_plan(CastStep(spell="misty_step", slot=2, focus="P99")))
+    _, _, _, bad_aim = await _wren_cast_then_aim(arena, unknown, [WREN, WOLVES[0]])
+    assert bad_aim == SimpleChoice(type="cancel")
+
+
+@pytest.mark.parametrize(
+    "step",
+    [
+        CastStep(spell="shatter", slot=1),  # no level 1 slot offered for it
+        CastStep(spell="fire_bolt", slot=None, targets=["nobody"]),
+        CastStep(spell="fire_bolt", slot=None, targets=["wolf_1", "wolf_2"]),
+        CastStep(spell="shatter", slot=2, targets=["wolf_1"]),
+        CastStep(spell="fireball", slot=3),
+    ],
+)
+def test_cast_step_needs_an_offered_option(arena: Arena, step: CastStep) -> None:
+    state, _ = arena(SPELL_ROWS, [WREN, *WOLVES], forced_rolls=[20, 1, 1])
+    assert state.pending is not None
+    assert _match(step, state.pending, {}) is None
+
+
+def test_cast_step_matches_an_offered_option(arena: Arena) -> None:
+    state, _ = arena(SPELL_ROWS, [WREN, *WOLVES], forced_rolls=[20, 1, 1])
+    assert state.pending is not None
+    fire_bolt = CastStep(spell="fire_bolt", targets=["wolf_1"])
+    assert _match(fire_bolt, state.pending, {}) == CastChoice(spell="fire_bolt", targets=["wolf_1"])
