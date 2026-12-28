@@ -1,7 +1,7 @@
 """Build a new game from content."""
 
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 
 from dnd.content import (
     BonusSimpleType,
@@ -13,6 +13,7 @@ from dnd.content import (
     MonsterDef,
     ResourceDef,
 )
+from dnd.content.schema.effects import summon_effects
 from dnd.engine.abilities import ability_mod, proficiency_bonus, spell_bonuses
 from dnd.engine.dice import Dice
 from dnd.engine.events import Event, InitiativeEntry, InitiativeRolled
@@ -70,6 +71,7 @@ def new_game(
         consumables=dict(content.consumables),
         pending=None,
         disengage_after_rounds=encounter_def.disengage_after_rounds,
+        summon_defs=_summon_defs(content, creatures.values()),
     )
     # Rebuild from plain data once per game: deep copies share content defs, so this keeps a game from sharing them
     # with the content.
@@ -79,6 +81,13 @@ def new_game(
     ]
     start_turn(state, events)
     return state, events
+
+
+def _summon_defs(content: ContentDB, creatures: Iterable[Creature]) -> dict[str, MonsterDef]:
+    """Copy the stat block of every monster that a creature's spells can summon."""
+    spells = [spell for creature in creatures for spell in creature.spells]
+    monster_ids = {summon.monster for spell in spells for summon in summon_effects(spell.effects)}
+    return {monster_id: content.monsters[monster_id] for monster_id in sorted(monster_ids)}
 
 
 def _build_creature(content: ContentDB, member: MemberDef, party_id: str) -> Creature:

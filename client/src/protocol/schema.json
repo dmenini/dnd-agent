@@ -115,6 +115,7 @@
                 "remove_condition": "#/$defs/RemoveConditionEffect",
                 "save": "#/$defs/SaveEffect",
                 "split_heal": "#/$defs/SplitHealEffect",
+                "summon": "#/$defs/SummonEffect",
                 "teleport": "#/$defs/TeleportEffect"
               },
               "propertyName": "type"
@@ -146,6 +147,9 @@
               },
               {
                 "$ref": "#/$defs/SaveEffect"
+              },
+              {
+                "$ref": "#/$defs/SummonEffect"
               }
             ]
           },
@@ -1224,6 +1228,7 @@
                 "remove_condition": "#/$defs/RemoveConditionEffect",
                 "save": "#/$defs/SaveEffect",
                 "split_heal": "#/$defs/SplitHealEffect",
+                "summon": "#/$defs/SummonEffect",
                 "teleport": "#/$defs/TeleportEffect"
               },
               "propertyName": "type"
@@ -1255,6 +1260,9 @@
               },
               {
                 "$ref": "#/$defs/SaveEffect"
+              },
+              {
+                "$ref": "#/$defs/SummonEffect"
               }
             ]
           },
@@ -4912,6 +4920,7 @@
                 "remove_condition": "#/$defs/RemoveConditionEffect",
                 "save": "#/$defs/SaveEffect",
                 "split_heal": "#/$defs/SplitHealEffect",
+                "summon": "#/$defs/SummonEffect",
                 "teleport": "#/$defs/TeleportEffect"
               },
               "propertyName": "type"
@@ -4943,6 +4952,9 @@
               },
               {
                 "$ref": "#/$defs/SaveEffect"
+              },
+              {
+                "$ref": "#/$defs/SummonEffect"
               }
             ]
           },
@@ -4963,6 +4975,7 @@
                 "remove_condition": "#/$defs/RemoveConditionEffect",
                 "save": "#/$defs/SaveEffect",
                 "split_heal": "#/$defs/SplitHealEffect",
+                "summon": "#/$defs/SummonEffect",
                 "teleport": "#/$defs/TeleportEffect"
               },
               "propertyName": "type"
@@ -4994,6 +5007,9 @@
               },
               {
                 "$ref": "#/$defs/SaveEffect"
+              },
+              {
+                "$ref": "#/$defs/SummonEffect"
               }
             ]
           },
@@ -5644,6 +5660,132 @@
         "cap_fraction"
       ],
       "title": "SplitHealEffect",
+      "type": "object"
+    },
+    "SummonEffect": {
+      "additionalProperties": false,
+      "properties": {
+        "attack_bonus": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Overrides the to-hit of the summon's attacks",
+          "title": "Attack Bonus"
+        },
+        "blocks": {
+          "default": true,
+          "description": "The summons block movement",
+          "title": "Blocks",
+          "type": "boolean"
+        },
+        "can_attack": {
+          "default": true,
+          "description": "The summons can attack",
+          "title": "Can Attack",
+          "type": "boolean"
+        },
+        "control": {
+          "description": "`own_turn`: the summon takes its own turn. `commanded`: the owner spends actions to command it",
+          "enum": [
+            "own_turn",
+            "commanded"
+          ],
+          "title": "Control",
+          "type": "string"
+        },
+        "count": {
+          "default": 1,
+          "description": "Number of creatures summoned",
+          "minimum": 1,
+          "title": "Count",
+          "type": "integer"
+        },
+        "damage": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Overrides the damage of the summon's attacks",
+          "title": "Damage"
+        },
+        "monster": {
+          "description": "Monster id of the stat block",
+          "title": "Monster",
+          "type": "string"
+        },
+        "sees": {
+          "default": true,
+          "description": "The summons share sight with the owner's party",
+          "title": "Sees",
+          "type": "boolean"
+        },
+        "targetable": {
+          "default": true,
+          "description": "Enemies may target the summons",
+          "title": "Targetable",
+          "type": "boolean"
+        },
+        "type": {
+          "const": "summon",
+          "description": "Summons creatures from a monster stat block",
+          "title": "Type",
+          "type": "string"
+        },
+        "until": {
+          "description": "When the summons vanish",
+          "discriminator": {
+            "mapping": {
+              "never": "#/$defs/NeverUntil",
+              "rounds": "#/$defs/RoundsUntil",
+              "turn": "#/$defs/TurnUntil"
+            },
+            "propertyName": "type"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/TurnUntil"
+            },
+            {
+              "$ref": "#/$defs/RoundsUntil"
+            },
+            {
+              "$ref": "#/$defs/NeverUntil"
+            }
+          ],
+          "title": "Until"
+        }
+      },
+      "required": [
+        "type",
+        "monster",
+        "count",
+        "control",
+        "until",
+        "attack_bonus",
+        "damage",
+        "targetable",
+        "sees",
+        "blocks",
+        "can_attack"
+      ],
+      "title": "SummonEffect",
       "type": "object"
     },
     "TargetHasCondition": {

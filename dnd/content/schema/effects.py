@@ -1,5 +1,6 @@
 """Effects, actions and monster attacks."""
 
+from collections.abc import Iterator
 from typing import Annotated, Literal, Self
 
 from pydantic import Field, model_validator
@@ -88,6 +89,22 @@ class SaveEffect(ContentModel):
     on_success: list["Effect"] = Field(default=[], description="Effects on a successful save")
 
 
+class SummonEffect(ContentModel):
+    type: Literal["summon"] = Field(description="Summons creatures from a monster stat block")
+    monster: str = Field(description="Monster id of the stat block")
+    count: int = Field(default=1, ge=1, description="Number of creatures summoned")
+    control: Literal["own_turn", "commanded"] = Field(
+        description="`own_turn`: the summon takes its own turn. `commanded`: the owner spends actions to command it"
+    )
+    until: Until = Field(description="When the summons vanish")
+    attack_bonus: Expr | None = Field(default=None, description="Overrides the to-hit of the summon's attacks")
+    damage: Expr | None = Field(default=None, description="Overrides the damage of the summon's attacks")
+    targetable: bool = Field(default=True, description="Enemies may target the summons")
+    sees: bool = Field(default=True, description="The summons share sight with the owner's party")
+    blocks: bool = Field(default=True, description="The summons block movement")
+    can_attack: bool = Field(default=True, description="The summons can attack")
+
+
 Effect = Annotated[
     DamageEffect
     | HealEffect
@@ -97,7 +114,8 @@ Effect = Annotated[
     | GrantActionEffect
     | PushEffect
     | TeleportEffect
-    | SaveEffect,
+    | SaveEffect
+    | SummonEffect,
     Field(discriminator="type"),
 ]
 
@@ -135,3 +153,13 @@ class AttackDef(ContentModel):
             msg = "ranged attacks require normal_range_ft and long_range_ft"
             raise ValueError(msg)
         return self
+
+
+def summon_effects(effects: list[Effect]) -> Iterator[SummonEffect]:
+    """Yield every summon effect in `effects`, including those nested in save outcomes."""
+    for effect in effects:
+        if isinstance(effect, SummonEffect):
+            yield effect
+        elif isinstance(effect, SaveEffect):
+            yield from summon_effects(effect.on_failure)
+            yield from summon_effects(effect.on_success)

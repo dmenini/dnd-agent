@@ -17,6 +17,7 @@ from dnd.content import (
     CreatureType,
     DamageType,
     Mark,
+    MonsterDef,
     Rule,
     Skill,
     SpellDef,
@@ -118,6 +119,16 @@ class SourcedTrigger(_Model):
     trigger: TriggerDef
 
 
+class SummonInfo(_Model):
+    owner: str
+    spell: str
+    control: Literal["own_turn", "commanded"]
+    targetable: bool
+    sees: bool
+    blocks: bool
+    can_attack: bool
+
+
 class Creature(_Model):
     id: str
     name: str
@@ -161,6 +172,8 @@ class Creature(_Model):
     marks: list[Mark] = Field(default_factory=list)
     reckless_condition: str | None = None
     bonus_simple_actions: list[BonusSimpleType] = Field(default_factory=list)
+    summon: SummonInfo | None = None
+    gone: bool = False
 
     def add_mark(self, mark: Mark) -> None:
         if mark not in self.marks:
@@ -229,6 +242,8 @@ class GameState(_Model):
     sightings: dict[str, list[Sighting]] = Field(default_factory=dict)  # party id -> sightings by creature id
     disengage_after_rounds: int = 3  # end as disengaged after this many full rounds without contact
     last_contact_round: int = 0  # last round in which any party knew where a conscious enemy was
+    summon_defs: dict[str, MonsterDef] = Field(default_factory=dict)
+    summon_counter: int = 0
     history: list[Choice] = Field(default_factory=list)
 
     @property

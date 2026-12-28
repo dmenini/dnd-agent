@@ -416,3 +416,27 @@ def test_weapon_damage_type_is_rejected_in_spells(content: ContentDB, make_spell
     spell = make_spell("edge", damage={"amount": "1d6", "damage_type": "fire"}, effects=[WEAPON_DAMAGE])
     with pytest.raises(ContentError, match="the damage type 'weapon' is allowed only"):
         content.extend(spells={"edge": spell})
+
+
+SUMMON_EFFECT: dict[str, object] = {
+    "type": "summon",
+    "monster": "wolf",
+    "control": "own_turn",
+    "until": {"type": "rounds", "rounds": 10},
+}
+
+
+def test_summon_effect_rejects_unknown_monster(content: ContentDB, make_spell: Callable[..., SpellDef]) -> None:
+    spell = make_spell("call_beast", target={"type": "cell"}, effects=[{**SUMMON_EFFECT, "monster": "griffon"}])
+    with pytest.raises(ContentError, match="griffon"):
+        content.extend(spells={"call_beast": spell})
+
+
+def test_concentration_summon_spell_is_valid(make_spell: Callable[..., SpellDef]) -> None:
+    spell = make_spell("call_beast", level=1, concentration=True, target={"type": "cell"}, effects=[SUMMON_EFFECT])
+    assert spell.concentration
+
+
+def test_concentration_on_cell_needs_a_summon(make_spell: Callable[..., SpellDef]) -> None:
+    with pytest.raises(ValidationError, match="needs a summon effect"):
+        make_spell("call_beast", concentration=True, target={"type": "cell"})

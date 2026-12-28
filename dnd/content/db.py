@@ -12,7 +12,7 @@ from pydantic.fields import FieldInfo
 from dnd.content.schema.common import ContentModel, Expr
 from dnd.content.schema.conditions import ConditionDef
 from dnd.content.schema.creatures import CharacterDef, ClassDef, FeatureDef, MonsterDef, SubclassDef
-from dnd.content.schema.effects import DamageEffect
+from dnd.content.schema.effects import DamageEffect, summon_effects
 from dnd.content.schema.encounters import EncounterDef, MapDef
 from dnd.content.schema.items import ArmorDef, ConsumableDef, WeaponDef
 from dnd.content.schema.spells import SpellDef
@@ -81,6 +81,13 @@ class ContentDB(ContentModel):
         yield from self._subclass_problems()
         yield from self._class_problems()
         yield from self._encounter_problems()
+        yield from self._summon_problems()
+
+    def _summon_problems(self) -> Iterator[str]:
+        for spell in self.spells.values():
+            for summon in summon_effects(spell.effects):
+                if summon.monster not in self.monsters:
+                    yield f"spells.{spell.id}: summon: unknown monster '{summon.monster}'"
 
     def _condition_problems(self) -> Iterator[str]:
         for name in self._collection_names():

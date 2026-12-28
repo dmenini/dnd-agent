@@ -37,6 +37,7 @@ from dnd.content.schema.effects import (
     RepeatSave,
     RoundsUntil,
     SaveEffect,
+    SummonEffect,
     TurnUntil,
     Until,
 )
@@ -113,6 +114,7 @@ __all__ = [
     "SpellTargetKind",
     "Spellcasting",
     "SubclassDef",
+    "SummonEffect",
     "TargetSide",
     "TriggerDef",
     "TurnUntil",
