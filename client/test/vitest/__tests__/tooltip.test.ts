@@ -19,6 +19,8 @@ const BURNING_HANDS: CastOption = {
   size_ft: 15,
   range_ft: 0,
   cures: {},
+  creature_types: [],
+  cure_conditions: [],
   distinct: false,
   effect: 'damage',
   school: 'evocation',

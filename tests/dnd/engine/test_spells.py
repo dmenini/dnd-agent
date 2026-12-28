@@ -331,3 +331,17 @@ def test_heal_spell_option_carries_the_heal_expression(
     option = _offered(state, "mend")
     assert option is not None
     assert (option.heal, option.damage) == ("1d8 + wis_mod", None)
+
+
+def test_cast_option_lists_the_allowed_creature_types(
+    make_spell: Callable[..., SpellDef], wren_game: Callable[..., GameState]
+) -> None:
+    spell = make_spell(
+        "grasp",
+        target={"type": "creatures", "count": 1, "side": "enemy", "repeat": False, "creature_types": ["beast"]},
+        save={"ability": "wis"},
+    )
+    state = wren_game([spell], [WREN, WOLF_NEAR], ROWS)
+    option = _offered(state, "grasp")
+    assert option is not None
+    assert option.creature_types == ["beast"]

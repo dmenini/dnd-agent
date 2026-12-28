@@ -1154,6 +1154,20 @@
           "title": "Count",
           "type": "object"
         },
+        "creature_types": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Creature Types",
+          "type": "array"
+        },
+        "cure_conditions": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Cure Conditions",
+          "type": "array"
+        },
         "cures": {
           "additionalProperties": {
             "items": {
@@ -1314,6 +1328,8 @@
         "size_ft",
         "range_ft",
         "cures",
+        "creature_types",
+        "cure_conditions",
         "effect",
         "name",
         "school",
@@ -1887,6 +1903,10 @@
           "title": "Conditions",
           "type": "array"
         },
+        "creature_type": {
+          "title": "Creature Type",
+          "type": "string"
+        },
         "dead": {
           "title": "Dead",
           "type": "boolean"
@@ -1952,6 +1972,7 @@
         "name",
         "party",
         "kind",
+        "creature_type",
         "position",
         "conditions",
         "health",

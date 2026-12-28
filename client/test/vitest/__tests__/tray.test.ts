@@ -24,6 +24,8 @@ const CAST_OPTION: CastOption = {
   size_ft: null,
   range_ft: 120,
   cures: {},
+  creature_types: [],
+  cure_conditions: [],
   distinct: false,
   effect: 'damage',
   school: 'evocation',

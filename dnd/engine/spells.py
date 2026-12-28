@@ -194,6 +194,8 @@ def cast_options(state: GameState, actor: Creature) -> list[CastOption]:
                 size_ft=area.size_ft if area is not None else None,
                 range_ft=spell.range_ft,
                 cures=cures or {},
+                creature_types=list(spell.target.creature_types) if isinstance(spell.target, ChosenTarget) else [],
+                cure_conditions=list(dict.fromkeys(_listed_cures(spell))),
                 effect=_effect_kind(spell),
                 name=spell.name,
                 school=spell.school,

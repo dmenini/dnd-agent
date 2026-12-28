@@ -44,6 +44,8 @@ function castOption(overrides: Partial<CastOption>): CastOption {
     size_ft: null,
     range_ft: 60,
     cures: {},
+    creature_types: [],
+    cure_conditions: [],
     distinct: false,
     effect: 'damage',
     school: 'evocation',

@@ -56,6 +56,7 @@ class CreatureView(_Model):
     name: str
     party: str
     kind: Literal["character", "monster"]
+    creature_type: str
     position: Cell
     conditions: list[str]
     health: HealthState
@@ -142,6 +143,7 @@ def _creature_view(
         name=creature.name,
         party=creature.party,
         kind=creature.kind,
+        creature_type=creature.creature_type,
         position=creature.position,
         conditions=condition_ids(state, creature),
         health=health_state(creature.hp, creature.max_hp, dead=creature.dead),

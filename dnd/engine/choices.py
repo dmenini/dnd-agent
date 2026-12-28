@@ -67,6 +67,8 @@ class CastOption(_Model):
     size_ft: int | None = None
     range_ft: int
     cures: dict[str, list[str]] = Field(default_factory=dict)  # target id -> condition ids the spell can remove
+    creature_types: list[str] = Field(default_factory=list)  # allowed creature types; empty means any
+    cure_conditions: list[str] = Field(default_factory=list)  # every condition the spell can remove
     effect: Literal["damage", "heal", "buff", "control", "cure", "other"] = "other"  # what the spell does, for agents
     name: str = ""
     school: str = ""
