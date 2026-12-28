@@ -32,6 +32,7 @@ import type {
   PartyView,
   PendingChoice
 } from '../protocol/protocol';
+import { isDistinct } from './intent';
 import { STRINGS } from '../strings';
 import type { Chip } from './chips';
 import type { useCastFlow } from './useCastFlow';
@@ -240,9 +241,20 @@ export function useBoardInteraction(input: {
         sameCell(item.cell, cell ?? [-1, -1])
       );
       if (target) {
+        const intentState = cast.state.value;
+        if (
+          intentState !== null &&
+          isDistinct(intentState) &&
+          intentState.targets.includes(target.id)
+        ) {
+          return STRINGS.board.removePick;
+        }
         const count = cast.targetCount.value ?? 1;
         if ((cast.state.value?.targets.length ?? 0) >= count && count > 1) {
           return null;
+        }
+        if (intentState !== null && isDistinct(intentState)) {
+          return STRINGS.board.addPick;
         }
         return cast.state.value?.intent.kind === 'cast' &&
           cast.state.value.intent.option.target === 'creatures'
@@ -370,6 +382,11 @@ export function useBoardInteraction(input: {
       sameCell(item.cell, cell)
     );
     const count = cast?.targetCount.value;
+    const intentState = cast?.state.value;
+    if (intentState && target && isDistinct(intentState)) {
+      // Picks within 1..count are enough to cast, so Enter on a picked creature casts.
+      return picked.includes(target.id);
+    }
     // With one pick a click on another foe replaces it, so only a second dart needs the confirm.
     return (
       target !== undefined &&

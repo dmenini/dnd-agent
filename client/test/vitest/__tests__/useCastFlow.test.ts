@@ -32,6 +32,13 @@ function castOption(overrides: object = {}): object {
     school: 'evocation',
     description: '',
     damage: '1d4 + 1 force',
+    cures: {},
+    creature_types: [],
+    cure_conditions: [],
+    side: 'enemy',
+    distinct: false,
+    effect: 'damage',
+    heal: null,
     ...overrides
   };
 }
@@ -114,7 +121,8 @@ it('clickFoe_adds_a_dart_and_confirm_sends_the_cast_choice', () => {
       type: 'cast',
       spell: 'magic_missile',
       slot: 1,
-      targets: ['wolf_1', 'wolf_1', 'wolf_2']
+      targets: ['wolf_1', 'wolf_1', 'wolf_2'],
+      condition: null
     }
   ]);
   expect(flow.mode.value).toBe('idle');
@@ -179,7 +187,7 @@ it('an_area_cast_with_one_slot_level_is_sent_without_a_confirm_click', () => {
   const { flow, chips, chosen } = setup(turn(shatter));
   flow.begin(chips()[0]!);
   expect(chosen).toEqual([
-    { type: 'cast', spell: 'shatter', slot: 2, targets: [] }
+    { type: 'cast', spell: 'shatter', slot: 2, targets: [], condition: null }
   ]);
 });
 
@@ -438,4 +446,197 @@ it.each([
   );
   expect(flow.state.value?.slot).toBeNull();
   expect(flow.reasonFor([2, 0])).toBeNull();
+});
+
+const PARTY_VIEW = makeView({
+  party: 'heroes',
+  active_actor: 'wren',
+  creatures: [
+    makeCreature({ id: 'wren', name: 'Wren', position: [0, 0] }),
+    makeCreature({ id: 'aria', name: 'Aria', position: [2, 0] }),
+    makeCreature({ id: 'bram', name: 'Bram', position: [9, 0] }),
+    makeFoe({ id: 'wolf_1', name: 'Wolf 1', position: [3, 0] })
+  ]
+});
+
+function partySetup(
+  option: object,
+  creatures: PartyView['creatures'] = PARTY_VIEW.creatures
+) {
+  const pendingValue = turn(option);
+  const pending = ref<PendingChoice | null>(pendingValue);
+  const view = ref<PartyView | null>({
+    ...PARTY_VIEW,
+    creatures,
+    pending: pendingValue
+  });
+  const chosen: Choice[] = [];
+  const flow = useCastFlow({
+    view,
+    pending,
+    promptId: ref<number | null>(1),
+    nameOf: ref((id: string) => id),
+    choose: vi.fn((choice: Choice) => {
+      chosen.push(choice);
+      return true;
+    })
+  });
+  flow.begin(buildChips(pendingValue, (id) => id, false)[0]);
+  return { flow, chosen, pending };
+}
+
+const CURE_WOUNDS = castOption({
+  spell: 'cure_wounds',
+  name: 'Cure Wounds',
+  target: 'creature',
+  effect: 'heal',
+  side: 'ally',
+  range_ft: 5,
+  count: {},
+  targets: ['wren', 'aria']
+});
+
+it('reticleTargets_include_allies_and_the_caster_marked_friendly', () => {
+  const { flow } = partySetup(CURE_WOUNDS);
+  expect(
+    flow.reticleTargets.value.map((target) => [target.id, target.friendly])
+  ).toEqual([
+    ['wren', true],
+    ['aria', true]
+  ]);
+});
+
+it('reasonFor_names_the_range_for_an_ally_a_heal_cannot_reach', () => {
+  const { flow } = partySetup(CURE_WOUNDS);
+  expect(flow.reasonFor([9, 0])).toBe('Out of range: 45 ft of 5');
+  expect(flow.reasonFor([3, 0])).toBeNull();
+});
+
+it('a_cure_spell_waits_for_a_condition_when_the_target_bears_several', () => {
+  const { flow, chosen } = partySetup(
+    castOption({
+      spell: 'lesser_restoration',
+      name: 'Lesser Restoration',
+      target: 'creature',
+      effect: 'cure',
+      level: 2,
+      slots: [2],
+      count: {},
+      targets: ['aria'],
+      cures: { aria: ['blinded', 'poisoned'] },
+      cure_conditions: ['blinded', 'poisoned']
+    })
+  );
+  flow.confirm();
+  expect(chosen).toEqual([]);
+  expect(flow.tray.value?.conditions?.map((item) => item.label)).toEqual([
+    'Blinded',
+    'Poisoned'
+  ]);
+  flow.pickCondition('poisoned');
+  flow.confirm();
+  expect(chosen).toEqual([
+    {
+      type: 'cast',
+      spell: 'lesser_restoration',
+      slot: 2,
+      targets: ['aria'],
+      condition: 'poisoned'
+    }
+  ]);
+});
+
+const HOLD_PERSON = castOption({
+  spell: 'hold_person',
+  name: 'Hold Person',
+  level: 2,
+  slots: [2],
+  effect: 'control',
+  distinct: true,
+  creature_types: ['humanoid'],
+  count: { 2: 1 },
+  targets: ['bandit'],
+  range_ft: 60
+});
+const LESSER_RESTORATION = castOption({
+  spell: 'lesser_restoration',
+  name: 'Lesser Restoration',
+  target: 'creature',
+  effect: 'cure',
+  side: 'ally',
+  level: 2,
+  slots: [2],
+  count: {},
+  range_ft: 5,
+  targets: ['wren'],
+  cures: { wren: ['poisoned'] },
+  cure_conditions: ['poisoned', 'paralyzed']
+});
+
+it('reasonFor_names_the_creature_type_for_a_foe_in_range_that_is_not_humanoid', () => {
+  const { flow } = partySetup(HOLD_PERSON);
+  expect(flow.reasonFor([3, 0])).toBe('Not a valid target');
+});
+
+it.each([
+  [['poisoned'], 'No line of sight'],
+  [['prone'], 'Nothing to cure']
+])(
+  'reasonFor_a_cure_target_in_range_bearing_%j_says_%s',
+  (conditions, reason) => {
+    const { flow } = partySetup(LESSER_RESTORATION, [
+      PARTY_VIEW.creatures[0]!,
+      makeCreature({ id: 'aria', position: [1, 0], conditions })
+    ]);
+    expect(flow.reasonFor([1, 0])).toBe(reason);
+  }
+);
+
+it('a_new_prompt_does_not_preselect_a_target_for_a_creatures_spell_with_one_target', () => {
+  const { flow, pending } = partySetup(HOLD_PERSON);
+  expect(flow.state.value?.targets).toEqual([]);
+  pending.value = turn(HOLD_PERSON);
+  expect(flow.state.value?.targets).toEqual([]);
+});
+
+it('back_drops_the_picked_condition_with_the_slot', () => {
+  const { flow } = partySetup(
+    castOption({
+      spell: 'lesser_restoration',
+      target: 'creature',
+      effect: 'cure',
+      level: 2,
+      slots: [2, 3],
+      count: {},
+      targets: ['aria'],
+      cures: { aria: ['blinded', 'poisoned'] },
+      cure_conditions: ['blinded', 'poisoned']
+    })
+  );
+  flow.pickSlot(2);
+  flow.pickCondition('blinded');
+  flow.back();
+  expect(flow.state.value?.condition).toBeNull();
+  expect(flow.state.value?.slot).toBeNull();
+});
+
+it.each([
+  ['ally', [9, 0], 'Out of range: 45 ft of 5'],
+  ['ally', [3, 0], null],
+  ['enemy', [9, 0], null],
+  ['any', [9, 0], 'Out of range: 45 ft of 5'],
+  ['any', [3, 0], 'Out of range: 15 ft of 5']
+])('reasonFor_a_%s_spell_at_%j_says_%s', (side, cell, reason) => {
+  const { flow } = partySetup({ ...CURE_WOUNDS, side, targets: ['wren'] });
+  expect(flow.reasonFor(cell as [number, number])).toBe(reason);
+});
+
+it('reasonFor_an_any_side_spell_in_range_says_no_line_of_sight_for_a_foe', () => {
+  const { flow } = partySetup({
+    ...CURE_WOUNDS,
+    side: 'any',
+    range_ft: 60,
+    targets: ['wren']
+  });
+  expect(flow.reasonFor([3, 0])).toBe('No line of sight');
 });

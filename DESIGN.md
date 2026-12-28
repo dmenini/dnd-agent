@@ -316,7 +316,7 @@ Soft but solid corners: 4px keys, 6px board frame and debug blocks, 8px buttons 
 
 **Composer.** Numbered suggestion chips (kbd number, label, 12px muted cost; "More" last), dimmed to .45 when it is not the party's turn. The chat input: 52px, #1f1c19, ember border when it is your turn, a neutral border and Action-off Send (#3d3731) when disabled. Send is the Action fill with an Enter key.
 
-**Board overlays.** Path steps (14px ember dots, 2px table-tone halo), destination ring (34px, 3px ember), foe path (12px rust diamonds), provoke line (2px dashed danger) with a ringed marker, reticle (60px, four 3px bone corners, numbered 20px bone badge), health pills (12px on `rgba(24,21,19,.92)`, radius 9px).
+**Board overlays.** Path steps (14px ember dots, 2px table-tone halo), destination ring (34px, 3px ember), foe path (12px rust diamonds), provoke line (2px dashed danger) with a ringed marker, reticle (60px, four 3px bone corners, numbered 20px bone badge; the reticle of an ally or the caster in an ally spell takes the hero tone instead of bone), health pills (12px on `rgba(24,21,19,.92)`, radius 9px).
 
 **Token states.** Hover: a `.45` bone outer ring and a name pill. Active: 4px ring plus a 3px table-tone gap and 5px hero-tone outer ring. NPC acting: the same in rust. Selected: bone outer ring. Provoked: danger border and outer ring. Ghost (last seen): transparent, 2px dashed #b3a897. Unseen (DM only): 55% opacity, dashed. Down: #3a3532 fill, dashed ring, "dying" pill.
 

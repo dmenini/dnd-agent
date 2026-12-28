@@ -75,6 +75,10 @@ export const STRINGS = {
     attack: (name: string) => `Attack ${name}`,
     pickSlot: 'Pick a slot',
     pickTarget: 'Pick a target',
+    pickUpTo: (count: number) =>
+      count === 1 ? 'Pick a target' : `Pick up to ${count} targets`,
+    pickCondition: 'Pick a condition',
+    whichCondition: 'Which condition does it remove?',
     pickMore: (count: number) =>
       count === 1 ? 'Pick 1 more dart' : `Pick ${count} more darts`,
     aimHint: 'Click the map to aim',
@@ -91,7 +95,9 @@ export const STRINGS = {
       level: (level: number) => `Level ${level}`,
       targetOf: (name: string) => `Target ${name}`,
       targetsOf: (picked: number, count: number) =>
-        `Targets ${picked} of ${count}`
+        `Targets ${picked} of ${count}`,
+      targetsUpTo: (picked: number, count: number) =>
+        `Targets ${picked}, up to ${count}`
     },
     facts: {
       cantrip: 'Cantrip',
@@ -101,12 +107,21 @@ export const STRINGS = {
     slot: {
       level: (level: number) => `Level ${level}`,
       darts: (darts: number, left: number) => `${darts} darts, ${left} left`,
+      targets: (count: number, left: number) =>
+        count === 1
+          ? `1 target, ${left} left`
+          : `Up to ${count} targets, ${left} left`,
       left: (left: number) => `${left} left`,
       none: 'None left'
     },
     hints: {
       target: ['Click a foe to switch target', 'Esc goes back'],
       back: ['Esc goes back'],
+      targetsDistinct: [
+        'Click a creature to pick it',
+        'Click a picked creature to drop it',
+        'Esc goes back'
+      ],
       targets: [
         'Click a foe to add a dart',
         'Right-click removes one',
@@ -135,13 +150,15 @@ export const STRINGS = {
       area: 'Area',
       targets: 'Targets',
       damage: 'Damage',
+      healing: 'Healing',
       toHit: 'To hit',
       reach: 'Reach',
       self: 'Self'
     },
     feet: (feet: number) => `${feet} ft`,
     targetCount: (count: number) =>
-      count === 1 ? '1 target' : `${count} targets`
+      count === 1 ? '1 target' : `${count} targets`,
+    targetsUpTo: (count: number) => `Up to ${count} targets`
   },
   board: {
     lastSeen: (round: number) => `last seen in round ${round}`,
@@ -149,6 +166,10 @@ export const STRINGS = {
     outOfReachBy: (feet: number, reach: number) =>
       `Out of reach: ${feet} ft of ${reach}`,
     addDart: 'Click to add a dart',
+    addPick: 'Click to pick',
+    removePick: 'Click to remove',
+    nothingToCure: 'Nothing to cure',
+    wrongCreatureType: 'Not a valid target',
     pickTarget: 'Click to select',
     outOfRange: (feet: number, range: number) =>
       `Out of range: ${feet} ft of ${range}`,

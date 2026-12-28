@@ -16,6 +16,7 @@ export function makeCreature(
     id: 'aria',
     name: 'Aria',
     kind: 'character',
+    creature_type: 'humanoid',
     party: 'heroes',
     position: [1, 1],
     health: 'unhurt',
@@ -31,6 +32,7 @@ export function makeFoe(overrides: Partial<CreatureView> = {}): CreatureView {
     id: 'wolf_1',
     name: 'Wolf 1',
     kind: 'monster',
+    creature_type: 'beast',
     party: 'wolves',
     position: [2, 1],
     ...overrides

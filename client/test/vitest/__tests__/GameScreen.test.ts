@@ -269,7 +269,14 @@ const CAST_PENDING = {
       range_ft: 120,
       school: 'evocation',
       description: '',
-      damage: '1d10 fire'
+      damage: '1d10 fire',
+      heal: null,
+      cures: {},
+      creature_types: [],
+      cure_conditions: [],
+      side: 'enemy',
+      distinct: false,
+      effect: 'damage'
     },
     { type: 'end_turn', cost: 'free', label: 'End turn' }
   ]
@@ -292,6 +299,7 @@ it('GameScreen_shows_the_tray_in_place_of_the_chips_during_an_intent', async () 
   expect(choose).toHaveBeenCalledWith({
     type: 'cast',
     spell: 'fire_bolt',
+    condition: null,
     slot: null,
     targets: ['wolf_1']
   });
@@ -328,6 +336,7 @@ it('Enter_confirms_an_open_intent', async () => {
   expect(choose).toHaveBeenCalledWith({
     type: 'cast',
     spell: 'fire_bolt',
+    condition: null,
     slot: null,
     targets: ['wolf_1']
   });

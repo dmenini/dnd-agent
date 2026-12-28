@@ -40,7 +40,13 @@ export interface Overlay {
   route: OverlayRoute | null;
   waypoints: Cell[];
   hoverCell: Cell | null;
-  reticles: { id: string; cell: Cell; state: ReticleState }[];
+  /** A friendly reticle (an ally or the caster) is drawn in the hero tone, a foe reticle in bone. */
+  reticles: {
+    id: string;
+    cell: Cell;
+    state: ReticleState;
+    friendly: boolean;
+  }[];
   /** Darts picked per foe while casting; the board draws a count badge on each. */
   darts: { id: string; count: number }[];
   aim: OverlayAim | null;
@@ -146,6 +152,7 @@ export function buildOverlay(input: {
     reticles: targets.map((target) => ({
       id: target.id,
       cell: target.cell,
+      friendly: false,
       state:
         target.id === state.selectedFoe
           ? 'selected'
@@ -163,7 +170,7 @@ export function buildOverlay(input: {
 /** The overlay while an intent is open: reticles only on legal targets, with the darts picked on each. */
 export function buildCastOverlay(input: {
   view: PartyView;
-  targets: { id: string; cell: Cell; count: number }[];
+  targets: { id: string; cell: Cell; count: number; friendly: boolean }[];
   hover: Cell | null;
   focus: Cell | null;
   /** Show the dart count on each pick; only a spell with several darts needs it. */
@@ -179,6 +186,7 @@ export function buildCastOverlay(input: {
     reticles: targets.map((target) => ({
       id: target.id,
       cell: target.cell,
+      friendly: target.friendly,
       state:
         target.count > 0
           ? 'selected'

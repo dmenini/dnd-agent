@@ -14,6 +14,7 @@ import StatusBar from '../components/StatusBar.vue';
 import TurnBanner from '../components/TurnBanner.vue';
 import type { Choice } from '../protocol/protocol';
 import { nextStartAction } from '../screen/autostart';
+import { isDistinct } from '../screen/intent';
 import { buildBanner } from '../screen/banner';
 import {
   buildChips,
@@ -76,6 +77,9 @@ const hintItems = computed<readonly string[]>(() => {
     const count = cast.targetCount.value;
     if (count === null) {
       return STRINGS.tray.hints.back;
+    }
+    if (cast.state.value !== null && isDistinct(cast.state.value)) {
+      return STRINGS.tray.hints.targetsDistinct;
     }
     return count > 1 ? STRINGS.tray.hints.targets : STRINGS.tray.hints.target;
   }
@@ -319,6 +323,7 @@ onBeforeUnmount(() => {
             v-if="cast.tray.value"
             :model="cast.tray.value"
             @pick-slot="cast.pickSlot"
+            @pick-condition="cast.pickCondition"
             @remove-pick="cast.contextFoe"
             @confirm="cast.confirm"
             @back="cast.back"

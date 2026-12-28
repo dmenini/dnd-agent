@@ -360,6 +360,21 @@ export type Type40 = "log";
 export type Type41 = "snapshot";
 export type ActiveActor = string | null;
 export type Conditions = string[];
+export type CreatureType =
+  | "aberration"
+  | "beast"
+  | "celestial"
+  | "construct"
+  | "dragon"
+  | "elemental"
+  | "fey"
+  | "fiend"
+  | "giant"
+  | "humanoid"
+  | "monstrosity"
+  | "ooze"
+  | "plant"
+  | "undead";
 export type Dead1 = boolean;
 export type Ac = number;
 /**
@@ -947,16 +962,35 @@ export type Label3 = string;
 export type Targets2 = string[];
 export type Type73 = "use";
 export type Cost4 = "action" | "bonus_action" | "reaction" | "free" | "movement";
+export type CreatureTypes = (
+  | "aberration"
+  | "beast"
+  | "celestial"
+  | "construct"
+  | "dragon"
+  | "elemental"
+  | "fey"
+  | "fiend"
+  | "giant"
+  | "humanoid"
+  | "monstrosity"
+  | "ooze"
+  | "plant"
+  | "undead"
+)[];
+export type CureConditions = string[];
 export type Damage2 = string | null;
 export type Description1 = string;
 export type Distinct = boolean;
 export type Effect = "damage" | "heal" | "buff" | "control" | "cure" | "other";
+export type Heal = string | null;
 export type Label4 = string;
 export type Level1 = number;
 export type Name5 = string;
 export type RangeFt1 = number;
 export type School1 = string;
 export type Shape = "cone" | "cube" | "sphere" | "line" | null;
+export type Side = "enemy" | "ally" | "any" | null;
 export type SizeFt = number | null;
 export type Slots = number[];
 export type Spell4 = string;
@@ -1413,6 +1447,7 @@ export interface PartyView {
 }
 export interface CreatureView {
   conditions: Conditions;
+  creature_type: CreatureType;
   dead: Dead1;
   details: CreatureDetails | null;
   health: Health;
@@ -1715,17 +1750,21 @@ export interface UseOption {
 export interface CastOption {
   cost: Cost4;
   count: Count;
+  creature_types: CreatureTypes;
+  cure_conditions: CureConditions;
   cures: Cures;
   damage: Damage2;
   description: Description1;
   distinct: Distinct;
   effect: Effect;
+  heal: Heal;
   label: Label4;
   level: Level1;
   name: Name5;
   range_ft: RangeFt1;
   school: School1;
   shape: Shape;
+  side: Side;
   size_ft: SizeFt;
   slots: Slots;
   spell: Spell4;

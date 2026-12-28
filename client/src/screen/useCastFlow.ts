@@ -19,12 +19,14 @@ import {
   currentStep,
   legalTargetIds,
   needsSlot,
+  pickCondition as pickIntentCondition,
   pickSlot as pickIntentSlot,
   pruneTargets,
   removeTarget,
   targetCount,
   type IntentState
 } from './intent';
+import { isFriendly } from './creatures';
 import { trayForAim, trayForIntent, type TrayModel } from './tray';
 
 export interface AimState {
@@ -187,7 +189,7 @@ export function useCastFlow(input: {
       : []
   );
 
-  /** Legal foes with the darts picked on each. Cells come from the view. */
+  /** Legal creatures, allies and the caster included, with the darts picked on each. Cells come from the view. */
   const reticleTargets = computed(() =>
     legalTargets.value.flatMap((id) => {
       const creature = view.value?.creatures.find((item) => item.id === id);
@@ -198,6 +200,7 @@ export function useCastFlow(input: {
         {
           id,
           cell: creature.position,
+          friendly: isFriendly(view.value!, creature),
           count: state.value?.targets.filter((pick) => pick === id).length ?? 0
         }
       ];
@@ -266,6 +269,12 @@ export function useCastFlow(input: {
   function contextFoe(id: string): void {
     if (mode.value === 'intent' && state.value !== null) {
       state.value = removeTarget(state.value, id);
+    }
+  }
+
+  function pickCondition(id: string): void {
+    if (state.value !== null) {
+      state.value = pickIntentCondition(state.value, id);
     }
   }
 
@@ -366,7 +375,12 @@ export function useCastFlow(input: {
     }
     state.value =
       needsSlot(current) && current.slot !== null
-        ? { ...current, slot: null, targets: current.preselected }
+        ? {
+            ...current,
+            slot: null,
+            targets: current.preselected,
+            condition: null
+          }
         : null;
   }
 
@@ -416,31 +430,53 @@ export function useCastFlow(input: {
       return null;
     }
     const actor = view.value.creatures.find((item) => item.id === actorId());
-    const foe = view.value.creatures.find(
+    const creature = view.value.creatures.find(
       (item) =>
-        item.party !== view.value!.party &&
         !item.dead &&
         item.position[0] === cell[0] &&
         item.position[1] === cell[1]
     );
-    if (!actor || !foe || legalTargets.value.includes(foe.id)) {
+    if (!actor || !creature || legalTargets.value.includes(creature.id)) {
+      return null;
+    }
+    // An attack aims at foes; a spell aims at the side the server names, and a null side has no creature to pick.
+    const side =
+      current.intent.kind === 'cast' ? current.intent.option.side : 'enemy';
+    const friendly = isFriendly(view.value, creature);
+    if (
+      side === null ||
+      (side === 'ally' && !friendly) ||
+      (side === 'enemy' && friendly)
+    ) {
       return null;
     }
     const feet =
       5 *
       Math.max(
-        Math.abs(actor.position[0] - foe.position[0]),
-        Math.abs(actor.position[1] - foe.position[1])
+        Math.abs(actor.position[0] - creature.position[0]),
+        Math.abs(actor.position[1] - creature.position[1])
       );
     if (current.intent.kind === 'cast') {
       const { range_ft: range, target } = current.intent.option;
       if (target !== 'creature' && target !== 'creatures') {
         return null;
       }
-      // The server limits a spell target to range and line of sight only.
-      return feet > range
-        ? STRINGS.board.outOfRange(feet, range)
-        : STRINGS.board.noLineOfSight;
+      // The server limits a spell target to range, line of sight, creature type and, for a cure, a condition to remove.
+      if (feet > range) {
+        return STRINGS.board.outOfRange(feet, range);
+      }
+      const { creature_types: types, cure_conditions: curable } =
+        current.intent.option;
+      if (types.length > 0 && !types.includes(creature.creature_type)) {
+        return STRINGS.board.wrongCreatureType;
+      }
+      if (
+        curable.length > 0 &&
+        !creature.conditions.some((condition) => curable.includes(condition))
+      ) {
+        return STRINGS.board.nothingToCure;
+      }
+      return STRINGS.board.noLineOfSight;
     }
     if (current.intent.kind === 'attack') {
       const attackId = current.intent.option.attack;
@@ -483,6 +519,7 @@ export function useCastFlow(input: {
     clickFoe,
     contextFoe,
     pickSlot,
+    pickCondition,
     clickAimCell,
     toggleSculpt,
     confirm,

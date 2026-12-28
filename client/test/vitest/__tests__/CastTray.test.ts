@@ -13,6 +13,7 @@ const MODEL: TrayModel = {
   facts: ['Level 1'],
   slots: null,
   picks: [{ id: 'wolf_1', label: 'Wolf 1' }],
+  conditions: null,
   confirm: { label: 'Cast Magic Missile', enabled: true },
   backLabel: 'Back',
   sculpt: null
@@ -69,4 +70,20 @@ it('CastTray_emits_the_slot_the_pick_and_back', async () => {
   expect(
     wrapper.findAll('[data-test="tray-slot"]')[1]!.attributes('disabled')
   ).toBeDefined();
+});
+
+it('CastTray_emits_the_picked_condition', async () => {
+  const wrapper = mount(CastTray, {
+    props: {
+      model: {
+        ...MODEL,
+        conditions: [
+          { id: 'blinded', label: 'Blinded', selected: false },
+          { id: 'poisoned', label: 'Poisoned', selected: false }
+        ]
+      }
+    }
+  });
+  await wrapper.findAll('[data-test="tray-condition"]')[1]!.trigger('click');
+  expect(wrapper.emitted('pickCondition')).toEqual([['poisoned']]);
 });

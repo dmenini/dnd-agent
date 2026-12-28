@@ -7,6 +7,8 @@ export interface IntentState {
   targets: string[];
   /** The nearest legal target picked when the intent began; a slot change or a step back returns to it. */
   preselected: string[];
+  /** The condition a cure spell removes; null until picked. */
+  condition: string | null;
 }
 
 export type StepName = 'slot' | 'targets' | 'aim' | 'confirm';
@@ -24,10 +26,46 @@ function chebyshev(from: [number, number], to: [number, number]): number {
   return Math.max(Math.abs(from[0] - to[0]), Math.abs(from[1] - to[1]));
 }
 
+function isCureOption(intent: Intent): boolean {
+  return intent.kind === 'cast' && intent.option.cure_conditions.length > 0;
+}
+
 export function legalTargetIds(intent: Intent): string[] {
   return intent.kind === 'cast' && intent.option.target === 'self'
     ? []
     : intent.option.targets;
+}
+
+/** True when the spell count is a maximum and each target can be picked once. */
+export function isDistinct(state: IntentState): boolean {
+  return (
+    state.intent.kind === 'cast' &&
+    state.intent.option.target === 'creatures' &&
+    state.intent.option.distinct
+  );
+}
+
+/** The conditions the picked target bears and the spell can remove; null for a spell that cures nothing. */
+export function conditionChoices(state: IntentState): string[] | null {
+  const { intent } = state;
+  if (intent.kind !== 'cast' || !isCureOption(intent)) {
+    return null;
+  }
+  const target = state.targets[0];
+  return target === undefined ? [] : (intent.option.cures[target] ?? []);
+}
+
+/** The condition to send: the picked one, or the only one the target bears. */
+export function selectedCondition(state: IntentState): string | null {
+  const choices = conditionChoices(state) ?? [];
+  if (state.condition !== null && choices.includes(state.condition)) {
+    return state.condition;
+  }
+  return choices.length === 1 ? choices[0]! : null;
+}
+
+export function pickCondition(state: IntentState, id: string): IntentState {
+  return { ...state, condition: id };
 }
 
 /** The nearest legal target by Chebyshev distance. A tie goes to the first in option order. */
@@ -71,7 +109,7 @@ export function beginIntent(
   const preselected = picksOneTarget(intent)
     ? nearestTarget(intent, view, actorId)
     : [];
-  return { intent, slot, targets: preselected, preselected };
+  return { intent, slot, targets: preselected, preselected, condition: null };
 }
 
 /** True when the player must choose between several slot levels. */
@@ -126,6 +164,12 @@ export function targetCount(state: IntentState): number | null {
   return null;
 }
 
+/** How many picks the server needs at least: the count, or 1 when the count is a maximum. */
+export function minTargets(state: IntentState): number {
+  const count = targetCount(state);
+  return count === null ? 0 : isDistinct(state) ? 1 : count;
+}
+
 export function pickSlot(state: IntentState, level: number): IntentState {
   const legal = legalTargetIds(state.intent);
   const keepsPicks =
@@ -133,7 +177,8 @@ export function pickSlot(state: IntentState, level: number): IntentState {
   return {
     ...state,
     slot: level,
-    targets: keepsPicks ? state.targets : state.preselected
+    targets: keepsPicks ? state.targets : state.preselected,
+    condition: keepsPicks ? state.condition : null
   };
 }
 
@@ -142,8 +187,14 @@ export function addTarget(state: IntentState, id: string): IntentState {
   if (count === null) {
     return state;
   }
+  if (isDistinct(state) && state.targets.includes(id)) {
+    return {
+      ...state,
+      targets: state.targets.filter((pick) => pick !== id)
+    };
+  }
   if (count === 1) {
-    return { ...state, targets: [id] };
+    return { ...state, targets: [id], condition: null };
   }
   if (state.targets.length >= count) {
     return state;
@@ -223,7 +274,7 @@ export function confirmText(state: IntentState): {
 } {
   const { intent } = state;
   const count = targetCount(state);
-  const missing = Math.max(0, (count ?? 0) - state.targets.length);
+  const missing = Math.max(0, minTargets(state) - state.targets.length);
   if (missing > 0) {
     return { choice: null, missing };
   }
@@ -250,14 +301,20 @@ export function confirmText(state: IntentState): {
       if (intent.option.level > 0 && state.slot === null) {
         return { choice: null, missing: 0 };
       }
+      const condition =
+        conditionChoices(state) === null ? null : selectedCondition(state);
+      if (conditionChoices(state) !== null && condition === null) {
+        return { choice: null, missing: 0 };
+      }
       const picks = count === null ? [] : state.targets;
       return {
         choice: {
           type: 'cast',
           spell: intent.option.spell,
           slot: intent.option.level > 0 ? state.slot : null,
-          targets: picks
-        } as Choice,
+          targets: picks,
+          condition
+        },
         missing: 0
       };
     }

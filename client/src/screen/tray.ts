@@ -7,9 +7,13 @@ import type {
 } from '../protocol/protocol';
 import { STRINGS } from '../strings';
 import { attackName } from './chips';
+import { humanize } from './creatures';
 import {
+  conditionChoices,
   confirmText,
   currentStep,
+  isDistinct,
+  selectedCondition,
   slotChoices,
   stepTags,
   targetCount,
@@ -33,6 +37,8 @@ export interface TrayModel {
       }[]
     | null;
   picks: { id: string; label: string }[];
+  /** The conditions to choose from when the picked target bears several; null otherwise. */
+  conditions: { id: string; label: string; selected: boolean }[] | null;
   confirm: { label: string; enabled: boolean };
   backLabel: 'Back' | 'Cancel';
   sculpt: { used: number; max: number } | null;
@@ -53,6 +59,19 @@ function spellFacts(option: CastOption, slot: number | null): string[] {
   return facts;
 }
 
+function conditionModel(state: IntentState): TrayModel['conditions'] {
+  const choices = conditionChoices(state);
+  if (choices === null || choices.length < 2) {
+    return null;
+  }
+  const selected = selectedCondition(state);
+  return choices.map((id) => ({
+    id,
+    label: humanize(id),
+    selected: id === selected
+  }));
+}
+
 function stepLabel(
   name: StepName,
   state: IntentState,
@@ -71,6 +90,9 @@ function stepLabel(
         intent.option.target === 'creatures'
       ) {
         return strings.targets;
+      }
+      if (count !== null && count > 1 && isDistinct(state)) {
+        return strings.targetsUpTo(state.targets.length, count);
       }
       if (count !== null && count > 1) {
         return strings.targetsOf(state.targets.length, count);
@@ -106,9 +128,15 @@ function confirmLabel(
       : STRINGS.tray.cast(intent.option.name || intent.option.label);
   }
   if (missing > 0) {
+    if (isDistinct(state)) {
+      return STRINGS.tray.pickUpTo(targetCount(state) ?? 1);
+    }
     return intent.kind === 'cast' && intent.option.target === 'creatures'
       ? STRINGS.tray.pickMore(missing)
       : STRINGS.tray.pickTarget;
+  }
+  if (conditionChoices(state) !== null && selectedCondition(state) === null) {
+    return STRINGS.tray.pickCondition;
   }
   return STRINGS.tray.pickSlot;
 }
@@ -144,14 +172,17 @@ export function trayForIntent(
           title: STRINGS.tray.slot.level(choice.level),
           sub: !choice.usable
             ? STRINGS.tray.slot.none
-            : choice.darts !== null
-              ? STRINGS.tray.slot.darts(choice.darts, choice.left)
-              : STRINGS.tray.slot.left(choice.left),
+            : choice.darts !== null && isDistinct(state)
+              ? STRINGS.tray.slot.targets(choice.darts, choice.left)
+              : choice.darts !== null
+                ? STRINGS.tray.slot.darts(choice.darts, choice.left)
+                : STRINGS.tray.slot.left(choice.left),
           usable: choice.usable,
           selected: choice.level === state.slot
         }))
       : null,
     picks: state.targets.map((id) => ({ id, label: nameOf(id) })),
+    conditions: conditionModel(state),
     confirm: {
       label: confirmLabel(state, nameOf),
       enabled: confirmText(state).choice !== null
@@ -184,6 +215,7 @@ export function trayForAim(
     facts: castOption === null ? [] : spellFacts(castOption, option.slot),
     slots: null,
     picks: [],
+    conditions: null,
     confirm: {
       label: legal ? STRINGS.tray.cast(name) : STRINGS.tray.aimHint,
       enabled: legal

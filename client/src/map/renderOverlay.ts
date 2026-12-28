@@ -86,7 +86,7 @@ function drawReticles(graphics: Graphics, overlay: Overlay): void {
     const [x, y] = center(reticle.cell);
     graphics.circle(x, y, RETICLE_RADIUS).stroke({
       width: RETICLE_WIDTH[reticle.state],
-      color: colorOf('bone'),
+      color: colorOf(reticle.friendly ? overlay.tone : 'bone'),
       alpha: RETICLE_ALPHA[reticle.state]
     });
   }
