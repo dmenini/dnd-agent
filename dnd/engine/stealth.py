@@ -39,8 +39,7 @@ def hide(state: GameState, actor: Creature, events: list[Event]) -> None:
 
 
 def reveal(state: GameState, creature: Creature, events: list[Event]) -> None:
-    if any(active.condition == HIDDEN for active in creature.conditions):
-        remove_conditions(state, creature, lambda active: active.condition != HIDDEN, events)
+    remove_conditions(state, creature, lambda active: active.condition != HIDDEN, events)
 
 
 def find_hidden(state: GameState, events: list[Event]) -> None:

@@ -20,7 +20,7 @@ from dnd.engine.durations import add_condition
 from dnd.engine.events import AbilityCheckRolled, AttackRolled, ConditionRemoved, Event, Healed
 from dnd.engine.predicates import condition_ids
 from dnd.engine.state import ActiveCondition, GameState
-from dnd.engine.stealth import find_hidden, is_hidden
+from dnd.engine.stealth import find_hidden, is_hidden, reveal
 from tests.dnd.engine.conftest import (
     BRAM_AND_WOLF,
     BRAM_FIRST,
@@ -93,6 +93,14 @@ def test_found_when_passive_perception_meets_dc(
     find_hidden(state, events)
     assert is_hidden(state.creatures["bram"]) is not found
     assert any(isinstance(event, ConditionRemoved) and event.condition == "hidden" for event in events) is found
+
+
+def test_reveal_on_a_creature_that_is_not_hidden_changes_nothing(hide_game: Callable[[list[str]], GameState]) -> None:
+    state = hide_game(OPEN_ROWS)
+    before = state.model_dump()
+    events: list[Event] = []
+    reveal(state, state.creatures["bram"], events)
+    assert (events, state.model_dump()) == ([], before)
 
 
 def test_not_found_without_line_of_sight(hide_game: Callable[[list[str]], GameState], hidden: Hider) -> None:

@@ -40,8 +40,8 @@ def turn_options(state: GameState, actor: Creature) -> list[Option]:
                 SimpleOption(type="dodge", label="Dodge", cost="action"),
             ]
         )
-    if actor.budget.actions >= 1 and can_hide(state, actor):
-        options.append(SimpleOption(type="hide", label="Hide", cost="action"))
+        if can_hide(state, actor):
+            options.append(SimpleOption(type="hide", label="Hide", cost="action"))
     if actor.budget.bonus_actions >= 1 and state.current_actor.id == actor.id:
         for action_id in actor.bonus_simple_actions:
             if action_id == "hide" and not can_hide(state, actor):
