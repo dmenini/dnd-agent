@@ -25,6 +25,7 @@ const BLINK_MS = 300;
 const SPELL_MS = 260;
 const FADE_MS = 300;
 const OUTCOME_BEAT_MS = 600;
+const ENEMY_TURN_GAP_MS = 500;
 
 function voiceOf(before: PartyView, id: string): Voice {
   const creature = before.creatures.find((candidate) => candidate.id === id);
@@ -266,6 +267,16 @@ export function planGroup(
           voice: voiceOf(before, event.target),
           durationMs: FADE_MS
         });
+        break;
+      }
+      case 'turn_started': {
+        // A short gap sets one enemy turn apart from the last. It is pacing, so reduced motion keeps it.
+        const actor = before.creatures.find(
+          (candidate) => candidate.id === event.actor
+        );
+        if (!actor || actor.party !== before.party) {
+          steps.push({ kind: 'beat', durationMs: ENEMY_TURN_GAP_MS });
+        }
         break;
       }
       case 'encounter_ended': {

@@ -508,3 +508,31 @@ it('planGroup_skips_the_pause_before_the_outcome_under_reduced_motion', () => {
   const group = planGroup([ended('wolves')], view(), REDUCED)!;
   expect(group.steps).toEqual([{ kind: 'cue', cue: 'lose', durationMs: 0 }]);
 });
+
+function turnStarted(actor: string): GameEvent {
+  return { type: 'turn_started', actor, round: 2 } as unknown as GameEvent;
+}
+
+it('planGroup_pauses_before_an_enemy_turn', () => {
+  const group = planGroup([turnStarted('wolf_1')], view(), NORMAL)!;
+  expect(group.steps).toEqual([{ kind: 'beat', durationMs: 500 }]);
+});
+
+it('planGroup_pauses_before_the_turn_of_an_enemy_the_party_cannot_see', () => {
+  const group = planGroup(
+    [turnStarted('unknown')],
+    makeView({ creatures: [makeCreature({ id: 'aria' })] }),
+    NORMAL
+  )!;
+  expect(group.steps).toEqual([{ kind: 'beat', durationMs: 500 }]);
+});
+
+it('planGroup_does_not_pause_before_a_hero_turn', () => {
+  expect(planGroup([turnStarted('aria')], view(), NORMAL)).toBeNull();
+});
+
+it('planGroup_puts_the_pause_before_the_enemy_actions_and_keeps_it_under_reduced_motion', () => {
+  const events = [turnStarted('wolf_1'), attack('wolf_1', 'aria', true)];
+  expect(kinds(events)).toEqual(['beat', 'lunge']);
+  expect(kinds(events, REDUCED)).toEqual(['beat']);
+});
