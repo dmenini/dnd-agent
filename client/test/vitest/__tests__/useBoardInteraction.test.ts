@@ -605,3 +605,19 @@ it('while_aiming_enter_on_the_board_confirms_when_the_focus_is_not_a_legal_cell'
   press();
   expect(chosen).toEqual([{ type: 'aim', at: [3, 1], sculpt: [] }]);
 });
+
+it('while_casting_enter_on_a_picked_foe_confirms_when_the_count_is_exact', () => {
+  const { board, chosen } = castSetup();
+  const press = (key: string) =>
+    board.onBoardKey({
+      key,
+      shiftKey: false,
+      preventDefault: () => undefined
+    } as KeyboardEvent);
+  press('ArrowRight');
+  press('ArrowRight');
+  press('Enter');
+  expect(chosen).toEqual([
+    { type: 'cast', spell: 'fire_bolt', slot: null, targets: ['wolf_1'] }
+  ]);
+});

@@ -369,6 +369,19 @@ export function useBoardInteraction(input: {
     }
   }
 
+  /** True when the foe on this cell is already picked and no more picks are needed. */
+  function pickIsComplete(cell: Cell): boolean {
+    const picked = cast?.state.value?.targets ?? [];
+    const target = cast?.reticleTargets.value.find((item) =>
+      sameCell(item.cell, cell)
+    );
+    return (
+      target !== undefined &&
+      picked.includes(target.id) &&
+      picked.length === cast?.targetCount.value
+    );
+  }
+
   function onCellContext(cell: Cell): void {
     if (!casting.value || cast === undefined) {
       return;
@@ -422,7 +435,7 @@ export function useBoardInteraction(input: {
         isLegalAim(aimOption, focus)
       ) {
         cast.clickAimCell(focus);
-      } else if (onTarget && focus !== null) {
+      } else if (onTarget && focus !== null && !pickIsComplete(focus)) {
         onCellClick({ cell: focus, shift: false });
       } else {
         cast.confirm();
