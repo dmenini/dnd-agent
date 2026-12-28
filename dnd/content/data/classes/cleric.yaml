@@ -39,7 +39,7 @@ subclasses:
         actions:
           - id: preserve_life
             name: Preserve Life
-            description: Restore hit points to creatures within 30 feet, split as you choose, up to half their maximum.
+            description: Restore hit points to creatures within 30 feet. The most hurt are healed first, up to half their maximum.
             cost: action
             uses: channel_divinity
             target: self

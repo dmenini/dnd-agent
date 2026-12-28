@@ -100,7 +100,8 @@ describe the old `agent/` package.
   `{"type": "set_view", "debug": true|false}`. Switching on needs `--allow-dm-view` (or `--debug-view`); `make serve`
   passes it. In the DM view the server also sends `npc_plan`. Try it with
   `uv run python -m dnd.server.client` (`--game ID` to rejoin, `--url`, `--seed`, `--dm` for the DM view).
-- **Durations.** Conditions end by round or at a `turn_boundary`; concentration ends on damage, a new spell or no target; `CastOption.effect` types a spell.
+- **Durations.** Conditions end by round or at a `turn_boundary`. Concentration ends on damage, incapacitation, death, a new spell, expiry or when no target is left.
+- **Spell effects.** `CastOption.effect` types a spell.
 - **Client.** `client/` is a Vue 3 browser client. `/` is the game screen and `/debug` is the raw debug page. Fixed UI text lives in `client/src/strings.ts`. `client/src/protocol/protocol.ts` is generated from the server
   protocol schema: run `make client-types` after you change a protocol model. Only this target regenerates it.
   `make client-test` and the pytest guard fail when `schema.json` or `protocol.ts` is stale.
