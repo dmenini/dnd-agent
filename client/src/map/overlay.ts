@@ -268,10 +268,12 @@ export function buildAimOverlay(input: {
             active: previewed !== null && sameCell(cell, previewed)
           }))
         : [],
-      hitCreatures: creaturesInArea.map((creature) => ({
-        id: creature.id,
-        cell: creature.position
-      })),
+      hitCreatures: creaturesInArea
+        .filter((creature) => !aim.sculpt.includes(creature.id))
+        .map((creature) => ({
+          id: creature.id,
+          cell: creature.position
+        })),
       protect:
         option.sculpt_max > 0
           ? view.creatures

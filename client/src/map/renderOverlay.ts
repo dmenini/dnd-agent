@@ -201,6 +201,9 @@ function drawAim(graphics: Graphics, overlay: Overlay): void {
       .stroke({ width: 3, color: entry.on ? tone : colorOf('bone') });
     if (entry.on) {
       graphics
+        .circle(x, y, RETICLE_RADIUS)
+        .stroke({ width: 3, color: colorOf('mist') });
+      graphics
         .moveTo(x + 17, y - 21)
         .lineTo(x + 20, y - 17)
         .lineTo(x + 26, y - 25)

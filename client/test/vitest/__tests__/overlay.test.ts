@@ -303,6 +303,27 @@ it('overlay_offers_protect_switches_for_allies_in_the_area', () => {
   ]);
 });
 
+it('overlay_leaves_protected_allies_out_of_the_hit_creatures', () => {
+  const view = makeView({
+    active_actor: 'bram',
+    creatures: [
+      makeCreature({ id: 'bram', name: 'Bram', position: [0, 0] }),
+      makeCreature({ id: 'aria', position: [2, 1] }),
+      makeFoe({ id: 'wolf_1', position: [3, 1] })
+    ]
+  });
+  const build = (sculpt: string[]) =>
+    buildAimOverlay({
+      view,
+      option: SHATTER,
+      aim: { at: [2, 1], sculpt },
+      hover: null,
+      focus: null
+    }).aim!.hitCreatures.map((creature) => creature.id);
+  expect(build([])).toContain('aria');
+  expect(build(['aria'])).not.toContain('aria');
+});
+
 it('overlay_says_why_a_cell_is_not_a_legal_aim', () => {
   const caster = makeCreature({ id: 'bram', name: 'Bram', position: [0, 0] });
   const view = makeView({ active_actor: 'bram', creatures: [caster] });
