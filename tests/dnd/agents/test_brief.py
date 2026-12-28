@@ -2,11 +2,11 @@ from collections.abc import Callable
 
 import pytest
 
-from dnd.agents.brief import Persona, _cast_line, _condition_text, render_brief
+from dnd.agents.brief import Persona, _cast_line, _condition_text, _options_section, render_brief
 from dnd.agents.candidates import candidate_cells
 from dnd.content import ContentDB
 from dnd.engine import apply, party_view
-from dnd.engine.choices import CastChoice, CastOption
+from dnd.engine.choices import AttackOption, CastChoice, CastOption, PendingChoice
 from dnd.engine.events import Event
 from dnd.engine.state import ConditionEndPoint, GameState, Sighting
 from dnd.engine.view import ConditionEnd
@@ -184,3 +184,14 @@ def _cast_option(**fields: object) -> CastOption:
 )
 def test_cast_line_for_cleric_spells(option: CastOption, expected: str) -> None:
     assert expected in _cast_line(option)
+
+
+def test_brief_mentions_reckless_and_frenzy() -> None:
+    swing = AttackOption(label="Greataxe", attack="greataxe", targets=["wolf"], reckless=True)
+    extra = AttackOption(label="Greataxe", cost="bonus_action", attack="greataxe", targets=["wolf"])
+    lines = _options_section(PendingChoice(actor="torva", kind="turn", options=[swing, extra]))
+    assert "reckless" in lines[1]
+    assert "advantage" in lines[1]
+    assert "bonus action" in lines[2]
+    assert "exhaustion" in lines[2]
+    assert "reckless" not in lines[2]

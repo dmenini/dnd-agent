@@ -93,17 +93,32 @@ def _match_move(step: MoveStep, pending: PendingChoice, candidates: dict[str, Ca
     return MoveChoice(to=candidate.cell)
 
 
+def _match_attack(step: AttackStep, pending: PendingChoice) -> Choice | None:
+    option = next(
+        (
+            option
+            for option in pending.options
+            if isinstance(option, AttackOption) and option.attack == step.attack and step.target in option.targets
+        ),
+        None,
+    )
+    if option is None:
+        return None
+    return AttackChoice(
+        attack=step.attack,
+        target=step.target,
+        bonus=option.cost == "bonus_action",
+        reckless=step.reckless and option.reckless,
+    )
+
+
 def _match(step: PlanStep, pending: PendingChoice, candidates: dict[str, Candidate]) -> Choice | None:
     """The legal choice for a plan step, or None if the pending options do not allow it."""
     match step:
         case MoveStep():
             return _match_move(step, pending, candidates)
         case AttackStep():
-            offered = any(
-                isinstance(option, AttackOption) and option.attack == step.attack and step.target in option.targets
-                for option in pending.options
-            )
-            return AttackChoice(attack=step.attack, target=step.target) if offered else None
+            return _match_attack(step, pending)
         case UseStep():
             offered = any(
                 isinstance(option, UseOption) and option.action == step.action and step.target in option.targets

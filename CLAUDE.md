@@ -83,6 +83,9 @@ describe the old `agent/` package.
   picks slot and targets). Area and cell spells then open a pending step of kind `aim`: its `AimOption` lists compact
   `aims` (spheres and cells: a shared `template` plus, per aim cell, the indexes it does not hit), or `cells` (cones,
   cubes and lines: the cells hit per aim) and `sculpt_max`, and a `cancel` option backs out. The aim answer is an `AimChoice`. Shape geometry is cached on the frozen grid.
+- **Triggers.** Triggers (`on:` an event, optional `when`, `effects`) live in content on features and conditions.
+  `fire()` in `dnd/engine/triggers.py` runs them from engine hooks; they report through the normal events. Damage
+  resistance is a rule read through `query()`, so it is not a special case in combat code.
 - **Controllers.** `async choose(view, pending) -> Choice`. `run_session` in `dnd/server/session.py` drives a game
   with one controller per actor id.
 - **NPC controllers.** `NpcController` plans a turn with one LLM call (Strands, Bedrock Sonnet 5.5) and falls back to

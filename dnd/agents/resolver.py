@@ -159,7 +159,10 @@ def _option_pairs(option: Option) -> list[tuple[str, Choice]]:
             casts = ((target, _single_target_cast(option, target)) for target in option.targets)
             return [(target, cast) for target, cast in casts if cast is not None]
         case AttackOption():
-            return [(target, AttackChoice(attack=option.attack, target=target)) for target in option.targets]
+            bonus = option.cost == "bonus_action"
+            return [
+                (target, AttackChoice(attack=option.attack, target=target, bonus=bonus)) for target in option.targets
+            ]
         case UseOption():
             return [(target, UseChoice(action=option.action, target=target)) for target in option.targets]
         case OpportunityAttackOption():

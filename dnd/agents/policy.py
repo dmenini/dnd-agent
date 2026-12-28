@@ -16,11 +16,16 @@ from dnd.engine.choices import (
     OpportunityAttackOption,
     PendingChoice,
     SimpleChoice,
+    UseChoice,
+    UseOption,
 )
 from dnd.engine.geometry import distance_ft
 from dnd.engine.view import CreatureView, PartyView
 
 MIN_BLESSED = 2  # allies a buff must reach to be worth a concentration
+RAGE_ACTION = "rage"  # the plain rage; Frenzied Rage costs a level of exhaustion, so the policy never picks it
+RAGING_CONDITION = "raging"  # the engine still offers Rage while raging; the policy would waste a use
+DEFAULT_REACH_FT = 5
 
 
 class BasicPolicy:
@@ -35,16 +40,21 @@ class BasicPolicy:
         actor = next(creature for creature in view.creatures if creature.id == pending.actor)
         enemies = [creature for creature in view.creatures if creature.party != actor.party and not creature.dead]
 
-        spell = self._cast(view, pending, actor, enemies)
-        if spell is not None:
-            return spell
+        prepared = self._rage(pending, actor, enemies) or self._cast(view, pending, actor, enemies)
+        if prepared is not None:
+            return prepared
 
-        for option in pending.options:
-            if isinstance(option, AttackOption):
-                targets = [enemy for enemy in enemies if enemy.id in option.targets]
-                if targets:
-                    target = min(targets, key=lambda enemy: (distance_ft(actor.position, enemy.position), enemy.id))
-                    return AttackChoice(attack=option.attack, target=target.id)
+        attacks = [option for option in pending.options if isinstance(option, AttackOption)]
+        for option in sorted(attacks, key=lambda option: option.cost != "action"):  # the action attack comes first
+            targets = [enemy for enemy in enemies if enemy.id in option.targets]
+            if targets:
+                target = min(targets, key=lambda enemy: (distance_ft(actor.position, enemy.position), enemy.id))
+                return AttackChoice(
+                    attack=option.attack,
+                    target=target.id,
+                    bonus=option.cost == "bonus_action",
+                    reckless=option.reckless and self._healthy(actor),
+                )
 
         move = next((option for option in pending.options if isinstance(option, MoveOption)), None)
         goal = self._goal(actor, enemies, view)
@@ -53,6 +63,27 @@ class BasicPolicy:
             if destination is not None:
                 return MoveChoice(to=destination)
         return SimpleChoice(type="end_turn")
+
+    @staticmethod
+    def _healthy(actor: CreatureView) -> bool:
+        """True above half hit points (a reckless attacker takes hits at advantage)."""
+        return actor.details is not None and actor.details.hp * 2 > actor.details.max_hp
+
+    @staticmethod
+    def _rage(pending: PendingChoice, actor: CreatureView, enemies: list[CreatureView]) -> Choice | None:
+        """Rage when a known hostile is within the movement left plus the longest melee reach."""
+        option = next(
+            (item for item in pending.options if isinstance(item, UseOption) and item.action == RAGE_ACTION), None
+        )
+        if option is None or not option.targets or RAGING_CONDITION in actor.conditions:
+            return None
+        move = next((item for item in pending.options if isinstance(item, MoveOption)), None)
+        movement_left = max(move.reachable.values(), default=0) if move is not None else 0
+        attacks = actor.details.attacks if actor.details is not None else []
+        reach = max((attack.reach_ft for attack in attacks if attack.kind == "melee"), default=DEFAULT_REACH_FT)
+        if any(distance_ft(actor.position, enemy.position) <= movement_left + reach for enemy in enemies):
+            return UseChoice(action=RAGE_ACTION, target=option.targets[0])
+        return None
 
     def _aim(self, view: PartyView, pending: PendingChoice) -> Choice:
         option = next(option for option in pending.options if isinstance(option, AimOption))

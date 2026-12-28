@@ -1149,6 +1149,10 @@ export type Attack6 = string;
  */
 export type Kind6 = "attack";
 /**
+ * True to attack recklessly, if the brief offers it
+ */
+export type Reckless2 = boolean;
+/**
  * Creature id of the target, as listed in the brief
  */
 export type Target13 = string;
@@ -1932,6 +1936,7 @@ export interface MoveStep {
 export interface AttackStep {
   attack: Attack6;
   kind: Kind6;
+  reckless: Reckless2;
   target: Target13;
 }
 export interface UseStep {

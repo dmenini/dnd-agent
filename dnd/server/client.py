@@ -69,6 +69,8 @@ def option_lines(pending: PendingChoice, names: dict[str, str]) -> list[str]:
         if isinstance(option, AttackOption | UseOption | CastOption):
             if option.targets:
                 line += f" -> {_target_names(option.targets, names)}"
+            if isinstance(option, AttackOption) and option.reckless:
+                line += f" (answer: [target number] [{RECKLESS_WORD}])"
             if isinstance(option, CastOption) and option.cures:
                 line += " cures: " + "; ".join(
                     f"{names.get(target, target)}: {', '.join(found)}" for target, found in option.cures.items()
@@ -88,6 +90,9 @@ def option_lines(pending: PendingChoice, names: dict[str, str]) -> list[str]:
     return lines
 
 
+RECKLESS_WORD = "reckless"
+
+
 def _pick_target(targets: list[str], answer: str) -> str:
     text = answer.strip()
     if not text and len(targets) == 1:
@@ -101,6 +106,23 @@ def _pick_target(targets: list[str], answer: str) -> str:
         msg = f"target number must be from 1 to {len(targets)}"
         raise ValueError(msg)
     return targets[number - 1]
+
+
+def _build_attack(option: AttackOption, answer: str) -> AttackChoice:
+    """An attack answer is a target number; a trailing `reckless` sets the flag."""
+    parts = answer.split()
+    reckless = bool(parts) and parts[-1] == RECKLESS_WORD
+    if reckless:
+        if not option.reckless:
+            msg = "this attack cannot be reckless"
+            raise ValueError(msg)
+        parts.pop()
+    return AttackChoice(
+        attack=option.attack,
+        target=_pick_target(option.targets, " ".join(parts)),
+        bonus=option.cost == "bonus_action",
+        reckless=reckless,
+    )
 
 
 def _parse_cell(text: str) -> Cell:
@@ -148,7 +170,7 @@ def build_choice(option: Option, answer: str) -> Choice:  # noqa: PLR0911
     """Turn the player's answer for one option into a choice. Raises `ValueError` for bad input."""
     match option:
         case AttackOption():
-            return AttackChoice(attack=option.attack, target=_pick_target(option.targets, answer))
+            return _build_attack(option, answer)
         case UseOption():
             return UseChoice(action=option.action, target=_pick_target(option.targets, answer))
         case OpportunityAttackOption():
@@ -243,6 +265,7 @@ async def _ask_choice(pending: PendingChoice, read: Callable[[str], str]) -> Cho
         needs_answer = (
             isinstance(option, MoveOption | AimOption)
             or (isinstance(option, AttackOption | UseOption) and len(option.targets) > 1)
+            or (isinstance(option, AttackOption) and option.reckless)
             or (isinstance(option, CastOption) and (bool(option.slots) or option.target in {"creature", "creatures"}))
         )
         answer = await asyncio.to_thread(read, "> answer: ") if needs_answer else ""

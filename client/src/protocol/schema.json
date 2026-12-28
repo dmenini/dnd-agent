@@ -1154,6 +1154,12 @@
           "title": "Kind",
           "type": "string"
         },
+        "reckless": {
+          "default": false,
+          "description": "True to attack recklessly, if the brief offers it",
+          "title": "Reckless",
+          "type": "boolean"
+        },
         "target": {
           "description": "Creature id of the target, as listed in the brief",
           "title": "Target",
@@ -1163,7 +1169,8 @@
       "required": [
         "kind",
         "attack",
-        "target"
+        "target",
+        "reckless"
       ],
       "title": "AttackStep",
       "type": "object"

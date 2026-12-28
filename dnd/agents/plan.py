@@ -31,6 +31,7 @@ class AttackStep(_Step):
     kind: Literal["attack"] = Field(default="attack", description="Step kind: attack a target")
     attack: str = Field(description="Attack id offered in the brief")
     target: str = Field(description="Creature id of the target, as listed in the brief")
+    reckless: bool = Field(default=False, description="True to attack recklessly, if the brief offers it")
 
 
 class UseStep(_Step):

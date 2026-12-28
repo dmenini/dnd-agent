@@ -117,7 +117,7 @@ def _build_choice(reply: ResolverReply, option: Option, view: PartyView, pending
         case SimpleOption():
             return SimpleChoice(type=option.type)
         case AttackOption() if target is not None:
-            return AttackChoice(attack=option.attack, target=target)
+            return AttackChoice(attack=option.attack, target=target, bonus=option.cost == "bonus_action")
         case UseOption() if target is not None:
             return UseChoice(action=option.action, target=target)
         case OpportunityAttackOption():

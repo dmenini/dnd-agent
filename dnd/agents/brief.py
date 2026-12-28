@@ -103,11 +103,27 @@ def _cast_line(option: CastOption) -> str:
             return f"{head}, on yourself"
 
 
+def _attack_option_line(option: AttackOption) -> str:
+    bonus = (
+        ", as a bonus action: the extra frenzy attack, exhaustion follows when the rage ends"
+        if option.cost == "bonus_action"
+        else ""
+    )
+    reckless = (
+        "; set reckless = true for advantage on your attacks, and enemies get advantage against you "
+        "until your next turn"
+        if option.reckless
+        else ""
+    )
+    targets = ", ".join(option.targets) or "nobody"
+    return f"- attack {option.attack} ({option.label}{bonus}) on: {targets}{reckless}"
+
+
 def _options_section(pending: PendingChoice) -> list[str]:
     lines = ["# Options now"]
     for option in pending.options:
         if isinstance(option, AttackOption):
-            lines.append(f"- attack {option.attack} ({option.label}) on: {', '.join(option.targets) or 'nobody'}")
+            lines.append(_attack_option_line(option))
         elif isinstance(option, UseOption):
             lines.append(f"- use {option.action} ({option.label}) on: {', '.join(option.targets) or 'nobody'}")
         elif isinstance(option, CastOption):

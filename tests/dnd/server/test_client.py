@@ -218,3 +218,26 @@ def test_option_lines_describe_the_aim_step() -> None:
     assert "slot 2" in lines[0]
     assert "sculpt up to 2" in lines[0]
     assert lines[1] == "2. Cancel"
+
+
+RECKLESS_ATTACK = AttackOption(label="Attack (greataxe)", attack="greataxe", targets=["wolf1"], reckless=True)
+BONUS_ATTACK = AttackOption(label="Attack (greataxe)", cost="bonus_action", attack="greataxe", targets=["wolf1"])
+
+
+@pytest.mark.parametrize(
+    ("option", "answer", "expected"),
+    [
+        (RECKLESS_ATTACK, "reckless", AttackChoice(attack="greataxe", target="wolf1", reckless=True)),
+        (ATTACK, "2 reckless", None),
+        (RECKLESS_ATTACK, "", AttackChoice(attack="greataxe", target="wolf1")),
+        (BONUS_ATTACK, "", AttackChoice(attack="greataxe", target="wolf1", bonus=True)),
+    ],
+    ids=["reckless", "reckless not allowed", "plain", "bonus"],
+)
+def test_client_reckless_answer(option: Option, answer: str, expected: Choice | None) -> None:
+    if expected is None:
+        with pytest.raises(ValueError, match="cannot be reckless"):
+            build_choice(option, answer)
+    else:
+        assert build_choice(option, answer) == expected
+    assert "reckless" in option_lines(PendingChoice(actor="hero", kind="turn", options=[RECKLESS_ATTACK]), NAMES)[0]
