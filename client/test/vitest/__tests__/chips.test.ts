@@ -97,7 +97,7 @@ it('foeChoiceChips_lists_direct_choices_per_foe', () => {
     action: 'mark',
     targets: ['wolf_1']
   };
-  const byFoe = foeChoiceChips(pendingWith(ATTACK, use, CAST), nameOf);
+  const byFoe = foeChoiceChips(pendingWith(ATTACK, use, CAST));
   expect([...byFoe.keys()]).toEqual(['wolf_1', 'wolf_2']);
   expect(byFoe.get('wolf_1')!.map((chip) => chip.label)).toEqual([
     'Longsword',
@@ -107,7 +107,7 @@ it('foeChoiceChips_lists_direct_choices_per_foe', () => {
     mode: 'advantage',
     choice: { type: 'attack', attack: 'longsword', target: 'wolf_2' }
   });
-  expect(foeChoiceChips(null, nameOf).size).toBe(0);
+  expect(foeChoiceChips(null).size).toBe(0);
 });
 
 it('buildChips_carries_no_mode_on_an_intent_chip', () => {

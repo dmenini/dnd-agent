@@ -77,7 +77,7 @@ function setup(
   const pending = ref<PendingChoice | null>(turnPending(options.kind));
   const promptId = ref<number | null>(options.promptId ?? 1);
   const nameOf = ref((id: string) => nameLookup(view.value!)(id));
-  const foeChips = ref(foeChoiceChips(pending.value, nameOf.value));
+  const foeChips = ref(foeChoiceChips(pending.value));
   const store = reactive({
     movePreview: null as MovePreviewMessage | null,
     previewFailures: 0,

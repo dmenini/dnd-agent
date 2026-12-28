@@ -49,7 +49,7 @@ const chips = computed(() =>
 const foeChips = computed(() =>
   view.value?.outcome != null
     ? new Map<string, Chip[]>()
-    : foeChoiceChips(openPending.value, nameOf.value)
+    : foeChoiceChips(openPending.value)
 );
 const aiming = computed(
   () => !view.value?.outcome && openPending.value?.kind === 'aim'

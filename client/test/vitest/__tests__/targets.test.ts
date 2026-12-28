@@ -4,8 +4,6 @@ import { foeChoiceChips } from '../../../src/screen/chips';
 import { foeTargets } from '../../../src/map/targets';
 import { makeCreature, makeFoe, makeView } from '../factories';
 
-const nameOf = (id: string) => id;
-
 function pendingWith(options: object[]): PendingChoice {
   return { actor: 'aria', kind: 'turn', options } as unknown as PendingChoice;
 }
@@ -47,7 +45,7 @@ const VIEW = makeView({
 });
 
 it('foeTargets lists each targeted foe with its chips in order', () => {
-  const chips = foeChoiceChips(pendingWith(ATTACKS), nameOf);
+  const chips = foeChoiceChips(pendingWith(ATTACKS));
   const targets = foeTargets(VIEW, chips);
   expect(targets.map((target) => target.id)).toEqual(['wolf_1']);
   expect(targets[0]!.cell).toEqual([2, 1]);
@@ -64,7 +62,7 @@ it('foeTargets lists each targeted foe with its chips in order', () => {
 });
 
 it('foeTargets skips allies, dead foes and untargeted foes', () => {
-  const chips = foeChoiceChips(pendingWith(ATTACKS), nameOf);
+  const chips = foeChoiceChips(pendingWith(ATTACKS));
   const ids = foeTargets(VIEW, chips).map((target) => target.id);
   expect(ids).not.toContain('bram');
   expect(ids).not.toContain('wolf_2');
@@ -81,8 +79,7 @@ it('foeTargets ignores opportunity attack chips', () => {
         attack: 'sword',
         target: 'wolf_1'
       }
-    ]),
-    nameOf
+    ])
   );
   expect(foeTargets(VIEW, chips)).toEqual([]);
 });

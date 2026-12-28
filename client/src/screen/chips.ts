@@ -137,8 +137,7 @@ export function buildChips(
 
 /** Direct choices per foe (attack and use), labelled with the option only. The foe popover lists them. */
 export function foeChoiceChips(
-  pending: PendingChoice | null,
-  _nameOf: (id: string) => string
+  pending: PendingChoice | null
 ): Map<string, Chip[]> {
   const byFoe = new Map<string, Chip[]>();
   if (pending === null) {

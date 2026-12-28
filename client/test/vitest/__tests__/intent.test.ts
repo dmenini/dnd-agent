@@ -5,6 +5,7 @@ import {
   addTarget,
   beginIntent,
   confirmText,
+  type IntentState,
   currentStep,
   needsSlot,
   pruneTargets,
@@ -120,7 +121,7 @@ it('addTarget_adds_a_second_dart_on_the_same_foe', () => {
 });
 
 it('addTarget_stops_at_the_count', () => {
-  let state = { ...begin(MAGIC_MISSILE), slot: 1 };
+  let state: IntentState = { ...begin(MAGIC_MISSILE), slot: 1 };
   for (const id of ['wolf_a', 'wolf_b', 'wolf_far', 'wolf_a']) {
     state = addTarget(state, id);
   }
