@@ -172,9 +172,11 @@ def test_party_view_leaves_state_alone(arena: Arena) -> None:
     _bless(state, "aria")
     _bless(state, "wolf")
     before = state.model_dump()
-    party_view(state, "hero")
+    view = party_view(state, "hero")
     party_view(state, "hero", debug=True)
     assert state.model_dump() == before
+    assert view.pending is not None
+    assert view.pending is not state.pending
 
 
 def test_own_condition_ends_are_shown_enemy_ids_only(arena: Arena) -> None:

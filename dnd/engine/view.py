@@ -152,7 +152,9 @@ def party_view(state: GameState, party: str, *, debug: bool = False) -> PartyVie
     pending = state.pending
     actor = state.creatures[pending.actor] if pending is not None else None
     actor_known = actor is not None and (debug or actor.party == party or actor.position in visible_set)
-    own_pending = pending if pending is not None and state.creatures[pending.actor].party == party else None
+    own_pending = (
+        pending.model_copy(deep=True) if pending is not None and state.creatures[pending.actor].party == party else None
+    )
     shown_ids = {creature.id for creature in creatures}
     return PartyView(
         party=party,

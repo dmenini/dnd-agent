@@ -1,10 +1,10 @@
 """Rules modify engine queries (armor class, rolls, speed)."""
 
-import re
 from typing import Literal, Self
 
 from pydantic import Field, model_validator
 
+from dnd.content.expressions import DICE_TERM
 from dnd.content.schema.common import Ability, ContentModel, Expr
 from dnd.content.schema.predicates import Predicate
 
@@ -20,7 +20,6 @@ QueryKind = Literal[
 ]
 
 ROLL_KINDS: frozenset[str] = frozenset({"attack_roll", "damage_roll", "saving_throw"})
-DICE_TERM = re.compile(r"\d+d\d+")
 
 
 class Rule(ContentModel):
