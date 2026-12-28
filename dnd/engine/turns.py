@@ -17,6 +17,7 @@ from dnd.engine.options import turn_options
 from dnd.engine.sightings import update_sightings
 from dnd.engine.state import Creature, GameState, Outcome, TurnBudget
 from dnd.engine.stats import speed_ft
+from dnd.engine.triggers import HookContext, fire
 
 DeathSaveOutcome = Literal["continue", "stable", "dead"]
 
@@ -91,7 +92,9 @@ def _begin_turn(state: GameState, events: list[Event]) -> bool:
     if not skipped:
         events.append(TurnStarted(actor=actor.id, round=state.round))
     turn_boundary(state, actor, "start", events)
-    choosing = not skipped and (actor.hp > 0 or _death_save(state, actor, events))
+    dying = actor.hp <= 0
+    fire(state, "turn_start", actor, None, HookContext(), events)
+    choosing = not skipped and (actor.hp > 0 or (dying and _death_save(state, actor, events)))
     actor.budget = TurnBudget(movement_left_ft=speed_ft(state, actor))
     if choosing:
         state.pending = PendingChoice(actor=actor.id, kind="turn", options=turn_options(state, actor))
@@ -109,17 +112,23 @@ def start_turn(state: GameState, events: list[Event]) -> None:
     for _ in state.turn_order:
         if check_encounter_end(state, events):
             return
-        skipped = _skips_turn(state.current_actor)
+        actor = state.current_actor
+        skipped = _skips_turn(actor)
         if _begin_turn(state, events):
             return
-        turn_boundary(state, state.current_actor, "end", events)
+        if not skipped and not actor.is_conscious and check_encounter_end(state, events):
+            return  # turn start triggers dropped the actor and ended the encounter
         if not skipped:
-            events.append(TurnEnded(actor=state.current_actor.id))
+            fire(state, "turn_end", actor, None, HookContext(), events)
+        turn_boundary(state, actor, "end", events)
+        if not skipped:
+            events.append(TurnEnded(actor=actor.id))
         _advance(state)
     state.pending = None
 
 
 def end_turn(state: GameState, events: list[Event]) -> None:
+    fire(state, "turn_end", state.current_actor, None, HookContext(), events)
     turn_boundary(state, state.current_actor, "end", events)
     events.append(TurnEnded(actor=state.current_actor.id))
     _advance(state)

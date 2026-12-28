@@ -9,7 +9,7 @@ from dnd.engine.dice import Dice
 from dnd.engine.events import Event, InitiativeEntry, InitiativeRolled
 from dnd.engine.expressions import evaluate
 from dnd.engine.geometry import GridMap
-from dnd.engine.state import Creature, GameState, SourcedRule
+from dnd.engine.state import Creature, GameState, SourcedRule, SourcedTrigger
 from dnd.engine.turns import start_turn
 
 
@@ -115,6 +115,9 @@ def _build_character(content: ContentDB, member: MemberDef, party_id: str) -> Cr
     max_hp = class_def.hit_die + con_mod + (definition.level - 1) * (class_def.hit_die // 2 + 1 + con_mod)
 
     rules = [SourcedRule(source=source, rule=rule) for source, feature in selected for rule in feature.rules]
+    triggers = [
+        SourcedTrigger(source=source, trigger=trigger) for source, feature in selected for trigger in feature.triggers
+    ]
     actions = [action for _, feature in selected for action in feature.actions]
     resource_defs: list[ResourceDef] = [resource for _, feature in selected for resource in feature.resources]
     actions.extend(
@@ -149,6 +152,7 @@ def _build_character(content: ContentDB, member: MemberDef, party_id: str) -> Cr
         armor_proficiencies=list(class_def.armor_proficiencies),
         attacks=[],
         rules=rules,
+        triggers=triggers,
         actions=actions,
         resources=resources,
         items=dict(definition.items),
@@ -184,6 +188,11 @@ def _build_monster(definition: MonsterDef, member: MemberDef, party_id: str) -> 
         armor_proficiencies=[],
         attacks=list(definition.attacks),
         rules=[SourcedRule(source=trait.id, rule=rule) for trait in definition.traits for rule in trait.rules],
+        triggers=[
+            SourcedTrigger(source=trait.id, trigger=trigger)
+            for trait in definition.traits
+            for trigger in trait.triggers
+        ],
         actions=[],
         resources={},
         items={},

@@ -6,6 +6,7 @@ from pydantic import Field
 
 from dnd.content.schema.common import ContentModel
 from dnd.content.schema.rules import Rule
+from dnd.content.schema.triggers import TriggerDef
 
 
 class ConditionDef(ContentModel):
@@ -18,4 +19,5 @@ class ConditionDef(ContentModel):
         default=None, description="The condition is used up by the next attack roll against the bearer"
     )
     rules: list[Rule] = Field(default=[], description="Rules active while the condition lasts")
+    triggers: list[TriggerDef] = Field(default=[], description="Triggers active while the condition lasts")
     also_apply: list[str] = Field(default=[], description="Condition ids applied together with this one")

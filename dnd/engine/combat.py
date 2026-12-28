@@ -1,6 +1,6 @@
 """Attacks, saving throws, damage and effects."""
 
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Collection, Mapping
 from typing import Literal
 
 from dnd.content import Cell, DamageType, Effect, SpellDef
@@ -362,6 +362,7 @@ def apply_effects(  # noqa: C901, PLR0913
     spell: SpellDef | None = None,
     spell_level: int = 0,
     cure: str | None = None,
+    extra_variables: Mapping[str, int] | None = None,
 ) -> None:
     """Apply effects from `source` to `target`. `at` is the chosen cell of a teleport.
 
@@ -370,13 +371,19 @@ def apply_effects(  # noqa: C901, PLR0913
     `cure` narrows a remove-condition effect to that one condition id.
 
     `save_dc` is the DC of the save these effects hang on, if any: a repeated save snapshots it.
+
+    `extra_variables` adds expression variables for damage and heal amounts, such as `damage` in a trigger.
     """
+    extra = dict(extra_variables or {})
     for effect in effects:
         match effect:
             case DamageEffect():
-                deal_damage(state, source, target, effect.amount, effect.damage_type, events)
+                rolled = evaluate(effect.amount, {**variables_for(source), **extra}, state.dice)
+                apply_damage(state, source, target, rolled.total, rolled.dice, effect.damage_type, events)
             case HealEffect():
-                rolled = evaluate(effect.amount, variables_for(source, spell_level=spell_level), state.dice)
+                rolled = evaluate(
+                    effect.amount, {**variables_for(source, spell_level=spell_level), **extra}, state.dice
+                )
                 heal(state, target, rolled.total, events, source=source.id, dice=rolled.dice)
             case SplitHealEffect():
                 _split_heal(state, source, effect, events)
@@ -402,6 +409,7 @@ def apply_effects(  # noqa: C901, PLR0913
                     spell=spell,
                     spell_level=spell_level,
                     cure=cure,
+                    extra_variables=extra,
                 )
             case PushEffect():
                 push(state, source, target, effect.distance_ft, events)

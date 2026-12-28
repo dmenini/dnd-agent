@@ -28,6 +28,7 @@ def variables_for(creature: Creature, spell_level: int = 0) -> dict[str, int]:
         "spell_attack": spell_attack,
         "spell_dc": spell_dc,
         "spell_level": spell_level,
+        "damage": 0,  # a trigger passes the damage taken or dealt through `extra_variables`
         **{f"{ability}_mod": ability_mod(score) for ability, score in creature.abilities.items()},
     }
     return {name: values[name] for name in VARIABLE_NAMES}

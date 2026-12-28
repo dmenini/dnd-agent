@@ -53,6 +53,7 @@ from dnd.content.schema.spells import (
     SpellTarget,
     Upcast,
 )
+from dnd.content.schema.triggers import Hook, TriggerDef
 
 __all__ = [
     "Ability",
@@ -81,6 +82,7 @@ __all__ = [
     "EncounterDef",
     "Expr",
     "FeatureDef",
+    "Hook",
     "MapDef",
     "MemberDef",
     "MonsterDef",
@@ -104,6 +106,7 @@ __all__ = [
     "Spellcasting",
     "SubclassDef",
     "TargetSide",
+    "TriggerDef",
     "TurnUntil",
     "Until",
     "Upcast",

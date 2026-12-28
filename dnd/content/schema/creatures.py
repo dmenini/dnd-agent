@@ -7,6 +7,7 @@ from pydantic import Field, model_validator
 from dnd.content.schema.common import Ability, ContentModel, CreatureType, DamageType, Expr
 from dnd.content.schema.effects import ActionDef, AttackDef
 from dnd.content.schema.rules import Rule
+from dnd.content.schema.triggers import TriggerDef
 
 ABILITIES: tuple[str, ...] = ("str", "dex", "con", "int", "wis", "cha")
 
@@ -29,6 +30,7 @@ class FeatureDef(ContentModel):
     description: str = Field(description="Rules text")
     level: int = Field(default=1, description="Level at which the feature is gained")
     rules: list[Rule] = Field(default=[], description="Passive rules")
+    triggers: list[TriggerDef] = Field(default=[], description="Effects applied when a hook fires for the owner")
     actions: list[ActionDef] = Field(default=[], description="Granted actions")
     resources: list[ResourceDef] = Field(default=[], description="Granted resources")
     options: list["FeatureDef"] = Field(default=[], description="A choice among options, e.g. fighting style")

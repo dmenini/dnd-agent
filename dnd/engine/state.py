@@ -17,6 +17,7 @@ from dnd.content import (
     DamageType,
     Rule,
     SpellDef,
+    TriggerDef,
     WeaponDef,
 )
 from dnd.engine.choices import Choice, PendingChoice
@@ -107,6 +108,11 @@ class SourcedRule(_Model):
     rule: Rule
 
 
+class SourcedTrigger(_Model):
+    source: str
+    trigger: TriggerDef
+
+
 class Creature(_Model):
     id: str
     name: str
@@ -130,6 +136,7 @@ class Creature(_Model):
     armor_proficiencies: list[str]
     attacks: list[AttackDef]
     rules: list[SourcedRule]
+    triggers: list[SourcedTrigger]
     actions: list[ActionDef]
     resources: dict[str, int]
     items: dict[str, int]

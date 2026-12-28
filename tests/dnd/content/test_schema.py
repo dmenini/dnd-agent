@@ -14,6 +14,7 @@ from dnd.content import (
     PartyDef,
     Spellcasting,
     SpellDef,
+    TriggerDef,
     WeaponDef,
 )
 from dnd.content.schema.effects import HealEffect
@@ -225,3 +226,16 @@ def test_dice_in_add_are_rejected_outside_rolls(affects: QueryKind) -> None:
 def test_damage_types_are_rejected_outside_damage_taken() -> None:
     with pytest.raises(ValidationError):
         Rule(affects="speed", resist=["slashing"])
+
+
+@pytest.mark.parametrize(
+    ("fields", "message_part"),
+    [
+        ({"on": "took_damage", "ask": True}, "ask: true is not supported"),
+        ({"on": "turn_start", "condition": "blessed"}, "condition is allowed only for condition_ended"),
+        ({"on": "turn_end", "target": "other"}, "target: other is not allowed for turn_end"),
+    ],
+)
+def test_invalid_triggers_are_rejected(fields: dict[str, object], message_part: str) -> None:
+    with pytest.raises(ValidationError, match=re.escape(message_part)):
+        TriggerDef.model_validate({"effects": [], **fields})

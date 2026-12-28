@@ -1,0 +1,61 @@
+"""The single trigger pipeline: content triggers fire at engine hook points through `fire`."""
+
+from pydantic import BaseModel, ConfigDict
+
+from dnd.content import Hook, TriggerDef
+from dnd.engine.combat import apply_effects
+from dnd.engine.events import Event
+from dnd.engine.predicates import condition_ids, evaluate_predicate
+from dnd.engine.profiles import AttackProfile
+from dnd.engine.state import Creature, GameState
+
+_UNCONSCIOUS_HOOKS: tuple[Hook, ...] = ("took_damage", "condition_ended")
+
+
+class HookContext(BaseModel):
+    """What a hook knows: the attack, the damage amount, the condition that ended, and whether a trigger caused it."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    attack: AttackProfile | None = None
+    damage: int = 0
+    condition: str | None = None
+    from_trigger: bool = False
+
+
+def _triggers_of(state: GameState, creature: Creature) -> list[tuple[str, TriggerDef]]:
+    triggers = [(sourced.source, sourced.trigger) for sourced in creature.triggers]
+    for condition_id in condition_ids(state, creature):
+        definition = state.conditions.get(condition_id)
+        if definition is not None:
+            triggers.extend((condition_id, trigger) for trigger in definition.triggers)
+    return triggers
+
+
+def fire(
+    state: GameState,
+    hook: Hook,
+    owner: Creature,
+    other: Creature | None,
+    context: HookContext,
+    events: list[Event],
+) -> None:
+    """Apply the effects of each of the owner's triggers on `hook` whose filters match, in source order.
+
+    Dead owners fire nothing. Owners that are not conscious fire only `took_damage` and `condition_ended`.
+    The triggers are collected once, so a trigger can remove its own condition. The owner's state is checked
+    before each trigger, so an owner that an earlier trigger drops fires no more.
+    """
+    for source, trigger in _triggers_of(state, owner):
+        if owner.dead or (not owner.is_conscious and hook not in _UNCONSCIOUS_HOOKS):
+            return
+        if trigger.on != hook:
+            continue
+        if trigger.condition is not None and trigger.condition != context.condition:
+            continue
+        if trigger.when is not None and not evaluate_predicate(state, trigger.when, owner, other, context.attack):
+            continue
+        target = owner if trigger.target == "self" else other
+        if target is None:
+            continue
+        apply_effects(state, owner, target, trigger.effects, source, events, extra_variables={"damage": context.damage})

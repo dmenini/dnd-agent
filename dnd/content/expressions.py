@@ -15,6 +15,7 @@ VARIABLE_NAMES = (
     "spell_attack",
     "spell_dc",
     "spell_level",
+    "damage",
 )
 DICE_TERM = re.compile(r"\b(\d+)d(\d+)\b")
 FUNCTION_NAMES = ("min", "max")
