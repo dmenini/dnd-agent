@@ -216,7 +216,7 @@ def test_brief_lists_hide_with_its_cost(arena: Arena) -> None:
     state, _ = arena(rows, members, forced_rolls=[20, 1])
     text = _brief(state)
     assert "- hide (Hide)" in text
-    assert '- hide (Hide (bonus action)); set cost = "bonus_action"' in text
+    assert "- hide (Hide (bonus action)); set bonus = true" in text
 
 
 def test_system_prompt_explains_hidden_creatures() -> None:

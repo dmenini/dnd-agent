@@ -3,6 +3,8 @@ from collections.abc import Callable
 
 import pytest
 
+from dnd.agents.npc import _match
+from dnd.agents.plan import SimpleStep
 from dnd.agents.resolver import (
     AIM_QUESTION,
     SPELL_QUESTION,
@@ -498,13 +500,32 @@ KESTREL_IN_REEDS = [("a", "kestrel", "character", "kestrel", (1, 2)), ("b", "wol
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("text", ["I hide behind the reeds", "sneak away", "duck down", "conceal myself"])
-async def test_resolver_matches_hide_text(arena: Arena, text: str) -> None:
+@pytest.mark.parametrize(
+    ("text", "bonus"),
+    [
+        ("I hide behind the reeds", False),
+        ("sneak away", False),
+        ("duck down", False),
+        ("conceal myself", False),
+        ("hide as a bonus action", True),
+    ],
+)
+async def test_resolver_matches_hide_text(arena: Arena, text: str, bonus: bool) -> None:
     state, _ = arena(REED_ROWS, KESTREL_IN_REEDS, forced_rolls=HERO_FIRST)
     assert state.pending is not None
     view = party_view(state, "a")
     result = await KeywordTextResolver().resolve(view, state.pending, text)
-    assert result == Matched(choice=SimpleChoice(type="hide", bonus=True))
+    assert result == Matched(choice=SimpleChoice(type="hide", bonus=bonus))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("text", "bonus"), [("hide", None), ("hide as a bonus action", True)])
+async def test_resolver_and_npc_matcher_pick_the_same_option(arena: Arena, text: str, bonus: bool | None) -> None:
+    state, _ = arena(REED_ROWS, KESTREL_IN_REEDS, forced_rolls=HERO_FIRST)
+    assert state.pending is not None
+    resolved = await KeywordTextResolver().resolve(party_view(state, "a"), state.pending, text)
+    assert isinstance(resolved, Matched)
+    assert resolved.choice == _match(SimpleStep(type="hide", bonus=bonus), state.pending, {})
 
 
 def test_choice_in_options_checks_simple_cost() -> None:

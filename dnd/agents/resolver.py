@@ -27,6 +27,7 @@ from dnd.engine.choices import (
     SimpleOption,
     UseChoice,
     UseOption,
+    pick_simple_option,
     simple_choice_for,
 )
 from dnd.engine.geometry import distance_ft
@@ -299,13 +300,13 @@ def _verb_used(text: str, verbs: frozenset[str]) -> bool:
 _SIMPLE_SYNONYMS: dict[str, tuple[str, ...]] = {"hide": ("sneak", "duck", "conceal")}
 
 
-def _cheapest_per_type(options: list[SimpleOption]) -> list[SimpleOption]:
-    """One option per type: the bonus-action version beats the action version, as it is strictly better."""
-    chosen: dict[str, SimpleOption] = {}
-    for option in options:
-        if option.type not in chosen or option.cost == "bonus_action":
-            chosen[option.type] = option
-    return list(chosen.values())
+def _one_per_type(options: list[SimpleOption], text: str) -> list[SimpleOption]:
+    """One option per type: the bonus-action version when the text says "bonus", else the action version."""
+    bonus = True if "bonus" in text else None
+    picked = (
+        pick_simple_option(options, simple_type, bonus=bonus) for simple_type in dict.fromkeys(o.type for o in options)
+    )
+    return [option for option in picked if option is not None]
 
 
 def _simple_matches(option: SimpleOption, text: str) -> bool:
@@ -361,12 +362,13 @@ class KeywordTextResolver:
         mentioned = _mentioned(view, text)
 
         phrase_text = _normalised(text)
-        simple = _cheapest_per_type(
+        simple = _one_per_type(
             [
                 option
                 for option in pending.options
                 if isinstance(option, SimpleOption) and _simple_matches(option, phrase_text)
-            ]
+            ],
+            phrase_text,
         )
         targeted = self._targeted(view, pending, tokens, phrase_text, mentioned)
         other_verbs = targeted is not None or bool(tokens & _MOVE_VERBS) or bool(tokens & _ATTACK_VERBS)

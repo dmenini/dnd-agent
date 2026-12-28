@@ -41,6 +41,7 @@ from dnd.engine.choices import (
     SimpleOption,
     UseChoice,
     UseOption,
+    pick_simple_option,
     simple_choice_for,
 )
 from dnd.engine.events import Event
@@ -114,11 +115,9 @@ def _match_attack(step: AttackStep, pending: PendingChoice) -> Choice | None:
 
 
 def _match_simple(step: SimpleStep, pending: PendingChoice) -> Choice | None:
-    """The offered option for a simple step: the exact `(type, cost)`, else any of that type if no cost was given."""
-    offered = [option for option in pending.options if isinstance(option, SimpleOption) and option.type == step.type]
-    wanted = "bonus_action" if step.bonus else "action"
-    exact = next((option for option in offered if option.cost == wanted), None)
-    chosen = exact if exact is not None else (offered[0] if offered and step.bonus is None else None)
+    """The offered option for a simple step, by the step's bonus flag."""
+    offered = [option for option in pending.options if isinstance(option, SimpleOption)]
+    chosen = pick_simple_option(offered, step.type, bonus=step.bonus)
     if chosen is None:
         return None
     return simple_choice_for(chosen)
