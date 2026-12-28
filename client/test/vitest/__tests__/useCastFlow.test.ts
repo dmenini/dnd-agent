@@ -444,3 +444,91 @@ it.each([
   expect(flow.state.value?.slot).toBeNull();
   expect(flow.reasonFor([2, 0])).toBeNull();
 });
+
+const PARTY_VIEW = makeView({
+  party: 'heroes',
+  active_actor: 'wren',
+  creatures: [
+    makeCreature({ id: 'wren', name: 'Wren', position: [0, 0] }),
+    makeCreature({ id: 'aria', name: 'Aria', position: [2, 0] }),
+    makeCreature({ id: 'bram', name: 'Bram', position: [9, 0] }),
+    makeFoe({ id: 'wolf_1', name: 'Wolf 1', position: [3, 0] })
+  ]
+});
+
+function partySetup(option: object) {
+  const pendingValue = turn(option);
+  const view = ref<PartyView | null>({ ...PARTY_VIEW, pending: pendingValue });
+  const chosen: Choice[] = [];
+  const flow = useCastFlow({
+    view,
+    pending: ref<PendingChoice | null>(pendingValue),
+    promptId: ref<number | null>(1),
+    nameOf: ref((id: string) => id),
+    choose: vi.fn((choice: Choice) => {
+      chosen.push(choice);
+      return true;
+    })
+  });
+  flow.begin(buildChips(pendingValue, (id) => id, false)[0]);
+  return { flow, chosen };
+}
+
+const CURE_WOUNDS = castOption({
+  spell: 'cure_wounds',
+  name: 'Cure Wounds',
+  target: 'creature',
+  effect: 'heal',
+  range_ft: 5,
+  count: {},
+  targets: ['wren', 'aria']
+});
+
+it('reticleTargets_include_allies_and_the_caster_marked_friendly', () => {
+  const { flow } = partySetup(CURE_WOUNDS);
+  expect(
+    flow.reticleTargets.value.map((target) => [target.id, target.friendly])
+  ).toEqual([
+    ['wren', true],
+    ['aria', true]
+  ]);
+});
+
+it('reasonFor_names_the_range_for_an_ally_a_heal_cannot_reach', () => {
+  const { flow } = partySetup(CURE_WOUNDS);
+  expect(flow.reasonFor([9, 0])).toBe('Out of range: 45 ft of 5');
+  expect(flow.reasonFor([3, 0])).toBeNull();
+});
+
+it('a_cure_spell_waits_for_a_condition_when_the_target_bears_several', () => {
+  const { flow, chosen } = partySetup(
+    castOption({
+      spell: 'lesser_restoration',
+      name: 'Lesser Restoration',
+      target: 'creature',
+      effect: 'cure',
+      level: 2,
+      slots: [2],
+      count: {},
+      targets: ['aria'],
+      cures: { aria: ['blinded', 'poisoned'] }
+    })
+  );
+  flow.confirm();
+  expect(chosen).toEqual([]);
+  expect(flow.tray.value?.conditions?.map((item) => item.label)).toEqual([
+    'Blinded',
+    'Poisoned'
+  ]);
+  flow.pickCondition('poisoned');
+  flow.confirm();
+  expect(chosen).toEqual([
+    {
+      type: 'cast',
+      spell: 'lesser_restoration',
+      slot: 2,
+      targets: ['aria'],
+      condition: 'poisoned'
+    }
+  ]);
+});

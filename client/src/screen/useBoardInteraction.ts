@@ -32,6 +32,7 @@ import type {
   PartyView,
   PendingChoice
 } from '../protocol/protocol';
+import { isDistinct } from './intent';
 import { STRINGS } from '../strings';
 import type { Chip } from './chips';
 import type { useCastFlow } from './useCastFlow';
@@ -240,6 +241,14 @@ export function useBoardInteraction(input: {
         sameCell(item.cell, cell ?? [-1, -1])
       );
       if (target) {
+        const intentState = cast.state.value;
+        if (
+          intentState !== null &&
+          isDistinct(intentState) &&
+          intentState.targets.includes(target.id)
+        ) {
+          return STRINGS.board.removePick;
+        }
         const count = cast.targetCount.value ?? 1;
         if ((cast.state.value?.targets.length ?? 0) >= count && count > 1) {
           return null;

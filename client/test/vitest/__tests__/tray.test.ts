@@ -163,3 +163,46 @@ it('trayForAim_names_the_spell_from_the_server_name', () => {
     'Shatter'
   );
 });
+
+it('trayForIntent_says_up_to_for_a_distinct_spell_and_confirms_with_one_pick', () => {
+  const bless: Intent = {
+    kind: 'cast',
+    option: { ...CAST_OPTION, distinct: true, count: { 1: 3 } }
+  };
+  const base = { ...beginIntent(bless, VIEW, 'wren'), slot: 1 };
+  const empty = trayForIntent(base, VIEW, nameOf);
+  expect(empty.confirm).toEqual({
+    label: 'Pick up to 3 targets',
+    enabled: false
+  });
+  const picked = trayForIntent({ ...base, targets: ['wolf_1'] }, VIEW, nameOf);
+  expect(picked.confirm.enabled).toBe(true);
+  expect(picked.steps.map((step) => step.name)).toContain('Targets 1, up to 3');
+});
+
+it('trayForIntent_lists_condition_chips_only_when_the_target_bears_several', () => {
+  const restoration = (conditions: string[]): Intent => ({
+    kind: 'cast',
+    option: {
+      ...CAST_OPTION,
+      target: 'creature',
+      slots: [2],
+      targets: ['wolf_1'],
+      cures: { wolf_1: conditions }
+    }
+  });
+  const several = beginIntent(
+    restoration(['blinded', 'poisoned']),
+    VIEW,
+    'wren'
+  );
+  const model = trayForIntent(several, VIEW, nameOf);
+  expect(model.conditions).toEqual([
+    { id: 'blinded', label: 'Blinded', selected: false },
+    { id: 'poisoned', label: 'Poisoned', selected: false }
+  ]);
+  expect(model.confirm).toEqual({ label: 'Pick a condition', enabled: false });
+  const single = beginIntent(restoration(['poisoned']), VIEW, 'wren');
+  expect(trayForIntent(single, VIEW, nameOf).conditions).toBeNull();
+  expect(trayForIntent(single, VIEW, nameOf).confirm.enabled).toBe(true);
+});

@@ -426,16 +426,23 @@ export function useCastFlow(input: {
       return null;
     }
     const actor = view.value.creatures.find((item) => item.id === actorId());
-    const foe = view.value.creatures.find(
+    const sided = view.value.creatures.find(
       (item) =>
-        item.party !== view.value!.party &&
         !item.dead &&
         item.position[0] === cell[0] &&
         item.position[1] === cell[1]
     );
-    if (!actor || !foe || legalTargets.value.includes(foe.id)) {
+    if (!actor || !sided || legalTargets.value.includes(sided.id)) {
       return null;
     }
+    // Healing, buff and cure spells aim at the party; every other spell and every attack aims at foes.
+    const aimsAtParty =
+      current.intent.kind === 'cast' &&
+      ['heal', 'buff', 'cure'].includes(current.intent.option.effect);
+    if (isFriendly(view.value, sided) !== aimsAtParty) {
+      return null;
+    }
+    const foe = sided;
     const feet =
       5 *
       Math.max(
@@ -448,8 +455,11 @@ export function useCastFlow(input: {
         return null;
       }
       // The server limits a spell target to range and line of sight only.
-      return feet > range
-        ? STRINGS.board.outOfRange(feet, range)
+      if (feet > range) {
+        return STRINGS.board.outOfRange(feet, range);
+      }
+      return Object.keys(current.intent.option.cures).length > 0
+        ? STRINGS.board.nothingToCure
         : STRINGS.board.noLineOfSight;
     }
     if (current.intent.kind === 'attack') {
