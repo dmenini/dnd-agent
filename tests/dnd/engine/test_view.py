@@ -5,7 +5,7 @@ from typing import Any
 import pytest
 
 from dnd.engine.choices import PendingChoice, SimpleOption
-from dnd.engine.state import ActiveCondition, Concentration, ConditionEndPoint, GameState, Sighting
+from dnd.engine.state import ActiveCondition, Concentration, ConditionEndPoint, GameState, Outcome, Sighting
 from dnd.engine.view import ConditionEnd, HealthState, SightingView, health_state, party_view
 
 Arena = Callable[..., tuple[GameState, list]]
@@ -237,3 +237,32 @@ def test_details_carry_the_maximum_resources_after_spending(arena: Arena) -> Non
     assert own.resources["spell_slot_1"] == 0
     assert own.resources_max == full
     assert own.resources_max["spell_slot_1"] > 0
+
+
+def test_decisive_outcome_shows_the_whole_board_without_enemy_stats(arena: Arena) -> None:
+    state, _ = arena(ROWS, [ARIA, WOLF])
+    state.creatures["aria"].hp = 0
+    state.sightings["hero"] = [Sighting(creature="wolf", cell=(5, 1), round=1)]
+    state.outcome = Outcome(winner="foe", round=1)
+    view = party_view(state, "hero")
+    assert _foe_ids(view.creatures) == ["wolf"]
+    assert view.visible_cells == _floor(state)
+    assert view.last_seen == []
+    by_id = {creature.id: creature for creature in view.creatures}
+    assert by_id["wolf"].details is None
+    assert view.party_visible_cells is None
+
+
+def test_disengaged_outcome_keeps_the_fog(arena: Arena) -> None:
+    state, _ = arena(ROWS, [ARIA, WOLF])
+    state.outcome = Outcome(result="disengaged", winner=None, round=4)
+    view = party_view(state, "hero")
+    assert _foe_ids(view.creatures) == []
+    assert (5, 1) not in view.visible_cells
+
+
+def test_fight_in_progress_keeps_the_fog_when_no_hero_is_conscious(arena: Arena) -> None:
+    state, _ = arena(ROWS, [ARIA, WOLF])
+    state.creatures["aria"].hp = 0
+    view = party_view(state, "hero")
+    assert _foe_ids(view.creatures) == []
