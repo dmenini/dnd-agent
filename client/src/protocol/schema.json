@@ -3019,7 +3019,7 @@
         },
         "type": {
           "const": "marked",
-          "description": "The actor carries the mark this turn",
+          "description": "The actor carries the mark since the end of its last turn",
           "title": "Type",
           "type": "string"
         }

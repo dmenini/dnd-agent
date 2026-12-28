@@ -675,7 +675,7 @@ export type Type67 = "spell_min_level";
  */
 export type Mark = "attacked_hostile" | "took_damage";
 /**
- * The actor carries the mark this turn
+ * The actor carries the mark since the end of its last turn
  */
 export type Type68 = "marked";
 /**

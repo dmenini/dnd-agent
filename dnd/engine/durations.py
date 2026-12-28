@@ -109,7 +109,7 @@ def remove_conditions(
     """Remove the instances `keep` rejects.
 
     `ConditionRemoved` fires once per id that is no longer in effect, also through another condition's `also_apply`.
-    Then the `condition_ended` hook fires once per such id.
+    Then the `condition_ended` hook fires once per such id, also with the triggers of the ended conditions.
     A caster whose last linked instance goes loses concentration, for `reason`.
     """
     kept: list[ActiveCondition] = []
@@ -125,8 +125,22 @@ def remove_conditions(
     # A module-level import would be circular: triggers imports combat, which imports this module.
     from dnd.engine.triggers import HookContext, fire  # noqa: PLC0415
 
+    ended_triggers = [
+        (condition, trigger)
+        for condition in announced
+        if (definition := state.conditions.get(condition)) is not None
+        for trigger in definition.triggers
+    ]
     for condition in announced:
-        fire(state, "condition_ended", target, None, HookContext(condition=condition), events)
+        fire(
+            state,
+            "condition_ended",
+            target,
+            None,
+            HookContext(condition=condition),
+            events,
+            extra_triggers=ended_triggers,
+        )
     for caster_id in dict.fromkeys(active.caster for active in removed if active.concentration and active.caster):
         caster = state.creatures[caster_id]
         if not has_linked_instance(state, caster):

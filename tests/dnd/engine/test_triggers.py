@@ -16,6 +16,7 @@ from dnd.engine.events import (
     DeathSaveRolled,
     Event,
     Healed,
+    SavingThrowRolled,
     TurnEnded,
 )
 from dnd.engine.profiles import attack_profiles
@@ -191,6 +192,21 @@ def test_damage_variable_in_trigger_expression(game: Game) -> None:
     fire(state, "dealt_damage", wolf, state.creatures["aria"], HookContext(damage=6), events)
     (healed,) = _healed(events, "wolf")
     assert healed.amount == 3
+
+
+def test_damage_variable_in_a_trigger_save_dc(game: Game) -> None:
+    shock = TriggerDef.model_validate(
+        {
+            "on": "took_damage",
+            "target": "other",
+            "effects": [{"type": "save", "ability": "con", "dc": "damage // 2", "on_failure": []}],
+        }
+    )
+    state = game([shock])
+    events: list[Event] = []
+    fire(state, "took_damage", state.creatures["wolf"], state.creatures["aria"], HookContext(damage=24), events)
+    (rolled,) = [event for event in events if isinstance(event, SavingThrowRolled)]
+    assert rolled.dc == 12
 
 
 THORNS = TriggerDef.model_validate(
@@ -377,6 +393,27 @@ def test_trigger_that_removes_its_own_condition_does_not_stop_the_next(game: Gam
     assert len(_healed(events, "wolf")) == 1
 
 
+def test_condition_ended_trigger_on_the_ended_condition_fires_once(game: Game) -> None:
+    selfend = ConditionDef(
+        id="selfend",
+        name="Self end",
+        description="Heals 2 when it ends",
+        triggers=[
+            TriggerDef.model_validate(
+                {"on": "condition_ended", "condition": "selfend", "effects": [{"type": "heal", "amount": 2}]}
+            )
+        ],
+    )
+    state = game(conditions=[selfend])
+    wolf = state.creatures["wolf"]
+    wolf.hp = HURT_HP
+    wolf.conditions.append(ActiveCondition(condition="selfend", source="test"))
+    events: list[Event] = []
+    remove_conditions(state, wolf, lambda active: active.condition != "selfend", events)
+    (healed,) = _healed(events, "wolf")
+    assert healed.amount == 2
+
+
 def test_thorns_fires_once_per_hit_when_the_attack_has_a_damage_rider(arena: Arena) -> None:
     barbed_claw = (
         _monster("barbed", [])
@@ -398,19 +435,17 @@ def test_turn_start_trigger_keeps_its_budget_change(game: Game) -> None:
     assert state.creatures["wolf"].budget.actions == 2
 
 
-def test_unconscious_creature_that_must_not_choose_reaches_turn_end_without_firing(arena: Arena) -> None:
-    healing = TriggerDef.model_validate({"on": "turn_end", "effects": [{"type": "heal", "amount": 3}]})
-    wolf_def = _monster("wolf_2", [healing])
+def test_dying_creature_that_cannot_choose_ends_its_turn_with_marks_cleared(arena: Arena) -> None:
     members = [*MEMBERS, ("b", "wolf_2", "monster", "wolf_2", (5, 1))]
-    state, _ = arena(ROWS, members, forced_rolls=[20, 1, 5], monsters={"wolf_2": wolf_def})
+    state, _ = arena(ROWS, members, forced_rolls=[20, 1, 5], monsters={"wolf_2": _monster("wolf_2", [])})
     assert state.turn_order[1] == "wolf_2"
     wolf = state.creatures["wolf_2"]
     wolf.hp = 0
+    wolf.add_mark("took_damage")
     state.dice.forced.append(FAIL)
     state, events = apply(state, SimpleChoice(type="end_turn"))
     assert TurnEnded(actor="wolf_2") in events
-    assert _healed(events, "wolf_2") == []
-    assert state.creatures["wolf_2"].hp == 0
+    assert state.creatures["wolf_2"].marks == []
 
 
 def test_turn_start_trigger_that_changes_speed_changes_the_movement(game: Game) -> None:

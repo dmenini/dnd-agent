@@ -75,7 +75,7 @@ class SpellMinLevel(ContentModel):
 
 
 class Marked(ContentModel):
-    type: Literal["marked"] = Field(description="The actor carries the mark this turn")
+    type: Literal["marked"] = Field(description="The actor carries the mark since the end of its last turn")
     mark: Mark = Field(description="Mark name")
 
 

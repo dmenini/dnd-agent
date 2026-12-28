@@ -122,9 +122,7 @@ def start_turn(state: GameState, events: list[Event]) -> None:
             return
         if not skipped and not actor.is_conscious and check_encounter_end(state, events):
             return  # turn start triggers dropped the actor and ended the encounter
-        if not skipped:
-            fire(state, "turn_end", actor, None, HookContext(), events)
-        actor.marks.clear()
+        actor.marks.clear()  # an actor that cannot choose is not conscious, so it fires no turn_end triggers
         turn_boundary(state, actor, "end", events)
         if not skipped:
             events.append(TurnEnded(actor=actor.id))

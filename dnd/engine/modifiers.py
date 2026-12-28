@@ -34,7 +34,6 @@ class Query(BaseModel):
     ability: Ability | None = None
     spell: SpellDef | None = None
     spell_level: int = 0
-    damage_type: DamageType | None = None
     modes_only: bool = False  # previews: only advantage and disadvantage matter, so roll no dice
 
 

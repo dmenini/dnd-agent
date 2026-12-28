@@ -78,15 +78,24 @@ def ranged_penalties(
 
 
 def _adjust(
-    state: GameState, target: Creature, source: Creature | None, damage_type: DamageType, amount: int
+    state: GameState,
+    target: Creature,
+    source: Creature | None,
+    damage_type: DamageType,
+    amount: int,
+    *,
+    attack: AttackProfile | None = None,
+    spell: SpellDef | None = None,
 ) -> tuple[int, Adjustment]:
+    """Apply immunity, resistance and vulnerability. `damage_taken` rules see the attack and the spell, if any."""
     taken = query(
         state,
         Query(
             kind="damage_taken",
             actor=target.id,
             target=source.id if source is not None else None,
-            damage_type=damage_type,
+            attack=attack,
+            spell=spell,
         ),
     )
     if damage_type in [*target.immunities, *taken.immune]:
@@ -169,7 +178,7 @@ def resolve_attack(
         ),
     )
     raw_amount = max(0, rolled.total + bonus.add)
-    amount, adjustment = _adjust(state, target, attacker, profile.damage_type, raw_amount)
+    amount, adjustment = _adjust(state, target, attacker, profile.damage_type, raw_amount, attack=profile, spell=spell)
     events.append(
         DamageDealt(
             target=target.id,
@@ -196,15 +205,15 @@ def deal_damage(
     damage_type: DamageType,
     events: list[Event],
     *,
+    spell: SpellDef | None = None,
     spell_level: int = 0,
     extra_variables: Mapping[str, int] | None = None,
-    attack: AttackProfile | None = None,
     from_trigger: bool = False,
 ) -> None:
     """Roll damage with the source's variables, apply resistance, immunity or vulnerability, and take it."""
     rolled = roll_damage(state, source, amount, spell_level=spell_level, extra_variables=extra_variables)
     apply_damage(
-        state, source, target, rolled.total, rolled.dice, damage_type, events, attack=attack, from_trigger=from_trigger
+        state, source, target, rolled.total, rolled.dice, damage_type, events, spell=spell, from_trigger=from_trigger
     )
 
 
@@ -233,12 +242,15 @@ def apply_damage(
     damage_type: DamageType,
     events: list[Event],
     *,
-    attack: AttackProfile | None = None,
+    spell: SpellDef | None = None,
     from_trigger: bool = False,
 ) -> None:
-    """Apply resistance, immunity or vulnerability to rolled damage, report it and take it."""
+    """Apply resistance, immunity or vulnerability to rolled damage, report it and take it.
+
+    This damage carries no attack profile, so melee-filtered hooks such as Thorns skip it.
+    """
     raw_amount = max(0, total)
-    adjusted, adjustment = _adjust(state, target, source, damage_type, raw_amount)
+    adjusted, adjustment = _adjust(state, target, source, damage_type, raw_amount, spell=spell)
     events.append(
         DamageDealt(
             target=target.id,
@@ -258,7 +270,6 @@ def apply_damage(
         False,  # noqa: FBT003
         events,
         source=source,
-        attack=attack,
         from_trigger=from_trigger,
     )
 
@@ -447,6 +458,7 @@ def apply_effects(  # noqa: C901, PLR0913
                     effect.amount,
                     effect.damage_type,
                     events,
+                    spell=spell,
                     spell_level=spell_level,
                     extra_variables=extra,
                     from_trigger=from_trigger,
@@ -465,7 +477,7 @@ def apply_effects(  # noqa: C901, PLR0913
             case GrantActionEffect():
                 target.budget.actions += 1
             case SaveEffect():
-                dc = evaluate(effect.dc, variables_for(source, spell_level=spell_level), state.dice).total
+                dc = evaluate(effect.dc, {**variables_for(source, spell_level=spell_level), **extra}, state.dice).total
                 success = saving_throw(state, target, effect.ability, dc, events, purpose="effect", source=source)
                 branch = effect.on_success if success else effect.on_failure
                 apply_effects(

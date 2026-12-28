@@ -21,6 +21,7 @@ QueryKind = Literal[
 ]
 
 ROLL_KINDS: frozenset[str] = frozenset({"attack_roll", "damage_roll", "saving_throw"})
+_NOT_FOR_DAMAGE_TAKEN = ("ability", "add", "advantage", "disadvantage", "set", "auto_fail", "auto_crit")
 
 
 class Rule(ContentModel):
@@ -52,6 +53,21 @@ class Rule(ContentModel):
     def _damage_types_only_in_damage_taken(self) -> Self:
         if (self.resist or self.immune or self.vulnerable) and self.affects != "damage_taken":
             msg = f"resist, immune and vulnerable are allowed only for damage_taken, not {self.affects}"
+            raise ValueError(msg)
+        return self
+
+    @model_validator(mode="after")
+    def _damage_taken_has_only_damage_types(self) -> Self:
+        if self.affects != "damage_taken":
+            return self
+        # Compare by identity: `set: 0` is set, but 0 == False.
+        extra = [
+            name
+            for name in _NOT_FOR_DAMAGE_TAKEN
+            if getattr(self, name) is not None and getattr(self, name) is not False
+        ]
+        if extra:
+            msg = f"damage_taken allows only resist, immune, vulnerable and when, not {', '.join(extra)}"
             raise ValueError(msg)
         return self
 

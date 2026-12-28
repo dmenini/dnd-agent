@@ -1,10 +1,12 @@
 import re
+from collections.abc import Callable
 
 import pytest
 from pydantic import ValidationError
 
 from dnd.content import (
     AttackDef,
+    ConditionDef,
     ContentDB,
     ContentError,
     EncounterDef,
@@ -228,6 +230,36 @@ def test_damage_types_are_rejected_outside_damage_taken() -> None:
         Rule(affects="speed", resist=["slashing"])
 
 
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"add": 2},
+        {"set": 0},
+        {"advantage": True},
+        {"disadvantage": True},
+        {"auto_fail": True},
+        {"auto_crit": True},
+        {"ability": "str"},
+    ],
+)
+def test_damage_taken_allows_only_damage_type_fields(fields: dict[str, object]) -> None:
+    with pytest.raises(ValidationError, match="damage_taken allows only"):
+        Rule.model_validate({"affects": "damage_taken", "resist": ["slashing"], **fields})
+
+
+def test_damage_taken_accepts_damage_types_and_a_predicate() -> None:
+    rule = Rule.model_validate(
+        {
+            "affects": "damage_taken",
+            "resist": ["slashing"],
+            "immune": ["poison"],
+            "vulnerable": ["fire"],
+            "when": {"type": "attack_is_ranged"},
+        }
+    )
+    assert rule.resist == ["slashing"]
+
+
 def test_incoming_scope_is_rejected_for_damage_taken() -> None:
     with pytest.raises(ValidationError, match="use scope self"):
         Rule(affects="damage_taken", scope="incoming", resist=["slashing"])
@@ -244,3 +276,51 @@ def test_incoming_scope_is_rejected_for_damage_taken() -> None:
 def test_invalid_triggers_are_rejected(fields: dict[str, object], message_part: str) -> None:
     with pytest.raises(ValidationError, match=re.escape(message_part)):
         TriggerDef.model_validate({"effects": [], **fields})
+
+
+DAMAGE_RULE_CONDITION = ConditionDef.model_validate(
+    {
+        "id": "vengeful",
+        "name": "Vengeful",
+        "description": "Test",
+        "rules": [{"affects": "damage_roll", "add": "damage // 2"}],
+    }
+)
+DAMAGE_TRIGGER_CONDITION = ConditionDef.model_validate(
+    {
+        "id": "vengeful",
+        "name": "Vengeful",
+        "description": "Test",
+        "triggers": [
+            {
+                "on": "took_damage",
+                "effects": [
+                    {
+                        "type": "save",
+                        "ability": "con",
+                        "dc": "damage // 2",
+                        "on_failure": [{"type": "heal", "amount": "damage"}],
+                    }
+                ],
+            }
+        ],
+    }
+)
+
+
+def test_damage_variable_outside_a_trigger_is_rejected(content: ContentDB) -> None:
+    with pytest.raises(
+        ContentError, match=re.escape("conditions.vengeful: rules.0.add: the variable 'damage' is allowed only")
+    ):
+        content.extend(conditions={"vengeful": DAMAGE_RULE_CONDITION})
+
+
+def test_damage_variable_in_a_spell_amount_is_rejected(content: ContentDB, make_spell: Callable[..., SpellDef]) -> None:
+    spell = make_spell("echo", damage={"amount": "damage", "damage_type": "fire"})
+    with pytest.raises(ContentError, match=re.escape("spells.echo: damage.amount")):
+        content.extend(spells={"echo": spell})
+
+
+def test_damage_variable_inside_trigger_effects_is_accepted(content: ContentDB) -> None:
+    extended = content.extend(conditions={"vengeful": DAMAGE_TRIGGER_CONDITION})
+    assert "vengeful" in extended.conditions

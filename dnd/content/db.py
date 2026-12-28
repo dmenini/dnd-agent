@@ -2,20 +2,24 @@
 
 import hashlib
 import json
+import re
 from collections.abc import Iterator, Mapping
-from typing import Any, Self
+from typing import Any, Self, get_args
 
 from pydantic import BaseModel, Field, model_validator
+from pydantic.fields import FieldInfo
 
-from dnd.content.schema.common import ContentModel
+from dnd.content.schema.common import ContentModel, Expr
 from dnd.content.schema.conditions import ConditionDef
 from dnd.content.schema.creatures import CharacterDef, ClassDef, MonsterDef, SubclassDef
 from dnd.content.schema.encounters import EncounterDef, MapDef
 from dnd.content.schema.items import ArmorDef, ConsumableDef, WeaponDef
 from dnd.content.schema.spells import SpellDef
+from dnd.content.schema.triggers import TriggerDef
 
 CONDITION_REFERENCE_TYPES = ("self_has_condition", "target_has_condition", "apply_condition")
 CONDITION_LIST_REFERENCE_TYPES = ("remove_condition",)
+_DAMAGE_VARIABLE = re.compile(r"\bdamage\b")
 
 
 class ContentError(ValueError):
@@ -69,6 +73,7 @@ class ContentDB(ContentModel):
 
     def _problems(self) -> Iterator[str]:
         yield from self._condition_problems()
+        yield from self._damage_variable_problems()
         yield from self._character_problems()
         yield from self._subclass_problems()
         yield from self._class_problems()
@@ -81,6 +86,12 @@ class ContentDB(ContentModel):
                 for path, reference in _condition_references(dumped, ""):
                     if reference not in self.conditions:
                         yield f"{name}.{entry_id}: {path}: unknown condition '{reference}'"
+
+    def _damage_variable_problems(self) -> Iterator[str]:
+        for name in self._collection_names():
+            for entry_id, entry in getattr(self, name).items():
+                for path in _damage_variable_paths(entry, ""):
+                    yield f"{name}.{entry_id}: {path}: the variable 'damage' is allowed only in trigger effects"
 
     def _character_problems(self) -> Iterator[str]:
         for character in self.characters.values():
@@ -177,6 +188,30 @@ class ContentDB(ContentModel):
 def _is_floor(map_def: MapDef, cell: tuple[int, int]) -> bool:
     x, y = cell
     return 0 <= y < len(map_def.rows) and 0 <= x < len(map_def.rows[y]) and map_def.rows[y][x] == "."
+
+
+def _is_expression(info: FieldInfo) -> bool:
+    return Expr in get_args(info.annotation) or any(item in info.metadata for item in get_args(Expr)[1:])
+
+
+def _damage_variable_paths(node: object, path: str) -> Iterator[str]:
+    """Yield the path of every expression that uses `damage` outside a trigger. Triggers set it to the damage taken."""
+    if isinstance(node, TriggerDef):
+        return
+    if isinstance(node, BaseModel):
+        for field_name, info in type(node).model_fields.items():
+            value = getattr(node, field_name)
+            child = f"{path}.{field_name}".lstrip(".")
+            if _is_expression(info) and isinstance(value, str) and _DAMAGE_VARIABLE.search(value):
+                yield child
+            else:
+                yield from _damage_variable_paths(value, child)
+    elif isinstance(node, list):
+        for index, value in enumerate(node):
+            yield from _damage_variable_paths(value, f"{path}.{index}".lstrip("."))
+    elif isinstance(node, dict):
+        for key, value in node.items():
+            yield from _damage_variable_paths(value, f"{path}.{key}".lstrip("."))
 
 
 def _own_references(node: dict[str, Any], path: str) -> Iterator[tuple[str, str]]:

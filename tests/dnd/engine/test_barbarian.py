@@ -25,7 +25,7 @@ from dnd.engine.choices import (
 )
 from dnd.engine.combat import _adjust, take_damage
 from dnd.engine.durations import add_condition
-from dnd.engine.events import AttackRolled, ConditionRemoved, DamageDealt, Event, SavingThrowRolled
+from dnd.engine.events import AttackRolled, ConditionAdded, ConditionRemoved, DamageDealt, Event, SavingThrowRolled
 from dnd.engine.predicates import condition_ids
 from dnd.engine.savingthrows import saving_throw
 from dnd.engine.state import ActiveCondition, Creature, GameState
@@ -192,6 +192,9 @@ def test_frenzy_bonus_attack_and_exhaustion(game: GameState) -> None:
     assert "frenzied" not in conditions
     assert "exhaustion" in conditions
     assert len(_raging_removals(events)) == 1
+    assert [event for event in events if isinstance(event, ConditionAdded)] == [
+        ConditionAdded(target="torva", condition="exhaustion")
+    ]
 
 
 ADVANTAGE_ROLLS = [3, HIT]

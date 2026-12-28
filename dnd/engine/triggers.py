@@ -1,5 +1,7 @@
 """The single trigger pipeline: content triggers fire at engine hook points through `fire`."""
 
+from collections.abc import Sequence
+
 from pydantic import BaseModel, ConfigDict
 
 from dnd.content import Hook, TriggerDef
@@ -38,14 +40,17 @@ def fire(
     other: Creature | None,
     context: HookContext,
     events: list[Event],
+    *,
+    extra_triggers: Sequence[tuple[str, TriggerDef]] = (),
 ) -> None:
     """Apply the effects of each of the owner's triggers on `hook` whose filters match, in source order.
 
     Dead owners fire nothing. Owners that are not conscious fire only `took_damage` and `condition_ended`.
     The triggers are collected once, so a trigger can remove its own condition. The owner's state is checked
     before each trigger, so an owner that an earlier trigger drops fires no more.
+    `extra_triggers` come after the owner's own: the triggers of conditions that just ended.
     """
-    for source, trigger in _triggers_of(state, owner):
+    for source, trigger in [*_triggers_of(state, owner), *extra_triggers]:
         if owner.dead or (not owner.is_conscious and hook not in _UNCONSCIOUS_HOOKS):
             return
         if trigger.on != hook:

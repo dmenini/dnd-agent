@@ -301,7 +301,7 @@ def _resolve_save(
     if spell.damage is not None and (not saved or save.half_on_success):
         rolled = roll_damage(state, actor, damage_expression(actor, spell, slot), spell_level=slot or 0)
         total = rolled.total // 2 if saved else rolled.total
-        apply_damage(state, actor, target, total, rolled.dice, spell.damage.damage_type, events)
+        apply_damage(state, actor, target, total, rolled.dice, spell.damage.damage_type, events, spell=spell)
     if not saved and target.is_alive:
         apply_effects(
             state, actor, target, spell.effects, spell.id, events, save_dc=dc, spell=spell, spell_level=slot or 0
@@ -360,7 +360,9 @@ def resolve_cast(state: GameState, actor: Creature, choice: CastChoice, events: 
             continue
         if spell.damage is not None:
             expression = damage_expression(actor, spell, choice.slot)
-            deal_damage(state, actor, target, expression, spell.damage.damage_type, events, spell_level=level)
+            deal_damage(
+                state, actor, target, expression, spell.damage.damage_type, events, spell=spell, spell_level=level
+            )
         if spell.heal is not None:
             _resolve_heal(state, actor, target, spell, choice.slot, events)
         if target.is_alive:
@@ -536,6 +538,6 @@ def resolve_aim(
         )
         if rolled is not None and spell.damage is not None and (not saved or half_on_success):
             total = rolled.total // 2 if saved else rolled.total
-            apply_damage(state, actor, creature, total, rolled.dice, spell.damage.damage_type, events)
+            apply_damage(state, actor, creature, total, rolled.dice, spell.damage.damage_type, events, spell=spell)
         if not saved and creature.is_alive:
             apply_effects(state, actor, creature, spell.effects, spell.id, events, spell=spell, spell_level=level)
