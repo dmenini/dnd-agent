@@ -397,14 +397,13 @@ def test_replaces_naming_a_feature_of_the_class_is_accepted(content: ContentDB) 
 WEAPON_DAMAGE = {"type": "damage", "amount": "1d6", "damage_type": "weapon"}
 
 
-@pytest.mark.parametrize("hook", ["made_attack", "dealt_damage", "took_damage"])
-def test_weapon_damage_type_is_accepted_in_attack_triggers(content: ContentDB, hook: str) -> None:
-    trigger = {"on": hook, "target": "other", "effects": [WEAPON_DAMAGE]}
+def test_weapon_damage_type_is_accepted_in_attack_triggers(content: ContentDB) -> None:
+    trigger = {"on": "made_attack", "target": "other", "effects": [WEAPON_DAMAGE]}
     features = [{"id": "edge", "name": "Edge", "description": "x", "triggers": [trigger]}]
     content.extend(classes={"tester": _class_with_features(content, features)})
 
 
-@pytest.mark.parametrize("hook", ["turn_start", "turn_end"])
+@pytest.mark.parametrize("hook", ["turn_start", "turn_end", "dealt_damage", "took_damage"])
 def test_weapon_damage_type_is_rejected_in_other_triggers(content: ContentDB, hook: str) -> None:
     trigger = {"on": hook, "effects": [WEAPON_DAMAGE]}
     features = [{"id": "edge", "name": "Edge", "description": "x", "triggers": [trigger]}]

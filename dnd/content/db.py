@@ -20,7 +20,7 @@ from dnd.content.schema.triggers import TriggerDef
 
 CONDITION_REFERENCE_TYPES = ("self_has_condition", "target_has_condition", "apply_condition")
 CONDITION_LIST_REFERENCE_TYPES = ("remove_condition",)
-_ATTACK_HOOKS = ("made_attack", "dealt_damage", "took_damage")
+_ATTACK_HOOKS = ("made_attack",)
 _DAMAGE_VARIABLE = re.compile(r"\bdamage\b")
 
 
@@ -100,9 +100,7 @@ class ContentDB(ContentModel):
         for name in self._collection_names():
             for entry_id, entry in getattr(self, name).items():
                 for path in _weapon_damage_paths(entry, ""):
-                    msg = (
-                        "the damage type 'weapon' is allowed only in made_attack, dealt_damage and took_damage triggers"
-                    )
+                    msg = "the damage type 'weapon' is allowed only in made_attack triggers"
                     yield f"{name}.{entry_id}: {path}: {msg}"
 
     def _character_problems(self) -> Iterator[str]:
@@ -245,7 +243,7 @@ def _replaces_problems(prefix: str, features: list[FeatureDef], known: list[Feat
 
 
 def _weapon_damage_paths(node: object, path: str) -> Iterator[str]:
-    """Yield the path of every `weapon` damage effect outside a trigger on a hook that carries an attack."""
+    """Yield the path of every `weapon` damage effect outside a made_attack trigger."""
     if isinstance(node, TriggerDef) and node.on in _ATTACK_HOOKS:
         return
     if isinstance(node, DamageEffect) and node.damage_type == "weapon":
