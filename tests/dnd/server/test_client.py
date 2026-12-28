@@ -153,6 +153,35 @@ def test_build_cast_choice_from_answer(option: Option, answer: str, expected: Ch
     assert build_choice(option, answer) == expected
 
 
+CAST_CURE = CastOption(
+    label="Cast Lesser Restoration",
+    cost="action",
+    spell="lesser_restoration",
+    level=2,
+    slots=[2],
+    target="creature",
+    targets=["hero", "wolf1"],
+    range_ft=5,
+    cures={"hero": ["paralyzed", "poisoned"], "wolf1": ["poisoned"]},
+    effect="cure",
+)
+
+
+@pytest.mark.parametrize(
+    ("answer", "expected"),
+    [
+        ("2 1 poisoned", CastChoice(spell="lesser_restoration", slot=2, targets=["hero"], condition="poisoned")),
+        ("2 2 poisoned", CastChoice(spell="lesser_restoration", slot=2, targets=["wolf1"], condition="poisoned")),
+    ],
+)
+def test_client_builds_a_cure_choice(answer: str, expected: Choice) -> None:
+    assert build_choice(CAST_CURE, answer) == expected
+    assert (
+        "cures: Aldric: paralyzed, poisoned; Wolf: poisoned"
+        in option_lines(PendingChoice(actor="hero", kind="turn", options=[CAST_CURE]), NAMES)[0]
+    )
+
+
 @pytest.mark.parametrize(
     ("option", "answer"),
     [(CAST_CREATURES, "x 1"), (CAST_CREATURES, "1"), (CAST_CREATURES, "1 9"), (CAST_CANTRIP, ""), (CAST_CANTRIP, "x")],

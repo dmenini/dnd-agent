@@ -1164,6 +1164,19 @@
           "title": "Distinct",
           "type": "boolean"
         },
+        "effect": {
+          "default": "other",
+          "enum": [
+            "damage",
+            "heal",
+            "buff",
+            "control",
+            "cure",
+            "other"
+          ],
+          "title": "Effect",
+          "type": "string"
+        },
         "label": {
           "title": "Label",
           "type": "string"
@@ -1256,7 +1269,8 @@
         "shape",
         "size_ft",
         "range_ft",
-        "cures"
+        "cures",
+        "effect"
       ],
       "title": "CastOption",
       "type": "object"
@@ -1264,6 +1278,19 @@
     "CastStep": {
       "additionalProperties": false,
       "properties": {
+        "condition": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Condition id to remove, for a spell that cures one; otherwise null",
+          "title": "Condition"
+        },
         "focus": {
           "anyOf": [
             {
@@ -1316,7 +1343,8 @@
         "spell",
         "slot",
         "targets",
-        "focus"
+        "focus",
+        "condition"
       ],
       "title": "CastStep",
       "type": "object"

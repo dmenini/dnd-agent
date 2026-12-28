@@ -948,6 +948,7 @@ export type Targets2 = string[];
 export type Type73 = "use";
 export type Cost4 = "action" | "bonus_action" | "reaction" | "free" | "movement";
 export type Distinct = boolean;
+export type Effect = "damage" | "heal" | "buff" | "control" | "cure" | "other";
 export type Label4 = string;
 export type Level1 = number;
 export type RangeFt1 = number;
@@ -1055,6 +1056,10 @@ export type Kind7 = "use";
  * Creature id of the target, as listed in the brief
  */
 export type Target14 = string;
+/**
+ * Condition id to remove, for a spell that cures one; otherwise null
+ */
+export type Condition7 = string | null;
 /**
  * Area spell: creature id the blast should hit. Misty Step: candidate cell id, such as P2
  */
@@ -1697,6 +1702,7 @@ export interface CastOption {
   count: Count;
   cures: Cures;
   distinct: Distinct;
+  effect: Effect;
   label: Label4;
   level: Level1;
   range_ft: RangeFt1;
@@ -1795,6 +1801,7 @@ export interface UseStep {
   target: Target14;
 }
 export interface CastStep {
+  condition: Condition7;
   focus: Focus;
   kind: Kind8;
   slot: Slot3;

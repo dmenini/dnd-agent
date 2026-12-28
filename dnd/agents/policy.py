@@ -20,6 +20,8 @@ from dnd.engine.choices import (
 from dnd.engine.geometry import distance_ft
 from dnd.engine.view import CreatureView, PartyView
 
+MIN_BLESSED = 2  # allies a buff must reach to be worth a concentration
+
 
 class BasicPolicy:
     def __init__(self) -> None:
@@ -63,15 +65,56 @@ class BasicPolicy:
     def _cast(
         self, view: PartyView, pending: PendingChoice, actor: CreatureView, enemies: list[CreatureView]
     ) -> Choice | None:
-        """The lowest-slot area spell that may hit a group, else the first cantrip at the nearest target."""
+        """Heal a bloodied ally, bless a group, cast an area spell that may hit a group, else a damage cantrip."""
         casts = [option for option in pending.options if isinstance(option, CastOption)]
+        return (
+            self._heal(view, casts, actor)
+            or self._bless(casts, actor)
+            or self._area(view, casts, actor)
+            or self._cantrip(casts, actor, enemies)
+        )
+
+    @staticmethod
+    def _heal(view: PartyView, casts: list[CastOption], actor: CreatureView) -> Choice | None:
+        """The lowest-slot heal (a bonus action first) on the ally with the lowest share of hit points below half."""
+        wounded = {
+            creature.id: creature.details.hp / creature.details.max_hp
+            for creature in view.creatures
+            if creature.party == actor.party
+            and creature.details is not None
+            and not creature.dead
+            and creature.details.hp * 2 < creature.details.max_hp
+        }
+        heals = [option for option in casts if option.effect == "heal" and wounded.keys() & set(option.targets)]
+        if not heals:
+            return None
+        option = min(heals, key=lambda option: (option.cost != "bonus_action", min(option.slots or [0]), option.spell))
+        target = min(wounded.keys() & set(option.targets), key=lambda creature_id: (wounded[creature_id], creature_id))
+        return CastChoice(spell=option.spell, slot=min(option.slots) if option.slots else None, targets=[target])
+
+    @staticmethod
+    def _bless(casts: list[CastOption], actor: CreatureView) -> Choice | None:
+        """A buff on as many allies as it takes (ids sorted), when the actor concentrates on nothing."""
+        if actor.details is None or actor.details.concentration is not None:
+            return None
+        for option in casts:
+            if option.effect == "buff" and option.target == "creatures" and len(option.targets) >= MIN_BLESSED:
+                slot = min(option.slots)
+                return CastChoice(spell=option.spell, slot=slot, targets=sorted(option.targets)[: option.count[slot]])
+        return None
+
+    def _area(self, view: PartyView, casts: list[CastOption], actor: CreatureView) -> Choice | None:
         areas = [option for option in casts if option.target == "area" and option.slots]
         for option in sorted(areas, key=lambda option: (min(option.slots), option.spell)):
             if (actor.id, view.round, option.spell) not in self._cancelled and worth_aiming(view, option, actor.id):
                 return CastChoice(spell=option.spell, slot=min(option.slots))
+        return None
+
+    @staticmethod
+    def _cantrip(casts: list[CastOption], actor: CreatureView, enemies: list[CreatureView]) -> Choice | None:
         for option in casts:
             targets = [enemy for enemy in enemies if enemy.id in option.targets]
-            if option.level == 0 and option.target == "creature" and targets:
+            if option.level == 0 and option.target == "creature" and option.effect == "damage" and targets:
                 target = min(targets, key=lambda enemy: (distance_ft(actor.position, enemy.position), enemy.id))
                 return CastChoice(spell=option.spell, targets=[target.id])
         return None

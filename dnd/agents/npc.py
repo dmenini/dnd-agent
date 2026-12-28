@@ -111,7 +111,9 @@ def _match(step: PlanStep, pending: PendingChoice, candidates: dict[str, Candida
             )
             return UseChoice(action=step.action, target=step.target) if offered else None
         case CastStep():
-            choice = CastChoice(spell=step.spell, slot=_cast_slot(step, pending), targets=step.targets)
+            choice = CastChoice(
+                spell=step.spell, slot=_cast_slot(step, pending), targets=step.targets, condition=step.condition
+            )
             return choice if is_offered(pending.options, pending.actor, choice) else None
         case SimpleStep():
             offered = any(isinstance(option, SimpleOption) and option.type == step.type for option in pending.options)

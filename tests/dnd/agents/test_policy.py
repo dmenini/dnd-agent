@@ -16,7 +16,7 @@ from dnd.engine.choices import (
     SimpleChoice,
 )
 from dnd.engine.events import AttackRolled, Event
-from dnd.engine.state import GameState, Sighting
+from dnd.engine.state import Concentration, GameState, Sighting
 from dnd.engine.view import PartyView
 from dnd.server.session import Step, run_session
 
@@ -205,3 +205,32 @@ async def test_policy_uses_fire_bolt_at_range(arena: Arena) -> None:
     state, _ = arena(SPELL_ROWS, [WREN, _wolf("wolf_1", (6, 3))], forced_rolls=HERO_FIRST)
     choice = await _wren_choice(BasicPolicy(), state)
     assert choice == CastChoice(spell="fire_bolt", targets=["wolf_1"])
+
+
+CLERIC_ROWS = ["############", "#..........#", "#..........#", "#..........#", "############"]
+IONE = ("a", "ione", "character", "ione", (2, 2))
+ARIA = ("a", "aria", "character", "aria", (3, 2))
+GHOUL = ("b", "ghoul", "monster", "ghoul", (6, 2))
+IONE_FIRST = [20, 1, 1]
+
+
+@pytest.mark.asyncio
+async def test_basic_policy_heals_a_bloodied_ally(arena: Arena) -> None:
+    state, _ = arena(CLERIC_ROWS, [IONE, ARIA, GHOUL], forced_rolls=IONE_FIRST)
+    state.creatures["aria"].hp = 3
+    choice = await BasicPolicy().choose(party_view(state, "a"), state.pending)  # type: ignore[arg-type]
+    assert choice == CastChoice(spell="healing_word", slot=1, targets=["aria"])
+
+
+@pytest.mark.asyncio
+async def test_basic_policy_blesses_once(arena: Arena) -> None:
+    state, _ = arena(CLERIC_ROWS, [IONE, ARIA, GHOUL], forced_rolls=IONE_FIRST)
+    policy = BasicPolicy()
+    assert state.pending is not None
+    first = await policy.choose(party_view(state, "a"), state.pending)
+    assert first == CastChoice(spell="bless", slot=1, targets=["aria", "ione"])
+    state, _ = arena(CLERIC_ROWS, [IONE, ARIA, GHOUL], forced_rolls=IONE_FIRST)
+    state.creatures["ione"].concentration = Concentration(spell="bless", ends_round=11)  # as on her next turn
+    assert state.pending is not None
+    second = await policy.choose(party_view(state, "a"), state.pending)
+    assert second == CastChoice(spell="sacred_flame", targets=["ghoul"])

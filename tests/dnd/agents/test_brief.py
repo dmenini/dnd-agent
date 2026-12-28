@@ -1,10 +1,12 @@
 from collections.abc import Callable
 
+import pytest
+
 from dnd.agents.brief import Persona, _cast_line, render_brief
 from dnd.agents.candidates import candidate_cells
 from dnd.content import ContentDB
-from dnd.engine import party_view
-from dnd.engine.choices import CastOption
+from dnd.engine import apply, party_view
+from dnd.engine.choices import CastChoice, CastOption
 from dnd.engine.events import Event
 from dnd.engine.state import GameState, Sighting
 
@@ -113,3 +115,55 @@ def test_multi_target_cantrip_line_gives_its_count() -> None:
         range_ft=60,
     )
     assert "give exactly this many target ids (cantrip: 2)" in _cast_line(option)
+
+
+IONE = ("a", "ione", "character", "ione", (2, 2))
+ARIA = ("a", "aria", "character", "aria", (3, 2))
+GHOUL = ("b", "ghoul", "monster", "ghoul", (6, 2))
+
+
+def test_brief_shows_own_concentration_and_condition_ends(arena: Arena) -> None:
+    state, _ = arena(ROWS, [IONE, ARIA, GHOUL], forced_rolls=[20, 1, 1])
+    state, _ = apply(state, CastChoice(spell="bless", slot=1, targets=["ione", "aria"]))
+    brief = _brief(state)
+    assert "Concentrating: bless (ends round 11)" in brief
+    assert "Conditions: blessed until round 11" in brief
+    (aria_line,) = [line for line in brief.splitlines() if line.startswith("- aria ")]
+    assert "conditions: blessed," in aria_line  # allies show ids only, no end round
+
+
+def _cast_option(**fields: object) -> CastOption:
+    base = {"label": "Cast", "cost": "action", "spell": "spell", "level": 1, "slots": [1, 2], "range_ft": 30}
+    return CastOption.model_validate({**base, **fields})
+
+
+@pytest.mark.parametrize(
+    ("option", "expected"),
+    [
+        (
+            _cast_option(target="creature", targets=["aria"], effect="heal"),
+            "one ally from: aria",
+        ),
+        (
+            _cast_option(target="creature", targets=["ghoul"], effect="damage"),
+            "one target from: ghoul",
+        ),
+        (
+            _cast_option(
+                target="creatures", targets=["ione", "aria"], count={1: 3, 2: 4}, distinct=True, effect="buff"
+            ),
+            "give 1 to N distinct target ids (slot 1: 3, slot 2: 4), ally from: ione, aria",
+        ),
+        (
+            _cast_option(
+                target="creature",
+                targets=["aria"],
+                cures={"aria": ["paralyzed", "poisoned"]},
+                effect="cure",
+            ),
+            "cures: aria: paralyzed, poisoned; give condition = one of them",
+        ),
+    ],
+)
+def test_cast_line_for_cleric_spells(option: CastOption, expected: str) -> None:
+    assert expected in _cast_line(option)

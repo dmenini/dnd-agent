@@ -69,6 +69,10 @@ def option_lines(pending: PendingChoice, names: dict[str, str]) -> list[str]:
         if isinstance(option, AttackOption | UseOption | CastOption):
             if option.targets:
                 line += f" -> {_target_names(option.targets, names)}"
+            if isinstance(option, CastOption) and option.cures:
+                line += " cures: " + "; ".join(
+                    f"{names.get(target, target)}: {', '.join(found)}" for target, found in option.cures.items()
+                )
             if isinstance(option, CastOption) and option.slots:
                 line += f" (answer: [slot level]{' target numbers' if option.targets else ''}; slots {option.slots})"
         elif isinstance(option, AimOption):
@@ -110,6 +114,9 @@ def _parse_cell(text: str) -> Cell:
 
 def _build_cast(option: CastOption, answer: str) -> CastChoice:
     parts = answer.split()
+    condition = None
+    if option.cures and parts and not parts[-1].isdigit():
+        condition = parts.pop()  # the last word names the condition to remove
     slot = None
     if option.slots:
         slot = min(option.slots)  # Enter alone takes the lowest slot
@@ -120,12 +127,12 @@ def _build_cast(option: CastOption, answer: str) -> CastChoice:
                 msg = "the first answer is the slot level"
                 raise ValueError(msg) from None
     if option.target not in {"creature", "creatures"}:
-        return CastChoice(spell=option.spell, slot=slot)
+        return CastChoice(spell=option.spell, slot=slot, condition=condition)
     if not parts and len(option.targets) != 1:
         msg = "enter target numbers"
         raise ValueError(msg)
     targets = [_pick_target(option.targets, part) for part in parts] or [option.targets[0]]
-    return CastChoice(spell=option.spell, slot=slot, targets=targets)
+    return CastChoice(spell=option.spell, slot=slot, targets=targets, condition=condition)
 
 
 def _build_aim(answer: str) -> AimChoice:
@@ -208,7 +215,12 @@ def render_message(message: ServerMessage, names: dict[str, str]) -> list[str]: 
                 for creature in message.view.creatures
                 if creature.details is not None
             )
-            return [f"[round {message.view.round}] {heroes}"]
+            concentrating = [
+                f"{creature.name} concentrates on {creature.details.concentration.spell}"
+                for creature in message.view.creatures
+                if creature.details is not None and creature.details.concentration is not None
+            ]
+            return [f"[round {message.view.round}] {heroes}" + "".join(f"; {text}" for text in concentrating)]
         case Prompt():
             name = names.get(message.pending.actor, message.pending.actor)
             return [f"{name}:", *option_lines(message.pending, names)]

@@ -50,6 +50,9 @@ class CastStep(_Step):
         default=None,
         description="Area spell: creature id the blast should hit. Misty Step: candidate cell id, such as P2",
     )
+    condition: str | None = Field(
+        default=None, description="Condition id to remove, for a spell that cures one; otherwise null"
+    )
 
 
 class SimpleStep(_Step):

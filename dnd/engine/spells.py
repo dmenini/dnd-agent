@@ -1,5 +1,7 @@
 """Spells: attack profiles, cast options, aims, and the resolution of single-target, area and cell spells."""
 
+from typing import Literal
+
 from dnd.content import (
     ApplyConditionEffect,
     Cell,
@@ -181,9 +183,26 @@ def cast_options(state: GameState, actor: Creature) -> list[CastOption]:
                 size_ft=area.size_ft if area is not None else None,
                 range_ft=spell.range_ft,
                 cures=cures or {},
+                effect=_effect_kind(spell),
             )
         )
     return options
+
+
+def _effect_kind(spell: SpellDef) -> Literal["damage", "heal", "buff", "control", "cure", "other"]:
+    """What the spell is for, so that agents can pick spells without reading spell definitions."""
+    if spell.heal is not None:
+        return "heal"
+    if spell.damage is not None:
+        return "damage"
+    if _listed_cures(spell):
+        return "cure"
+    ally_side = isinstance(spell.target, CreatureTarget | CreaturesTarget) and spell.target.side == "ally"
+    if spell.concentration and ally_side:
+        return "buff"
+    if spell.save is not None and any(isinstance(effect, ApplyConditionEffect) for effect in spell.effects):
+        return "control"
+    return "other"
 
 
 def _listed_cures(spell: SpellDef) -> list[str]:

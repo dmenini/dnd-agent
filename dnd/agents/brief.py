@@ -6,7 +6,7 @@ from dnd.agents.candidates import Candidate
 from dnd.engine.choices import AttackOption, CastOption, MoveOption, PendingChoice, SimpleOption, UseOption
 from dnd.engine.geometry import distance_ft
 from dnd.engine.profiles import AttackProfile
-from dnd.engine.view import CreatureView, PartyView, SightingView
+from dnd.engine.view import ConditionEnd, CreatureView, PartyView, SightingView
 
 
 class Persona(BaseModel):
@@ -40,6 +40,17 @@ def _sighting_line(sighting: SightingView, origin: CreatureView) -> str:
     return f"- {sighting.creature} last seen at {sighting.cell} in round {sighting.round}, {distance} ft away"
 
 
+def _condition_text(condition: str, ends: list[ConditionEnd]) -> str:
+    end = next((end for end in ends if end.condition == condition), None)
+    if end is None:
+        return condition
+    if end.ends_round is not None:
+        return f"{condition} until round {end.ends_round}"
+    if end.ends_at is not None and end.ends_of is not None:
+        return f"{condition} until the {end.ends_at} of {end.ends_of}'s turn"
+    return condition
+
+
 def _you_section(actor: CreatureView, persona: Persona, pending: PendingChoice) -> list[str]:
     lines = ["# You", f"Name: {persona.name}"]
     if persona.tactics:
@@ -47,7 +58,13 @@ def _you_section(actor: CreatureView, persona: Persona, pending: PendingChoice) 
     lines.append(f"Position: {actor.position}")
     if actor.details is not None:
         lines.append(f"HP: {actor.details.hp}/{actor.details.max_hp}, AC: {actor.details.ac}")
-    lines.append(f"Conditions: {', '.join(actor.conditions) or 'none'}")
+    ends = actor.details.condition_ends if actor.details is not None else []
+    conditions = ", ".join(_condition_text(condition, ends) for condition in actor.conditions)
+    lines.append(f"Conditions: {conditions or 'none'}")
+    concentration = actor.details.concentration if actor.details is not None else None
+    if concentration is not None:
+        until = "" if concentration.ends_round is None else f" (ends round {concentration.ends_round})"
+        lines.append(f"Concentrating: {concentration.spell}{until}")
     move = next((option for option in pending.options if isinstance(option, MoveOption)), None)
     lines.append(f"Movement: {move.label if move is not None else 'no movement left'}")
     lines.append("Attacks:")
@@ -56,20 +73,29 @@ def _you_section(actor: CreatureView, persona: Persona, pending: PendingChoice) 
     return lines
 
 
+def _cure_text(option: CastOption) -> str:
+    if not option.cures:
+        return ""
+    listed = "; ".join(f"{target}: {', '.join(found)}" for target, found in option.cures.items())
+    return f"; cures: {listed}; give condition = one of them"
+
+
 def _cast_line(option: CastOption) -> str:
     slots = f"slots {', '.join(str(slot) for slot in option.slots)}" if option.slots else "cantrip"
     head = f"- cast {option.spell} ({option.label}): level {option.level}, {slots}"
+    ally = "ally " if option.effect in {"heal", "buff", "cure"} else ""
     match option.target:
         case "creature":
-            return f"{head}, one target from: {', '.join(option.targets) or 'nobody'}"
+            line = f"{head}, one {ally or 'target '}from: {', '.join(option.targets) or 'nobody'}"
+            return line + _cure_text(option)
         case "creatures":
             counts = ", ".join(
                 f"{f'slot {slot}' if slot else 'cantrip'}: {count}" for slot, count in sorted(option.count.items())
             )
-            return (
-                f"{head}, give exactly this many target ids ({counts}), the same id may repeat, "
-                f"from: {', '.join(option.targets) or 'nobody'}"
-            )
+            sources = f"from: {', '.join(option.targets) or 'nobody'}"
+            if option.distinct:
+                return f"{head}, give 1 to N distinct target ids ({counts}), {ally or 'target '}{sources}"
+            return f"{head}, give exactly this many target ids ({counts}), the same id may repeat, {sources}"
         case "area":
             area = f"{option.shape} {option.size_ft} ft, range {option.range_ft} ft"
             return f"{head}, {area}; give focus = a creature id to hit"

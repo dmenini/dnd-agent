@@ -23,7 +23,8 @@ from dnd.engine.choices import (
     SimpleOption,
 )
 from dnd.engine.events import DamageDealt, Event
-from dnd.engine.state import GameState
+from dnd.engine.options import turn_options
+from dnd.engine.state import ActiveCondition, GameState
 from dnd.engine.view import PartyView
 from dnd.server.session import Step, run_session
 
@@ -437,3 +438,23 @@ async def test_npc_clears_cast_plan_when_a_new_turn_starts(arena: Arena) -> None
     assert npc._casting is not None
     npc._start_turn(2)
     assert npc._casting is None
+
+
+@pytest.mark.parametrize(
+    ("condition", "expected"),
+    [("poisoned", "poisoned"), (None, None)],
+)
+def test_npc_passes_the_cure_condition(arena: Arena, condition: str | None, expected: str | None) -> None:
+    members = [("a", "ione", "character", "ione", (2, 2)), ("a", "aria", "character", "aria", (3, 2))]
+    members.append(("b", "ghoul", "monster", "ghoul", (8, 2)))
+    state, _ = arena(ROWS, members, forced_rolls=[20, 1, 1])
+    state.creatures["aria"].conditions.extend(
+        ActiveCondition(condition=name, source="test") for name in ("paralyzed", "poisoned")
+    )
+    assert state.pending is not None
+    state.pending = state.pending.model_copy(update={"options": turn_options(state, state.creatures["ione"])})
+    step = CastStep(spell="lesser_restoration", slot=2, targets=["aria"], condition=condition)
+    choice = _match(step, state.pending, {})
+    # With two curable conditions the cast needs the condition id; without it the step is not offered.
+    assert (choice.condition if isinstance(choice, CastChoice) else None) == expected
+    assert (choice is not None) == (condition is not None)
