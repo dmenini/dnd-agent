@@ -106,6 +106,9 @@ describe the old `agent/` package.
   The chat input sends `{"type": "say", "text": ...}`. The server logs the line, resolves it in the background and
   sends live `entry` and `chat_status` messages. A line typed with no open hero prompt is logged as `ignored`. A
   `QuestionCard` shows a resolver question as chips; only the question of the open prompt can be answered.
+  A chip carries an intent, and the target is a follow-up step (tray and map reticles). Area and cell spells open the
+  server's `aim` step, answered with an `AimChoice`: a click pins, a second click or Enter casts, and right-click
+  toggles Sculpt Spells. The chip tooltip shows on hover and on focus.
 
 ## Architecture
 
