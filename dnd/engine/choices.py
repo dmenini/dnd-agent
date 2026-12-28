@@ -12,6 +12,7 @@ MAX_SUMMON_PATH = 24  # cells; enough for 120 ft of single steps
 
 SimpleType = Literal["dash", "disengage", "dodge", "hide", "stand_up", "end_turn", "decline", "cancel"]
 OptionCost = Literal[ActionCost, "movement"]
+SpellEffectKind = Literal["damage", "heal", "buff", "control", "cure", "summon", "other"]  # what a spell does
 
 
 class _Model(BaseModel):
@@ -73,7 +74,7 @@ class CastOption(_Model):
     creature_types: list[CreatureType] = Field(default_factory=list)  # allowed creature types; empty means any
     side: TargetSide | None = None  # which creatures a creature or creatures spell can target; None for other spells
     cure_conditions: list[str] = Field(default_factory=list)  # every condition the spell can remove
-    effect: Literal["damage", "heal", "buff", "control", "cure", "other"] = "other"  # what the spell does
+    effect: SpellEffectKind = "other"
     name: str = ""
     school: str = ""
     description: str = ""

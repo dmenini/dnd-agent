@@ -54,6 +54,8 @@ function draftsFromOption(option: Option): ChipDraft[] {
     case 'move':
     case 'end_turn':
     case 'aim':
+    case 'summon_move': // commanding a summon has no UI yet
+    case 'summon_attack':
       return [];
     case 'attack':
       return option.targets.length === 0

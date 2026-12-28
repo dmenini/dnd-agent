@@ -16,7 +16,10 @@ async def test_wolf_pack_ends_with_basic_policy(content: ContentDB, seed: int) -
     async def emit(step: Step) -> None:
         log.extend(step.events)
 
-    final = await run_session(state, dict.fromkeys(state.creatures, BasicPolicy()), emit)
+    policy = BasicPolicy()
+    final = await run_session(
+        state, dict.fromkeys(state.creatures, policy), emit, controller_for=lambda _creature: policy
+    )
     assert final.outcome is not None
     assert final.outcome.result in {"victory", "disengaged"}
     assert any(isinstance(event, SpellCast) and event.actor == "wren" for event in log)

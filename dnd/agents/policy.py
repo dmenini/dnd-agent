@@ -36,6 +36,7 @@ DEFAULT_REACH_FT = 5
 class BasicPolicy:
     def __init__(self) -> None:
         self._cancelled: set[tuple[str, int, str]] = set()  # (actor id, round, spell) of aims that found no target
+        self._summoning: set[tuple[str, str]] = set()  # (actor id, spell) of summon casts waiting for their aim
 
     async def choose(self, view: PartyView, pending: PendingChoice) -> Choice:
         if pending.kind == "reaction":
@@ -181,6 +182,9 @@ class BasicPolicy:
 
     def _aim(self, view: PartyView, pending: PendingChoice) -> Choice:
         option = next(option for option in pending.options if isinstance(option, AimOption))
+        if (pending.actor, option.spell) in self._summoning:
+            self._summoning.discard((pending.actor, option.spell))
+            return self._summon_aim(view, option, pending.actor)
         best = best_aim(view, option, pending.actor)
         if best is None:
             self._cancelled.add((pending.actor, view.round, option.spell))
@@ -190,12 +194,13 @@ class BasicPolicy:
     def _cast(
         self, view: PartyView, pending: PendingChoice, actor: CreatureView, enemies: list[CreatureView]
     ) -> Choice | None:
-        """Heal a bloodied ally, bless a group, cast an area spell that may hit a group, else a damage cantrip."""
+        """Heal a bloodied ally, bless a group, cast an area spell at a group, call a summon, else a damage cantrip."""
         casts = [option for option in pending.options if isinstance(option, CastOption)]
         return (
             self._heal(view, casts, actor)
             or self._bless(casts, actor)
             or self._area(view, casts, actor)
+            or self._summon(view, casts, actor, enemies)
             or self._cantrip(casts, actor, enemies)
         )
 
@@ -216,6 +221,33 @@ class BasicPolicy:
         option = min(heals, key=lambda option: (option.cost != "bonus_action", min(option.slots or [0]), option.spell))
         target = min(wounded.keys() & set(option.targets), key=lambda creature_id: (wounded[creature_id], creature_id))
         return CastChoice(spell=option.spell, slot=min(option.slots) if option.slots else None, targets=[target])
+
+    def _summon(
+        self, view: PartyView, casts: list[CastOption], actor: CreatureView, enemies: list[CreatureView]
+    ) -> Choice | None:
+        """The highest-level summon spell, when a foe is known, the actor has no summon and concentrates on nothing."""
+        if not enemies or actor.details is None or actor.details.concentration is not None:
+            return None
+        if any(creature.summon_owner == actor.id and not creature.dead for creature in view.creatures):
+            return None
+        summons = [option for option in casts if option.effect == "summon" and (option.slots or option.level == 0)]
+        if not summons:
+            return None
+        option = max(summons, key=lambda option: (option.level, option.spell))
+        if option.target in {"cell", "area"}:
+            self._summoning.add((actor.id, option.spell))
+        return CastChoice(spell=option.spell, slot=min(option.slots) if option.slots else None)
+
+    @staticmethod
+    def _summon_aim(view: PartyView, option: AimOption, actor_id: str) -> Choice:
+        """The offered cell nearest to a known foe (then lowest row, then column); cancel when no foe is known."""
+        actor = next(creature for creature in view.creatures if creature.id == actor_id)
+        foes = [creature.position for creature in view.creatures if creature.party != actor.party and not creature.dead]
+        cells = [_cell(key) for key in [*option.aims, *option.cells]]
+        if not foes or not cells:
+            return SimpleChoice(type="cancel")
+        best = min(cells, key=lambda cell: (min(distance_ft(cell, foe) for foe in foes), cell[1], cell[0]))
+        return AimChoice(at=best)
 
     @staticmethod
     def _bless(casts: list[CastOption], actor: CreatureView) -> Choice | None:
@@ -280,3 +312,8 @@ class BasicPolicy:
             if rank[0] < current and (best is None or rank < best):
                 best = rank
         return None if best is None else (best[3], best[2])
+
+
+def _cell(key: str) -> Cell:
+    x, y = key.split(",")
+    return int(x), int(y)

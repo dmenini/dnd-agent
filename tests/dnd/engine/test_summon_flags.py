@@ -14,7 +14,7 @@ from dnd.engine.summons import vanish
 from dnd.engine.turns import check_encounter_end
 from dnd.engine.view import party_view
 from dnd.engine.visibility import knows, sees
-from tests.dnd.engine.conftest import SPELL_ID, Summoner
+from tests.dnd.conftest import SPELL_ID, Summoner
 
 SUMMON = f"wren.{SPELL_ID}.1"
 HOSTILE_FLAGS = {"targetable": False, "sees": False, "blocks": False}

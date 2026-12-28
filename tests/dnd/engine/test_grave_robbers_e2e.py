@@ -19,7 +19,10 @@ async def test_grave_robbers_ends_in_a_hero_victory_and_replays(content: Content
     async def emit(step: Step) -> None:
         log.extend(step.events)
 
-    final = await run_session(state, dict.fromkeys(state.creatures, BasicPolicy()), emit)
+    policy = BasicPolicy()
+    final = await run_session(
+        state, dict.fromkeys(state.creatures, policy), emit, controller_for=lambda _creature: policy
+    )
     assert final.outcome is not None
     assert (final.outcome.result, final.outcome.winner) == ("victory", "heroes")
     assert final.round <= MAX_ROUNDS

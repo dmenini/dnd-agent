@@ -17,6 +17,7 @@ WREN_SPELLS = [
     "scorching_ray",
     "shatter",
     "misty_step",
+    "find_familiar",
 ]
 WOLF_AMBUSH_MEMBERS = [
     ("heroes", "aria", "character", "aria", (2, 4)),

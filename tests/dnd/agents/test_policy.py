@@ -3,6 +3,7 @@ from collections.abc import Callable
 import pytest
 
 from dnd.agents import BasicPolicy
+from dnd.content import ContentDB
 from dnd.engine import apply, party_view
 from dnd.engine.choices import (
     AimChoice,
@@ -208,8 +209,9 @@ async def test_policy_skips_area_when_ally_hit(arena: Arena) -> None:
 
 
 @pytest.mark.asyncio
-async def test_policy_uses_fire_bolt_at_range(arena: Arena) -> None:
-    state, _ = arena(SPELL_ROWS, [WREN, _wolf("wolf_1", (6, 3))], forced_rolls=HERO_FIRST)
+async def test_policy_uses_fire_bolt_at_range(content: ContentDB, wren_game: Callable[..., GameState]) -> None:
+    spells = [content.spells[spell] for spell in content.characters["wren"].spells if spell != "find_familiar"]
+    state = wren_game(spells, [WREN, _wolf("wolf_1", (6, 3))], rows=SPELL_ROWS)  # no summon to call first
     choice = await _wren_choice(BasicPolicy(), state)
     assert choice == CastChoice(spell="fire_bolt", targets=["wolf_1"])
 
@@ -449,3 +451,39 @@ async def test_familiar_policy_moves_or_ends_turn_when_it_cannot_attack(summoner
     choice = await _decide(state)
     assert isinstance(choice, MoveChoice | SimpleChoice)
     assert not isinstance(choice, AttackChoice)
+
+
+def _next_wren_turn(state: GameState) -> GameState:
+    state, _ = apply(state, SimpleChoice(type="end_turn"))
+    while state.pending is not None and state.pending.actor != "wren":
+        state, _ = apply(state, SimpleChoice(type="end_turn"))
+    return state
+
+
+@pytest.mark.asyncio
+async def test_basic_policy_calls_a_summon_only_when_it_has_none(summoner: Summoner) -> None:
+    state, _, _, _ = summoner(concentration=False, until={"type": "never"})
+    assert await _decide(state) == CastChoice(spell=SPELL_ID, slot=1)
+    state = _next_wren_turn(_after_cast(state))
+    assert not isinstance(await _decide(state), CastChoice)
+
+
+@pytest.mark.asyncio
+async def test_basic_policy_skips_a_summon_while_concentrating(summoner: Summoner) -> None:
+    state, _, _, _ = summoner()
+    state.creatures["wren"].concentration = Concentration(spell="bless")
+    assert not isinstance(await _decide(state), CastChoice)
+
+
+@pytest.mark.asyncio
+async def test_basic_policy_aims_a_summon_next_to_the_nearest_foe(summoner: Summoner) -> None:
+    state, _, _, _ = summoner(target="cell")
+    policy = BasicPolicy()
+    view = party_view(state, "heroes")
+    assert state.pending is not None
+    choice = await policy.choose(view, state.pending)
+    assert choice == CastChoice(spell=SPELL_ID, slot=1)
+    state, _ = apply(state, choice)
+    assert state.pending is not None
+    assert state.pending.kind == "aim"
+    assert await policy.choose(party_view(state, "heroes"), state.pending) == AimChoice(at=(4, 2))

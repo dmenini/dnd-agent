@@ -8,7 +8,7 @@ from dnd.engine.events import ConcentrationEnded, Event, SummonEnded, TurnStarte
 from dnd.engine.perception import party_events
 from dnd.engine.state import ActiveCondition, ConditionEndPoint, GameState
 from dnd.engine.view import party_view
-from tests.dnd.engine.conftest import SPELL_ID, Summoner
+from tests.dnd.conftest import SPELL_ID, Summoner
 
 FAILED_SAVE = 1
 FIRST = f"wren.{SPELL_ID}.1"

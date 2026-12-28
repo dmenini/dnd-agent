@@ -6,7 +6,7 @@ from dnd.content import Cell, MemberDef, SpellDef, SummonEffect
 from dnd.engine.abilities import variables_for
 from dnd.engine.durations import SUMMONED, add_condition, instance_for, remove_conditions
 from dnd.engine.events import Event, SummonAppeared, SummonEnded, SummonEndReason
-from dnd.engine.expressions import evaluate
+from dnd.engine.expressions import evaluate, fill_variables
 from dnd.engine.monsters import build_monster
 from dnd.engine.state import Creature, GameState, SummonInfo, TurnBudget
 from dnd.engine.stats import speed_ft
@@ -48,7 +48,7 @@ def summon_creatures(
     definition = state.summon_defs[effect.monster]
     variables = variables_for(caster, spell_level=spell.level)
     attack_bonus = None if effect.attack_bonus is None else evaluate(effect.attack_bonus, variables, state.dice).total
-    damage = None if effect.damage is None else _fill_variables(str(effect.damage), variables)
+    damage = None if effect.damage is None else fill_variables(effect.damage, variables)
     cells = _free_cells(state, at, effect.count)
     names = _names(state, definition.name, effect.count)
     created: list[Creature] = []
@@ -89,18 +89,13 @@ def summon_creatures(
             anchor = summon_id
         else:  # a commanded summon can be commanded at once; its budget resets on its owner's turns
             creature.budget = TurnBudget(movement_left_ft=speed_ft(state, creature))
+            if effect.command_on_cast:
+                caster.budget.summon_commanded = True
         marker = instance_for(state, effect.until, condition=SUMMONED, source=spell.id, caster=caster, target=creature)
         add_condition(state, creature, marker.model_copy(update={"concentration": spell.concentration}), events)
         events.append(SummonAppeared(owner=caster.id, summon=summon_id, spell=spell.id, cell=cell))
         created.append(creature)
     return created
-
-
-def _fill_variables(expression: str, variables: dict[str, int]) -> str:
-    """Replace the variable names of an expression with their values, for example `1d8 + wis_mod` -> `1d8 + 3`."""
-    for name, value in variables.items():
-        expression = re.sub(rf"\b{name}\b", str(value), expression)
-    return expression.replace("+ -", "- ")
 
 
 def _free_cells(state: GameState, at: Cell, count: int) -> list[Cell]:

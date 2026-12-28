@@ -11,7 +11,7 @@ from dnd.engine.events import Event, InitiativeRolled
 from dnd.engine.state import GameState
 from dnd.engine.view import PartyView
 from dnd.server.session import NoController, SessionStalled, Step, run_session
-from tests.dnd.engine.conftest import SPELL_ID, Summoner
+from tests.dnd.conftest import SPELL_ID, Summoner
 
 Arena = Callable[..., tuple[GameState, list[Event]]]
 

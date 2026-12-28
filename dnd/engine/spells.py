@@ -1,8 +1,5 @@
 """Spells: attack profiles, cast options, aims, and the resolution of single-target, area and cell spells."""
 
-import re
-from typing import Literal
-
 from dnd.content import (
     ApplyConditionEffect,
     Cell,
@@ -11,6 +8,7 @@ from dnd.content import (
     RoundsUntil,
     SaveEffect,
     SpellDef,
+    SummonEffect,
     TargetSide,
 )
 from dnd.content.schema.spells import (
@@ -24,11 +22,11 @@ from dnd.content.schema.spells import (
 )
 from dnd.engine.abilities import ability_mod, variables_for
 from dnd.engine.areas import DIRECTIONS, Direction, area_cells, blocked_indexes, line_cells, template
-from dnd.engine.choices import AimChoice, AimOption, CastChoice, CastOption, IllegalChoice, Option
+from dnd.engine.choices import AimChoice, AimOption, CastChoice, CastOption, IllegalChoice, Option, SpellEffectKind
 from dnd.engine.combat import apply_damage, apply_effects, deal_damage, heal, resolve_attack, roll_damage, saving_throw
 from dnd.engine.durations import end_concentration, has_linked_instance
 from dnd.engine.events import Contribution, Event, ResourceSpent, SpellCast
-from dnd.engine.expressions import evaluate
+from dnd.engine.expressions import evaluate, fill_variables
 from dnd.engine.geometry import FEET_PER_SQUARE, NEIGHBOR_ORDER, distance_ft, line_of_sight
 from dnd.engine.modifiers import Query, query
 from dnd.engine.predicates import is_targetable, occupies_cell
@@ -217,13 +215,10 @@ def _heal_text(actor: Creature, spell: SpellDef) -> str | None:
     """The healing dice with the caster's modifiers filled in, for example "1d8 + 3"."""
     if spell.heal is None:
         return None
-    text = str(spell.heal)
-    for name, value in variables_for(actor).items():
-        text = re.sub(rf"\b{name}\b", str(value), text)
-    return text.replace("+ -", "- ")
+    return str(fill_variables(spell.heal, variables_for(actor)))
 
 
-def _effect_kind(spell: SpellDef) -> Literal["damage", "heal", "buff", "control", "cure", "other"]:
+def _effect_kind(spell: SpellDef) -> SpellEffectKind:  # noqa: PLR0911
     """What the spell is for, so that clients and agents can pick spells without reading spell definitions."""
     if spell.heal is not None:
         return "heal"
@@ -231,6 +226,8 @@ def _effect_kind(spell: SpellDef) -> Literal["damage", "heal", "buff", "control"
         return "damage"
     if _listed_cures(spell):
         return "cure"
+    if any(isinstance(effect, SummonEffect) for effect in spell.effects):
+        return "summon"
     ally_side = isinstance(spell.target, ChosenTarget) and spell.target.side == "ally"
     if spell.concentration and ally_side:
         return "buff"

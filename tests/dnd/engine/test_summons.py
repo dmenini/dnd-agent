@@ -1,10 +1,13 @@
+import pytest
+
 from dnd.engine.apply import apply
 from dnd.engine.choices import AimChoice, CastChoice
 from dnd.engine.events import Event, SpellCast, SummonAppeared
+from dnd.engine.expressions import evaluate
 from dnd.engine.geometry import GridMap
 from dnd.engine.perception import party_events
 from dnd.engine.summons import insert_after, summon_creatures
-from tests.dnd.engine.conftest import SPELL_ID, WREN_SPELL_ATTACK, WREN_WIS_MOD, Summoner
+from tests.dnd.conftest import SPELL_ID, WREN_SPELL_ATTACK, WREN_WIS_MOD, Summoner
 
 
 def test_ids_are_owner_spell_counter(summoner: Summoner) -> None:
@@ -132,3 +135,28 @@ def test_foes_hear_of_a_summon_only_where_they_see(summoner: Summoner) -> None:
     before.grid, after.grid = walled, walled
     foe_view = party_events(before, after, "foes", events)
     assert not any(isinstance(event, SummonAppeared) for event in foe_view)
+
+
+LOW_WISDOM = 8  # Wisdom modifier -1
+DIE = 5
+
+
+@pytest.mark.parametrize(
+    ("damage", "text", "total"),
+    [
+        ("1d8 + wis_mod", "1d8 - 1", DIE - 1),
+        ("1d8 - wis_mod", "1d8 + 1", DIE + 1),
+        ("1d8 + wis_mod // 2", "1d8 + -1 // 2", DIE - 1),
+        ("max(1, 1d8 + wis_mod)", "max(1, 1d8 - 1)", DIE - 1),
+    ],
+)
+def test_negative_modifier_gives_a_sane_damage_expression(
+    summoner: Summoner, damage: str, text: str, total: int
+) -> None:
+    state, wren, spell, effect = summoner(damage=damage)
+    wren.abilities["wis"] = LOW_WISDOM
+    created = summon_creatures(state, wren, spell, effect, (3, 1), [])
+    filled = created[0].attacks[0].damage
+    assert filled == text
+    state.dice.forced = [DIE]
+    assert evaluate(filled, {}, state.dice).total == total

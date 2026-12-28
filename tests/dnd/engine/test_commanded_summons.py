@@ -13,7 +13,7 @@ from dnd.engine.choices import (
 from dnd.engine.events import AttackRolled, Moved, ReactionOffered
 from dnd.engine.state import GameState
 from dnd.engine.summons import vanish
-from tests.dnd.engine.conftest import SPELL_ID, WREN_SPELL_ATTACK, Summoner
+from tests.dnd.conftest import SPELL_ID, WREN_SPELL_ATTACK, Summoner
 
 SUMMON = f"wren.{SPELL_ID}.1"
 SUMMON_START = (2, 1)

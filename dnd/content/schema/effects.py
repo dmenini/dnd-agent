@@ -103,6 +103,10 @@ class SummonEffect(ContentModel):
     sees: bool = Field(default=True, description="The summons share sight with the owner's party")
     blocks: bool = Field(default=True, description="The summons block movement")
     can_attack: bool = Field(default=True, description="The summons can attack")
+    command_on_cast: bool = Field(
+        default=False,
+        description="A commanded summon: the cast is the turn's first command, so the summons can act at once",
+    )
 
 
 Effect = Annotated[

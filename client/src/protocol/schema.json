@@ -1659,6 +1659,7 @@
             "buff",
             "control",
             "cure",
+            "summon",
             "other"
           ],
           "title": "Effect",
@@ -5911,6 +5912,12 @@
           "title": "Can Attack",
           "type": "boolean"
         },
+        "command_on_cast": {
+          "default": false,
+          "description": "A commanded summon: the cast is the turn's first command, so the summons can act at once",
+          "title": "Command On Cast",
+          "type": "boolean"
+        },
         "control": {
           "description": "`own_turn`: the summon takes its own turn. `commanded`: the owner spends actions to command it",
           "enum": [
@@ -6001,7 +6008,8 @@
         "targetable",
         "sees",
         "blocks",
-        "can_attack"
+        "can_attack",
+        "command_on_cast"
       ],
       "title": "SummonEffect",
       "type": "object"

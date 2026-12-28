@@ -76,3 +76,17 @@
         - {id: bandit_1, kind: monster, ref: bandit, at: [13, 2]}
         - {id: bandit_2, kind: monster, ref: bandit, at: [13, 7]}
         - {id: scout_1, kind: monster, ref: scout, at: [12, 4]}
+- id: summoner_trial
+  map: crossroads
+  parties:
+    - id: heroes
+      name: Heroes
+      members:
+        - {id: maren, kind: character, ref: maren, at: [2, 4]}
+        - {id: wren, kind: character, ref: wren, at: [2, 6]}
+    - id: raiders
+      name: Raiders
+      members:
+        - {id: bandit_1, kind: monster, ref: bandit, at: [12, 4]}
+        - {id: bandit_2, kind: monster, ref: bandit, at: [12, 6]}
+        - {id: wolf_1, kind: monster, ref: wolf, at: [13, 5]}
