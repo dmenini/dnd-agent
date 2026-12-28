@@ -19,6 +19,7 @@ from dnd.engine.choices import (
     Choice,
     MoveChoice,
     OpportunityAttackChoice,
+    OptionCost,
     PendingChoice,
     SimpleChoice,
     SimpleOption,
@@ -471,9 +472,9 @@ def test_npc_passes_the_cure_condition(arena: Arena, condition: str | None, expe
     ],
 )
 def test_attack_step_sets_reckless_and_bonus_from_the_option(
-    planned: bool, allowed: bool, cost: str, expected: AttackChoice
+    planned: bool, allowed: bool, cost: OptionCost, expected: AttackChoice
 ) -> None:
-    option = AttackOption(label="Axe", cost=cost, attack="axe", targets=["wolf"], reckless=allowed)  # type: ignore[arg-type]
+    option = AttackOption(label="Axe", cost=cost, attack="axe", targets=["wolf"], reckless=allowed)
     pending = PendingChoice(actor="torva", kind="turn", options=[option])
     step = AttackStep(attack="axe", target="wolf", reckless=planned)
     assert _match(step, pending, {}) == expected

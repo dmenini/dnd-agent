@@ -6,7 +6,7 @@ from dnd.content import ConditionDef, ContentDB, DamageType, MonsterDef
 from dnd.content.schema.rules import Rule
 from dnd.engine import apply, new_game
 from dnd.engine.choices import AimChoice, CastChoice
-from dnd.engine.combat import _adjust, resolve_attack
+from dnd.engine.combat import apply_damage, resolve_attack
 from dnd.engine.events import DamageDealt, Event
 from dnd.engine.profiles import attack_profiles
 from dnd.engine.state import ActiveCondition, GameState, SourcedRule
@@ -27,6 +27,14 @@ WARDED = ConditionDef(
 Lists = dict[str, list[DamageType]]
 
 
+def _dealt(state: GameState, source: str, damage_type: DamageType) -> tuple[int, str]:
+    """The amount and adjustment of RAW damage of `damage_type` that `source` deals to Wren."""
+    events: list[Event] = []
+    apply_damage(state, state.creatures[source], state.creatures["wren"], RAW, [], damage_type, events)
+    (dealt,) = [event for event in events if isinstance(event, DamageDealt)]
+    return dealt.amount, dealt.adjustment
+
+
 @pytest.mark.parametrize(
     ("base", "rule", "damage_type", "amount", "adjustment"),
     [
@@ -41,7 +49,7 @@ Lists = dict[str, list[DamageType]]
         ({"immunities": ["slashing"]}, {}, "slashing", 0, "immune"),
     ],
 )
-def test_adjust_combines_base_and_rule_lists(
+def test_damage_combines_base_and_rule_lists(
     arena: Arena, base: Lists, rule: Lists, damage_type: DamageType, amount: int, adjustment: str
 ) -> None:
     state, _ = arena(ROWS, [WREN, WOLF])
@@ -50,7 +58,7 @@ def test_adjust_combines_base_and_rule_lists(
     wren.vulnerabilities = base.get("vulnerabilities", [])
     wren.immunities = base.get("immunities", [])
     wren.rules.append(SourcedRule(source="test", rule=Rule.model_validate({"affects": "damage_taken", **rule})))
-    assert _adjust(state, wren, state.creatures["wolf"], damage_type, RAW) == (amount, adjustment)
+    assert _dealt(state, "wolf", damage_type) == (amount, adjustment)
 
 
 def test_condition_rule_grants_resistance(arena_content: Callable[..., ContentDB]) -> None:
@@ -58,7 +66,7 @@ def test_condition_rule_grants_resistance(arena_content: Callable[..., ContentDB
     state, _ = new_game(content, "arena", 1)
     wren = state.creatures["wren"]
     wren.conditions.append(ActiveCondition(condition="warded", source="test"))
-    assert _adjust(state, wren, None, "slashing", RAW) == (5, "resisted")
+    assert _dealt(state, "wolf", "slashing") == (5, "resisted")
 
 
 HIT = 15

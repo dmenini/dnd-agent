@@ -13,7 +13,6 @@ from dnd.content import (
     default_content,
     load_content,
 )
-from dnd.content.loader import _read_yaml
 
 CLUB = WeaponDef(id="club", name="Club", category="simple", kind="melee", damage="1d4", damage_type="bludgeoning")
 WEAPON_PREFIX = "- id: x\n  name: X\n  category: simple\n  kind: melee\n  damage: 1d4\n"
@@ -115,7 +114,10 @@ def test_unknown_condition_in_a_trigger_is_rejected(content: ContentDB) -> None:
         content.extend(conditions={"odd": condition})
 
 
-def test_yaml_booleans_follow_yaml_1_2(tmp_path: Path) -> None:
-    path = tmp_path / "snippet.yaml"
-    path.write_text("on: yes\noff: no\nflag: true\nother: False\n")
-    assert _read_yaml(path) == {"on": "yes", "off": "no", "flag": True, "other": False}
+def test_yaml_on_key_is_a_string_not_a_boolean(tmp_path: Path) -> None:
+    (tmp_path / "conditions.yaml").write_text(
+        "- id: glowing\n  name: Glowing\n  description: Test\n  triggers:\n"
+        "    - on: turn_start\n      effects: [{type: heal, amount: 1}]\n"
+    )
+    (trigger,) = load_content(tmp_path).conditions["glowing"].triggers
+    assert trigger.on == "turn_start"

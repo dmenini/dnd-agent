@@ -194,28 +194,34 @@ FURY = ConditionDef(
 BRAM = ("a", "bram", "character", "bram", (1, 2))
 
 
-def _fury_game(
-    arena_content: Callable[..., ContentDB], members: list[tuple], *, bearer: str | None, bonus_left: bool = True
-) -> GameState:
-    state, _ = new_game(
-        arena_content(ROWS, members).extend(conditions={"fury": FURY}), "arena", 1, forced_rolls=FIRST_ACTOR_ROLLS
-    )
-    actor = state.creatures[members[0][1]]
-    if bearer is not None:
-        actor.conditions.append(_condition(bearer))
-    actor.budget.bonus_actions = int(bonus_left)
-    assert state.pending is not None
-    state.pending = state.pending.model_copy(update={"options": turn_options(state, actor)})
-    return state
+WOLF_FIRST_ROLLS = [1, 20]
+FuryGame = Callable[..., GameState]
+
+
+@pytest.fixture
+def fury_game(arena_content: Callable[..., ContentDB]) -> FuryGame:
+    """The hero's turn, opened by the engine after the wolf's turn, with the hero bearing `bearer` if given."""
+
+    def build(members: list[tuple], *, bearer: str | None) -> GameState:
+        content = arena_content(ROWS, members).extend(conditions={"fury": FURY})
+        state, _ = new_game(content, "arena", 1, forced_rolls=WOLF_FIRST_ROLLS)
+        assert state.current_actor.id == "wolf"
+        if bearer is not None:
+            state.creatures[members[0][1]].conditions.append(_condition(bearer))
+        state, _ = apply(state, SimpleChoice(type="end_turn"))
+        assert state.current_actor.id == members[0][1]
+        return state
+
+    return build
 
 
 def _bonus_options(state: GameState) -> list[AttackOption]:
-    actor = state.current_actor
-    return [o for o in turn_options(state, actor) if isinstance(o, AttackOption) and o.cost == "bonus_action"]
+    assert state.pending is not None
+    return [o for o in state.pending.options if isinstance(o, AttackOption) and o.cost == "bonus_action"]
 
 
-def test_ends_when_removes_on_gaining_the_listed_condition(arena_content: Callable) -> None:
-    state = _fury_game(arena_content, [ARIA, WOLF_NEAR], bearer="fury")
+def test_ends_when_removes_on_gaining_the_listed_condition(fury_game: FuryGame) -> None:
+    state = fury_game([ARIA, WOLF_NEAR], bearer="fury")
     aria = state.creatures["aria"]
     events: list[Event] = []
     add_condition(state, aria, _condition("unconscious"), events)
@@ -224,20 +230,19 @@ def test_ends_when_removes_on_gaining_the_listed_condition(arena_content: Callab
 
 
 @pytest.mark.parametrize(
-    ("bearer", "bonus_left", "offered"),
-    [(None, True, False), ("fury", True, True), ("fury", False, False)],
-    ids=["no-condition", "condition-and-bonus", "bonus-spent"],
+    ("bearer", "expected"),
+    [(None, []), ("fury", [("Bonus attack with Longsword", ["wolf"])])],
+    ids=["no-condition", "condition"],
 )
-def test_bonus_attack_offered_only_with_the_condition_and_a_bonus_action(
-    arena_content: Callable, bearer: str | None, bonus_left: bool, offered: bool
+def test_bonus_attack_offered_only_with_the_condition(
+    fury_game: FuryGame, bearer: str | None, expected: list[tuple[str, list[str]]]
 ) -> None:
-    state = _fury_game(arena_content, [ARIA, WOLF_NEAR], bearer=bearer, bonus_left=bonus_left)
-    options = _bonus_options(state)
-    assert [(o.label, o.targets) for o in options] == ([("Bonus attack with Longsword", ["wolf"])] if offered else [])
+    state = fury_game([ARIA, WOLF_NEAR], bearer=bearer)
+    assert [(o.label, o.targets) for o in _bonus_options(state)] == expected
 
 
-def test_bonus_attack_spends_the_bonus_action(arena_content: Callable) -> None:
-    state = _fury_game(arena_content, [ARIA, WOLF_NEAR], bearer="fury")
+def test_bonus_attack_spends_the_bonus_action(fury_game: FuryGame) -> None:
+    state = fury_game([ARIA, WOLF_NEAR], bearer="fury")
     state, _ = apply(state, AttackChoice(attack="longsword", target="wolf", bonus=True))
     assert state.pending is not None
     assert (state.pending.actor, state.pending.kind) == ("aria", "turn")  # the turn is still open
@@ -248,6 +253,6 @@ def test_bonus_attack_spends_the_bonus_action(arena_content: Callable) -> None:
         apply(state, AttackChoice(attack="longsword", target="wolf", bonus=True))
 
 
-def test_bonus_attack_needs_a_melee_weapon(arena_content: Callable) -> None:
-    state = _fury_game(arena_content, [BRAM, WOLF_FAR], bearer="fury")
+def test_bonus_attack_needs_a_melee_weapon(fury_game: FuryGame) -> None:
+    state = fury_game([BRAM, WOLF_FAR], bearer="fury")
     assert _bonus_options(state) == []

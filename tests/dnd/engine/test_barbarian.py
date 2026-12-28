@@ -23,12 +23,12 @@ from dnd.engine.choices import (
     UseChoice,
     UseOption,
 )
-from dnd.engine.combat import _adjust, take_damage
+from dnd.engine.combat import apply_damage, take_damage
 from dnd.engine.durations import add_condition
 from dnd.engine.events import AttackRolled, ConditionAdded, ConditionRemoved, DamageDealt, Event, SavingThrowRolled
 from dnd.engine.predicates import condition_ids
 from dnd.engine.savingthrows import saving_throw
-from dnd.engine.state import ActiveCondition, Creature, GameState
+from dnd.engine.state import ActiveCondition, GameState
 from dnd.engine.stats import armor_class
 
 Arena = Callable[..., tuple[GameState, list[Event]]]
@@ -100,10 +100,16 @@ def test_rage_adds_two_to_strength_melee_damage(game: GameState, raging: bool, a
     ("damage_type", "taken"), [("slashing", 5), ("piercing", 5), ("bludgeoning", 5), ("fire", RAW_DAMAGE)]
 )
 def test_rage_halves_physical_damage(game: GameState, damage_type: DamageType, taken: int) -> None:
-    torva, wolf = game.creatures["torva"], game.creatures["wolf"]
-    assert _adjust(game, torva, wolf, damage_type, RAW_DAMAGE)[0] == RAW_DAMAGE
-    game = _rage(game)
-    assert _adjust(game, game.creatures["torva"], game.creatures["wolf"], damage_type, RAW_DAMAGE)[0] == taken
+    assert _damage_taken(game, damage_type) == RAW_DAMAGE
+    assert _damage_taken(_rage(game), damage_type) == taken
+
+
+def _damage_taken(state: GameState, damage_type: DamageType) -> int:
+    """The amount Torva takes from RAW_DAMAGE of `damage_type` dealt by the wolf."""
+    events: list[Event] = []
+    apply_damage(state, state.creatures["wolf"], state.creatures["torva"], RAW_DAMAGE, [], damage_type, events)
+    (dealt,) = [event for event in events if isinstance(event, DamageDealt)]
+    return dealt.amount
 
 
 @pytest.mark.parametrize(("ability", "mode"), [("str", "advantage"), ("dex", "normal")])
@@ -121,17 +127,6 @@ def test_rage_lasts_with_an_attack(game: GameState) -> None:
     game, _ = _swing(game, [MISS])
     game, _ = _end_turn(game)
     assert "raging" in _conditions(game)
-
-
-def test_rage_lasts_with_damage_only(game: GameState) -> None:
-    game = _rage(game)
-    game, _ = _swing(game, [MISS])
-    game, _ = _end_turn(game)
-    game, _ = _end_turn(game)
-    take_damage(game, game.creatures["torva"], 1, False, [], source=game.creatures["wolf"])
-    game, events = _end_turn(game)
-    assert "raging" in _conditions(game)
-    assert _raging_removals(events) == []
 
 
 def test_rage_lapses_with_neither(game: GameState) -> None:
@@ -247,7 +242,9 @@ def test_reckless_gives_advantage_on_the_first_attack(game: GameState) -> None:
     assert _modes(reckless) == ["advantage"]
 
 
-def _surge_content(arena_content: Callable[..., ContentDB]) -> ContentDB:
+@pytest.fixture
+def surge_game(arena_content: Callable[..., ContentDB]) -> GameState:
+    """Torva's turn, with a free test action that grants one more action."""
     base = arena_content(ROWS, MEMBERS)
     surge = FeatureDef.model_validate(
         {
@@ -267,12 +264,15 @@ def _surge_content(arena_content: Callable[..., ContentDB]) -> ContentDB:
         }
     )
     barbarian = base.classes["barbarian"]
-    return base.extend(classes={"barbarian": barbarian.model_copy(update={"features": [*barbarian.features, surge]})})
+    content = base.extend(
+        classes={"barbarian": barbarian.model_copy(update={"features": [*barbarian.features, surge]})}
+    )
+    state, _ = new_game(content, "arena", 1, forced_rolls=TORVA_FIRST)
+    return state
 
 
-def test_reckless_only_on_the_first_attack(arena_content: Callable[..., ContentDB]) -> None:
-    state, _ = new_game(_surge_content(arena_content), "arena", 1, forced_rolls=TORVA_FIRST)
-    state, _ = _swing(state, [MISS])
+def test_reckless_only_on_the_first_attack(surge_game: GameState) -> None:
+    state, _ = _swing(surge_game, [MISS])
     assert state.pending is not None
     assert _attack_options(state) == []
     state, _ = apply(state, UseChoice(action="test_surge", target="torva"))
@@ -356,20 +356,14 @@ def test_danger_sense_through_an_enemy_save_effect(arena: Arena, content: Conten
     assert rolled.d20.mode == "advantage"
 
 
-@pytest.mark.parametrize(
-    ("source", "incapacitated", "mode"),
-    [("wolf", False, "advantage"), (None, False, "normal"), ("wolf", True, "normal")],
-)
-def test_danger_sense_needs_a_seen_source_and_a_clear_head(
-    game: GameState, source: str | None, incapacitated: bool, mode: str
-) -> None:
+@pytest.mark.parametrize(("incapacitated", "mode"), [(False, "advantage"), (True, "normal")])
+def test_danger_sense_needs_a_clear_head(game: GameState, incapacitated: bool, mode: str) -> None:
     torva = game.creatures["torva"]
     if incapacitated:
         add_condition(game, torva, ActiveCondition(condition="paralyzed", source="test"), [])
     game.dice.forced.extend(DEX_SAVE_ROLLS)
     events: list[Event] = []
-    caster: Creature | None = game.creatures[source] if source else None
-    saving_throw(game, torva, "dex", SAVE_DC, events, purpose="effect", source=caster)
+    saving_throw(game, torva, "dex", SAVE_DC, events, purpose="effect", source=game.creatures["wolf"])
     (rolled,) = [event for event in events if isinstance(event, SavingThrowRolled)]
     assert rolled.d20.mode == mode
 

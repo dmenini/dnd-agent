@@ -29,91 +29,92 @@ def _predicate(**fields: object) -> Predicate:
     return TypeAdapter(Predicate).validate_python(fields)
 
 
-def _game(arena: Arena) -> GameState:
+@pytest.fixture
+def game(arena: Arena) -> GameState:
+    """Aria's turn, then Bram (her ally), then a wolf."""
     state, _ = arena(ROWS, MEMBERS, forced_rolls=ARIA_FIRST)
     assert state.current_actor.id == "aria"
     return state
 
 
-@pytest.mark.parametrize("mark", ["attacked_hostile", "took_damage"])
-def test_marks_set_and_cleared(arena: Arena, mark: Mark) -> None:
-    state = _game(arena)
-    aria, wolf = state.creatures["aria"], state.creatures["wolf"]
-    if mark == "attacked_hostile":
-        resolve_attack(state, aria, wolf, attack_profiles(aria)[0], [])
-    else:
-        state, _ = apply(state, SimpleChoice(type="end_turn"))
-        state, _ = apply(state, SimpleChoice(type="end_turn"))  # bram's turn
-        assert state.current_actor.id == "wolf"  # the damage comes on the enemy turn
-        aria = state.creatures["aria"]
-        take_damage(state, aria, 1, False, [], source=state.creatures["wolf"])
-        state, _ = apply(state, SimpleChoice(type="end_turn"))
-        assert state.current_actor.id == "aria"
+def _end_aria_turn_and_check_marks(state: GameState, mark: Mark) -> None:
+    """Aria carries `mark` until her turn ends. The end of her turn does not clear the wolf's marks."""
     assert state.creatures["aria"].marks == [mark]
     take_damage(state, state.creatures["wolf"], 1, False, [])
     state, _ = apply(state, SimpleChoice(type="end_turn"))
     assert state.creatures["aria"].marks == []
-    assert state.creatures["wolf"].marks == ["took_damage"]  # a turn end clears only its own creature's marks
+    assert state.creatures["wolf"].marks == ["took_damage"]
 
 
-def test_marks_have_no_duplicates(arena: Arena) -> None:
-    state = _game(arena)
-    aria = state.creatures["aria"]
-    take_damage(state, aria, 1, False, [])
-    take_damage(state, aria, 1, False, [])
+def test_attack_mark_lasts_until_the_turn_ends(game: GameState) -> None:
+    aria, wolf = game.creatures["aria"], game.creatures["wolf"]
+    resolve_attack(game, aria, wolf, attack_profiles(aria)[0], [])
+    _end_aria_turn_and_check_marks(game, "attacked_hostile")
+
+
+def test_damage_mark_from_the_enemy_turn_lasts_until_the_own_turn_ends(game: GameState) -> None:
+    state, _ = apply(game, SimpleChoice(type="end_turn"))
+    state, _ = apply(state, SimpleChoice(type="end_turn"))  # bram's turn
+    assert state.current_actor.id == "wolf"
+    take_damage(state, state.creatures["aria"], 1, False, [], source=state.creatures["wolf"])
+    state, _ = apply(state, SimpleChoice(type="end_turn"))
+    assert state.current_actor.id == "aria"
+    _end_aria_turn_and_check_marks(state, "took_damage")
+
+
+def test_marks_have_no_duplicates(game: GameState) -> None:
+    aria = game.creatures["aria"]
+    take_damage(game, aria, 1, False, [])
+    take_damage(game, aria, 1, False, [])
     assert aria.marks == ["took_damage"]
 
 
-def test_attacking_an_ally_sets_no_hostile_mark(arena: Arena) -> None:
-    state = _game(arena)
-    aria = state.creatures["aria"]
-    resolve_attack(state, aria, state.creatures["bram"], attack_profiles(aria)[0], [])
+def test_attacking_an_ally_sets_no_hostile_mark(game: GameState) -> None:
+    aria = game.creatures["aria"]
+    resolve_attack(game, aria, game.creatures["bram"], attack_profiles(aria)[0], [])
     assert aria.marks == []
 
 
-def test_forced_save_sets_no_attack_mark(arena: Arena) -> None:
-    state = _game(arena)
-    aria = state.creatures["aria"]
-    saving_throw(state, state.creatures["wolf"], "dex", 10, [], purpose="spell", source=aria)
+def test_forced_save_sets_no_attack_mark(game: GameState) -> None:
+    aria = game.creatures["aria"]
+    saving_throw(game, game.creatures["wolf"], "dex", 10, [], purpose="spell", source=aria)
     assert aria.marks == []
 
 
 @pytest.mark.parametrize(("dagger", "expected"), [(False, True), (True, False)])
-def test_attack_uses_ability_reads_the_profile(arena: Arena, content: ContentDB, dagger: bool, expected: bool) -> None:
-    state = _game(arena)
-    aria = state.creatures["aria"]
+def test_attack_uses_ability_reads_the_profile(
+    game: GameState, content: ContentDB, dagger: bool, expected: bool
+) -> None:
+    aria = game.creatures["aria"]
     if dagger:
         aria.weapons = [content.weapons["dagger"]]
         aria.abilities["dex"] = aria.abilities["str"] + 2
     profile = attack_profiles(aria)[0]
     predicate = _predicate(type="attack_uses_ability", ability="str")
-    assert evaluate_predicate(state, predicate, aria, None, profile) is expected
+    assert evaluate_predicate(game, predicate, aria, None, profile) is expected
 
 
 @pytest.mark.parametrize(("actor_id", "expected"), [("aria", True), ("wolf", False)])
-def test_actor_turn(arena: Arena, actor_id: str, expected: bool) -> None:
-    state = _game(arena)
-    actor = state.creatures[actor_id]
-    assert evaluate_predicate(state, _predicate(type="actor_turn"), actor, None, None) is expected
+def test_actor_turn(game: GameState, actor_id: str, expected: bool) -> None:
+    actor = game.creatures[actor_id]
+    assert evaluate_predicate(game, _predicate(type="actor_turn"), actor, None, None) is expected
 
 
 @pytest.mark.parametrize(("has_source", "expected"), [(True, True), (False, False)])
-def test_source_visible(arena: Arena, has_source: bool, expected: bool) -> None:
-    state = _game(arena)
-    source = state.creatures["wolf"] if has_source else None
+def test_source_visible(game: GameState, has_source: bool, expected: bool) -> None:
+    source = game.creatures["wolf"] if has_source else None
     result = evaluate_predicate(
-        state, _predicate(type="source_visible"), state.creatures["aria"], None, None, source=source
+        game, _predicate(type="source_visible"), game.creatures["aria"], None, None, source=source
     )
     assert result is expected
 
 
-def test_marked_reads_the_actor(arena: Arena) -> None:
-    state = _game(arena)
-    aria = state.creatures["aria"]
+def test_marked_reads_the_actor(game: GameState) -> None:
+    aria = game.creatures["aria"]
     predicate = _predicate(type="marked", mark="took_damage")
-    assert not evaluate_predicate(state, predicate, aria, None, None)
+    assert not evaluate_predicate(game, predicate, aria, None, None)
     aria.add_mark("took_damage")
-    assert evaluate_predicate(state, predicate, aria, None, None)
+    assert evaluate_predicate(game, predicate, aria, None, None)
 
 
 def test_a_skipped_turn_still_clears_marks(arena: Arena) -> None:
