@@ -271,3 +271,73 @@ it('confirm_sends_only_sculpt_picks_inside_the_pinned_area', () => {
   flow.confirm();
   expect(chosen).toEqual([{ type: 'aim', at: [3, 0], sculpt: ['wolf_2'] }]);
 });
+
+const ATTACK_OPTION = {
+  type: 'attack',
+  cost: 'action',
+  label: 'Attack with Quarterstaff',
+  attack: 'quarterstaff',
+  targets: ['wolf_1'],
+  modes: {}
+};
+
+function attackProfile(overrides: object): object {
+  return {
+    id: 'quarterstaff',
+    name: 'Quarterstaff',
+    kind: 'melee',
+    reach_ft: 5,
+    normal_range_ft: null,
+    long_range_ft: null,
+    to_hit: 4,
+    damage: '1d6',
+    damage_type: 'bludgeoning',
+    ...overrides
+  };
+}
+
+function reasonSetup(option: object, attacks: object[]) {
+  const pendingValue = turn(option);
+  const view = ref<PartyView | null>({
+    ...VIEW,
+    pending: pendingValue,
+    creatures: VIEW.creatures.map((creature) =>
+      creature.id === 'wren'
+        ? {
+            ...creature,
+            details: { attacks } as unknown as typeof creature.details
+          }
+        : creature
+    )
+  });
+  const pending = ref<PendingChoice | null>(pendingValue);
+  const flow = useCastFlow({
+    view,
+    pending,
+    promptId: ref<number | null>(1),
+    nameOf: ref((id: string) => id),
+    choose: vi.fn()
+  });
+  flow.begin(buildChips(pendingValue, (id) => id, false)[0]);
+  return flow;
+}
+
+it('reasonFor_says_no_line_of_sight_for_a_foe_in_range_that_is_not_a_target', () => {
+  const flow = reasonSetup(castOption({ targets: ['wolf_1'] }), []);
+  expect(flow.reasonFor([3, 0])).toBe('No line of sight');
+});
+
+it.each([
+  [{ reach_ft: 5 }, 'Out of reach: 15 ft of 5'],
+  [
+    { kind: 'ranged', reach_ft: null, normal_range_ft: 20, long_range_ft: 10 },
+    'Out of range: 15 ft of 10'
+  ],
+  [
+    { kind: 'ranged', reach_ft: null, normal_range_ft: 20, long_range_ft: 60 },
+    'No line of sight'
+  ]
+])('reasonFor_names_the_reach_or_range_of_an_attack_%#', (profile, reason) => {
+  const flow = reasonSetup(ATTACK_OPTION, [attackProfile(profile)]);
+  expect(flow.reasonFor([3, 0])).toBe(reason);
+});

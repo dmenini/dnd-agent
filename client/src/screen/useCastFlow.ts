@@ -405,16 +405,39 @@ export function useCastFlow(input: {
     if (!actor || !foe || legalTargets.value.includes(foe.id)) {
       return null;
     }
+    const feet =
+      5 *
+      Math.max(
+        Math.abs(actor.position[0] - foe.position[0]),
+        Math.abs(actor.position[1] - foe.position[1])
+      );
     if (current.intent.kind === 'cast') {
-      const feet =
-        5 *
-        Math.max(
-          Math.abs(actor.position[0] - foe.position[0]),
-          Math.abs(actor.position[1] - foe.position[1])
-        );
-      if (feet > current.intent.option.range_ft) {
-        return STRINGS.board.outOfRange(feet, current.intent.option.range_ft);
+      const { range_ft: range } = current.intent.option;
+      // The server limits a spell target to range and line of sight only.
+      return feet > range
+        ? STRINGS.board.outOfRange(feet, range)
+        : STRINGS.board.noLineOfSight;
+    }
+    if (current.intent.kind === 'attack') {
+      const attackId = current.intent.option.attack;
+      const profile = actor.details?.attacks.find(
+        (attack) => attack.id === attackId
+      );
+      if (!profile) {
+        return null;
       }
+      if (profile.kind === 'melee') {
+        return feet > profile.reach_ft
+          ? STRINGS.board.outOfReachBy(feet, profile.reach_ft)
+          : null;
+      }
+      if (profile.long_range_ft === null) {
+        return null;
+      }
+      // The server limits a ranged attack to long range and line of sight only.
+      return feet > profile.long_range_ft
+        ? STRINGS.board.outOfRange(feet, profile.long_range_ft)
+        : STRINGS.board.noLineOfSight;
     }
     return null;
   }

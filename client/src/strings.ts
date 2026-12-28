@@ -147,6 +147,8 @@ export const STRINGS = {
   board: {
     lastSeen: (round: number) => `last seen in round ${round}`,
     outOfReach: 'Out of reach',
+    outOfReachBy: (feet: number, reach: number) =>
+      `Out of reach: ${feet} ft of ${reach}`,
     addDart: 'Click to add a dart',
     pickTarget: 'Click to select',
     outOfRange: (feet: number, range: number) =>
