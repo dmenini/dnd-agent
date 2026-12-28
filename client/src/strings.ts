@@ -107,6 +107,10 @@ export const STRINGS = {
     slot: {
       level: (level: number) => `Level ${level}`,
       darts: (darts: number, left: number) => `${darts} darts, ${left} left`,
+      targets: (count: number, left: number) =>
+        count === 1
+          ? `1 target, ${left} left`
+          : `Up to ${count} targets, ${left} left`,
       left: (left: number) => `${left} left`,
       none: 'None left'
     },

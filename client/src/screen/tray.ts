@@ -172,9 +172,11 @@ export function trayForIntent(
           title: STRINGS.tray.slot.level(choice.level),
           sub: !choice.usable
             ? STRINGS.tray.slot.none
-            : choice.darts !== null
-              ? STRINGS.tray.slot.darts(choice.darts, choice.left)
-              : STRINGS.tray.slot.left(choice.left),
+            : choice.darts !== null && isDistinct(state)
+              ? STRINGS.tray.slot.targets(choice.darts, choice.left)
+              : choice.darts !== null
+                ? STRINGS.tray.slot.darts(choice.darts, choice.left)
+                : STRINGS.tray.slot.left(choice.left),
           usable: choice.usable,
           selected: choice.level === state.slot
         }))

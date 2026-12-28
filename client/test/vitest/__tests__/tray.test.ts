@@ -208,3 +208,19 @@ it('trayForIntent_lists_condition_chips_only_when_the_target_bears_several', () 
   expect(trayForIntent(single, VIEW, nameOf).conditions).toBeNull();
   expect(trayForIntent(single, VIEW, nameOf).confirm.enabled).toBe(true);
 });
+
+it.each([[{ 1: 1, 2: 2 }, ['1 target, 4 left', 'Up to 2 targets, 2 left']]])(
+  'trayForIntent_slot_step_of_a_distinct_spell_counts_targets_not_darts_%#',
+  (count, subs) => {
+    const holdPerson: Intent = {
+      kind: 'cast',
+      option: { ...CAST_OPTION, distinct: true, count }
+    };
+    const model = trayForIntent(
+      beginIntent(holdPerson, VIEW, 'wren'),
+      VIEW,
+      nameOf
+    );
+    expect(model.slots?.map((slot) => slot.sub)).toEqual(subs);
+  }
+);
