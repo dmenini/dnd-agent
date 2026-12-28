@@ -126,12 +126,16 @@ def _option_pairs(option: Option) -> list[tuple[str, Choice]]:
     return []
 
 
-def _target_answers(options: list[Option], names: dict[str, str], limit: int) -> list[Answer]:
-    """One answer per target of the given options, in option order."""
+def _target_answers(
+    options: list[Option], names: dict[str, str], limit: int, only: set[str] | None = None
+) -> list[Answer]:
+    """One answer per target of the given options, in option order; only targets in `only` when given."""
     answers: list[Answer] = []
     seen: set[str] = set()
     for option in options:
         for target, choice in _option_pairs(option):
+            if only is not None and target not in only:
+                continue
             label = f"{option.label}: {names.get(target, target)}"
             if label not in seen and len(answers) < limit:
                 seen.add(label)
@@ -293,16 +297,10 @@ class KeywordTextResolver:
         if len({target for target, _ in pool}) == 1:
             best = next((pair for pair in pool if _weapon_named(pair[1], tokens)), pool[0])
             return Matched(choice=best[1])
-        answers = _target_answers(usable, _names(view), MAX_ANSWERS)
-        if named:
-            answers = [answer for answer in answers if _target_of(answer.choice) in mentioned_ids]
+        answers = _target_answers(usable, _names(view), MAX_ANSWERS, mentioned_ids if named else None)
         if not answers:
             return None
         return Ask(question=Question(text="Which target do you mean?", answers=answers))
-
-
-def _target_of(choice: Choice) -> str | None:
-    return choice.target if isinstance(choice, AttackChoice | UseChoice | OpportunityAttackChoice) else None
 
 
 def _weapon_named(choice: Choice, tokens: set[str]) -> bool:

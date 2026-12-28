@@ -288,3 +288,22 @@ async def test_simple_phrase_with_filler_matches(arena: Arena, text: str, expect
     view, pending = _setup(arena, DUEL)
     result = await KeywordTextResolver().resolve(view, pending, text)
     assert result == Matched(choice=SimpleChoice(type=expected))  # type: ignore[arg-type]
+
+
+@pytest.mark.asyncio
+async def test_named_targets_listed_last_are_kept(arena: Arena) -> None:
+    wolves = [f"wolf_{index}" for index in range(1, 7)]
+    members = [("a", "hero", "character", "aria", (1, 1))] + [
+        ("b", wolf, "monster", "wolf", (2 + index, 3)) for index, wolf in enumerate(wolves)
+    ]
+    state, _ = arena(ROWS, members)
+    view = party_view(state, "a", debug=True)
+    pending = PendingChoice(
+        actor="hero", kind="turn", options=[AttackOption(label="Bite", attack="bite", targets=wolves)]
+    )
+    result = await KeywordTextResolver().resolve(view, pending, "attack wolf 5 or wolf 6")
+    assert isinstance(result, Ask)
+    assert [answer.choice for answer in result.question.answers] == [
+        AttackChoice(attack="bite", target="wolf_5"),
+        AttackChoice(attack="bite", target="wolf_6"),
+    ]
