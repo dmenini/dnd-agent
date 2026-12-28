@@ -369,10 +369,12 @@ export function useBoardInteraction(input: {
     const target = cast?.reticleTargets.value.find((item) =>
       sameCell(item.cell, cell)
     );
+    const count = cast?.targetCount.value;
+    // With one pick a click on another foe replaces it, so only a second dart needs the confirm.
     return (
       target !== undefined &&
-      picked.includes(target.id) &&
-      picked.length === cast?.targetCount.value
+      picked.length === count &&
+      (picked.includes(target.id) || (count ?? 0) > 1)
     );
   }
 
