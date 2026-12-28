@@ -31,6 +31,10 @@ def _parse_cell(key: str) -> Cell:
     return x, y
 
 
+def _view_grid(view: PartyView) -> GridMap:
+    return GridMap(width=view.width, height=view.height, walls=frozenset(view.walls))
+
+
 def _row_major(cell: Cell) -> tuple[int, int]:
     return cell[1], cell[0]
 
@@ -99,7 +103,7 @@ def candidate_cells(view: PartyView, pending: PendingChoice, actor_id: str) -> l
     """P0 is the current cell, then attack cells, cells toward sightings and one retreat. Capped at MAX_CANDIDATES."""
     actor = next(creature for creature in view.creatures if creature.id == actor_id)
     move = next((option for option in pending.options if isinstance(option, MoveOption)), None)
-    grid = GridMap(width=view.width, height=view.height, walls=frozenset(view.walls))
+    grid = _view_grid(view)
     profiles = actor.details.attacks if actor.details is not None else []
     enemies = _visible_enemies(view, actor)
     reachable = {_parse_cell(key): feet for key, feet in move.reachable.items()} if move is not None else {}
@@ -156,31 +160,47 @@ def decode_aim(option: AimOption, key: str, width: int, height: int) -> frozense
     return frozenset((x, y) for x, y in hit if 0 <= x < width and 0 <= y < height)
 
 
-def _aim_hits(view: PartyView, option: AimOption, actor_id: str, key: str) -> tuple[list[str], list[str]]:
+class _AimHits(BaseModel):
+    """Known living creatures in one aim. Sculptable allies are in the caster's line of sight; exposed ones are not."""
+
+    model_config = ConfigDict(frozen=True)
+
+    enemies: list[str]
+    sculptable: list[str]
+    exposed: list[str]
+
+    def allies_hit(self, sculpt_max: int) -> int:
+        """Allies the spell still hits after the caster sculpts as many as it can."""
+        return len(self.exposed) + max(0, len(self.sculptable) - sculpt_max)
+
+
+def _aim_hits(view: PartyView, grid: GridMap, option: AimOption, actor_id: str, key: str) -> _AimHits:
     """Known living enemies and allies (the caster is an ally) in an aim, each sorted by id."""
     actor = next(creature for creature in view.creatures if creature.id == actor_id)
     cells = decode_aim(option, key, view.width, view.height)
     inside = [creature for creature in view.creatures if not creature.dead and creature.position in cells]
-    enemies = sorted(creature.id for creature in inside if creature.party != actor.party)
-    allies = sorted(creature.id for creature in inside if creature.party == actor.party)
-    return enemies, allies
+    allies = sorted((creature for creature in inside if creature.party == actor.party), key=lambda ally: ally.id)
+    return _AimHits(
+        enemies=sorted(creature.id for creature in inside if creature.party != actor.party),
+        sculptable=[ally.id for ally in allies if line_of_sight(grid, actor.position, ally.position)],
+        exposed=[ally.id for ally in allies if not line_of_sight(grid, actor.position, ally.position)],
+    )
 
 
 def score_aims(view: PartyView, option: AimOption, actor_id: str) -> list[tuple[str, int, int]]:
-    """(aim key, known enemies hit, known allies hit), best first.
+    """(aim key, known enemies hit, known allies in the area), best first.
 
-    Allies beyond `sculpt_max` cost a lot. Ties go to fewer allies, then the key.
+    Allies the caster cannot sculpt (beyond `sculpt_max`, or out of its line of sight) cost a lot. Ties go to fewer
+    allies, then the key.
     """
-    scored: list[tuple[str, int, int]] = []
+    grid = _view_grid(view)
+    ranked: list[tuple[tuple[int, int, str], tuple[str, int, int]]] = []
     for key in option.aims.keys() | option.cells.keys():
-        enemies, allies = _aim_hits(view, option, actor_id, key)
-        scored.append((key, len(enemies), len(allies)))
-
-    def rank(item: tuple[str, int, int]) -> tuple[int, int, str]:
-        key, enemies, allies = item
-        return (-(enemies - max(0, allies - option.sculpt_max) * _ALLY_PENALTY), allies, key)
-
-    return sorted(scored, key=rank)
+        hits = _aim_hits(view, grid, option, actor_id, key)
+        allies = len(hits.sculptable) + len(hits.exposed)
+        rank = (-(len(hits.enemies) - hits.allies_hit(option.sculpt_max) * _ALLY_PENALTY), allies, key)
+        ranked.append((rank, (key, len(hits.enemies), allies)))
+    return [scored for _, scored in sorted(ranked)]
 
 
 def best_aim(
@@ -188,17 +208,20 @@ def best_aim(
 ) -> tuple[Cell, list[str]] | None:
     """The best qualifying aim and the allies to sculpt out of it, or None.
 
-    An aim qualifies when it hits at least two known enemies and no more allies than `sculpt_max`.
-    With `focus`, the best qualifying aim that hits that creature wins; else the best qualifying aim.
+    An aim qualifies when it hits at least two known enemies and every known ally in it can be sculpted: no more than
+    `sculpt_max` of them, all in the caster's line of sight. With `focus`, the best qualifying aim that hits that
+    creature wins; else the best qualifying aim.
     """
+    grid = _view_grid(view)
     qualifying = [
-        (key, _aim_hits(view, option, actor_id, key))
-        for key, enemies, allies in score_aims(view, option, actor_id)
-        if enemies >= _MIN_ENEMIES_HIT and allies <= option.sculpt_max
+        (key, hits)
+        for key, _, _ in score_aims(view, option, actor_id)
+        if len((hits := _aim_hits(view, grid, option, actor_id, key)).enemies) >= _MIN_ENEMIES_HIT
+        and hits.allies_hit(option.sculpt_max) == 0
     ]
-    preferred = [item for item in qualifying if focus is not None and focus in item[1][0]]
+    preferred = [item for item in qualifying if focus is not None and focus in item[1].enemies]
     chosen = (preferred or qualifying)[:1]
-    return None if not chosen else (_parse_cell(chosen[0][0]), chosen[0][1][1])
+    return None if not chosen else (_parse_cell(chosen[0][0]), chosen[0][1].sculptable)
 
 
 def worth_aiming(view: PartyView, option: CastOption, actor_id: str) -> bool:

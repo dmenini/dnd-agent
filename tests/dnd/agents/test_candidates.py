@@ -4,7 +4,7 @@ import pytest
 
 from dnd.agents.candidates import MAX_CANDIDATES, Candidate, best_aim, candidate_cells, decode_aim, score_aims
 from dnd.engine import apply, party_view
-from dnd.engine.choices import AimOption, CastChoice
+from dnd.engine.choices import AimChoice, AimOption, CastChoice
 from dnd.engine.events import Event
 from dnd.engine.geometry import GridMap, line_of_sight
 from dnd.engine.state import GameState, Sighting
@@ -211,3 +211,34 @@ def test_best_aim_needs_two_enemies_and_sculpts_allies(arena: Arena) -> None:
     with_ally = best_aim(view, sculpting, "wren", focus="wolf_1")
     assert with_ally is not None
     assert with_ally[1] == []  # the best aim still hits no ally: fewer allies win ties
+
+
+OPEN_ROOM_ROWS = ["." * 12] * 5
+HIDDEN_ALLY_ROWS = [*OPEN_ROOM_ROWS[:2], "...#........", *OPEN_ROOM_ROWS[3:]]
+ALLY_BETWEEN_WOLVES = [
+    ("a", "wren", "character", "wren", (1, 2)),
+    ("a", "aria", "character", "aria", (6, 2)),
+    _wolf("wolf_1", (6, 1)),
+    _wolf("wolf_2", (6, 3)),
+]
+
+
+@pytest.mark.parametrize(
+    ("rows", "expected_sculpt"),
+    [(OPEN_ROOM_ROWS, ["aria"]), (HIDDEN_ALLY_ROWS, None)],
+    ids=["ally-in-sight", "wall-hides-ally"],
+)
+def test_best_aim_sculpts_only_allies_in_the_casters_sight(
+    arena: Arena, rows: list[str], expected_sculpt: list[str] | None
+) -> None:
+    state, _ = arena(rows, ALLY_BETWEEN_WOLVES, forced_rolls=[20, 1, 1, 1])
+    state, _ = apply(state, CastChoice(spell="shatter", slot=2))
+    assert state.pending is not None
+    option = next(option for option in state.pending.options if isinstance(option, AimOption))
+    best = best_aim(party_view(state, "a"), option, "wren")
+    if expected_sculpt is None:
+        assert best is None  # every aim on both wolves hits Aria, and Wren cannot see her to sculpt her
+        return
+    assert best is not None
+    assert best[1] == expected_sculpt
+    apply(state, AimChoice(at=best[0], sculpt=best[1]))  # legal: raises IllegalChoice otherwise
