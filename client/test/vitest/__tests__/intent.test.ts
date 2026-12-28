@@ -8,6 +8,7 @@ import {
   type IntentState,
   currentStep,
   needsSlot,
+  pickSlot,
   pruneTargets,
   removeTarget,
   slotChoices,
@@ -222,4 +223,15 @@ it('stepTags_marks_done_current_later', () => {
     'aim',
     'confirm'
   ]);
+});
+
+it('pickSlot_resets_the_targets_to_the_nearest_foe_preselection', () => {
+  const bolt: Intent = {
+    kind: 'cast',
+    option: castOption({ level: 1, slots: [1, 2], target: 'creature' })
+  };
+  const state = beginIntent(bolt, VIEW, 'wren');
+  const moved = addTarget(state, 'wolf_far');
+  expect(moved.targets).toEqual(['wolf_far']);
+  expect(pickSlot(moved, 2).targets).toEqual(['wolf_a']);
 });

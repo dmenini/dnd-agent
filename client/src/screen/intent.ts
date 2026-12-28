@@ -5,6 +5,8 @@ export interface IntentState {
   intent: Intent;
   slot: number | null;
   targets: string[];
+  /** The nearest legal target picked when the intent began; a slot change or a step back returns to it. */
+  preselected: string[];
 }
 
 export type StepName = 'slot' | 'targets' | 'aim' | 'confirm';
@@ -66,11 +68,10 @@ export function beginIntent(
     intent.kind === 'cast' && intent.option.slots.length === 1
       ? intent.option.slots[0]!
       : null;
-  return {
-    intent,
-    slot,
-    targets: picksOneTarget(intent) ? nearestTarget(intent, view, actorId) : []
-  };
+  const preselected = picksOneTarget(intent)
+    ? nearestTarget(intent, view, actorId)
+    : [];
+  return { intent, slot, targets: preselected, preselected };
 }
 
 /** True when the player must choose between several slot levels. */
@@ -129,7 +130,7 @@ export function pickSlot(state: IntentState, level: number): IntentState {
   return {
     ...state,
     slot: level,
-    targets: picksOneTarget(state.intent) ? state.targets : []
+    targets: state.preselected
   };
 }
 

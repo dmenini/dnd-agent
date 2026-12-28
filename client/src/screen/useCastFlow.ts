@@ -140,8 +140,9 @@ export function useCastFlow(input: {
         state.value = null;
         return;
       }
+      const nearest = beginIntent(fresh, view.value, actorId()).targets;
       let next = pruneTargets(
-        { ...state.value, intent: fresh },
+        { ...state.value, intent: fresh, preselected: nearest },
         legalTargetIds(fresh)
       );
       if (targetCount(next) === 1 && next.targets.length === 0) {
@@ -321,7 +322,7 @@ export function useCastFlow(input: {
     }
     state.value =
       needsSlot(current) && current.slot !== null
-        ? { ...current, slot: null, targets: [] }
+        ? { ...current, slot: null, targets: current.preselected }
         : null;
   }
 
