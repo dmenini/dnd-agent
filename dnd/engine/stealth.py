@@ -49,7 +49,6 @@ def find_hidden(state: GameState, events: list[Event]) -> None:
         if not is_hidden(creature):
             continue
         stealth_dc = next(active.stealth_dc for active in creature.conditions if active.condition == HIDDEN)
-        if stealth_dc is None:
-            continue
-        if any(passive_score(state, enemy.id, "perception") >= stealth_dc for enemy in _watchers(state, creature)):
+        dc = 0 if stealth_dc is None else stealth_dc  # a hider with no roll on record is found by any watcher
+        if any(passive_score(state, enemy.id, "perception") >= dc for enemy in _watchers(state, creature)):
             reveal(state, creature, events)

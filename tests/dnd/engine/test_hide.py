@@ -218,3 +218,11 @@ def test_aimed_spell_reveals_only_when_cast(wren_hidden: GameState) -> None:
     assert "hidden" in condition_ids(cancelled, cancelled.creatures["wren"])
     after, _ = apply(aiming, AimChoice(at=AIM_CELL))
     assert "hidden" not in condition_ids(after, after.creatures["wren"])
+
+
+def test_hidden_without_a_stealth_dc_is_found_by_a_watcher(hide_game: Callable[[list[str]], GameState]) -> None:
+    state = hide_game(OPEN_ROWS)
+    bram = state.creatures["bram"]
+    add_condition(state, bram, ActiveCondition(condition="hidden", source="bram", stealth_dc=None), [])
+    find_hidden(state, [])
+    assert not is_hidden(bram)
