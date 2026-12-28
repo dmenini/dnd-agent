@@ -3,6 +3,7 @@ import { beforeEach, expect, it } from 'vitest';
 import type {
   ClientMessage,
   PendingChoice,
+  Question,
   ServerMessage
 } from '../../../src/protocol/protocol';
 import type { GameSocketOptions } from '../../../src/services/GameSocket';
@@ -311,4 +312,76 @@ it('a connection change ends the in-flight preview and bumps the epoch', () => {
   receive(ILLEGAL_PREVIEW_ERROR);
   expect(store.lastError?.code).toBe('illegal_choice');
   expect(store.previewFailures).toBe(0);
+});
+
+const QUESTION = {
+  text: 'Which one?',
+  answers: [
+    {
+      label: 'Goblin',
+      choice: { type: 'attack', attack: 'bow', target: 'g1' }
+    },
+    { label: 'Wolf', choice: { type: 'dodge' } }
+  ]
+} as unknown as Question;
+
+it('an entry message appends to the log', () => {
+  const { store, receive } = setup();
+  receive({ type: 'entry', entry: { type: 'say', text: 'hi' } });
+  expect(store.log).toEqual([{ type: 'say', text: 'hi' }]);
+});
+
+it('chat_status toggles chatBusy', () => {
+  const { store, receive } = setup();
+  receive({ type: 'chat_status', busy: true });
+  expect(store.chatBusy).toBe(true);
+  receive({ type: 'chat_status', busy: false });
+  expect(store.chatBusy).toBe(false);
+});
+
+it('say trims the text', () => {
+  const { store, sent } = setup();
+  store.say('  hello  ');
+  expect(sent).toEqual([{ type: 'say', text: 'hello' }]);
+});
+
+it('say sends nothing for blank text', () => {
+  const { store, sent } = setup();
+  store.say('   ');
+  expect(sent).toEqual([]);
+});
+
+it('say sends nothing while the chat is busy', () => {
+  const { store, sent, receive } = setup();
+  receive({ type: 'chat_status', busy: true });
+  store.say('hello');
+  expect(sent).toEqual([]);
+});
+
+it('answer with a stale prompt id sends nothing', () => {
+  const { store, sent, receive } = setup();
+  receive(prompt(5));
+  store.answer(QUESTION, 1, 4);
+  expect(sent).toEqual([]);
+  expect(store.prompt?.promptId).toBe(5);
+});
+
+it('answer with the open prompt id sends the answer choice', () => {
+  const { store, sent, receive } = setup();
+  receive(prompt(5));
+  store.answer(QUESTION, 0, 5);
+  expect(sent).toEqual([
+    {
+      type: 'choose',
+      prompt_id: 5,
+      choice: { type: 'attack', attack: 'bow', target: 'g1' }
+    }
+  ]);
+});
+
+it('answer ignores an unknown answer index', () => {
+  const { store, sent, receive } = setup();
+  receive(prompt(5));
+  store.answer(QUESTION, 7, 5);
+  expect(sent).toEqual([]);
 });

@@ -2,8 +2,15 @@
 import { STRINGS } from '../strings';
 import { nextTick, onMounted, ref, watch } from 'vue';
 import type { ChronicleItem } from '../screen/chronicle';
+import QuestionCard from './ui/QuestionCard.vue';
 
-const props = defineProps<{ items: ChronicleItem[] }>();
+const props = defineProps<{
+  items: ChronicleItem[];
+  openPromptId: number | null;
+}>();
+const emit = defineEmits<{
+  answer: [item: Extract<ChronicleItem, { kind: 'question' }>, index: number];
+}>();
 const scroller = ref<HTMLElement | null>(null);
 
 function scrollToNewest(): void {
@@ -37,6 +44,13 @@ watch(
         <p v-else-if="item.kind === 'say'" class="say" data-test="say">
           {{ item.text }}
         </p>
+        <QuestionCard
+          v-else-if="item.kind === 'question'"
+          :text="item.question.text"
+          :answers="item.question.answers"
+          :disabled="item.promptId !== openPromptId"
+          @answer="(index) => emit('answer', item, index)"
+        />
         <p v-else class="line" data-test="line">{{ item.text }}</p>
       </template>
     </div>

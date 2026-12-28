@@ -1,4 +1,5 @@
 import { STRINGS } from '../strings';
+import type { Question } from '../protocol/protocol';
 import type { LogEntry } from '../stores/GameStore';
 
 export type Event = Extract<LogEntry, { type: 'events' }>['events'][number];
@@ -7,6 +8,7 @@ export type ChronicleItem =
   | { kind: 'round'; round: number }
   | { kind: 'narration'; actor: string; text: string }
   | { kind: 'say'; text: string }
+  | { kind: 'question'; question: Question; promptId: number }
   | { kind: 'line'; text: string };
 
 type NameOf = (id: string) => string;
@@ -131,8 +133,11 @@ export function buildChronicle(
     } else if (entry.type === 'say') {
       items.push({ kind: 'say', text: entry.text });
     } else if (entry.type === 'question') {
-      // Rendered by the chat panel, not the chronicle.
-      continue;
+      items.push({
+        kind: 'question',
+        question: entry.question,
+        promptId: entry.prompt_id
+      });
     } else {
       for (const event of entry.events) {
         if (event.type === 'turn_started' && event.round !== lastRound) {

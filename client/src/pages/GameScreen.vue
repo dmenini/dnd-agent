@@ -2,7 +2,7 @@
 import { STRINGS } from '../strings';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import ActionChips from '../components/ActionChips.vue';
-import ChatInputStub from '../components/ChatInputStub.vue';
+import ChatInput from '../components/ChatInput.vue';
 import ChronicleThread from '../components/ChronicleThread.vue';
 import InitiativeStrip from '../components/InitiativeStrip.vue';
 import MapBoard from '../components/MapBoard.vue';
@@ -24,6 +24,7 @@ import { useGameStore } from '../stores/GameStore';
 const store = useGameStore();
 const startRequested = ref(false);
 const sheetHeroId = ref<string | null>(null);
+const chatInput = ref<InstanceType<typeof ChatInput> | null>(null);
 
 const view = computed(() => store.view);
 const nameOf = computed(() =>
@@ -120,7 +121,28 @@ function isTyping(target: EventTarget | null): boolean {
   );
 }
 
+function boardElement(): HTMLElement | null {
+  return document.querySelector<HTMLElement>('[data-test="map-board"]');
+}
+
+function focusBoard(): void {
+  boardElement()?.focus();
+}
+
 function onKeydown(event: KeyboardEvent): void {
+  // "/" jumps from the board to the chat input, unless the foe popover holds the keys.
+  if (
+    event.key === '/' &&
+    !event.ctrlKey &&
+    !event.metaKey &&
+    !event.altKey &&
+    event.target === boardElement() &&
+    board.popover.value === null
+  ) {
+    event.preventDefault();
+    chatInput.value?.focus();
+    return;
+  }
   if (event.key === 'Escape' && !isTyping(event.target)) {
     board.onEscape();
     return;
@@ -200,13 +222,24 @@ onBeforeUnmount(() => {
       </main>
       <aside class="side">
         <SheetStrip :sheet="sheet" />
-        <ChronicleThread :items="chronicle" />
+        <ChronicleThread
+          :items="chronicle"
+          :open-prompt-id="store.prompt?.promptId ?? null"
+          @answer="
+            (item, index) => store.answer(item.question, index, item.promptId)
+          "
+        />
         <div class="compose">
           <p v-if="aiming" class="notice" data-test="aim-notice">
             {{ STRINGS.aimUnsupported }}
           </p>
           <ActionChips :chips="chips" @pick="choose" />
-          <ChatInputStub />
+          <ChatInput
+            ref="chatInput"
+            :busy="store.chatBusy"
+            @send="(text) => store.say(text)"
+            @leave="focusBoard"
+          />
         </div>
       </aside>
     </div>

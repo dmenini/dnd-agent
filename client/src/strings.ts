@@ -20,7 +20,8 @@ export const STRINGS = {
     enter: 'Enter'
   },
   input: {
-    placeholder: 'Typing comes later. Use the buttons.'
+    placeholder: 'Say or do something… ( / )',
+    thinking: 'The Dungeon Master is thinking…'
   },
   status: {
     connecting: 'Connecting to the table…',

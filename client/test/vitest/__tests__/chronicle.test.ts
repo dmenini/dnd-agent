@@ -232,3 +232,16 @@ it('describeEvent_words_action_ids_for_reading', () => {
     )
   ).toBe('Aria uses second wind');
 });
+
+it('buildChronicle_maps_a_question_entry_to_a_question_item', () => {
+  const question = {
+    text: 'Which one?',
+    answers: [{ label: 'Goblin', choice: { type: 'dodge' } }]
+  };
+  const log = [
+    { type: 'question', question, prompt_id: 3 }
+  ] as unknown as LogEntry[];
+  expect(buildChronicle(log, nameOf)).toEqual([
+    { kind: 'question', question, promptId: 3 }
+  ]);
+});

@@ -9,6 +9,7 @@ import type {
   NpcPlan,
   PartyView,
   PendingChoice,
+  Question,
   SaveFile,
   ServerMessage
 } from '../protocol/protocol';
@@ -80,6 +81,7 @@ export function createGameStore(
     const npcPlan = ref<NpcPlan | null>(null);
     const lastSave = ref<SaveFile | null>(null);
     const lastError = ref<GameError | null>(null);
+    const chatBusy = ref(false);
 
     // Route previews are fire-and-forget: a failed one is a normal answer, not an error to show.
     const previewFailures = ref(0);
@@ -139,6 +141,12 @@ export function createGameStore(
           });
           break;
         }
+        case 'entry':
+          log.value.push(message.entry);
+          break;
+        case 'chat_status':
+          chatBusy.value = message.busy;
+          break;
         case 'prompt':
           prompt.value = {
             promptId: message.prompt_id,
@@ -211,6 +219,7 @@ export function createGameStore(
       movePreview.value = null;
       previewInFlight = false;
       npcPlan.value = null;
+      chatBusy.value = false;
       clearStoredGameId();
     }
 
@@ -234,7 +243,20 @@ export function createGameStore(
     }
 
     function say(text: string): void {
-      transmit({ type: 'say', text });
+      const trimmed = text.trim();
+      if (trimmed === '' || chatBusy.value) {
+        return;
+      }
+      transmit({ type: 'say', text: trimmed });
+    }
+
+    /** Answers a question; a question of an older prompt can no longer be answered. */
+    function answer(question: Question, index: number, promptId: number): void {
+      const picked = question.answers[index];
+      if (!picked || prompt.value?.promptId !== promptId) {
+        return;
+      }
+      choose(picked.choice);
     }
 
     function previewMove(to: Cell, via: Route = []): boolean {
@@ -273,6 +295,7 @@ export function createGameStore(
       npcPlan,
       lastSave,
       lastError,
+      chatBusy,
       connect,
       disconnect,
       newGame,
@@ -280,6 +303,7 @@ export function createGameStore(
       join,
       choose,
       say,
+      answer,
       previewMove,
       save,
       load,

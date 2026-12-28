@@ -262,3 +262,77 @@ it('GameScreen_shows_a_notice_during_an_aim_step_only', async () => {
     STRINGS.aimUnsupported
   );
 });
+
+function boardStub(): HTMLElement {
+  const board = document.createElement('div');
+  board.setAttribute('data-test', 'map-board');
+  board.tabIndex = 0;
+  document.body.appendChild(board);
+  return board;
+}
+
+it('GameScreen_slash_on_the_board_focuses_the_chat_input', () => {
+  const { wrapper } = setup(playing);
+  const board = boardStub();
+  board.focus();
+  board.dispatchEvent(
+    new KeyboardEvent('keydown', { key: '/', bubbles: true, cancelable: true })
+  );
+  expect(document.activeElement).toBe(
+    wrapper.find('[data-test="chat-field"]').element
+  );
+});
+
+it('GameScreen_slash_elsewhere_does_not_focus_the_chat_input', () => {
+  setup(playing);
+  const other = document.createElement('button');
+  document.body.appendChild(other);
+  other.focus();
+  other.dispatchEvent(
+    new KeyboardEvent('keydown', { key: '/', bubbles: true, cancelable: true })
+  );
+  expect(document.activeElement).toBe(other);
+});
+
+it('GameScreen_escape_in_the_chat_input_returns_focus_to_the_board', async () => {
+  const { wrapper } = setup(playing);
+  const board = boardStub();
+  const field = wrapper.find('[data-test="chat-field"]');
+  (field.element as HTMLElement).focus();
+  await field.trigger('keydown', { key: 'Escape' });
+  expect(document.activeElement).toBe(board);
+});
+
+it('GameScreen_a_typed_line_goes_to_the_store_and_keys_stay_in_the_input', async () => {
+  const { store, wrapper, choose } = setup(playing);
+  const say = vi.spyOn(store, 'say').mockImplementation(() => undefined);
+  const field = wrapper.find('[data-test="chat-field"]');
+  (field.element as HTMLElement).dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'e', bubbles: true })
+  );
+  expect(choose).not.toHaveBeenCalled();
+  await field.setValue('hello');
+  await field.trigger('keydown', { key: 'Enter' });
+  expect(say).toHaveBeenCalledWith('hello');
+});
+
+it('GameScreen_question_chips_are_enabled_only_for_the_open_prompt', async () => {
+  const question = {
+    text: 'Which one?',
+    answers: [{ label: 'Goblin', choice: { type: 'dodge' } }]
+  };
+  const { store, wrapper } = setup((target) => {
+    playing(target);
+    target.log = [
+      { type: 'question', question, prompt_id: 3 },
+      { type: 'question', question, prompt_id: 4 }
+    ] as unknown as typeof target.log;
+  });
+  await flushPromises();
+  const answers = wrapper.findAll('[data-test="answer"]');
+  expect((answers[0]!.element as HTMLButtonElement).disabled).toBe(true);
+  expect((answers[1]!.element as HTMLButtonElement).disabled).toBe(false);
+  const answer = vi.spyOn(store, 'answer').mockImplementation(() => undefined);
+  await answers[1]!.trigger('click');
+  expect(answer).toHaveBeenCalledWith(question, 0, 4);
+});
