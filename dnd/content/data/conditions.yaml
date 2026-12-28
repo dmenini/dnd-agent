@@ -63,3 +63,38 @@
   name: Shocked
   description: Cannot take reactions.
   no_reactions: true
+- id: raging
+  name: Raging
+  description: +2 damage with Strength melee attacks, advantage on Strength saving throws, and resistance to bludgeoning, piercing and slashing damage. Ends when unconscious, or at the end of a turn with no attack on a hostile creature and no damage taken.
+  ends_when: [unconscious]
+  rules:
+    - affects: damage_roll
+      scope: self
+      add: 2
+      when:
+        type: all
+        of: [{type: attack_is_melee}, {type: attack_uses_ability, ability: str}]
+    - {affects: saving_throw, scope: self, ability: str, advantage: true}
+    - {affects: damage_taken, scope: self, resist: [bludgeoning, piercing, slashing]}
+  triggers:
+    - "on": turn_end
+      when:
+        type: not
+        of:
+          type: any
+          of: [{type: marked, mark: attacked_hostile}, {type: marked, mark: took_damage}]
+      effects:
+        - {type: remove_condition, conditions: [raging]}
+- id: frenzied
+  name: Frenzied
+  description: May make one melee weapon attack as a bonus action each turn. When the rage ends, this ends and one level of exhaustion is gained.
+  bonus_attack: melee_weapon
+  triggers:
+    - "on": condition_ended
+      condition: raging
+      effects:
+        - {type: remove_condition, conditions: [frenzied]}
+        - {type: apply_condition, condition: exhaustion}
+- id: exhaustion
+  name: Exhaustion
+  description: Level 1 exhaustion. Ability check penalties arrive in a later piece, and rests do not exist yet.

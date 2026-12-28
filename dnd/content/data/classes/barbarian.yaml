@@ -1,0 +1,51 @@
+class:
+  id: barbarian
+  name: Barbarian
+  hit_die: 12
+  saves: [str, con]
+  armor_proficiencies: [light, medium, shield]
+  weapon_proficiencies: [simple, martial]
+  subclass_level: 3
+  features:
+    - id: rage
+      name: Rage
+      description: Enter a rage as a bonus action. While raging you deal 2 more damage with Strength melee attacks, have advantage on Strength saving throws and resist bludgeoning, piercing and slashing damage. The rage ends if you neither attack a hostile creature nor take damage since your last turn ended.
+      level: 1
+      resources:
+        - {id: rage, max: 3, recharge: long_rest}
+      actions:
+        - id: rage
+          name: Rage
+          description: Enter a rage for up to 10 rounds.
+          cost: bonus_action
+          uses: rage
+          target: self
+          effects:
+            - {type: apply_condition, condition: raging, until: {type: rounds, rounds: 10}}
+    - id: unarmored_defense
+      name: Unarmored Defense
+      description: While you wear no armor, your Armor Class is 10 + your Dexterity modifier + your Constitution modifier.
+      level: 1
+      rules:
+        - affects: armor_class
+          add: con_mod
+          when: {type: not, of: {type: wearing_armor}}
+subclasses:
+  - id: berserker
+    class_id: barbarian
+    name: Path of the Berserker
+    features:
+      - id: frenzy
+        name: Frenzy
+        description: When you rage, you may go into a frenzy. You can make one melee weapon attack as a bonus action on each of your turns while the rage lasts. When the rage ends, you gain one level of exhaustion.
+        level: 3
+        actions:
+          - id: frenzied_rage
+            name: Frenzied Rage
+            description: Enter a rage and a frenzy for up to 10 rounds.
+            cost: bonus_action
+            uses: rage
+            target: self
+            effects:
+              - {type: apply_condition, condition: raging, until: {type: rounds, rounds: 10}}
+              - {type: apply_condition, condition: frenzied, until: {type: rounds, rounds: 10}}
