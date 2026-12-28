@@ -48,3 +48,13 @@
   armor: null
   shield: null
   weapons: [greataxe]
+- id: kestrel
+  name: Kestrel
+  class_id: rogue
+  subclass_id: thief
+  level: 3
+  abilities: {str: 10, dex: 16, con: 14, int: 12, wis: 12, cha: 10}
+  armor: leather
+  shield: null
+  weapons: [shortsword, dagger]
+  expertise: [stealth, perception]

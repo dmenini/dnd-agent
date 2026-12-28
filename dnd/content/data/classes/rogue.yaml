@@ -1,0 +1,65 @@
+class:
+  id: rogue
+  name: Rogue
+  hit_die: 8
+  saves: [dex, int]
+  armor_proficiencies: [light]
+  weapon_proficiencies: [simple, martial]
+  skills: [stealth, perception]
+  subclass_level: 3
+  features:
+    # A trigger has one target: one trigger deals the damage (to the victim), one marks the rogue as used this turn.
+    # A crit doubles the damage dice of every made_attack trigger, so Sneak Attack dice double on a crit.
+    - id: sneak_attack
+      name: Sneak Attack
+      description: Once per turn, when you hit with a finesse or ranged weapon, you deal 1d6 extra damage if you have advantage on the attack roll, or if an ally is within 5 feet of the target and you do not have disadvantage.
+      level: 1
+      triggers:
+        - on: made_attack
+          when: &sneak_when
+            type: all
+            of:
+              - {type: attack_hit}
+              - {type: attack_is_finesse_or_ranged}
+              - {type: not, of: {type: self_has_condition, condition: sneak_attacked}}
+              - type: any
+                of:
+                  - {type: attack_roll_mode, mode: advantage}
+                  - type: all
+                    of:
+                      - {type: ally_adjacent_to_target}
+                      - {type: not, of: {type: attack_roll_mode, mode: disadvantage}}
+          target: other
+          effects:
+            - {type: damage, amount: 1d6, damage_type: weapon}
+        - on: made_attack
+          when: *sneak_when
+          target: self
+          effects:
+            - {type: apply_condition, condition: sneak_attacked, until: {type: turn, boundary: start, of: caster}}
+    - id: sneak_attack_2d6
+      name: Sneak Attack (2d6)
+      description: Your Sneak Attack deals 2d6 extra damage.
+      level: 3
+      replaces: sneak_attack
+      triggers:
+        - on: made_attack
+          when: *sneak_when
+          target: other
+          effects:
+            - {type: damage, amount: 2d6, damage_type: weapon}
+        - on: made_attack
+          when: *sneak_when
+          target: self
+          effects:
+            - {type: apply_condition, condition: sneak_attacked, until: {type: turn, boundary: start, of: caster}}
+    - id: cunning_action
+      name: Cunning Action
+      description: You can take the Dash, Disengage or Hide action as a bonus action on each of your turns.
+      level: 2
+      bonus_actions: [dash, disengage, hide]
+subclasses:
+  - id: thief
+    class_id: rogue
+    name: Thief
+    features: []
