@@ -487,3 +487,19 @@ async def test_basic_policy_aims_a_summon_next_to_the_nearest_foe(summoner: Summ
     assert state.pending is not None
     assert state.pending.kind == "aim"
     assert await policy.choose(party_view(state, "heroes"), state.pending) == AimChoice(at=(4, 2))
+
+
+@pytest.mark.asyncio
+async def test_basic_policy_does_not_recast_a_summon_whose_aim_it_cancelled(summoner: Summoner) -> None:
+    state, _, _, _ = summoner(target="cell")
+    policy = BasicPolicy()
+    assert state.pending is not None
+    state, _ = apply(state, await policy.choose(party_view(state, "heroes"), state.pending))
+    assert state.pending is not None
+    view = party_view(state, "heroes")
+    no_foes = view.model_copy(update={"creatures": [c for c in view.creatures if c.party == "heroes"]})
+    cancel = await policy.choose(no_foes, state.pending)
+    assert cancel == SimpleChoice(type="cancel")
+    state, _ = apply(state, cancel)
+    assert state.pending is not None
+    assert not isinstance(await policy.choose(party_view(state, "heroes"), state.pending), CastChoice)

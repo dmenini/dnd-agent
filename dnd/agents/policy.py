@@ -230,7 +230,13 @@ class BasicPolicy:
             return None
         if any(creature.summon_owner == actor.id and not creature.dead for creature in view.creatures):
             return None
-        summons = [option for option in casts if option.effect == "summon" and (option.slots or option.level == 0)]
+        summons = [
+            option
+            for option in casts
+            if option.effect == "summon"
+            and (option.slots or option.level == 0)
+            and (actor.id, view.round, option.spell) not in self._cancelled
+        ]
         if not summons:
             return None
         option = max(summons, key=lambda option: (option.level, option.spell))
@@ -238,13 +244,13 @@ class BasicPolicy:
             self._summoning.add((actor.id, option.spell))
         return CastChoice(spell=option.spell, slot=min(option.slots) if option.slots else None)
 
-    @staticmethod
-    def _summon_aim(view: PartyView, option: AimOption, actor_id: str) -> Choice:
+    def _summon_aim(self, view: PartyView, option: AimOption, actor_id: str) -> Choice:
         """The offered cell nearest to a known foe (then lowest row, then column); cancel when no foe is known."""
         actor = next(creature for creature in view.creatures if creature.id == actor_id)
         foes = [creature.position for creature in view.creatures if creature.party != actor.party and not creature.dead]
         cells = [_cell(key) for key in [*option.aims, *option.cells]]
         if not foes or not cells:
+            self._cancelled.add((actor_id, view.round, option.spell))
             return SimpleChoice(type="cancel")
         best = min(cells, key=lambda cell: (min(distance_ft(cell, foe) for foe in foes), cell[1], cell[0]))
         return AimChoice(at=best)
