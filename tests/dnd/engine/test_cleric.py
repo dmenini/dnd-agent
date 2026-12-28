@@ -12,7 +12,7 @@ from dnd.engine.modifiers import Query, query
 from dnd.engine.options import turn_options
 from dnd.engine.predicates import condition_ids
 from dnd.engine.profiles import attack_profiles
-from dnd.engine.spells import cast_options
+from dnd.engine.spells import _effect_kind, cast_options
 from dnd.engine.state import GameState
 from dnd.engine.stats import armor_class
 
@@ -187,3 +187,20 @@ def test_each_target_of_a_save_spell_rolls_its_own_save(arena_content: Callable[
     assert [(e.actor, e.success) for e in saves] == [("bandit_2", False), ("bandit_1", True)]
     assert "paralyzed" in condition_ids(state, state.creatures["bandit_2"])
     assert "paralyzed" not in condition_ids(state, state.creatures["bandit_1"])
+
+
+@pytest.mark.parametrize(
+    ("spell_id", "effect"),
+    [
+        ("bless", "buff"),
+        ("shield_of_faith", "buff"),
+        ("lesser_restoration", "cure"),
+        ("hold_person", "control"),
+        ("sacred_flame", "damage"),
+        ("guiding_bolt", "damage"),
+        ("healing_word", "heal"),
+        ("cure_wounds", "heal"),
+    ],
+)
+def test_effect_kind_of_the_cleric_spells(content: ContentDB, spell_id: str, effect: str) -> None:
+    assert _effect_kind(content.spells[spell_id]) == effect
