@@ -125,6 +125,9 @@ def _build_character(content: ContentDB, member: MemberDef, party_id: str) -> Cr
     ]
     actions = [action for _, feature in selected for action in feature.actions]
     reckless_condition = next((feature.reckless_attack for _, feature in selected if feature.reckless_attack), None)
+    bonus_simple_actions: list[str] = list(
+        dict.fromkeys(action for _, feature in selected for action in feature.bonus_actions)
+    )
     resource_defs: list[ResourceDef] = [resource for _, feature in selected for resource in feature.resources]
     actions.extend(
         content.consumables[item_id].use.model_copy(update={"id": item_id})
@@ -171,6 +174,7 @@ def _build_character(content: ContentDB, member: MemberDef, party_id: str) -> Cr
         immunities=[],
         vulnerabilities=[],
         reckless_condition=reckless_condition,
+        bonus_simple_actions=bonus_simple_actions,
     )
 
 

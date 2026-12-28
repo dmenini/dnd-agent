@@ -150,6 +150,7 @@ class AimChoice(_Model):
 
 class SimpleChoice(_Model):
     type: SimpleType
+    cost: Literal["action", "bonus_action"] = "action"
 
 
 class OpportunityAttackChoice(_Model):

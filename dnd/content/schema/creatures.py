@@ -41,6 +41,9 @@ class FeatureDef(ContentModel):
         default=None,
         description="Condition id applied until the bearer's next turn when it attacks recklessly first",
     )
+    bonus_actions: list[Literal["dash", "disengage", "hide"]] = Field(
+        default=[], description="Simple actions the bearer may also take as a bonus action"
+    )
 
 
 FeatureDef.model_rebuild()

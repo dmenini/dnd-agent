@@ -5372,6 +5372,15 @@
     "SimpleChoice": {
       "additionalProperties": false,
       "properties": {
+        "cost": {
+          "default": "action",
+          "enum": [
+            "action",
+            "bonus_action"
+          ],
+          "title": "Cost",
+          "type": "string"
+        },
         "type": {
           "enum": [
             "dash",
@@ -5388,7 +5397,8 @@
         }
       },
       "required": [
-        "type"
+        "type",
+        "cost"
       ],
       "title": "SimpleChoice",
       "type": "object"

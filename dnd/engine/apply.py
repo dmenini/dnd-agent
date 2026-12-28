@@ -59,7 +59,12 @@ def _validate(state: GameState, pending: PendingChoice, choice: Choice) -> None:
                 raise IllegalChoice(msg)
             preview_move(state, pending.actor, choice.to, choice.via)
         case SimpleChoice():
-            matched = any(isinstance(o, SimpleOption) and o.type == choice.type for o in pending.options)
+            matched = any(
+                isinstance(o, SimpleOption)
+                and o.type == choice.type
+                and (choice.type not in BONUS_CAPABLE or o.cost == choice.cost)
+                for o in pending.options
+            )
         case AttackChoice():
             matched = any(
                 isinstance(o, AttackOption)
@@ -251,15 +256,25 @@ def _spend_spell_cost(actor: Creature, spell: SpellDef) -> None:
         actor.budget.cast_leveled_action_spell = True
 
 
+BONUS_CAPABLE = {"dash", "disengage", "hide"}
+
+
+def _spend_action(budget: TurnBudget, choice: SimpleChoice) -> None:
+    if choice.cost == "bonus_action":
+        budget.bonus_actions -= 1
+    else:
+        budget.actions -= 1
+
+
 def _simple_action(state: GameState, actor: Creature, choice: SimpleChoice, events: list[Event]) -> None:
     budget = actor.budget
     events.append(ActionTaken(actor=actor.id, action=choice.type))
     match choice.type:
         case "dash":
-            budget.actions -= 1
+            _spend_action(budget, choice)
             budget.movement_left_ft += speed_ft(state, actor)
         case "disengage":
-            budget.actions -= 1
+            _spend_action(budget, choice)
             budget.disengaged = True
         case "dodge":
             budget.actions -= 1
@@ -273,7 +288,7 @@ def _simple_action(state: GameState, actor: Creature, choice: SimpleChoice, even
             )
             add_condition(state, actor, dodging, events)
         case "hide":
-            budget.actions -= 1
+            _spend_action(budget, choice)
             hide(state, actor, events)
         case "stand_up":
             budget.movement_left_ft -= speed_ft(state, actor) // 2
