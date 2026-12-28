@@ -154,7 +154,13 @@ it('EffectPlayer_keeps_a_dying_foe_pinned_until_its_fade_ends', () => {
           crit: false,
           durationMs: 100
         },
-        { kind: 'fade', target: 'orc', at: [1, 0], durationMs: 100 }
+        {
+          kind: 'fade',
+          target: 'orc',
+          at: [1, 0],
+          voice: 'monster',
+          durationMs: 100
+        }
       ],
       { orc: { cell: [1, 0], token: GHOST } }
     )

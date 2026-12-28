@@ -265,5 +265,7 @@ export function sampleStep(step: EffectStep, progress: number): Frame {
         poses: { [step.target]: pose(step.at[0], step.at[1], 1 - clamped) },
         marks: []
       };
+    case 'cue':
+      return { poses: {}, marks: [] };
   }
 }

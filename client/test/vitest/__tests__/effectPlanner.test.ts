@@ -97,6 +97,7 @@ it('planGroup_turns_a_melee_hit_into_lunge_then_blink_in_event_order', () => {
       target: 'wolf_1',
       at: [1, 1],
       color: DAMAGE_BLINK_COLOR,
+      voice: 'monster',
       durationMs: 300
     }
   ]);
@@ -192,7 +193,13 @@ function downed(target: string, dead: boolean): GameEvent {
 it('planGroup_fades_a_foe_that_dies_and_pins_it_with_its_token', () => {
   const group = planGroup([downed('wolf_1', true)], view(), NORMAL)!;
   expect(group.steps).toEqual([
-    { kind: 'fade', target: 'wolf_1', at: [1, 1], durationMs: 300 }
+    {
+      kind: 'fade',
+      target: 'wolf_1',
+      at: [1, 1],
+      voice: 'monster',
+      durationMs: 300
+    }
   ]);
   expect(group.starts['wolf_1']!.cell).toEqual([1, 1]);
   expect(group.starts['wolf_1']!.token?.id).toBe('wolf_1');
@@ -200,7 +207,7 @@ it('planGroup_fades_a_foe_that_dies_and_pins_it_with_its_token', () => {
 
 it('planGroup_does_not_fade_a_downed_hero', () => {
   expect(planGroup([downed('aria', false)], view(), NORMAL)).toBeNull();
-  expect(planGroup([downed('aria', true)], view(), NORMAL)).toBeNull();
+  expect(kinds([downed('aria', true)])).not.toContain('fade');
 });
 
 it('planGroup_pins_a_foe_that_leaves_sight_with_its_old_token', () => {
@@ -325,11 +332,96 @@ it('planGroup_pins_a_foe_that_moves_then_dies_at_the_cell_it_fades_in_under_redu
   const events = [moved('wolf_1', [[3, 2]]), downed('wolf_1', true)];
   const reduced = planGroup(events, view(), REDUCED)!;
   expect(reduced.steps).toEqual([
-    { kind: 'fade', target: 'wolf_1', at: [3, 2], durationMs: 300 }
+    {
+      kind: 'fade',
+      target: 'wolf_1',
+      at: [3, 2],
+      voice: 'monster',
+      durationMs: 300
+    }
   ]);
   expect(reduced.starts['wolf_1']!.cell).toEqual([3, 2]);
 
   const normal = planGroup(events, view(), NORMAL)!;
   expect(normal.steps.map((step) => step.kind)).toEqual(['slide', 'fade']);
   expect(normal.starts['wolf_1']!.cell).toEqual([1, 1]);
+});
+
+function healed(target: string): GameEvent {
+  return { type: 'healed', target, amount: 3 } as unknown as GameEvent;
+}
+
+function ended(winner: string | null): GameEvent {
+  return {
+    type: 'encounter_ended',
+    result: winner ? 'victory' : 'disengaged',
+    winner,
+    round: 2
+  } as unknown as GameEvent;
+}
+
+function blinkVoice(events: GameEvent[], before = view()) {
+  const step = planGroup(events, before, NORMAL)!.steps.find(
+    (candidate) => candidate.kind === 'blink'
+  );
+  return step && 'voice' in step ? step.voice : undefined;
+}
+
+it('planGroup_gives_a_damage_blink_on_a_hero_a_male_voice', () => {
+  expect(blinkVoice([damage('aria')])).toBe('male');
+});
+
+it('planGroup_gives_a_damage_blink_on_a_humanoid_foe_a_male_voice', () => {
+  const before = makeView({
+    creatures: [
+      makeCreature({ id: 'aria', position: [0, 1] }),
+      makeFoe({
+        id: 'goblin_1',
+        kind: 'monster',
+        creature_type: 'humanoid',
+        position: [1, 1]
+      })
+    ]
+  });
+  expect(blinkVoice([damage('goblin_1')], before)).toBe('male');
+});
+
+it('planGroup_gives_a_damage_blink_on_a_beast_a_monster_voice', () => {
+  expect(blinkVoice([damage('wolf_1')])).toBe('monster');
+});
+
+it('planGroup_gives_a_heal_blink_no_voice', () => {
+  expect(blinkVoice([healed('aria')])).toBeNull();
+});
+
+it('planGroup_adds_a_male_death_cue_after_the_blink_when_a_hero_dies', () => {
+  const group = planGroup(
+    [damage('aria'), downed('aria', true)],
+    view(),
+    NORMAL
+  )!;
+  expect(group.steps.map((step) => step.kind)).toEqual(['blink', 'cue']);
+  expect(group.steps[1]).toEqual({
+    kind: 'cue',
+    cue: 'death_male',
+    durationMs: 0
+  });
+});
+
+it('planGroup_adds_no_death_cue_when_a_hero_is_only_downed', () => {
+  expect(planGroup([downed('aria', false)], view(), NORMAL)).toBeNull();
+});
+
+it('planGroup_adds_a_win_cue_when_the_hero_party_wins', () => {
+  const group = planGroup([ended('heroes')], view(), NORMAL)!;
+  expect(group.steps).toEqual([{ kind: 'cue', cue: 'win', durationMs: 0 }]);
+});
+
+it('planGroup_adds_a_lose_cue_when_the_foes_win', () => {
+  const group = planGroup([ended('wolves')], view(), NORMAL)!;
+  expect(group.steps).toEqual([{ kind: 'cue', cue: 'lose', durationMs: 0 }]);
+});
+
+it('planGroup_adds_no_cue_when_the_fight_ends_without_a_winner', () => {
+  expect(planGroup([ended(null)], view(), NORMAL)).toBeNull();
 });

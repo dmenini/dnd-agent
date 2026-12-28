@@ -210,6 +210,7 @@ it('sampleStep_blink_flashes_the_cell_in_the_step_colour_three_times', () => {
     target: 'orc',
     at: [2, 3],
     color: 0xff0000,
+    voice: 'monster',
     durationMs: 600
   };
 
@@ -279,6 +280,7 @@ it('sampleStep_fade_drops_alpha_to_zero', () => {
     kind: 'fade',
     target: 'orc',
     at: [3, 3],
+    voice: 'monster',
     durationMs: 400
   };
   expect(sampleStep(step, 0).poses.orc).toMatchObject({ x: 3, y: 3, alpha: 1 });
@@ -321,4 +323,9 @@ it('sampleStep_spell_without_targets_flashes_the_caster_cell_in_the_step_colour'
   expect(flashes[0].cell).toEqual([2, 3]);
   expect(flashes[0].color).toBe(0x00ff00);
   expect(flashes[0].alpha).toBeGreaterThan(0);
+});
+
+it('sampleStep_cue_samples_to_an_empty_frame', () => {
+  const step: EffectStep = { kind: 'cue', cue: 'win', durationMs: 0 };
+  expect(sampleStep(step, 0.5)).toEqual({ poses: {}, marks: [] });
 });

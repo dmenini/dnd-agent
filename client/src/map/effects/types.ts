@@ -1,6 +1,10 @@
+import type { Cue } from '../../audio/manifest';
 import type { SceneToken } from '../scene';
 
 export type Cell = [number, number];
+
+/** Which set of pain and death sounds a creature uses. */
+export type Voice = 'male' | 'monster';
 
 /** A creature position in cell units, absolute. `token` lets the renderer draw a ghost when the scene has none. */
 export interface Pose {
@@ -21,7 +25,14 @@ export type EffectStep = { durationMs: number } & (
   | { kind: 'lunge'; actor: string; at: Cell; toward: Cell; crit: boolean }
   | { kind: 'shoot'; actor: string; at: Cell; toward: Cell }
   | { kind: 'dodge'; target: string; at: Cell; awayFrom: Cell }
-  | { kind: 'blink'; target: string; at: Cell; color: number }
+  | {
+      kind: 'blink';
+      target: string;
+      at: Cell;
+      color: number;
+      /** `null` for a heal: it has no pain voice. */
+      voice: Voice | null;
+    }
   | {
       kind: 'spell';
       caster: string;
@@ -29,7 +40,9 @@ export type EffectStep = { durationMs: number } & (
       targets: Cell[];
       color: number;
     }
-  | { kind: 'fade'; target: string; at: Cell }
+  | { kind: 'fade'; target: string; at: Cell; voice: Voice }
+  /** A sound with no motion. Its duration is 0. */
+  | { kind: 'cue'; cue: Cue }
 );
 
 export interface EffectGroup {

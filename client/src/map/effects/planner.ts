@@ -6,7 +6,7 @@ import {
   NEUTRAL_COLOR,
   damageColor
 } from './palette';
-import type { Cell, EffectGroup, EffectStep } from './types';
+import type { Cell, EffectGroup, EffectStep, Voice } from './types';
 
 export type GameEvent = Extract<
   ServerMessage,
@@ -24,6 +24,14 @@ const DODGE_MS = 160;
 const BLINK_MS = 300;
 const SPELL_MS = 260;
 const FADE_MS = 300;
+
+function voiceOf(before: PartyView, id: string): Voice {
+  const creature = before.creatures.find((candidate) => candidate.id === id);
+  return creature?.kind === 'character' ||
+    creature?.creature_type === 'humanoid'
+    ? 'male'
+    : 'monster';
+}
 
 function distance(from: Cell, to: Cell): number {
   return Math.max(Math.abs(from[0] - to[0]), Math.abs(from[1] - to[1]));
@@ -187,6 +195,8 @@ export function planGroup(
             target: event.target,
             at,
             color: event.type === 'healed' ? HEAL_COLOR : DAMAGE_BLINK_COLOR,
+            voice:
+              event.type === 'healed' ? null : voiceOf(before, event.target),
             durationMs: BLINK_MS
           });
         }
@@ -210,12 +220,18 @@ export function planGroup(
           (candidate) => candidate.id === event.target
         );
         const at = cells.get(event.target);
-        if (
-          !event.dead ||
-          !creature ||
-          !at ||
-          creature.party === before.party
-        ) {
+        if (!event.dead || !creature || !at) {
+          break;
+        }
+        if (creature.party === before.party) {
+          steps.push({
+            kind: 'cue',
+            cue:
+              voiceOf(before, event.target) === 'male'
+                ? 'death_male'
+                : 'death_monster',
+            durationMs: 0
+          });
           break;
         }
         if (!(event.target in starts)) {
@@ -226,8 +242,19 @@ export function planGroup(
           kind: 'fade',
           target: event.target,
           at,
+          voice: voiceOf(before, event.target),
           durationMs: FADE_MS
         });
+        break;
+      }
+      case 'encounter_ended': {
+        if (event.winner !== null) {
+          steps.push({
+            kind: 'cue',
+            cue: event.winner === before.party ? 'win' : 'lose',
+            durationMs: 0
+          });
+        }
         break;
       }
       default:

@@ -269,7 +269,14 @@ const BLINK_MS = 400;
 function blinkGroup(target: string): EffectGroup {
   return {
     steps: [
-      { kind: 'blink', durationMs: BLINK_MS, target, at: [1, 1], color: 1 }
+      {
+        kind: 'blink',
+        durationMs: BLINK_MS,
+        target,
+        at: [1, 1],
+        color: 1,
+        voice: null
+      }
     ],
     starts: {}
   };
