@@ -6,8 +6,8 @@ from dnd.content import ContentDB, SpellDef
 from dnd.engine import apply, new_game
 from dnd.engine.abilities import variables_for
 from dnd.engine.choices import AttackChoice, CastChoice, IllegalChoice, SimpleChoice, UseChoice
-from dnd.engine.combat import take_damage
-from dnd.engine.events import ConcentrationEnded, Event, Healed, SavingThrowRolled
+from dnd.engine.combat import apply_damage, take_damage
+from dnd.engine.events import ConcentrationEnded, DamageDealt, Event, Healed, SavingThrowRolled
 from dnd.engine.modifiers import Query, query
 from dnd.engine.options import turn_options
 from dnd.engine.predicates import condition_ids
@@ -32,6 +32,8 @@ PASS = 20
 HIT = 15
 SURE_HIT = 19  # beats the AC 19 of aria, not a critical hit
 SPELL_DC = 13
+SPELL_ATTACK = 5
+BLESS_DIE = 4
 
 
 def _ione_turn_options(state: GameState) -> None:
@@ -48,7 +50,8 @@ def test_ione_sheet(content: ContentDB) -> None:
     assert armor_class(state, ione)[0] == 16
     assert (ione.resources["spell_slot_1"], ione.resources["spell_slot_2"]) == (4, 2)
     assert ione.resources["channel_divinity"] == 1
-    assert variables_for(ione, spell_level=1)["spell_dc"] == SPELL_DC
+    variables = variables_for(ione, spell_level=1)
+    assert (variables["spell_dc"], variables["spell_attack"]) == (SPELL_DC, SPELL_ATTACK)
     assert [spell.id for spell in ione.spells][:2] == ["sacred_flame", "bless"]
 
 
@@ -63,8 +66,12 @@ def test_bless_adds_a_d4_to_attacks_and_saves(arena: Arena) -> None:
         state,
         Query(kind="attack_roll", actor="ghoul", target="aria", attack=attack_profiles(state.creatures["ghoul"])[0]),
     )
-    assert [(c.source, c.kind) for c in attack.contributions if c.kind == "add"] == [("blessed", "add")]
-    assert [c.kind for c in save.contributions if c.kind == "add"] == ["add"]
+    for result in (attack, save):
+        (blessing,) = [c for c in result.contributions if c.kind == "add"]
+        assert blessing.source == "blessed"
+        assert len(blessing.dice) == 1
+        assert 1 <= blessing.dice[0] <= BLESS_DIE
+        assert blessing.value == blessing.dice[0]
     assert not any(c.kind == "add" for c in ghoul_attack.contributions)
 
 
@@ -108,9 +115,14 @@ def test_ghoul_claws_paralyze_and_lesser_restoration_cures(arena: Arena) -> None
     assert "paralyzed" not in condition_ids(state, state.creatures["aria"])
 
 
-def test_ghoul_is_immune_to_poison(content: ContentDB) -> None:
-    assert content.monsters["ghoul"].immunities == ["poison"]
-    assert content.monsters["ghoul"].creature_type == "undead"
+def test_ghoul_takes_no_poison_damage(arena: Arena) -> None:
+    state, _ = arena(ROWS, [IONE, ARIA, GHOUL], forced_rolls=IONE_FIRST)
+    ghoul = state.creatures["ghoul"]
+    events: list[Event] = []
+    apply_damage(state, state.creatures["ione"], ghoul, 9, [9], "poison", events)
+    assert ghoul.hp == ghoul.max_hp
+    (dealt,) = [e for e in events if isinstance(e, DamageDealt)]
+    assert (dealt.amount, dealt.adjustment) == (0, "immune")
 
 
 def test_cutthroat_poisons(arena: Arena) -> None:
