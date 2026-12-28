@@ -2,6 +2,8 @@
 import { STRINGS } from '../strings';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import ActionChips from '../components/ActionChips.vue';
+import ChipTooltip from '../components/ChipTooltip.vue';
+import { buildTooltip } from '../screen/tooltip';
 import ChatInput from '../components/ChatInput.vue';
 import ChronicleThread from '../components/ChronicleThread.vue';
 import InitiativeStrip from '../components/InitiativeStrip.vue';
@@ -139,7 +141,22 @@ function focusBoard(): void {
   boardElement()?.focus();
 }
 
+const hoveredChip = ref<{ chip: Chip; anchor: DOMRect } | null>(null);
+const tooltip = computed(() => {
+  const hovered = hoveredChip.value;
+  const actor = view.value?.creatures.find(
+    (creature) => creature.id === openPending.value?.actor
+  );
+  return hovered === null ? null : buildTooltip(hovered.chip, actor);
+});
+
+function onChipHover(chip: Chip | null, anchor: DOMRect | null): void {
+  hoveredChip.value =
+    chip !== null && anchor !== null ? { chip, anchor } : null;
+}
+
 function pickChip(chip: Chip): void {
+  hoveredChip.value = null;
   if (chip.choice !== null) {
     choose(chip.choice);
   }
@@ -251,7 +268,7 @@ onBeforeUnmount(() => {
           <p v-if="aiming" class="notice" data-test="aim-notice">
             {{ STRINGS.aimUnsupported }}
           </p>
-          <ActionChips :chips="chips" @pick="pickChip" />
+          <ActionChips :chips="chips" @pick="pickChip" @hover="onChipHover" />
           <ChatInput
             ref="chatInput"
             :busy="store.chatBusy"
@@ -262,6 +279,7 @@ onBeforeUnmount(() => {
         </div>
       </aside>
     </div>
+    <ChipTooltip :model="tooltip" :anchor="hoveredChip?.anchor ?? null" />
   </div>
 </template>
 

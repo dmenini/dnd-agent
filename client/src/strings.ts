@@ -102,6 +102,28 @@ export const STRINGS = {
     },
     sculpt: (used: number, max: number) => `Sculpt Spells ${used} of ${max}`
   },
+  tooltip: {
+    spell: 'Spell',
+    attack: 'Attack',
+    preview: 'Preview',
+    slotsLeft: 'Slots left',
+    cantrip: (school: string) => `${school} cantrip`,
+    levelSchool: (tag: string, school: string) => `${tag}-level ${school}`,
+    weapon: (kind: string) => `${kind} weapon`,
+    fields: {
+      cost: 'Cost',
+      range: 'Range',
+      area: 'Area',
+      targets: 'Targets',
+      damage: 'Damage',
+      toHit: 'To hit',
+      reach: 'Reach',
+      self: 'Self'
+    },
+    feet: (feet: number) => `${feet} ft`,
+    targetCount: (count: number) =>
+      count === 1 ? '1 target' : `${count} targets`
+  },
   board: {
     lastSeen: (round: number) => `last seen · round ${round}`,
     outOfReach: 'Out of reach',

@@ -5,7 +5,22 @@ import { STRINGS } from '../strings';
 import KeyCap from './ui/KeyCap.vue';
 
 const props = defineProps<{ chips: Chip[] }>();
-defineEmits<{ pick: [chip: Chip] }>();
+const emit = defineEmits<{
+  pick: [chip: Chip];
+  hover: [chip: Chip | null, anchor: DOMRect | null];
+}>();
+
+function show(chip: Chip, event: Event): void {
+  emit(
+    'hover',
+    chip,
+    (event.currentTarget as HTMLElement).getBoundingClientRect()
+  );
+}
+
+function hide(): void {
+  emit('hover', null, null);
+}
 
 const actions = computed(() =>
   props.chips.filter((chip) => chip.group === 'action')
@@ -30,6 +45,10 @@ const others = computed(() =>
           type="button"
           data-test="chip"
           @click="$emit('pick', chip)"
+          @mouseenter="show(chip, $event)"
+          @mouseleave="hide"
+          @focus="show(chip, $event)"
+          @blur="hide"
         >
           <KeyCap v-if="chip.key !== null">{{ chip.key }}</KeyCap>
           <span class="label">{{ chip.label }}</span>
@@ -48,6 +67,10 @@ const others = computed(() =>
           type="button"
           data-test="chip"
           @click="$emit('pick', chip)"
+          @mouseenter="show(chip, $event)"
+          @mouseleave="hide"
+          @focus="show(chip, $event)"
+          @blur="hide"
         >
           <span class="name"
             ><i class="diamond" aria-hidden="true"></i>{{ chip.label }}</span
@@ -72,6 +95,10 @@ const others = computed(() =>
           type="button"
           data-test="chip"
           @click="$emit('pick', chip)"
+          @mouseenter="show(chip, $event)"
+          @mouseleave="hide"
+          @focus="show(chip, $event)"
+          @blur="hide"
         >
           <KeyCap v-if="chip.key !== null">{{ chip.key }}</KeyCap>
           <span class="label">{{ chip.label }}</span>

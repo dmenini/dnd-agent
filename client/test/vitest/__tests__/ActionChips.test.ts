@@ -67,3 +67,16 @@ it('ActionChips_groups_spells_in_a_grid_with_their_level_tag', () => {
     'Spells'
   ]);
 });
+
+it('ActionChips_emits_hover_with_the_chip_on_enter_and_null_on_leave', async () => {
+  const wrapper = mount(ActionChips, { props: { chips: CHIPS } });
+  const first = wrapper.findAll('[data-test="chip"]')[0]!;
+  await first.trigger('mouseenter');
+  await first.trigger('mouseleave');
+  await first.trigger('focus');
+  expect(wrapper.emitted('hover')!.map((args) => args[0])).toEqual([
+    CHIPS[0],
+    null,
+    CHIPS[0]
+  ]);
+});
