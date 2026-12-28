@@ -115,8 +115,15 @@ class ContentDB(ContentModel):
         for item_id in character.items:
             if item_id not in self.consumables:
                 yield f"{prefix}: items.{item_id}: unknown consumable '{item_id}'"
+        yield from self._expertise_problems(character, class_def)
         yield from self._choice_problems(character, class_def, subclass)
         yield from self._spell_problems(character, class_def)
+
+    def _expertise_problems(self, character: CharacterDef, class_def: ClassDef | None) -> Iterator[str]:
+        proficient = set(character.skills) | set(class_def.skills if class_def else [])
+        for skill in character.expertise:
+            if skill not in proficient:
+                yield f"characters.{character.id}: expertise: '{skill}' needs proficiency"
 
     def _spell_problems(self, character: CharacterDef, class_def: ClassDef | None) -> Iterator[str]:
         prefix = f"characters.{character.id}"

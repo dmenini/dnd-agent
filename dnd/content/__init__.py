@@ -1,6 +1,7 @@
 from dnd.content.db import ContentDB, ContentError
 from dnd.content.loader import default_content, load_content
 from dnd.content.schema.common import (
+    SKILL_ABILITY,
     Ability,
     AreaShape,
     AttackKind,
@@ -9,6 +10,7 @@ from dnd.content.schema.common import (
     CreatureType,
     DamageType,
     Expr,
+    Skill,
     SpellSchool,
     SpellTargetKind,
     TargetSide,
@@ -56,6 +58,7 @@ from dnd.content.schema.spells import (
 from dnd.content.schema.triggers import Hook, TriggerDef
 
 __all__ = [
+    "SKILL_ABILITY",
     "Ability",
     "ActionCost",
     "ActionDef",
@@ -98,6 +101,7 @@ __all__ = [
     "Rule",
     "SaveEffect",
     "SelfTarget",
+    "Skill",
     "SpellDamage",
     "SpellDef",
     "SpellSave",

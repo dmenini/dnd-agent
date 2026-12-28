@@ -17,6 +17,7 @@ from dnd.content import (
     DamageType,
     Mark,
     Rule,
+    Skill,
     SpellDef,
     TriggerDef,
     WeaponDef,
@@ -126,6 +127,8 @@ class Creature(_Model):
     abilities: dict[Ability, int]
     proficiency_bonus: int
     saves: list[Ability]
+    skills: list[Skill] = Field(default_factory=list)
+    expertise: list[Skill] = Field(default_factory=list)
     max_hp: int
     hp: int
     speed_ft: int

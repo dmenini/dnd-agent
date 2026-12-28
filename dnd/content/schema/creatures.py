@@ -4,7 +4,7 @@ from typing import Literal, Self
 
 from pydantic import Field, model_validator
 
-from dnd.content.schema.common import Ability, ContentModel, CreatureType, DamageType, Expr
+from dnd.content.schema.common import Ability, ContentModel, CreatureType, DamageType, Expr, Skill
 from dnd.content.schema.effects import ActionDef, AttackDef
 from dnd.content.schema.rules import Rule
 from dnd.content.schema.triggers import TriggerDef
@@ -59,6 +59,7 @@ class ClassDef(ContentModel):
     weapon_proficiencies: list[str] = Field(description="Weapon proficiencies: `simple`, `martial` or a weapon id")
     features: list[FeatureDef] = Field(description="Class features")
     subclass_level: int = Field(description="Level at which a subclass is chosen")
+    skills: list[Skill] = Field(default=[], description="Skills every member of the class is proficient in")
     spellcasting: Spellcasting | None = Field(default=None, description="Spellcasting, if the class casts spells")
 
 
@@ -83,6 +84,8 @@ class CharacterDef(ContentModel):
     choices: dict[str, str] = Field(default={}, description="Feature id to chosen option id")
     speed_ft: int = Field(default=30, description="Walking speed in feet")
     spells: list[str] = Field(default=[], description="Known spell ids")
+    skills: list[Skill] = Field(default=[], description="Skill proficiencies besides the class skills")
+    expertise: list[Skill] = Field(default=[], description="Skills with doubled proficiency; each needs proficiency")
 
     @model_validator(mode="after")
     def _all_abilities(self) -> Self:
@@ -100,6 +103,7 @@ class MonsterDef(ContentModel):
     abilities: dict[Ability, int] = Field(description="Ability scores (all six)")
     proficiency_bonus: int = Field(description="Proficiency bonus")
     saves: list[Ability] = Field(default=[], description="Saving throw proficiencies")
+    skills: list[Skill] = Field(default=[], description="Skill proficiencies")
     resistances: list[DamageType] = Field(default=[], description="Resisted damage types")
     immunities: list[DamageType] = Field(default=[], description="Immune damage types")
     vulnerabilities: list[DamageType] = Field(default=[], description="Vulnerable damage types")

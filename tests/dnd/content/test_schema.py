@@ -1,10 +1,12 @@
 import re
 from collections.abc import Callable
+from typing import get_args
 
 import pytest
 from pydantic import ValidationError
 
 from dnd.content import (
+    SKILL_ABILITY,
     AttackDef,
     ConditionDef,
     ContentDB,
@@ -14,6 +16,7 @@ from dnd.content import (
     MemberDef,
     MonsterDef,
     PartyDef,
+    Skill,
     Spellcasting,
     SpellDef,
     TriggerDef,
@@ -324,3 +327,15 @@ def test_damage_variable_in_a_spell_amount_is_rejected(content: ContentDB, make_
 def test_damage_variable_inside_trigger_effects_is_accepted(content: ContentDB) -> None:
     extended = content.extend(conditions={"vengeful": DAMAGE_TRIGGER_CONDITION})
     assert "vengeful" in extended.conditions
+
+
+def test_skill_ability_covers_every_skill() -> None:
+    assert set(SKILL_ABILITY) == set(get_args(Skill))
+    assert (SKILL_ABILITY["stealth"], SKILL_ABILITY["perception"], SKILL_ABILITY["athletics"]) == ("dex", "wis", "str")
+
+
+def test_expertise_needs_proficiency(content: ContentDB) -> None:
+    aria = content.characters["aria"]
+    with pytest.raises(ContentError, match="expertise"):
+        content.extend(characters={"aria": aria.model_copy(update={"expertise": ["stealth"]})})
+    content.extend(characters={"aria": aria.model_copy(update={"skills": ["stealth"], "expertise": ["stealth"]})})
