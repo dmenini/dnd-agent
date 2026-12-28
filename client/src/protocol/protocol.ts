@@ -251,7 +251,6 @@ export type Type24 = "saving_throw_rolled";
 export type Ability1 = "str" | "dex" | "con" | "int" | "wis" | "cha";
 export type Actor9 = string;
 export type Contributions2 = Contribution[];
-export type Dc1 = number | null;
 export type Skill =
   | "acrobatics"
   | "animal_handling"
@@ -272,7 +271,6 @@ export type Skill =
   | "stealth"
   | "survival"
   | null;
-export type Success1 = boolean | null;
 export type Total3 = number;
 export type Type25 = "ability_check_rolled";
 export type Adjustment = "none" | "resisted" | "vulnerable" | "immune";
@@ -541,7 +539,7 @@ export type Ability3 = "str" | "dex" | "con" | "int" | "wis" | "cha";
 /**
  * Difficulty class
  */
-export type Dc2 = number | string;
+export type Dc1 = number | string;
 /**
  * Effects on a failed save
  */
@@ -1563,9 +1561,7 @@ export interface AbilityCheckRolled {
   actor: Actor9;
   contributions: Contributions2;
   d20: D20Result;
-  dc: Dc1;
   skill: Skill;
-  success: Success1;
   total: Total3;
   type: Type25;
 }
@@ -1785,7 +1781,7 @@ export interface TeleportEffect {
 }
 export interface SaveEffect {
   ability: Ability3;
-  dc: Dc2;
+  dc: Dc1;
   on_failure: OnFailure;
   on_success: OnSuccess;
   type: Type54;

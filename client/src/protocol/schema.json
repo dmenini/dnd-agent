@@ -29,17 +29,6 @@
         "d20": {
           "$ref": "#/$defs/D20Result"
         },
-        "dc": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Dc"
-        },
         "skill": {
           "anyOf": [
             {
@@ -71,17 +60,6 @@
           ],
           "title": "Skill"
         },
-        "success": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Success"
-        },
         "total": {
           "title": "Total",
           "type": "integer"
@@ -100,9 +78,7 @@
         "skill",
         "d20",
         "contributions",
-        "total",
-        "dc",
-        "success"
+        "total"
       ],
       "title": "AbilityCheckRolled",
       "type": "object"

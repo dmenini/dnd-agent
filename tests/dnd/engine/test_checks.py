@@ -16,7 +16,6 @@ D20 = 11
 SKILL_BONUS = 2
 PASSIVE_BASE = 10
 PASSIVE_ADVANTAGE = 5
-DC = 15
 
 Arena = Callable[..., tuple[GameState, list[Event]]]
 
@@ -28,9 +27,9 @@ def game(arena: Arena) -> GameState:
     return state
 
 
-def _check(state: GameState, ability: Ability, skill: Skill | None = None, dc: int | None = None) -> AbilityCheckRolled:
+def _check(state: GameState, ability: Ability, skill: Skill | None = None) -> AbilityCheckRolled:
     events: list[Event] = []
-    roll_check(state, "torva", ability=ability, skill=skill, dc=dc, events=events)
+    roll_check(state, "torva", ability=ability, skill=skill, events=events)
     (rolled,) = [event for event in events if isinstance(event, AbilityCheckRolled)]
     return rolled
 
@@ -46,11 +45,9 @@ def test_check_adds_proficiency_and_expertise(
     torva = game.creatures["torva"]
     torva.skills, torva.expertise = skills, expertise
     game.dice.forced.append(D20)
-    rolled = _check(game, "dex", "stealth", dc=DC)
+    rolled = _check(game, "dex", "stealth")
     expected = D20 + ability_mod(torva.abilities["dex"]) + multiplier * torva.proficiency_bonus
     assert rolled.total == expected
-    assert rolled.success == (expected >= DC)
-    assert rolled.dc == DC
 
 
 @pytest.mark.parametrize(("skill", "ability", "bonus"), [("stealth", "dex", SKILL_BONUS), ("athletics", "str", 0)])

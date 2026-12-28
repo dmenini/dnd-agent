@@ -109,8 +109,6 @@ class AbilityCheckRolled(_Model):
     d20: D20Result
     contributions: list[Contribution]
     total: int
-    dc: int | None
-    success: bool | None
 
 
 class DamageDealt(_Model):

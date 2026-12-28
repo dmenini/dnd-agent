@@ -24,7 +24,6 @@ def roll_check(
     *,
     ability: Ability,
     skill: Skill | None = None,
-    dc: int | None = None,
     events: list[Event],
 ) -> int:
     """Roll an ability check of `actor`, report it, and return the total."""
@@ -41,8 +40,6 @@ def roll_check(
             d20=d20,
             contributions=[*parts, *result.contributions],
             total=total,
-            dc=dc,
-            success=None if dc is None else total >= dc,
         )
     )
     return total
