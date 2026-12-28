@@ -6,6 +6,8 @@
 export const STRINGS = {
   tableTitle: 'Tactical table',
   hint: 'Choose an action below, or press its number',
+  aimUnsupported:
+    'Aiming a spell is not supported in this client yet. Cancel the cast.',
   round: (round: number) => `Round ${round}`,
   someone: 'Someone',
   buttons: {

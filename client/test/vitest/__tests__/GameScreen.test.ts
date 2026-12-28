@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, expect, it, vi } from 'vitest';
 import GameScreen from '../../../src/pages/GameScreen.vue';
 import type { PartyView, PendingChoice } from '../../../src/protocol/protocol';
+import { STRINGS } from '../../../src/strings';
 import { useGameStore } from '../../../src/stores/GameStore';
 import { makeCreature, makeFoe, makeView } from '../factories';
 
@@ -148,4 +149,21 @@ it('GameScreen_new_fight_forgets_the_finished_game_and_starts_another', async ()
   await wrapper.find('[data-test="new-fight"]').trigger('click');
   expect(forgetGame).toHaveBeenCalledTimes(1);
   expect(newGame).toHaveBeenCalledTimes(1);
+});
+
+it('GameScreen_shows_a_notice_during_an_aim_step_only', async () => {
+  const aimPending = {
+    actor: 'aria',
+    kind: 'aim',
+    options: [{ type: 'cancel', cost: 'free', label: 'Cancel' }]
+  } as unknown as PendingChoice;
+  const { store, wrapper } = setup(playing);
+  await flushPromises();
+  expect(wrapper.find('[data-test="aim-notice"]').exists()).toBe(false);
+  store.view = { ...heroTurnView(), pending: aimPending };
+  store.prompt = { promptId: 5, pending: aimPending };
+  await flushPromises();
+  expect(wrapper.find('[data-test="aim-notice"]').text()).toBe(
+    STRINGS.aimUnsupported
+  );
 });

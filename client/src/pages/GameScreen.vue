@@ -39,6 +39,9 @@ const openPending = computed(() => {
 const chips = computed(() =>
   buildChips(openPending.value, nameOf.value, view.value?.outcome != null)
 );
+const aiming = computed(
+  () => !view.value?.outcome && openPending.value?.kind === 'aim'
+);
 const endTurn = computed(() =>
   view.value?.outcome ? null : endTurnChoice(openPending.value)
 );
@@ -160,6 +163,9 @@ onBeforeUnmount(() => {
         <SheetStrip :sheet="sheet" />
         <ChronicleThread :items="chronicle" />
         <div class="compose">
+          <p v-if="aiming" class="notice" data-test="aim-notice">
+            {{ STRINGS.aimUnsupported }}
+          </p>
           <ActionChips :chips="chips" @pick="choose" />
           <ChatInputStub />
         </div>
@@ -239,6 +245,11 @@ onBeforeUnmount(() => {
 }
 .side > :first-child {
   margin: 0 16px;
+}
+.notice {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-bone);
 }
 .compose {
   display: flex;
