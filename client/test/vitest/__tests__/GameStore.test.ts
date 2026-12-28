@@ -343,6 +343,31 @@ it('an entry message appends to the log', () => {
   expect(store.log).toEqual([{ type: 'say', text: 'hi', ignored: false }]);
 });
 
+it('a say echo marks the line as accepted', () => {
+  const { store, receive } = setup();
+  expect(store.acceptedSay).toBeNull();
+  receive({
+    type: 'entry',
+    entry: { type: 'say', text: 'hi', ignored: false }
+  });
+  receive({
+    type: 'entry',
+    entry: { type: 'narration', actor: 'w', text: 'Growl' }
+  });
+  expect(store.acceptedSay).toEqual({ text: 'hi', seq: 1 });
+  receive({ type: 'entry', entry: { type: 'say', text: 'hi', ignored: true } });
+  expect(store.acceptedSay).toEqual({ text: 'hi', seq: 2 });
+});
+
+it('say on a closed socket reports it and accepts nothing', () => {
+  const { store, sent, state } = setup();
+  state.open = false;
+  expect(store.say('hello')).toBe(false);
+  expect(sent).toEqual([]);
+  expect(store.acceptedSay).toBeNull();
+  expect(store.lastError?.code).toBe('not_connected');
+});
+
 it('chat_status toggles chatBusy', () => {
   const { store, receive } = setup();
   receive({ type: 'chat_status', busy: true });

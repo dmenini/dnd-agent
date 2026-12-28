@@ -305,7 +305,7 @@ it('GameScreen_escape_in_the_chat_input_returns_focus_to_the_board', async () =>
 
 it('GameScreen_a_typed_line_goes_to_the_store_and_keys_stay_in_the_input', async () => {
   const { store, wrapper, choose } = setup(playing);
-  const say = vi.spyOn(store, 'say').mockImplementation(() => undefined);
+  const say = vi.spyOn(store, 'say').mockImplementation(() => true);
   const field = wrapper.find('[data-test="chat-field"]');
   (field.element as HTMLElement).dispatchEvent(
     new KeyboardEvent('keydown', { key: 'e', bubbles: true })
@@ -314,6 +314,10 @@ it('GameScreen_a_typed_line_goes_to_the_store_and_keys_stay_in_the_input', async
   await field.setValue('hello');
   await field.trigger('keydown', { key: 'Enter' });
   expect(say).toHaveBeenCalledWith('hello');
+  expect((field.element as HTMLInputElement).value).toBe('hello');
+  store.acceptedSay = { text: 'hello', seq: 1 };
+  await flushPromises();
+  expect((field.element as HTMLInputElement).value).toBe('');
 });
 
 it('GameScreen_question_chips_are_enabled_only_for_the_open_prompt', async () => {

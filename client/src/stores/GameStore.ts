@@ -82,6 +82,8 @@ export function createGameStore(
     const lastSave = ref<SaveFile | null>(null);
     const lastError = ref<GameError | null>(null);
     const chatBusy = ref(false);
+    // The last line the server echoed: the chat input keeps its text until the server accepts it.
+    const acceptedSay = ref<{ text: string; seq: number } | null>(null);
 
     // Route previews are fire-and-forget: a failed one is a normal answer, not an error to show.
     const previewFailures = ref(0);
@@ -143,6 +145,12 @@ export function createGameStore(
         }
         case 'entry':
           log.value.push(message.entry);
+          if (message.entry.type === 'say') {
+            acceptedSay.value = {
+              text: message.entry.text,
+              seq: (acceptedSay.value?.seq ?? 0) + 1
+            };
+          }
           break;
         case 'chat_status':
           chatBusy.value = message.busy;
@@ -220,6 +228,7 @@ export function createGameStore(
       previewInFlight = false;
       npcPlan.value = null;
       chatBusy.value = false;
+      acceptedSay.value = null;
       clearStoredGameId();
     }
 
@@ -242,12 +251,13 @@ export function createGameStore(
       }
     }
 
-    function say(text: string): void {
+    /** Sends a line; false when nothing was sent. The input keeps the text until `acceptedSay` echoes it. */
+    function say(text: string): boolean {
       const trimmed = text.trim();
       if (trimmed === '' || chatBusy.value) {
-        return;
+        return false;
       }
-      transmit({ type: 'say', text: trimmed });
+      return transmit({ type: 'say', text: trimmed });
     }
 
     /** Answers a question; a question of an older prompt can no longer be answered. */
@@ -296,6 +306,7 @@ export function createGameStore(
       lastSave,
       lastError,
       chatBusy,
+      acceptedSay,
       connect,
       disconnect,
       newGame,

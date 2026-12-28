@@ -1,10 +1,14 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 import { STRINGS } from '../strings';
 import ActionButton from './ui/ActionButton.vue';
 import KeyCap from './ui/KeyCap.vue';
 
-const props = defineProps<{ busy: boolean }>();
+const props = defineProps<{
+  busy: boolean;
+  /** The last line the server accepted; the field keeps its text until then. */
+  accepted: { text: string; seq: number } | null;
+}>();
 const emit = defineEmits<{ send: [text: string]; leave: [] }>();
 
 const text = ref('');
@@ -19,8 +23,16 @@ function send(): void {
     return;
   }
   emit('send', trimmed);
-  text.value = '';
 }
+
+watch(
+  () => props.accepted,
+  (accepted) => {
+    if (accepted && text.value.trim() === accepted.text) {
+      text.value = '';
+    }
+  }
+);
 
 function focus(): void {
   field.value?.focus();

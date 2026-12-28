@@ -237,6 +237,7 @@ onBeforeUnmount(() => {
           <ChatInput
             ref="chatInput"
             :busy="store.chatBusy"
+            :accepted="store.acceptedSay"
             @send="(text) => store.say(text)"
             @leave="focusBoard"
           />
