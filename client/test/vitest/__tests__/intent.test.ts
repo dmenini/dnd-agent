@@ -225,13 +225,23 @@ it('stepTags_marks_done_current_later', () => {
   ]);
 });
 
-it('pickSlot_resets_the_targets_to_the_nearest_foe_preselection', () => {
+it('pickSlot_keeps_a_target_the_player_picked_while_it_is_still_legal', () => {
+  const bolt: Intent = {
+    kind: 'cast',
+    option: castOption({ level: 1, slots: [1, 2], target: 'creature' })
+  };
+  const moved = addTarget(beginIntent(bolt, VIEW, 'wren'), 'wolf_far');
+  expect(pickSlot(moved, 2).targets).toEqual(['wolf_far']);
+});
+
+it('pickSlot_falls_back_to_the_nearest_foe_when_no_target_is_left_or_legal', () => {
   const bolt: Intent = {
     kind: 'cast',
     option: castOption({ level: 1, slots: [1, 2], target: 'creature' })
   };
   const state = beginIntent(bolt, VIEW, 'wren');
-  const moved = addTarget(state, 'wolf_far');
-  expect(moved.targets).toEqual(['wolf_far']);
-  expect(pickSlot(moved, 2).targets).toEqual(['wolf_a']);
+  expect(pickSlot({ ...state, targets: [] }, 2).targets).toEqual(['wolf_a']);
+  expect(pickSlot({ ...state, targets: ['gone'] }, 2).targets).toEqual([
+    'wolf_a'
+  ]);
 });

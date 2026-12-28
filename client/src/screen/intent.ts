@@ -127,10 +127,13 @@ export function targetCount(state: IntentState): number | null {
 }
 
 export function pickSlot(state: IntentState, level: number): IntentState {
+  const legal = legalTargetIds(state.intent);
+  const keepsPicks =
+    state.targets.length > 0 && state.targets.every((id) => legal.includes(id));
   return {
     ...state,
     slot: level,
-    targets: state.preselected
+    targets: keepsPicks ? state.targets : state.preselected
   };
 }
 
