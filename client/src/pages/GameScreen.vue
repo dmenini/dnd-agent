@@ -37,6 +37,17 @@ const sheetHeroId = ref<string | null>(null);
 const chatInput = ref<InstanceType<typeof ChatInput> | null>(null);
 
 const view = computed(() => store.view);
+const boardRef = ref<InstanceType<typeof MapBoard> | null>(null);
+
+watch(
+  () => store.prompt,
+  (now, before) => {
+    // Answering an open prompt ends the rest of the effect queue at once.
+    if (before && !now) {
+      boardRef.value?.skipEffects();
+    }
+  }
+);
 const nameOf = computed(() =>
   view.value ? nameLookup(view.value) : (id: string) => id
 );
@@ -290,7 +301,9 @@ onBeforeUnmount(() => {
         <div v-else class="banner-placeholder"></div>
         <div class="boardwrap">
           <MapBoard
+            ref="boardRef"
             :view="view"
+            :live-events="store.liveEvents"
             :overlay="board.overlay.value"
             :label="board.label.value"
             :popover="board.popover.value"

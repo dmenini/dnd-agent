@@ -5,6 +5,7 @@
  */
 export const STRINGS = {
   tableTitle: 'Tactical table',
+  skipEffects: 'Skip',
   hint: 'Choose an action below, or press its number',
   round: (round: number) => `Round ${round}`,
   someone: 'Someone',

@@ -1,6 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, expect, it, vi } from 'vitest';
+import { defineComponent, type Component } from 'vue';
 import GameScreen from '../../../src/pages/GameScreen.vue';
 import type { PartyView, PendingChoice } from '../../../src/protocol/protocol';
 import { STRINGS } from '../../../src/strings';
@@ -33,7 +34,8 @@ function heroTurnView(): PartyView {
 }
 
 function setup(
-  prepare: (store: ReturnType<typeof useGameStore>) => void = () => undefined
+  prepare: (store: ReturnType<typeof useGameStore>) => void = () => undefined,
+  boardStub: Component | true = true
 ) {
   setActivePinia(createPinia());
   const store = useGameStore();
@@ -48,7 +50,7 @@ function setup(
   prepare(store);
   const wrapper = mount(GameScreen, {
     attachTo: document.body,
-    global: { stubs: { MapBoard: true } }
+    global: { stubs: { MapBoard: boardStub } }
   });
   return { store, wrapper, newGame, forgetGame, choose };
 }
@@ -471,4 +473,24 @@ it('GameScreen_marks_a_line_said_out_of_turn_as_ignored', async () => {
   );
   expect(lines[1]!.classes()).not.toContain('ignored');
   expect(lines[1]!.find('[data-test="say-ignored"]').exists()).toBe(false);
+});
+
+it('GameScreen_skips_effects_when_an_open_prompt_is_answered', async () => {
+  const skipEffects = vi.fn();
+  const boardStub = defineComponent({
+    setup(_, { expose }) {
+      expose({ skipEffects });
+      return () => null;
+    }
+  });
+  const { store, wrapper } = setup(playing, boardStub);
+  await flushPromises();
+  expect(skipEffects).not.toHaveBeenCalled();
+  store.prompt = null;
+  await flushPromises();
+  expect(skipEffects).toHaveBeenCalledTimes(1);
+  store.prompt = null;
+  await flushPromises();
+  expect(skipEffects).toHaveBeenCalledTimes(1);
+  wrapper.unmount();
 });
