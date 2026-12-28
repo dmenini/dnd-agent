@@ -45,6 +45,14 @@
   --color-parted-rule: #8d949a;
   --color-primary-hover: #a65d32;
   --color-primary-pressed: #844724;
+  --color-fx-damage: #e5483a;
+  --color-fx-heal: #f2d04a;
+  --color-fx-neutral: #d8d0c2;
+  --color-fx-fire: #f08a3c;
+  --color-fx-cold: #7fc4e8;
+  --color-fx-lightning: #f5e66a;
+  --color-fx-radiant: #fff2b0;
+  --color-fx-necrotic: #8a5fb0;
   /* One-off values from the DESIGN.md components section. Not --color-*: the drift test owns that prefix. */
   --wash-ember:
     linear-gradient(rgba(224, 138, 72, 0.16), rgba(224, 138, 72, 0.16)), #2c2622;

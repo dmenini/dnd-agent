@@ -1,0 +1,322 @@
+import { expect, it } from 'vitest';
+import {
+  DAMAGE_BLINK_COLOR,
+  HEAL_COLOR,
+  NEUTRAL_COLOR,
+  damageColor
+} from '../../../src/map/effects/palette';
+import { planGroup } from '../../../src/map/effects/planner';
+import type { PartyView, ServerMessage } from '../../../src/protocol/protocol';
+import { makeCreature, makeFoe, makeView } from '../factories';
+
+type GameEvent = Extract<ServerMessage, { type: 'events' }>['events'][number];
+
+const NORMAL = { reducedMotion: false };
+const REDUCED = { reducedMotion: true };
+
+function view(): PartyView {
+  return makeView({
+    creatures: [
+      makeCreature({ id: 'aria', position: [0, 1] }),
+      makeFoe({ id: 'wolf_1', position: [1, 1] })
+    ]
+  });
+}
+
+function attack(actor: string, target: string, hit: boolean): GameEvent {
+  return {
+    type: 'attack_rolled',
+    actor,
+    target,
+    hit,
+    crit: false
+  } as unknown as GameEvent;
+}
+
+function damage(target: string, damageType = 'slashing'): GameEvent {
+  return {
+    type: 'damage_dealt',
+    target,
+    damage_type: damageType,
+    amount: 3
+  } as unknown as GameEvent;
+}
+
+function moved(actor: string, path: [number, number][]): GameEvent {
+  return { type: 'moved', actor, path, feet: 5 } as unknown as GameEvent;
+}
+
+function kinds(events: GameEvent[], options = NORMAL, before = view()) {
+  return planGroup(events, before, options)?.steps.map((step) => step.kind);
+}
+
+it('planGroup_turns_moved_into_a_slide_starting_at_the_old_cell', () => {
+  const group = planGroup(
+    [
+      moved('aria', [
+        [0, 2],
+        [1, 2]
+      ])
+    ],
+    view(),
+    NORMAL
+  )!;
+  expect(group.steps).toEqual([
+    {
+      kind: 'slide',
+      actor: 'aria',
+      path: [
+        [0, 1],
+        [0, 2],
+        [1, 2]
+      ],
+      durationMs: 120
+    }
+  ]);
+  expect(group.starts['aria']!.cell).toEqual([0, 1]);
+  expect(group.starts['aria']!.token?.id).toBe('aria');
+});
+
+it('planGroup_turns_a_melee_hit_into_lunge_then_blink_in_event_order', () => {
+  const group = planGroup(
+    [attack('aria', 'wolf_1', true), damage('wolf_1')],
+    view(),
+    NORMAL
+  )!;
+  expect(group.steps).toEqual([
+    {
+      kind: 'lunge',
+      actor: 'aria',
+      at: [0, 1],
+      toward: [1, 1],
+      crit: false,
+      durationMs: 220
+    },
+    {
+      kind: 'blink',
+      target: 'wolf_1',
+      at: [1, 1],
+      color: DAMAGE_BLINK_COLOR,
+      durationMs: 300
+    }
+  ]);
+});
+
+it('planGroup_turns_a_miss_into_lunge_then_dodge', () => {
+  expect(kinds([attack('aria', 'wolf_1', false)])).toEqual(['lunge', 'dodge']);
+  const dodge = planGroup([attack('aria', 'wolf_1', false)], view(), NORMAL)!
+    .steps[1];
+  expect(dodge).toEqual({
+    kind: 'dodge',
+    target: 'wolf_1',
+    at: [1, 1],
+    awayFrom: [0, 1],
+    durationMs: 160
+  });
+});
+
+it('planGroup_uses_shoot_for_an_attack_more_than_two_cells_away', () => {
+  const far = makeView({
+    creatures: [
+      makeCreature({ id: 'aria', position: [0, 0] }),
+      makeFoe({ id: 'wolf_1', position: [3, 1] }),
+      makeFoe({ id: 'wolf_2', position: [2, 1] })
+    ]
+  });
+  expect(kinds([attack('aria', 'wolf_1', true)], NORMAL, far)).toEqual([
+    'shoot'
+  ]);
+  expect(kinds([attack('aria', 'wolf_2', true)], NORMAL, far)).toEqual([
+    'lunge'
+  ]);
+});
+
+function cast(actor = 'aria'): GameEvent {
+  return {
+    type: 'spell_cast',
+    actor,
+    spell: 'x',
+    slot: 1
+  } as unknown as GameEvent;
+}
+
+it('planGroup_colours_a_spell_from_damage_type_of_the_same_group', () => {
+  const group = planGroup([cast(), damage('wolf_1', 'fire')], view(), NORMAL)!;
+  expect(group.steps[0]).toEqual({
+    kind: 'spell',
+    caster: 'aria',
+    at: [0, 1],
+    targets: [[1, 1]],
+    color: damageColor('fire'),
+    durationMs: 260
+  });
+});
+
+it('planGroup_uses_yellow_for_healed', () => {
+  const healed = {
+    type: 'healed',
+    target: 'aria',
+    amount: 4
+  } as unknown as GameEvent;
+  const step = planGroup([cast(), healed], view(), NORMAL)!.steps[0]!;
+  expect(step).toMatchObject({
+    kind: 'spell',
+    color: HEAL_COLOR,
+    targets: [[0, 1]]
+  });
+});
+
+it('planGroup_uses_condition_added_targets_as_spell_targets', () => {
+  const added = {
+    type: 'condition_added',
+    target: 'wolf_1',
+    condition: 'x'
+  } as unknown as GameEvent;
+  const step = planGroup([cast(), added], view(), NORMAL)!.steps[0]!;
+  expect(step).toMatchObject({ kind: 'spell', targets: [[1, 1]] });
+});
+
+it('planGroup_falls_back_to_neutral_without_damage_heal_or_condition', () => {
+  const step = planGroup([cast()], view(), NORMAL)!.steps[0]!;
+  expect(step).toMatchObject({
+    kind: 'spell',
+    color: NEUTRAL_COLOR,
+    targets: []
+  });
+});
+
+function downed(target: string, dead: boolean): GameEvent {
+  return { type: 'creature_downed', target, dead } as unknown as GameEvent;
+}
+
+it('planGroup_fades_a_foe_that_dies_and_pins_it_with_its_token', () => {
+  const group = planGroup([downed('wolf_1', true)], view(), NORMAL)!;
+  expect(group.steps).toEqual([
+    { kind: 'fade', target: 'wolf_1', at: [1, 1], durationMs: 300 }
+  ]);
+  expect(group.starts['wolf_1']!.cell).toEqual([1, 1]);
+  expect(group.starts['wolf_1']!.token?.id).toBe('wolf_1');
+});
+
+it('planGroup_does_not_fade_a_downed_hero', () => {
+  expect(planGroup([downed('aria', false)], view(), NORMAL)).toBeNull();
+  expect(planGroup([downed('aria', true)], view(), NORMAL)).toBeNull();
+});
+
+it('planGroup_pins_a_foe_that_leaves_sight_with_its_old_token', () => {
+  const group = planGroup([moved('wolf_1', [[3, 2]])], view(), NORMAL)!;
+  expect(group.starts['wolf_1']!.cell).toEqual([1, 1]);
+  expect(group.starts['wolf_1']!.token?.id).toBe('wolf_1');
+  expect(group.steps[0]).toMatchObject({
+    kind: 'slide',
+    path: [
+      [1, 1],
+      [3, 2]
+    ]
+  });
+});
+
+it('planGroup_starts_a_foe_that_enters_sight_at_the_first_path_cell', () => {
+  const group = planGroup(
+    [
+      moved('wolf_9', [
+        [3, 0],
+        [3, 1]
+      ])
+    ],
+    view(),
+    NORMAL
+  )!;
+  expect(group.starts['wolf_9']).toEqual({ cell: [3, 0] });
+  expect(group.steps[0]).toMatchObject({
+    kind: 'slide',
+    path: [
+      [3, 0],
+      [3, 1]
+    ]
+  });
+});
+
+it('planGroup_tracks_positions_through_two_moves_of_one_creature', () => {
+  const group = planGroup(
+    [moved('aria', [[0, 2]]), moved('aria', [[1, 2]])],
+    view(),
+    NORMAL
+  )!;
+  expect(group.starts['aria']!.cell).toEqual([0, 1]);
+  expect(group.steps[1]).toMatchObject({
+    path: [
+      [0, 2],
+      [1, 2]
+    ]
+  });
+});
+
+it('planGroup_skips_unknown_ids_and_creatures_missing_from_the_old_view', () => {
+  expect(
+    planGroup(
+      [
+        attack('unknown', 'wolf_1', true),
+        attack('aria', 'ghost', true),
+        damage('unknown'),
+        damage('ghost'),
+        downed('ghost', true)
+      ],
+      view(),
+      NORMAL
+    )
+  ).toBeNull();
+});
+
+it('planGroup_turns_teleported_into_a_teleport_step_and_skips_one_with_a_null_cell', () => {
+  const teleported = (
+    from: [number, number] | null,
+    to: [number, number] | null
+  ) =>
+    ({
+      type: 'teleported',
+      actor: 'aria',
+      from_cell: from,
+      to
+    }) as unknown as GameEvent;
+  const group = planGroup([teleported([0, 1], [3, 2])], view(), NORMAL)!;
+  expect(group.steps).toEqual([
+    {
+      kind: 'teleport',
+      actor: 'aria',
+      from: [0, 1],
+      to: [3, 2],
+      durationMs: 240
+    }
+  ]);
+  expect(group.starts['aria']!.cell).toEqual([0, 1]);
+  expect(planGroup([teleported(null, [3, 2])], view(), NORMAL)).toBeNull();
+  expect(planGroup([teleported([0, 1], null)], view(), NORMAL)).toBeNull();
+});
+
+it('planGroup_drops_lunge_shoot_dodge_slide_and_teleport_when_reduced_motion', () => {
+  const teleported = {
+    type: 'teleported',
+    actor: 'aria',
+    from_cell: [0, 1],
+    to: [3, 2]
+  } as unknown as GameEvent;
+  const events = [
+    moved('aria', [[0, 2]]),
+    teleported,
+    attack('aria', 'wolf_1', false),
+    cast(),
+    damage('wolf_1')
+  ];
+  expect(kinds(events, REDUCED)).toEqual(['spell', 'blink']);
+  expect(planGroup(events, view(), REDUCED)!.starts).toEqual({});
+});
+
+it('planGroup_ignores_condition_added_alone', () => {
+  const added = {
+    type: 'condition_added',
+    target: 'wolf_1',
+    condition: 'x'
+  } as unknown as GameEvent;
+  expect(planGroup([added], view(), NORMAL)).toBeNull();
+});
