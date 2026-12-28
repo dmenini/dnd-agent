@@ -39,20 +39,20 @@ class BasicPolicy:
         if spell is not None:
             return spell
 
-        for option in pending.options:
-            if isinstance(option, AttackOption):
-                targets = [enemy for enemy in enemies if enemy.id in option.targets]
-                if targets:
-                    # A downed enemy only after every enemy that is still up.
-                    target = min(
-                        targets,
-                        key=lambda enemy: (
-                            enemy.health == "down",
-                            distance_ft(actor.position, enemy.position),
-                            enemy.id,
-                        ),
-                    )
-                    return AttackChoice(attack=option.attack, target=target.id)
+        attacks = [
+            (option, enemy)
+            for option in pending.options
+            if isinstance(option, AttackOption)
+            for enemy in enemies
+            if enemy.id in option.targets
+        ]
+        if attacks:
+            # A downed enemy only after every enemy that is still up. The first attack wins a tie.
+            option, target = min(
+                attacks,
+                key=lambda pair: (pair[1].health == "down", distance_ft(actor.position, pair[1].position), pair[1].id),
+            )
+            return AttackChoice(attack=option.attack, target=target.id)
 
         move = next((option for option in pending.options if isinstance(option, MoveOption)), None)
         goal = self._goal(actor, enemies, view)

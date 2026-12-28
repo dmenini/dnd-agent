@@ -247,19 +247,31 @@ def _two_foes(arena: Arena) -> GameState:
 
 
 @pytest.mark.asyncio
-async def test_policy_prefers_a_target_that_is_still_up(arena: Arena) -> None:
+@pytest.mark.parametrize(
+    ("downed", "target"),
+    [(["bram"], "cora"), (["bram", "cora"], "bram")],
+    ids=["a_standing_target_first", "nearest_when_all_are_down"],
+)
+async def test_policy_attacks_a_downed_target_only_when_no_other_is_up(
+    arena: Arena, downed: list[str], target: str
+) -> None:
     state = _two_foes(arena)
-    state.creatures["bram"].hp = 0
+    for creature_id in downed:
+        state.creatures[creature_id].hp = 0
     choice = await _decide(state)
     assert isinstance(choice, AttackChoice)
-    assert choice.target == "cora"
+    assert choice.target == target
 
 
 @pytest.mark.asyncio
-async def test_policy_attacks_a_downed_target_when_no_other_is_left(arena: Arena) -> None:
-    state = _two_foes(arena)
-    state.creatures["bram"].hp = 0
-    state.creatures["cora"].hp = 0
+async def test_policy_looks_at_every_attack_for_a_standing_target(arena: Arena) -> None:
+    # The scimitar reaches only the downed hero. The crossbow reaches the hero who is still up.
+    members = [
+        ("b", "bandit", "monster", "bandit", (3, 2)),
+        ("a", "aria", "character", "aria", (4, 2)),
+        ("a", "bram", "character", "aria", (9, 2)),
+    ]
+    state, _ = arena(ROWS, members, forced_rolls=[20, 1, 1])
+    state.creatures["aria"].hp = 0
     choice = await _decide(state)
-    assert isinstance(choice, AttackChoice)
-    assert choice.target == "bram"
+    assert choice == AttackChoice(attack="light_crossbow", target="bram")
