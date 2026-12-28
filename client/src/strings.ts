@@ -64,6 +64,44 @@ export const STRINGS = {
     spells: 'Spells',
     other: 'Other'
   },
+  tray: {
+    back: 'Back',
+    cancel: 'Cancel',
+    cast: (name: string) => `Cast ${name}`,
+    attack: (name: string) => `Attack ${name}`,
+    pickSlot: 'Pick a slot',
+    pickTarget: 'Pick a target',
+    pickMore: (count: number) =>
+      count === 1 ? 'Pick 1 more dart' : `Pick ${count} more darts`,
+    aimHint: 'Click the map to aim',
+    whichSlot: 'Which slot do you spend?',
+    removePick: (label: string) => `Remove ${label}`,
+    steps: {
+      slot: 'Slot',
+      target: 'Target',
+      targets: 'Targets',
+      aim: 'Aim',
+      aimSet: 'Aim set',
+      cast: 'Cast',
+      attack: 'Attack',
+      level: (level: number) => `Level ${level}`,
+      targetOf: (name: string) => `Target ${name}`,
+      targetsOf: (picked: number, count: number) =>
+        `Targets ${picked} of ${count}`
+    },
+    facts: {
+      cantrip: 'Cantrip',
+      level: (level: number) => `Level ${level}`,
+      area: (size: number, shape: string) => `${size} ft ${shape}`
+    },
+    slot: {
+      level: (level: number) => `Level ${level}`,
+      darts: (darts: number, left: number) => `${darts} darts, ${left} left`,
+      left: (left: number) => `${left} left`,
+      none: 'None left'
+    },
+    sculpt: (used: number, max: number) => `Sculpt Spells ${used} of ${max}`
+  },
   board: {
     lastSeen: (round: number) => `last seen · round ${round}`,
     outOfReach: 'Out of reach',
