@@ -181,8 +181,17 @@ const tooltip = computed(() => {
   const actor = view.value?.creatures.find(
     (creature) => creature.id === openPending.value?.actor
   );
-  return hovered === null ? null : buildTooltip(hovered.chip, actor);
+  return hovered === null || cast.mode.value !== 'idle'
+    ? null
+    : buildTooltip(hovered.chip, actor);
 });
+
+watch(
+  () => [openPending.value, cast.mode.value],
+  () => {
+    hoveredChip.value = null;
+  }
+);
 
 function onChipHover(chip: Chip | null, anchor: DOMRect | null): void {
   hoveredChip.value =

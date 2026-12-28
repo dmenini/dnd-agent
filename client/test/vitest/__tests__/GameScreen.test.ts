@@ -297,6 +297,20 @@ it('GameScreen_shows_the_tray_in_place_of_the_chips_during_an_intent', async () 
   });
 });
 
+it('GameScreen_hides_the_chip_tooltip_when_the_pending_choice_changes', async () => {
+  const { store, wrapper } = setup(casting);
+  await wrapper.findAll('[data-test="chip"]')[1]!.trigger('mouseenter');
+  expect(
+    wrapper.findComponent({ name: 'ChipTooltip' }).props('model')
+  ).not.toBeNull();
+  store.view = { ...heroTurnView(), pending: PENDING };
+  store.prompt = { promptId: 9, pending: PENDING };
+  await flushPromises();
+  expect(
+    wrapper.findComponent({ name: 'ChipTooltip' }).props('model')
+  ).toBeNull();
+});
+
 it('Escape_steps_back_before_the_aim_step', async () => {
   const { wrapper } = setup(casting);
   await wrapper.findAll('[data-test="chip"]')[1]!.trigger('click');
