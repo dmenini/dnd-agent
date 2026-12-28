@@ -27,3 +27,18 @@ it('QuestionCard_blocks_answers_while_disabled', async () => {
   await wrapper.findAll('[data-test="answer"]')[0]!.trigger('click');
   expect(wrapper.emitted('answer')).toBeUndefined();
 });
+
+it('QuestionCard_is_a_group_named_by_its_question_text', () => {
+  const first = mount(QuestionCard, {
+    props: { text: 'First?', answers: ANSWERS, disabled: false }
+  });
+  const second = mount(QuestionCard, {
+    props: { text: 'Second?', answers: ANSWERS, disabled: false }
+  });
+  const root = first.find('[role="group"]');
+  const labelId = root.attributes('aria-labelledby')!;
+  expect(first.find(`#${labelId}`).text()).toBe('First?');
+  expect(second.find('[role="group"]').attributes('aria-labelledby')).not.toBe(
+    labelId
+  );
+});

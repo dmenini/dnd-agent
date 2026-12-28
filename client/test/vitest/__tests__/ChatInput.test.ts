@@ -49,3 +49,10 @@ it('ChatInput_focus_focuses_the_field', () => {
   expect(document.activeElement).toBe(wrapper.find('input').element);
   wrapper.unmount();
 });
+
+it('ChatInput_the_field_has_an_accessible_name', () => {
+  const wrapper = mount(ChatInput, { props: { busy: false } });
+  const label = wrapper.find('input').attributes('aria-label');
+  expect(label).toBeTruthy();
+  expect(label).toBe(STRINGS.input.label);
+});

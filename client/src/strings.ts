@@ -21,6 +21,7 @@ export const STRINGS = {
   },
   input: {
     placeholder: 'Say or do something… ( / )',
+    label: 'Say or do something',
     thinking: 'The Dungeon Master is thinking…'
   },
   status: {

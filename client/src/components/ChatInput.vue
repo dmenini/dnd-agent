@@ -34,6 +34,7 @@ defineExpose({ focus });
       class="field"
       type="text"
       data-test="chat-field"
+      :aria-label="STRINGS.input.label"
       :disabled="busy"
       :placeholder="busy ? STRINGS.input.thinking : STRINGS.input.placeholder"
       @keydown.enter.prevent="send"

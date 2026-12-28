@@ -1,15 +1,23 @@
 <script setup lang="ts">
+import { useId } from 'vue';
+
 defineProps<{
   text: string;
   answers: { label: string }[];
   disabled: boolean;
 }>();
 defineEmits<{ answer: [index: number] }>();
+const textId = useId();
 </script>
 
 <template>
-  <div class="question" data-test="question">
-    <p class="text">{{ text }}</p>
+  <div
+    class="question"
+    data-test="question"
+    role="group"
+    :aria-labelledby="textId"
+  >
+    <p :id="textId" class="text">{{ text }}</p>
     <div class="answers">
       <button
         v-for="(answer, index) in answers"
@@ -56,6 +64,8 @@ defineEmits<{ answer: [index: number] }>();
   font-family: var(--font-body);
   font-size: 14px;
   cursor: pointer;
+  overflow-wrap: anywhere;
+  text-align: left;
 }
 .answer:hover:not(:disabled) {
   background: var(--surface-chip-hover);
