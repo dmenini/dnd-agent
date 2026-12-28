@@ -2,7 +2,7 @@
 
 from dnd.content import Cell
 from dnd.engine.geometry import line_of_sight
-from dnd.engine.predicates import is_present
+from dnd.engine.predicates import is_present, provides_vision
 from dnd.engine.state import Creature, GameState
 from dnd.engine.stealth import is_hidden
 
@@ -12,7 +12,7 @@ def sees(state: GameState, party: str, cell: Cell) -> bool:
     return any(
         line_of_sight(state.grid, member.position, cell)
         for member in state.creatures.values()
-        if member.party == party and member.is_conscious and (member.summon is None or member.summon.sees)
+        if member.party == party and provides_vision(member)
     )
 
 

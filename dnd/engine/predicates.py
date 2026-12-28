@@ -53,6 +53,11 @@ def is_present(creature: Creature) -> bool:
     return not creature.gone
 
 
+def provides_vision(creature: Creature) -> bool:
+    """Whether the creature adds to its party's sight: conscious, and not a summon that does not see."""
+    return creature.is_conscious and (creature.summon is None or creature.summon.sees)
+
+
 def is_targetable(creature: Creature) -> bool:
     """Whether an attack, spell or area can pick the creature: present, and not a summon that cannot be targeted."""
     return is_present(creature) and (creature.summon is None or creature.summon.targetable)

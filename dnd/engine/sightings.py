@@ -1,7 +1,7 @@
-"""Per-party memory of where enemies were last seen, and the last round with any contact."""
+"""Per-party memory of where enemies were last seen, and the last round with any contact. Summons count for neither."""
 
 from dnd.engine.geometry import distance_ft
-from dnd.engine.predicates import ADJACENT_FT
+from dnd.engine.predicates import ADJACENT_FT, provides_vision
 from dnd.engine.state import Creature, GameState, Sighting
 from dnd.engine.visibility import knows
 
@@ -10,9 +10,9 @@ def update_sightings(state: GameState) -> None:
     """Record what each party knows now. Idempotent; call it after every step and choice."""
     for party in state.parties:
         current = {sighting.creature: sighting for sighting in state.sightings.get(party, [])}
-        members = [c for c in state.creatures.values() if c.party == party and c.is_conscious]
+        members = [c for c in state.creatures.values() if c.party == party and provides_vision(c)]
         for enemy in state.creatures.values():
-            if enemy.party == party:
+            if enemy.party == party or enemy.summon is not None:  # a summon is neither contact nor hunted
                 continue
             if knows(state, party, enemy):
                 if enemy.dead:
