@@ -6,10 +6,9 @@ import {
   damageColor
 } from '../../../src/map/effects/palette';
 import { planGroup } from '../../../src/map/effects/planner';
-import type { PartyView, ServerMessage } from '../../../src/protocol/protocol';
+import type { PartyView } from '../../../src/protocol/protocol';
+import type { GameEvent } from '../../../src/stores/GameStore';
 import { makeCreature, makeFoe, makeView } from '../factories';
-
-type GameEvent = Extract<ServerMessage, { type: 'events' }>['events'][number];
 
 const NORMAL = { reducedMotion: false };
 const REDUCED = { reducedMotion: true };

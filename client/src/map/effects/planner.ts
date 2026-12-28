@@ -1,4 +1,5 @@
-import type { PartyView, ServerMessage } from '../../protocol/protocol';
+import type { PartyView } from '../../protocol/protocol';
+import type { GameEvent } from '../../stores/GameStore';
 import { buildScene, type SceneToken } from '../scene';
 import {
   DAMAGE_BLINK_COLOR,
@@ -7,11 +8,6 @@ import {
   damageColor
 } from './palette';
 import type { Cell, EffectGroup, EffectStep, Voice } from './types';
-
-export type GameEvent = Extract<
-  ServerMessage,
-  { type: 'events' }
->['events'][number];
 
 const UNKNOWN = 'unknown';
 const SHOOT_DISTANCE = 2;

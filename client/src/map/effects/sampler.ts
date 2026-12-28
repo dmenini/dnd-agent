@@ -52,10 +52,10 @@ function keyframes(frames: [number, number][], progress: number): number {
   return frames[frames.length - 1][1];
 }
 
-/** Splits cells into runs of adjacent cells. A gap (a teleport or a jump) starts a new run. */
 /** The trail is faint so it never hides the token above it. */
 const TRAIL_MAX_ALPHA = 0.3;
 
+/** Splits cells into runs of adjacent cells. A gap (a teleport or a jump) starts a new run. */
 function splitAtGaps(cells: Cell[]): Cell[][] {
   const segments: Cell[][] = [];
   for (const cell of cells) {

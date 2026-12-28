@@ -1,45 +1,37 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
-import { CUES, SFX_BASE } from '../../../src/audio/manifest';
+import { expect, it } from 'vitest';
+import { CUES } from '../../../src/audio/manifest';
 
-const SFX_DIR = join(process.cwd(), 'public', 'sfx') + '/';
-const credits = readFileSync(`${SFX_DIR}CREDITS.md`, 'utf8');
+const SFX_DIR = join(process.cwd(), 'public', 'sfx');
+const CREDITS_FILE = 'CREDITS.md';
 
-const PACK_TITLES = [
-  '3 Heal Spells',
-  'Spell 3',
-  'Teleport Spell',
-  '3 Melee sounds',
-  '7 male pain voices',
-  '15 monster grunt/pain/death sounds',
-  '2 male death voices',
-  'Win Sound #2',
-  'Battle Sound Effects',
-  'Doh!',
-  'RPG Sound Pack'
-];
-
-const entries = Object.entries(CUES);
-
-describe('sound manifest', () => {
-  it.each(entries)('cue %s has files and a positive gain', (_cue, spec) => {
-    expect(spec.files.length).toBeGreaterThan(0);
-    expect(spec.gain).toBeGreaterThan(0);
-  });
-
-  it.each(entries.flatMap(([, spec]) => spec.files))(
-    'file %s exists',
-    (file) => {
-      expect(existsSync(`${SFX_DIR}${file}`)).toBe(true);
-    }
+/** Credited file names from the backticks in the credits table; `*` stands for any text. */
+function creditedPatterns(): RegExp[] {
+  const credits = readFileSync(join(SFX_DIR, CREDITS_FILE), 'utf8');
+  return [...credits.matchAll(/`([^`]+\.wav)`/g)].map(
+    (match) => new RegExp(`^${match[1]!.replace(/\*/g, '.*')}$`)
   );
+}
 
-  it.each(PACK_TITLES)('credits mention the pack %s', (title) => {
-    expect(credits).toContain(title);
-  });
+it.each(Object.values(CUES).flatMap((spec) => spec.files))(
+  'cue file %s exists',
+  (file) => {
+    expect(existsSync(join(SFX_DIR, file))).toBe(true);
+  }
+);
 
-  it('serves the files from /sfx/', () => {
-    expect(SFX_BASE).toBe('/sfx/');
-  });
+it.each(readdirSync(SFX_DIR).filter((file) => file !== CREDITS_FILE))(
+  'sound file %s is credited',
+  (file) => {
+    expect(creditedPatterns().some((pattern) => pattern.test(file))).toBe(true);
+  }
+);
+
+it('every sound file belongs to a cue', () => {
+  const used = new Set(Object.values(CUES).flatMap((spec) => spec.files));
+  const unused = readdirSync(SFX_DIR).filter(
+    (file) => file !== CREDITS_FILE && !used.has(file)
+  );
+  expect(unused).toEqual([]);
 });

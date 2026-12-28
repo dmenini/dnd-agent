@@ -112,7 +112,8 @@ function tick(deltaMs: number): void {
       applyFrame(handles, frame);
       lastFrame = frame;
     }
-  } catch {
+  } catch (error) {
+    console.error('Board effects failed and were skipped', error);
     skipEffects();
   }
   effectsBusy.value = player.busy;

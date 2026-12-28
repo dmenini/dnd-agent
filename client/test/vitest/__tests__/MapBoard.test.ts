@@ -383,11 +383,15 @@ it('MapBoard_stops_the_effects_when_the_ticker_callback_throws', async () => {
   const wrapper = await mountBoard(makeView(5));
   await wrapper.setProps({ liveEvents: [liveEntry(1, makeView(5))] });
   vi.mocked(applyFrame).mockReset();
+  const failure = new Error('boom');
   vi.mocked(applyFrame).mockImplementationOnce(() => {
-    throw new Error('boom');
+    throw failure;
   });
+  const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
   tickOnce();
   await flushPromises();
+  expect(logged).toHaveBeenCalledWith(expect.any(String), failure);
+  logged.mockRestore();
   expect(lastFrameApplied()).toBeNull();
   expect(wrapper.find('[data-test="skip-effects"]').exists()).toBe(false);
 });
