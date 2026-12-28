@@ -1,3 +1,3 @@
 - {id: leather, name: Leather Armor, category: light, base_ac: 11, dex_cap: null}
-- {id: chain_mail, name: Chain Mail, category: heavy, base_ac: 16, dex_cap: 0}
+- {id: chain_mail, name: Chain Mail, category: heavy, base_ac: 16, dex_cap: 0, metal: true}
 - {id: shield, name: Shield, category: shield, base_ac: 2, dex_cap: null}

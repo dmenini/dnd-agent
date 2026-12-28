@@ -7,6 +7,7 @@ from dnd.content.schema.predicates import (
     AnyOf,
     AttackIsMelee,
     AttackIsRanged,
+    AttackIsWeapon,
     Not,
     Predicate,
     SelfHasCondition,
@@ -58,7 +59,7 @@ def _is_one_handed_melee(actor: Creature, weapon: WeaponDef) -> bool:
     return not two_handed_grip
 
 
-def evaluate_predicate(  # noqa: C901, PLR0911
+def evaluate_predicate(  # noqa: C901, PLR0911, PLR0912
     state: GameState,
     predicate: Predicate,
     actor: Creature,
@@ -77,6 +78,8 @@ def evaluate_predicate(  # noqa: C901, PLR0911
             return attack is not None and attack.kind == "melee"
         case AttackIsRanged():
             return attack is not None and attack.kind == "ranged"
+        case AttackIsWeapon():
+            return attack is not None and attack.source == "weapon"
         case WieldingOneHandedMeleeOnly():
             return len(actor.weapons) == 1 and _is_one_handed_melee(actor, actor.weapons[0])
         case SelfHasCondition(condition=condition):

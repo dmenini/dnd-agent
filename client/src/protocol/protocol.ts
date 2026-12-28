@@ -438,6 +438,7 @@ export type OnHit = (
   DamageEffect | HealEffect | ApplyConditionEffect | GrantActionEffect | PushEffect | TeleportEffect | SaveEffect
 )[];
 export type ReachFt = number;
+export type Source3 = "weapon" | "spell";
 export type ToHit = number;
 export type ToHitParts = Contribution[];
 /**
@@ -980,6 +981,7 @@ export interface AttackProfile {
   normal_range_ft: NormalRangeFt;
   on_hit: OnHit;
   reach_ft: ReachFt;
+  source: Source3;
   to_hit: ToHit;
   to_hit_parts: ToHitParts;
   weapon: WeaponDef | null;

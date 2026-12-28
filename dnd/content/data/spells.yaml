@@ -1,1 +1,99 @@
-[]
+- id: fire_bolt
+  name: Fire Bolt
+  description: Hurl a mote of fire at a creature within 120 feet.
+  level: 0
+  school: evocation
+  cost: action
+  range_ft: 120
+  target: {type: creature}
+  attack: ranged
+  damage: {amount: 1d10, damage_type: fire}
+  cantrip_scaling: {5: 2d10, 11: 3d10, 17: 4d10}
+- id: ray_of_frost
+  name: Ray of Frost
+  description: A frigid beam of blue-white light strikes a creature within 60 feet.
+  level: 0
+  school: evocation
+  cost: action
+  range_ft: 60
+  target: {type: creature}
+  attack: ranged
+  damage: {amount: 1d8, damage_type: cold}
+  cantrip_scaling: {5: 2d8, 11: 3d8, 17: 4d8}
+- id: shocking_grasp
+  name: Shocking Grasp
+  description: Lightning springs from your hand to a creature you touch, with advantage against a target in metal armor.
+  level: 0
+  school: evocation
+  cost: action
+  range_ft: 5
+  target: {type: creature}
+  attack: melee
+  damage: {amount: 1d8, damage_type: lightning}
+  rules:
+    - {affects: attack_roll, advantage: true, when: {type: target_wears_metal_armor}}
+  cantrip_scaling: {5: 2d8, 11: 3d8, 17: 4d8}
+- id: magic_missile
+  name: Magic Missile
+  description: Three darts of magical force strike creatures you see within 120 feet, each for 1d4 + 1 damage.
+  level: 1
+  school: evocation
+  cost: action
+  range_ft: 120
+  target: {type: creatures, count: 3}
+  damage: {amount: 1d4 + 1, damage_type: force}
+  upcast: {count: 1}
+- id: burning_hands
+  name: Burning Hands
+  description: A 15 foot cone of flame bursts from your hands. Creatures in it make a Dexterity save or take 3d6 fire damage, or half on a success.
+  level: 1
+  school: evocation
+  cost: action
+  range_ft: 0
+  target: {type: area, shape: cone, size_ft: 15, origin: self}
+  save: {ability: dex}
+  damage: {amount: 3d6, damage_type: fire}
+  upcast: {damage: 1d6}
+- id: thunderwave
+  name: Thunderwave
+  description: A 15 foot cube of thunderous force sweeps out from you. Creatures in it make a Constitution save or take 2d8 thunder damage and are pushed 10 feet, or take half and stay put on a success.
+  level: 1
+  school: evocation
+  cost: action
+  range_ft: 0
+  target: {type: area, shape: cube, size_ft: 15, origin: self}
+  save: {ability: con}
+  damage: {amount: 2d8, damage_type: thunder}
+  effects: [{type: push, distance_ft: 10}]
+  upcast: {damage: 1d8}
+- id: scorching_ray
+  name: Scorching Ray
+  description: Make three ranged spell attacks within 120 feet, each dealing 2d6 fire damage on a hit.
+  level: 2
+  school: evocation
+  cost: action
+  range_ft: 120
+  target: {type: creatures, count: 3}
+  attack: ranged
+  damage: {amount: 2d6, damage_type: fire}
+  upcast: {count: 1}
+- id: shatter
+  name: Shatter
+  description: A sudden loud ring bursts at a point within 60 feet. Creatures in a 10 foot radius make a Constitution save or take 3d8 thunder damage, or half on a success.
+  level: 2
+  school: evocation
+  cost: action
+  range_ft: 60
+  target: {type: area, shape: sphere, size_ft: 10, origin: point}
+  save: {ability: con}
+  damage: {amount: 3d8, damage_type: thunder}
+  upcast: {damage: 1d8}
+- id: misty_step
+  name: Misty Step
+  description: Briefly surrounded by silvery mist, teleport up to 30 feet to an unoccupied space you see.
+  level: 2
+  school: conjuration
+  cost: bonus_action
+  range_ft: 30
+  target: {type: cell}
+  effects: [{type: teleport}]

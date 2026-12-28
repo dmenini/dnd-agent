@@ -394,6 +394,15 @@
           "title": "Reach Ft",
           "type": "integer"
         },
+        "source": {
+          "default": "weapon",
+          "enum": [
+            "weapon",
+            "spell"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
         "to_hit": {
           "title": "To Hit",
           "type": "integer"
@@ -429,7 +438,8 @@
         "damage_parts",
         "damage_type",
         "on_hit",
-        "weapon"
+        "weapon",
+        "source"
       ],
       "title": "AttackProfile",
       "type": "object"

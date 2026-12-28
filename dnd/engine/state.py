@@ -14,6 +14,7 @@ from dnd.content import (
     ConsumableDef,
     DamageType,
     Rule,
+    SpellDef,
     WeaponDef,
 )
 from dnd.engine.choices import Choice, PendingChoice
@@ -76,6 +77,8 @@ class Creature(_Model):
     actions: list[ActionDef]
     resources: dict[str, int]
     items: dict[str, int]
+    spells: list[SpellDef] = Field(default_factory=list)
+    spell_ability: Ability | None = None
     resistances: list[DamageType]
     immunities: list[DamageType]
     vulnerabilities: list[DamageType]
