@@ -86,18 +86,15 @@ describe the old `agent/` package.
 - **Triggers.** Triggers (`on:` an event, optional `when`, `effects`) live in content on features and conditions.
   `fire()` in `dnd/engine/triggers.py` runs them from engine hooks; they report through the normal events. Damage
   resistance comes from `Rule.resist` through `query()` and from the monster `resistances` field.
-- **Skills and checks.** `roll_check(state, creature_id, ability=, skill=, events=)` in `dnd/engine/checks.py` rolls an
-  ability check with proficiency and expertise. `passive_score` gives the passive value. Rules reach checks through the
-  `ability_check` query kind and `Rule.skill`, so advantage on a check (Rage on STR) is content.
-- **Hide and concealment.** Map cells marked `,` are concealed (`GridMap.concealed`). The Hide action (`dnd/engine/stealth.py`)
-  rolls Stealth once and adds the `hidden` condition with that total as the DC. A creature can hide in a concealed cell or
-  when no enemy sees it. The found-check (passive Perception against the DC) runs after a move completes, not per step.
-  `knows` in `dnd/engine/visibility.py` removes hidden creatures for enemy parties, so use `knows` for any new "can the
-  party see X" logic.
-- **Sneak Attack and Cunning Action.** Sneak Attack is a `made_attack` trigger. Its `when` uses the predicates
-  `attack_hit`, `attack_roll_mode` and `attack_is_finesse_or_ranged`, and its damage uses `damage_type: weapon`.
-  `FeatureDef.replaces` swaps a lower-level feature for a better one. `FeatureDef.bonus_actions` gives Cunning Action
-  as bonus-action options, and a `SimpleChoice` carries a `cost`. See `dnd/content/data/classes/rogue.yaml`.
+- **Skills and checks.** `roll_check` and `passive_score` in `dnd/engine/checks.py` roll and score ability checks.
+  Rules reach them through the `ability_check` query kind and `Rule.skill`.
+- **Hide and concealment.** Map cells marked `,` are concealed. The Hide action (`dnd/engine/stealth.py`) rolls Stealth
+  once and adds the `hidden` condition with that total as the DC. The found-check (passive Perception against the DC)
+  runs after each choice and at the start of each turn, not per move step. Use `knows` in `dnd/engine/visibility.py`
+  for any "can the party see X" logic: it removes hidden creatures for enemy parties.
+- **Sneak Attack and Cunning Action.** Sneak Attack is a `made_attack` trigger; see `rogue.yaml`. `FeatureDef.replaces`
+  swaps a lower-level feature for a better one, and `FeatureDef.bonus_actions` gives bonus-action simple options.
+  A `SimpleChoice` carries `bonus`, as an `AttackChoice` does.
 - **Controllers.** `async choose(view, pending) -> Choice`. `run_session` in `dnd/server/session.py` drives a game
   with one controller per actor id.
 - **NPC controllers.** `NpcController` plans a turn with one LLM call (Strands, Bedrock Sonnet 5.5) and falls back to
