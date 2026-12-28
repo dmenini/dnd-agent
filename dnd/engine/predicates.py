@@ -12,6 +12,7 @@ from dnd.content.schema.predicates import (
     Predicate,
     SelfHasCondition,
     SpellIsArea,
+    SpellMinLevel,
     SpellSchoolIs,
     TargetHasCondition,
     TargetWearsMetalArmor,
@@ -91,6 +92,8 @@ def evaluate_predicate(  # noqa: C901, PLR0911, PLR0912
             return spell is not None and spell.school == school
         case SpellIsArea():
             return spell is not None and isinstance(spell.target, AreaTarget)
+        case SpellMinLevel(level=level):
+            return spell is not None and spell.level >= level
         case WieldingOneHandedMeleeOnly():
             return len(actor.weapons) == 1 and _is_one_handed_melee(actor, actor.weapons[0])
         case SelfHasCondition(condition=condition):

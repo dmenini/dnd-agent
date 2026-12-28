@@ -12,6 +12,7 @@ from dnd.content.schema.effects import (
     PushEffect,
     RemoveConditionEffect,
     SaveEffect,
+    SplitHealEffect,
     TeleportEffect,
 )
 from dnd.engine.abilities import variables_for
@@ -159,7 +160,7 @@ def resolve_attack(
     )
     take_damage(state, target, amount, crit, events)
     if target.is_alive:
-        apply_effects(state, attacker, target, profile.on_hit, profile.id, events)
+        apply_effects(state, attacker, target, profile.on_hit, profile.id, events, spell=spell, spell_level=spell_level)
 
 
 def deal_damage(
@@ -298,7 +299,7 @@ def _apply_condition(
     add_condition(state, target, instance, events)
 
 
-def apply_effects(
+def apply_effects(  # noqa: C901
     state: GameState,
     source: Creature,
     target: Creature,
@@ -308,8 +309,12 @@ def apply_effects(
     *,
     at: Cell | None = None,
     save_dc: int | None = None,
+    spell: SpellDef | None = None,
+    spell_level: int = 0,
 ) -> None:
     """Apply effects from `source` to `target`. `at` is the chosen cell of a teleport.
+
+    `spell` and `spell_level` say which spell and slot the effects come from, if any.
 
     `save_dc` is the DC of the save these effects hang on, if any: a repeated save snapshots it.
     """
@@ -318,8 +323,10 @@ def apply_effects(
             case DamageEffect():
                 deal_damage(state, source, target, effect.amount, effect.damage_type, events)
             case HealEffect():
-                rolled = evaluate(effect.amount, variables_for(source), state.dice)
+                rolled = evaluate(effect.amount, variables_for(source, spell_level=spell_level), state.dice)
                 heal(state, target, rolled.total, events, source=source.id, dice=rolled.dice)
+            case SplitHealEffect():
+                _split_heal(state, source, effect, events)
             case ApplyConditionEffect():
                 _apply_condition(state, source, target, effect, origin, save_dc, events)
             case RemoveConditionEffect():
@@ -327,14 +334,51 @@ def apply_effects(
             case GrantActionEffect():
                 target.budget.actions += 1
             case SaveEffect():
-                dc = evaluate(effect.dc, variables_for(source), state.dice).total
+                dc = evaluate(effect.dc, variables_for(source, spell_level=spell_level), state.dice).total
                 success = saving_throw(state, target, effect.ability, dc, events, purpose="effect")
                 branch = effect.on_success if success else effect.on_failure
-                apply_effects(state, source, target, branch, origin, events, at=at, save_dc=dc)
+                apply_effects(
+                    state,
+                    source,
+                    target,
+                    branch,
+                    origin,
+                    events,
+                    at=at,
+                    save_dc=dc,
+                    spell=spell,
+                    spell_level=spell_level,
+                )
             case PushEffect():
                 push(state, source, target, effect.distance_ft, events)
             case TeleportEffect():
                 _teleport(source, at, origin, events)
+
+
+def _split_heal(state: GameState, user: Creature, effect: SplitHealEffect, events: list[Event]) -> None:
+    """Share one rolled pool among the user's party within range: the most hurt first, no one above the cap."""
+    rolled = evaluate(effect.amount, variables_for(user), state.dice)
+
+    def missing(ally: Creature) -> int:
+        return ally.max_hp - ally.hp
+
+    allies = sorted(
+        (
+            ally
+            for ally in state.creatures.values()
+            if ally.party == user.party
+            and ally.is_alive
+            and distance_ft(user.position, ally.position) <= effect.range_ft
+        ),
+        key=lambda ally: (-missing(ally), state.turn_order.index(ally.id)),
+    )
+    pool = rolled.total
+    for ally in allies:
+        share = min(pool, max(0, int(ally.max_hp * effect.cap_fraction) - ally.hp))
+        if share <= 0:
+            continue
+        pool -= share
+        heal(state, ally, share, events, source=user.id, dice=rolled.dice)
 
 
 def _teleport(creature: Creature, at: Cell | None, origin: str, events: list[Event]) -> None:

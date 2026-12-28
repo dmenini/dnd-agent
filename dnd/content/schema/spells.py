@@ -69,15 +69,16 @@ class SpellDamage(ContentModel):
 
 class Upcast(ContentModel):
     damage: str | None = Field(default=None, description="Extra damage dice per slot level above the spell level")
+    heal: str | None = Field(default=None, description="Extra healing dice per slot level above the spell level")
     count: int = Field(default=0, description="Extra targets per slot level above the spell level")
 
-    @field_validator("damage")
+    @field_validator("damage", "heal")
     @classmethod
-    def _one_dice_term(cls, damage: str | None) -> str | None:
-        if damage is not None and not SINGLE_DICE_TERM.fullmatch(damage):
-            msg = "upcast damage must be one dice term such as 1d6"
+    def _one_dice_term(cls, dice: str | None) -> str | None:
+        if dice is not None and not SINGLE_DICE_TERM.fullmatch(dice):
+            msg = "upcast dice must be one dice term such as 1d6"
             raise ValueError(msg)
-        return damage
+        return dice
 
 
 class SpellDef(ContentModel):
@@ -92,6 +93,7 @@ class SpellDef(ContentModel):
     attack: AttackKind | None = Field(default=None, description="Spell attack roll kind")
     save: SpellSave | None = Field(default=None, description="Saving throw against the spell")
     damage: SpellDamage | None = Field(default=None, description="Damage dealt")
+    heal: Expr | None = Field(default=None, description="Hit points restored to each target")
     effects: list[Effect] = Field(
         default=[], description="Effects on a hit (attack), on a failed save (save) or always (auto)"
     )
@@ -112,6 +114,10 @@ class SpellDef(ContentModel):
             problems.append("upcast is only for leveled spells")
         if isinstance(self.target, CellTarget | SelfTarget) and (self.attack or self.save):
             problems.append("cell and self targets have no attack or save")
+        if self.heal is not None and (
+            self.attack or not isinstance(self.target, CreatureTarget | CreaturesTarget) or self.target.side == "enemy"
+        ):
+            problems.append("heal needs an ally or any creature target and no attack")
         if problems:
             raise ValueError("; ".join(problems))
         return self

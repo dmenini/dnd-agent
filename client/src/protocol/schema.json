@@ -31,6 +31,7 @@
                 "push": "#/$defs/PushEffect",
                 "remove_condition": "#/$defs/RemoveConditionEffect",
                 "save": "#/$defs/SaveEffect",
+                "split_heal": "#/$defs/SplitHealEffect",
                 "teleport": "#/$defs/TeleportEffect"
               },
               "propertyName": "type"
@@ -41,6 +42,9 @@
               },
               {
                 "$ref": "#/$defs/HealEffect"
+              },
+              {
+                "$ref": "#/$defs/SplitHealEffect"
               },
               {
                 "$ref": "#/$defs/ApplyConditionEffect"
@@ -299,6 +303,7 @@
                 "not": "#/$defs/Not",
                 "self_has_condition": "#/$defs/SelfHasCondition",
                 "spell_is_area": "#/$defs/SpellIsArea",
+                "spell_min_level": "#/$defs/SpellMinLevel",
                 "spell_school": "#/$defs/SpellSchoolIs",
                 "target_has_condition": "#/$defs/TargetHasCondition",
                 "target_wears_metal_armor": "#/$defs/TargetWearsMetalArmor",
@@ -348,6 +353,9 @@
               },
               {
                 "$ref": "#/$defs/SpellIsArea"
+              },
+              {
+                "$ref": "#/$defs/SpellMinLevel"
               },
               {
                 "$ref": "#/$defs/AllOf"
@@ -469,6 +477,7 @@
                 "not": "#/$defs/Not",
                 "self_has_condition": "#/$defs/SelfHasCondition",
                 "spell_is_area": "#/$defs/SpellIsArea",
+                "spell_min_level": "#/$defs/SpellMinLevel",
                 "spell_school": "#/$defs/SpellSchoolIs",
                 "target_has_condition": "#/$defs/TargetHasCondition",
                 "target_wears_metal_armor": "#/$defs/TargetWearsMetalArmor",
@@ -518,6 +527,9 @@
               },
               {
                 "$ref": "#/$defs/SpellIsArea"
+              },
+              {
+                "$ref": "#/$defs/SpellMinLevel"
               },
               {
                 "$ref": "#/$defs/AllOf"
@@ -852,6 +864,7 @@
                 "push": "#/$defs/PushEffect",
                 "remove_condition": "#/$defs/RemoveConditionEffect",
                 "save": "#/$defs/SaveEffect",
+                "split_heal": "#/$defs/SplitHealEffect",
                 "teleport": "#/$defs/TeleportEffect"
               },
               "propertyName": "type"
@@ -862,6 +875,9 @@
               },
               {
                 "$ref": "#/$defs/HealEffect"
+              },
+              {
+                "$ref": "#/$defs/SplitHealEffect"
               },
               {
                 "$ref": "#/$defs/ApplyConditionEffect"
@@ -2884,6 +2900,7 @@
               "not": "#/$defs/Not",
               "self_has_condition": "#/$defs/SelfHasCondition",
               "spell_is_area": "#/$defs/SpellIsArea",
+              "spell_min_level": "#/$defs/SpellMinLevel",
               "spell_school": "#/$defs/SpellSchoolIs",
               "target_has_condition": "#/$defs/TargetHasCondition",
               "target_wears_metal_armor": "#/$defs/TargetWearsMetalArmor",
@@ -2933,6 +2950,9 @@
             },
             {
               "$ref": "#/$defs/SpellIsArea"
+            },
+            {
+              "$ref": "#/$defs/SpellMinLevel"
             },
             {
               "$ref": "#/$defs/AllOf"
@@ -3714,7 +3734,8 @@
             "crit_threshold",
             "saving_throw",
             "speed",
-            "sculpt_count"
+            "sculpt_count",
+            "healing"
           ],
           "title": "Affects",
           "type": "string"
@@ -3774,6 +3795,7 @@
                   "not": "#/$defs/Not",
                   "self_has_condition": "#/$defs/SelfHasCondition",
                   "spell_is_area": "#/$defs/SpellIsArea",
+                  "spell_min_level": "#/$defs/SpellMinLevel",
                   "spell_school": "#/$defs/SpellSchoolIs",
                   "target_has_condition": "#/$defs/TargetHasCondition",
                   "target_wears_metal_armor": "#/$defs/TargetWearsMetalArmor",
@@ -3823,6 +3845,9 @@
                 },
                 {
                   "$ref": "#/$defs/SpellIsArea"
+                },
+                {
+                  "$ref": "#/$defs/SpellMinLevel"
                 },
                 {
                   "$ref": "#/$defs/AllOf"
@@ -3915,6 +3940,7 @@
                 "push": "#/$defs/PushEffect",
                 "remove_condition": "#/$defs/RemoveConditionEffect",
                 "save": "#/$defs/SaveEffect",
+                "split_heal": "#/$defs/SplitHealEffect",
                 "teleport": "#/$defs/TeleportEffect"
               },
               "propertyName": "type"
@@ -3925,6 +3951,9 @@
               },
               {
                 "$ref": "#/$defs/HealEffect"
+              },
+              {
+                "$ref": "#/$defs/SplitHealEffect"
               },
               {
                 "$ref": "#/$defs/ApplyConditionEffect"
@@ -3962,6 +3991,7 @@
                 "push": "#/$defs/PushEffect",
                 "remove_condition": "#/$defs/RemoveConditionEffect",
                 "save": "#/$defs/SaveEffect",
+                "split_heal": "#/$defs/SplitHealEffect",
                 "teleport": "#/$defs/TeleportEffect"
               },
               "propertyName": "type"
@@ -3972,6 +4002,9 @@
               },
               {
                 "$ref": "#/$defs/HealEffect"
+              },
+              {
+                "$ref": "#/$defs/SplitHealEffect"
               },
               {
                 "$ref": "#/$defs/ApplyConditionEffect"
@@ -4490,6 +4523,28 @@
       "title": "SpellIsArea",
       "type": "object"
     },
+    "SpellMinLevel": {
+      "additionalProperties": false,
+      "properties": {
+        "level": {
+          "description": "Minimum spell level",
+          "title": "Level",
+          "type": "integer"
+        },
+        "type": {
+          "const": "spell_min_level",
+          "description": "The spell's own level (not the slot) is at least `level`",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "level"
+      ],
+      "title": "SpellMinLevel",
+      "type": "object"
+    },
     "SpellSchoolIs": {
       "additionalProperties": false,
       "properties": {
@@ -4520,6 +4575,48 @@
         "school"
       ],
       "title": "SpellSchoolIs",
+      "type": "object"
+    },
+    "SplitHealEffect": {
+      "additionalProperties": false,
+      "properties": {
+        "amount": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "Healing pool expression",
+          "title": "Amount"
+        },
+        "cap_fraction": {
+          "default": 0.5,
+          "description": "No ally is healed above this fraction of its maximum HP",
+          "title": "Cap Fraction",
+          "type": "number"
+        },
+        "range_ft": {
+          "description": "Range in feet from the user",
+          "title": "Range Ft",
+          "type": "integer"
+        },
+        "type": {
+          "const": "split_heal",
+          "description": "Splits a pool of healing among the user's party within range",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "amount",
+        "range_ft",
+        "cap_fraction"
+      ],
+      "title": "SplitHealEffect",
       "type": "object"
     },
     "TargetHasCondition": {

@@ -20,6 +20,13 @@ class HealEffect(ContentModel):
     amount: Expr = Field(description="Healing expression")
 
 
+class SplitHealEffect(ContentModel):
+    type: Literal["split_heal"] = Field(description="Splits a pool of healing among the user's party within range")
+    amount: Expr = Field(description="Healing pool expression")
+    range_ft: int = Field(description="Range in feet from the user")
+    cap_fraction: float = Field(default=0.5, description="No ally is healed above this fraction of its maximum HP")
+
+
 class TurnUntil(ContentModel):
     type: Literal["turn"] = Field(description="Ends at a turn boundary")
     boundary: Boundary = Field(description="Start or end of the turn")
@@ -81,6 +88,7 @@ class SaveEffect(ContentModel):
 Effect = Annotated[
     DamageEffect
     | HealEffect
+    | SplitHealEffect
     | ApplyConditionEffect
     | RemoveConditionEffect
     | GrantActionEffect

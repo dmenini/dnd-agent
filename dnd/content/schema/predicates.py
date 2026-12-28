@@ -67,6 +67,11 @@ class SpellIsArea(ContentModel):
     type: Literal["spell_is_area"] = Field(description="The spell affects an area")
 
 
+class SpellMinLevel(ContentModel):
+    type: Literal["spell_min_level"] = Field(description="The spell's own level (not the slot) is at least `level`")
+    level: int = Field(description="Minimum spell level")
+
+
 class AllOf(ContentModel):
     type: Literal["all"] = Field(description="All sub-predicates hold")
     of: list["Predicate"] = Field(description="Sub-predicates")
@@ -96,6 +101,7 @@ Predicate = Annotated[
     | TargetWearsMetalArmor
     | SpellSchoolIs
     | SpellIsArea
+    | SpellMinLevel
     | AllOf
     | AnyOf
     | Not,

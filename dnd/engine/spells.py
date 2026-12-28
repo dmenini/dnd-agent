@@ -5,8 +5,9 @@ from dnd.content.schema.spells import AreaTarget, CellTarget, CreaturesTarget, C
 from dnd.engine.abilities import ability_mod, variables_for
 from dnd.engine.areas import DIRECTIONS, Direction, area_cells, blocked_indexes, line_cells, template
 from dnd.engine.choices import AimChoice, AimOption, CastChoice, CastOption, IllegalChoice, Option
-from dnd.engine.combat import apply_damage, apply_effects, deal_damage, resolve_attack, roll_damage, saving_throw
+from dnd.engine.combat import apply_damage, apply_effects, deal_damage, heal, resolve_attack, roll_damage, saving_throw
 from dnd.engine.events import Contribution, Event, ResourceSpent, SpellCast
+from dnd.engine.expressions import evaluate
 from dnd.engine.geometry import FEET_PER_SQUARE, NEIGHBOR_ORDER, distance_ft, line_of_sight
 from dnd.engine.modifiers import Query, query
 from dnd.engine.profiles import AttackProfile
@@ -34,6 +35,18 @@ def damage_expression(caster: Creature, spell: SpellDef, slot: int | None) -> st
         return str(spell.damage.amount)
     dice, sides = spell.upcast.damage.split("d")
     return f"{spell.damage.amount} + {int(dice) * extra_levels}d{sides}"
+
+
+def heal_expression(caster: Creature, spell: SpellDef, slot: int | None) -> str:  # noqa: ARG001
+    """The healing dice of a cast: the base healing plus the upcast dice for each slot level above the spell level."""
+    if spell.heal is None:
+        msg = f"spell {spell.id} heals nothing"
+        raise ValueError(msg)
+    extra_levels = (slot or spell.level) - spell.level
+    if spell.upcast is None or spell.upcast.heal is None or extra_levels == 0:
+        return str(spell.heal)
+    dice, sides = spell.upcast.heal.split("d")
+    return f"{spell.heal} + {int(dice) * extra_levels}d{sides}"
 
 
 def spell_profile(caster: Creature, spell: SpellDef, slot: int | None) -> AttackProfile:
@@ -207,7 +220,19 @@ def _resolve_save(
         total = rolled.total // 2 if saved else rolled.total
         apply_damage(state, actor, target, total, rolled.dice, spell.damage.damage_type, events)
     if not saved and target.is_alive:
-        apply_effects(state, actor, target, spell.effects, spell.id, events, save_dc=dc)
+        apply_effects(
+            state, actor, target, spell.effects, spell.id, events, save_dc=dc, spell=spell, spell_level=slot or 0
+        )
+
+
+def _resolve_heal(
+    state: GameState, caster: Creature, target: Creature, spell: SpellDef, slot: int | None, events: list[Event]
+) -> None:
+    """Roll the healing, add the healing rules of the caster and heal the target."""
+    level = slot or 0
+    rolled = evaluate(heal_expression(caster, spell, slot), variables_for(caster, spell_level=level), state.dice)
+    bonus = query(state, Query(kind="healing", actor=caster.id, target=target.id, spell=spell, spell_level=level))
+    heal(state, target, rolled.total + bonus.add, events, source=caster.id, dice=rolled.dice)
 
 
 def resolve_cast(state: GameState, actor: Creature, choice: CastChoice, events: list[Event]) -> None:
@@ -231,8 +256,10 @@ def resolve_cast(state: GameState, actor: Creature, choice: CastChoice, events: 
         if spell.damage is not None:
             expression = damage_expression(actor, spell, choice.slot)
             deal_damage(state, actor, target, expression, spell.damage.damage_type, events, spell_level=level)
+        if spell.heal is not None:
+            _resolve_heal(state, actor, target, spell, choice.slot, events)
         if target.is_alive:
-            apply_effects(state, actor, target, spell.effects, spell.id, events)
+            apply_effects(state, actor, target, spell.effects, spell.id, events, spell=spell, spell_level=level)
 
 
 def needs_aim(spell: SpellDef) -> bool:
@@ -372,7 +399,9 @@ def resolve_aim(
     """
     _announce(actor, spell, slot, events)
     if isinstance(spell.target, CellTarget):
-        apply_effects(state, actor, actor, spell.effects, spell.id, events, at=choice.at)
+        apply_effects(
+            state, actor, actor, spell.effects, spell.id, events, at=choice.at, spell=spell, spell_level=slot or 0
+        )
         return
     cells = hit_cells(state, actor, spell, choice.at)
     level = slot or 0
@@ -393,4 +422,4 @@ def resolve_aim(
             total = rolled.total // 2 if saved else rolled.total
             apply_damage(state, actor, creature, total, rolled.dice, spell.damage.damage_type, events)
         if not saved and creature.is_alive:
-            apply_effects(state, actor, creature, spell.effects, spell.id, events)
+            apply_effects(state, actor, creature, spell.effects, spell.id, events, spell=spell, spell_level=level)
