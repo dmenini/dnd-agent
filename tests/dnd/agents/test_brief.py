@@ -89,7 +89,7 @@ def test_brief_lists_cast_options(arena: Arena) -> None:
     brief = _brief(state)
     assert "- cast fire_bolt" in brief
     assert "cantrip" in brief
-    assert "targets from: wolf" in brief
+    assert "one target from: wolf" in brief
     assert "- cast shatter (" in brief
     assert "sphere 10 ft, range 60 ft" in brief
     assert "slots 2" in brief
@@ -97,4 +97,4 @@ def test_brief_lists_cast_options(arena: Arena) -> None:
     assert "- cast misty_step" in brief
     assert "candidate cell id" in brief
     assert "- cast magic_missile" in brief
-    assert "slot 1: 3" in brief
+    assert "give exactly this many target ids (slot 1: 3, slot 2: 4), the same id may repeat" in brief

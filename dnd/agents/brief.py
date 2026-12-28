@@ -60,10 +60,14 @@ def _cast_line(option: CastOption) -> str:
     slots = f"slots {', '.join(str(slot) for slot in option.slots)}" if option.slots else "cantrip"
     head = f"- cast {option.spell} ({option.label}): level {option.level}, {slots}"
     match option.target:
-        case "creature" | "creatures":
+        case "creature":
+            return f"{head}, one target from: {', '.join(option.targets) or 'nobody'}"
+        case "creatures":
             counts = ", ".join(f"slot {slot}: {count}" for slot, count in sorted(option.count.items()) if slot)
-            count = f" ({counts})" if counts else ""
-            return f"{head}, targets{count} from: {', '.join(option.targets) or 'nobody'}"
+            return (
+                f"{head}, give exactly this many target ids ({counts}), the same id may repeat, "
+                f"from: {', '.join(option.targets) or 'nobody'}"
+            )
         case "area":
             area = f"{option.shape} {option.size_ft} ft, range {option.range_ft} ft"
             return f"{head}, {area}; give focus = a creature id to hit"

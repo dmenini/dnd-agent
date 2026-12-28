@@ -60,6 +60,15 @@ def _visible_enemy_ids(view: PartyView, actor_id: str) -> set[str]:
     }
 
 
+def _cast_slot(step: CastStep, pending: PendingChoice) -> int | None:
+    """The step's slot, or None for an offered cantrip: a cantrip spends no slot, whatever slot the plan names."""
+    cantrip = any(
+        isinstance(option, CastOption) and option.spell == step.spell and option.level == 0
+        for option in pending.options
+    )
+    return None if cantrip else step.slot
+
+
 def _opens_aim(step: CastStep, pending: PendingChoice) -> bool:
     """True when the step's spell is offered with an area or cell target, so an aim step follows."""
     return any(
@@ -102,7 +111,7 @@ def _match(step: PlanStep, pending: PendingChoice, candidates: dict[str, Candida
             )
             return UseChoice(action=step.action, target=step.target) if offered else None
         case CastStep():
-            choice = CastChoice(spell=step.spell, slot=step.slot, targets=step.targets)
+            choice = CastChoice(spell=step.spell, slot=_cast_slot(step, pending), targets=step.targets)
             return choice if is_offered(pending.options, pending.actor, choice) else None
         case SimpleStep():
             offered = any(isinstance(option, SimpleOption) and option.type == step.type for option in pending.options)

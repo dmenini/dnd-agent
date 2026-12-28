@@ -402,6 +402,18 @@ def test_cast_step_matches_an_offered_option(arena: Arena) -> None:
     assert state.pending is not None
     fire_bolt = CastStep(spell="fire_bolt", targets=["wolf_1"])
     assert _match(fire_bolt, state.pending, {}) == CastChoice(spell="fire_bolt", targets=["wolf_1"])
+    repeated = CastStep(spell="magic_missile", slot=1, targets=["wolf_1", "wolf_1", "wolf_2"])
+    assert _match(repeated, state.pending, {}) == CastChoice(
+        spell="magic_missile", slot=1, targets=["wolf_1", "wolf_1", "wolf_2"]
+    )
+
+
+@pytest.mark.parametrize("slot", [0, 1])
+def test_cast_step_drops_the_slot_of_a_cantrip(arena: Arena, slot: int) -> None:
+    state, _ = arena(SPELL_ROWS, [WREN, *WOLVES], forced_rolls=[20, 1, 1])
+    assert state.pending is not None
+    step = CastStep(spell="fire_bolt", slot=slot, targets=["wolf_1"])
+    assert _match(step, state.pending, {}) == CastChoice(spell="fire_bolt", targets=["wolf_1"])
 
 
 @pytest.mark.asyncio
