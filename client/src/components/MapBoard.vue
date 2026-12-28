@@ -17,6 +17,8 @@ import {
 } from '../map/hitTest';
 import { emptyOverlay, type Overlay } from '../map/overlay';
 import { applyFrame } from '../map/applyFrame';
+import { cueFor } from '../audio/cueFor';
+import { sfx } from '../audio/sfx';
 import { planGroup } from '../map/effects/planner';
 import { EffectPlayer } from '../map/effects/player';
 import type { Frame } from '../map/effects/types';
@@ -68,7 +70,15 @@ let app: Application | null = null;
 let resizeObserver: ResizeObserver | null = null;
 let currentScene: Scene | null = null;
 const currentTransform = ref<BoardTransform | null>(null);
-const player = new EffectPlayer();
+const player = new EffectPlayer({
+  onStepStart: (step) => {
+    const cue = cueFor(step);
+    if (cue) {
+      sfx.play(cue);
+    }
+  },
+  onSkip: () => sfx.stopAll()
+});
 // The player's `busy` getter is not reactive, so the template reads this mirror.
 const effectsBusy = ref(false);
 let handles: BoardHandles | null = null;

@@ -27,6 +27,11 @@ export const STRINGS = {
     label: 'Say or do something',
     thinking: 'The Dungeon Master is thinking…'
   },
+  sound: {
+    on: 'Sound on',
+    off: 'Sound off',
+    credits: 'Sound credits'
+  },
   status: {
     connecting: 'Connecting to the table…',
     reconnecting: 'Reconnecting to the table…'

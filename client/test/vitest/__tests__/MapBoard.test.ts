@@ -4,6 +4,7 @@ import type { PartyView } from '../../../src/protocol/protocol';
 import MapBoard from '../../../src/components/MapBoard.vue';
 import { emptyOverlay, type Overlay } from '../../../src/map/overlay';
 import type { Chip } from '../../../src/screen/chips';
+import { sfx } from '../../../src/audio/sfx';
 import { applyFrame } from '../../../src/map/applyFrame';
 import { planGroup } from '../../../src/map/effects/planner';
 import type { EffectGroup } from '../../../src/map/effects/types';
@@ -35,6 +36,9 @@ vi.mock('pixi.js', () => ({
 }));
 vi.mock('../../../src/map/renderBoard', () => ({
   renderBoard: vi.fn(() => ({ tokens: new Map(), effects: {} }))
+}));
+vi.mock('../../../src/audio/sfx', () => ({
+  sfx: { play: vi.fn(), stopAll: vi.fn() }
 }));
 vi.mock('../../../src/map/applyFrame', () => ({ applyFrame: vi.fn() }));
 vi.mock('../../../src/map/effects/planner', () => ({ planGroup: vi.fn() }));
@@ -411,5 +415,28 @@ it('MapBoard_takes_focus_back_when_skip_removes_the_focused_button', async () =>
   await button.trigger('click');
   await flushPromises();
   expect(document.activeElement).toBe(wrapper.element);
+  wrapper.unmount();
+});
+
+it('MapBoard_plays_the_sound_of_a_step_when_it_starts', async () => {
+  vi.mocked(planGroup).mockReset();
+  vi.mocked(planGroup).mockReturnValue(blinkGroup('wolf_1'));
+  vi.mocked(sfx.play).mockClear();
+  const wrapper = await mountBoard(makeView(5));
+  await wrapper.setProps({ liveEvents: [liveEntry(1, makeView(5))] });
+  expect(sfx.play).not.toHaveBeenCalled();
+  tickOnce();
+  expect(sfx.play).toHaveBeenCalledExactlyOnceWith('heal');
+  wrapper.unmount();
+});
+
+it('MapBoard_skip_stops_the_running_sounds', async () => {
+  vi.mocked(planGroup).mockReset();
+  vi.mocked(planGroup).mockReturnValue(blinkGroup('wolf_1'));
+  vi.mocked(sfx.stopAll).mockClear();
+  const wrapper = await mountBoard(makeView(5));
+  await wrapper.setProps({ liveEvents: [liveEntry(1, makeView(5))] });
+  await wrapper.get('[data-test="skip-effects"]').trigger('click');
+  expect(sfx.stopAll).toHaveBeenCalledTimes(1);
   wrapper.unmount();
 });
