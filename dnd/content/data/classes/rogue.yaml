@@ -20,6 +20,7 @@ class:
             type: all
             of:
               - {type: attack_hit}
+              - {type: attack_is_weapon}
               - {type: attack_is_finesse_or_ranged}
               - {type: not, of: {type: self_has_condition, condition: sneak_attacked}}
               - type: any

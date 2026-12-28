@@ -289,3 +289,20 @@ def test_finesse_or_ranged_predicate(make_game: Callable[..., GameState]) -> Non
     wolf_bite = attack_profiles(wolf)[0]
     assert not evaluate_predicate(state, predicate, wolf, scout, wolf_bite)
     assert evaluate_predicate(state, predicate, wolf, scout, _ranged(wolf_bite))
+
+
+@pytest.mark.parametrize("feature_id", ["sneak_attack", "sneak_attack_2d6"])
+def test_ranged_spell_attack_gets_no_sneak_dice(
+    make_game: Callable[..., GameState], content: ContentDB, feature_id: str
+) -> None:
+    state = make_game()
+    scout, wolf = state.creatures["scout"], state.creatures["wolf"]
+    spell_attack = _ranged(_profile(state)).model_copy(update={"source": "spell"})
+    weapon_attack = _ranged(_profile(state))
+    rogue = content.classes["rogue"]
+    feature = next(feature for feature in rogue.features if feature.id == feature_id)
+    advantage = RollOutcome(mode="advantage", hit=True, crit=False)
+    for trigger in feature.triggers:
+        assert trigger.when is not None
+        assert evaluate_predicate(state, trigger.when, scout, wolf, weapon_attack, outcome=advantage)
+        assert not evaluate_predicate(state, trigger.when, scout, wolf, spell_attack, outcome=advantage)
