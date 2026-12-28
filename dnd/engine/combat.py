@@ -38,7 +38,7 @@ from dnd.engine.events import (
 from dnd.engine.expressions import Evaluated, evaluate
 from dnd.engine.geometry import FEET_PER_SQUARE, can_step, distance_ft
 from dnd.engine.modifiers import Query, query, roll_mode
-from dnd.engine.predicates import ADJACENT_FT, RollOutcome, is_incapacitated
+from dnd.engine.predicates import ADJACENT_FT, RollOutcome, is_incapacitated, occupies_cell
 from dnd.engine.profiles import AttackProfile
 from dnd.engine.savingthrows import saving_throw
 from dnd.engine.state import ActiveCondition, ActiveRepeatSave, Creature, DeathSaves, GameState
@@ -580,7 +580,7 @@ def push(state: GameState, source: Creature, target: Creature, distance_ft: int,
     step = (_sign(target.position[0] - source.position[0]), _sign(target.position[1] - source.position[1]))
     if step == (0, 0):
         return
-    occupied = {c.position for c in state.creatures.values() if c.is_alive and c.id != target.id}
+    occupied = {c.position for c in state.creatures.values() if occupies_cell(c) and c.id != target.id}
     path: list[Cell] = []
     position = target.position
     for _ in range(distance_ft // FEET_PER_SQUARE):

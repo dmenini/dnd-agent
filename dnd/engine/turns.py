@@ -28,12 +28,12 @@ _REVIVE = 20
 
 
 def check_encounter_end(state: GameState, events: list[Event]) -> bool:
-    """End the encounter once a party has no conscious member. Return True if the encounter is over."""
+    """End the encounter once a party has no conscious member; summons do not count. Return True if it is over."""
     if state.outcome is not None:
         return True
     update_sightings(state)
     for party in state.parties:
-        if any(c.is_conscious for c in state.creatures.values() if c.party == party):
+        if any(c.is_conscious for c in state.creatures.values() if c.party == party and c.summon is None):
             continue
         winner = next(other for other in state.parties if other != party)
         _end(state, events, Outcome(winner=winner, round=state.round))

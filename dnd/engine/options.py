@@ -7,7 +7,7 @@ from dnd.engine.events import Contribution
 from dnd.engine.geometry import distance_ft, line_of_sight
 from dnd.engine.modifiers import Query, query, roll_mode
 from dnd.engine.movement import provokers_by_cell, reachable_for
-from dnd.engine.predicates import ADJACENT_FT, condition_ids, evaluate_predicate, is_incapacitated
+from dnd.engine.predicates import ADJACENT_FT, condition_ids, evaluate_predicate, is_incapacitated, is_targetable
 from dnd.engine.profiles import AttackProfile, attack_profiles
 from dnd.engine.spells import cast_options
 from dnd.engine.state import Creature, GameState
@@ -76,7 +76,10 @@ def _known_hostiles(state: GameState, actor: Creature) -> list[Creature]:
     return [
         target
         for target in state.creatures.values()
-        if target.is_alive and target.party != actor.party and knows(state, actor.party, target)
+        if target.is_alive
+        and is_targetable(target)
+        and target.party != actor.party
+        and knows(state, actor.party, target)
     ]
 
 
@@ -141,6 +144,7 @@ def attack_options(state: GameState, actor: Creature) -> list[AttackOption]:
             target.id
             for target in state.creatures.values()
             if target.is_alive
+            and is_targetable(target)
             and target.party != actor.party
             and not is_hidden(target)
             and _in_range(state, actor, target, profile)

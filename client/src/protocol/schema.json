@@ -2365,6 +2365,21 @@
           "title": "Conditions",
           "type": "array"
         },
+        "control": {
+          "anyOf": [
+            {
+              "enum": [
+                "own_turn",
+                "commanded"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Control"
+        },
         "creature_type": {
           "enum": [
             "aberration",
@@ -2443,6 +2458,17 @@
           ],
           "title": "Position",
           "type": "array"
+        },
+        "summon_owner": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Summon Owner"
         }
       },
       "required": [
@@ -2455,6 +2481,8 @@
         "conditions",
         "health",
         "dead",
+        "summon_owner",
+        "control",
         "details"
       ],
       "title": "CreatureView",

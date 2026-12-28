@@ -8,7 +8,7 @@ from dnd.content import Cell
 from dnd.engine.choices import IllegalChoice, OpportunityAttackOption, PendingChoice, SimpleOption
 from dnd.engine.events import Event, Moved, ReactionOffered
 from dnd.engine.geometry import FEET_PER_SQUARE, StepCost, distance_ft, find_path, find_paths, reachable_cells
-from dnd.engine.predicates import can_react, condition_ids
+from dnd.engine.predicates import can_react, condition_ids, is_targetable, occupies_cell
 from dnd.engine.profiles import AttackProfile, attack_profiles
 from dnd.engine.sightings import update_sightings
 from dnd.engine.state import Creature, GameState, MoveInProgress
@@ -31,13 +31,15 @@ class _Threat(BaseModel):
 
 
 def occupied_cells(state: GameState, ignoring: str) -> set[Cell]:
-    return {c.position for c in state.creatures.values() if c.is_alive and c.id != ignoring}
+    return {c.position for c in state.creatures.values() if occupies_cell(c) and c.id != ignoring}
 
 
 def _known_occupied_cells(state: GameState, mover: Creature) -> set[Cell]:
     """Cells the mover's party knows to be occupied by another living creature."""
     return {
-        c.position for c in state.creatures.values() if c.is_alive and c.id != mover.id and knows(state, mover.party, c)
+        c.position
+        for c in state.creatures.values()
+        if occupies_cell(c) and c.id != mover.id and knows(state, mover.party, c)
     }
 
 
@@ -50,7 +52,7 @@ def _threats(state: GameState, mover: Creature, *, known_only: bool = False) -> 
 
     With `known_only`, only creatures the mover's party can see count: planning must not reveal hidden enemies.
     """
-    if mover.budget.disengaged or is_hidden(mover):
+    if mover.budget.disengaged or is_hidden(mover) or not is_targetable(mover):
         return []
     threats = []
     for creature in sorted(state.creatures.values(), key=lambda c: c.id):
@@ -78,7 +80,7 @@ def step_feet(state: GameState, actor: Creature) -> int:
 
 
 def _enemy_cells(state: GameState, actor: Creature) -> set[Cell]:
-    return {c.position for c in state.creatures.values() if c.is_alive and c.party != actor.party}
+    return {c.position for c in state.creatures.values() if occupies_cell(c) and c.party != actor.party}
 
 
 def step_cost_for(state: GameState, actor: Creature) -> StepCost:

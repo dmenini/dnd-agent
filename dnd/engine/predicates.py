@@ -48,6 +48,21 @@ class RollOutcome:
     crit: bool
 
 
+def is_present(creature: Creature) -> bool:
+    """False once a summon has vanished: it stays in the state for its ids but is out of play."""
+    return not creature.gone
+
+
+def is_targetable(creature: Creature) -> bool:
+    """Whether an attack, spell or area can pick the creature: present, and not a summon that cannot be targeted."""
+    return is_present(creature) and (creature.summon is None or creature.summon.targetable)
+
+
+def occupies_cell(creature: Creature) -> bool:
+    """Whether the creature takes up its cell: alive, present, and not a summon that does not block."""
+    return creature.is_alive and is_present(creature) and (creature.summon is None or creature.summon.blocks)
+
+
 def condition_ids(state: GameState, creature: Creature) -> list[str]:
     """Active condition ids plus those they also apply, recursively, deduplicated in first-seen order."""
     found: dict[str, None] = {}

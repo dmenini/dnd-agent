@@ -31,6 +31,7 @@ from dnd.engine.events import Contribution, Event, ResourceSpent, SpellCast
 from dnd.engine.expressions import evaluate
 from dnd.engine.geometry import FEET_PER_SQUARE, NEIGHBOR_ORDER, distance_ft, line_of_sight
 from dnd.engine.modifiers import Query, query
+from dnd.engine.predicates import is_targetable, occupies_cell
 from dnd.engine.profiles import AttackProfile
 from dnd.engine.state import Concentration, Creature, GameState
 from dnd.engine.stealth import is_hidden
@@ -148,6 +149,7 @@ def _targets_of(state: GameState, actor: Creature, spell: SpellDef) -> list[str]
         target.id
         for target in state.creatures.values()
         if target.is_alive
+        and is_targetable(target)
         and _on_side(side, actor, target)
         and (not creature_types or target.creature_type in creature_types)
         and _in_spell_range(state, actor, target, spell)
@@ -457,7 +459,7 @@ def _teleport_cells(state: GameState, actor: Creature, spell: SpellDef) -> list[
     occupied = {
         creature.position
         for creature in state.creatures.values()
-        if creature.is_alive and knows(state, actor.party, creature)
+        if occupies_cell(creature) and knows(state, actor.party, creature)
     }
     return [
         cell
@@ -557,7 +559,12 @@ def resolve_aim(
     dc = variables_for(actor)["spell_dc"]
     half_on_success = spell.save is not None and spell.save.half_on_success
     for creature in sorted(state.creatures.values(), key=lambda c: c.id):
-        if creature.position not in cells or creature.dead or creature.id in choice.sculpt:
+        if (
+            creature.position not in cells
+            or creature.dead
+            or not is_targetable(creature)
+            or creature.id in choice.sculpt
+        ):
             continue
         saved = spell.save is not None and saving_throw(
             state, creature, spell.save.ability, dc, events, purpose="spell", source=actor

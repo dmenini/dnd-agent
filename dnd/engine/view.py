@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict
 
 from dnd.content import Ability, ActionDef, Cell, CreatureType
 from dnd.engine.choices import PendingChoice
-from dnd.engine.predicates import condition_ids
+from dnd.engine.predicates import condition_ids, is_present
 from dnd.engine.profiles import AttackProfile, attack_profiles
 from dnd.engine.state import (
     ActiveCondition,
@@ -61,6 +61,8 @@ class CreatureView(_Model):
     conditions: list[str]
     health: HealthState
     dead: bool
+    summon_owner: str | None
+    control: Literal["own_turn", "commanded"] | None
     details: CreatureDetails | None
 
 
@@ -148,6 +150,8 @@ def _creature_view(
         conditions=condition_ids(state, creature),
         health=health_state(creature.hp, creature.max_hp, dead=creature.dead),
         dead=creature.dead,
+        summon_owner=creature.summon.owner if creature.summon is not None else None,
+        control=creature.summon.control if creature.summon is not None else None,
         details=_details(state, creature.id, party, debug=debug) if with_details else None,
     )
 
@@ -164,7 +168,7 @@ def party_view(state: GameState, party: str, *, debug: bool = False) -> PartyVie
     creatures = [
         _creature_view(state, creature, party, debug=debug, with_details=debug or creature.party == party)
         for creature in state.creatures.values()
-        if debug or over or knows(state, party, creature)
+        if is_present(creature) and (debug or over or knows(state, party, creature))
     ]
     pending = state.pending
     actor = state.creatures[pending.actor] if pending is not None else None
@@ -197,6 +201,6 @@ def party_view(state: GameState, party: str, *, debug: bool = False) -> PartyVie
                 round=sighting.round,
             )
             for sighting in state.sightings.get(party, [])
-            if sighting.creature not in shown_ids
+            if sighting.creature not in shown_ids and is_present(state.creatures[sighting.creature])
         ],
     )
