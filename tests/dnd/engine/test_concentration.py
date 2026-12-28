@@ -1,15 +1,17 @@
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 
 import pytest
+from pydantic import ValidationError
 
-from dnd.content import ConditionDef, ContentDB, SpellDef
+from dnd.content import ConditionDef, ContentDB, RemoveConditionEffect, SpellDef
 from dnd.engine import apply, new_game, party_events
 from dnd.engine.choices import CastChoice, SimpleChoice
-from dnd.engine.combat import take_damage
+from dnd.engine.combat import apply_effects, take_damage
 from dnd.engine.durations import add_condition, turn_boundary
-from dnd.engine.events import ConcentrationEnded, Event, SavingThrowRolled
+from dnd.engine.events import ConcentrationEnded, ConcentrationReason, Event, SavingThrowRolled
 from dnd.engine.state import ActiveCondition, Concentration, GameState
 
+Member = tuple[str, str, str, str, tuple[int, int]]
 ROWS = ["############", "#..........#", "#..........#", "#..........#", "############"]
 WREN = ("a", "wren", "character", "wren", (1, 2))
 ARIA = ("a", "aria", "character", "aria", (2, 3))
@@ -42,11 +44,12 @@ def _spell(spell_id: str = "bless_test", **changes: object) -> SpellDef:
 def _game(
     arena_content: Callable[..., ContentDB],
     spells: list[SpellDef],
-    forced_rolls: list[int] = (),  # type: ignore[assignment]
-    members: list[tuple] | None = None,
+    forced_rolls: Sequence[int] = (),
+    members: list[Member] | None = None,
+    rows: list[str] | None = None,
 ) -> GameState:
     members = members or MEMBERS
-    content = arena_content(ROWS, members)
+    content = arena_content(rows or ROWS, members)
     wren = content.characters["wren"].model_copy(update={"spells": [spell.id for spell in spells]})
     conditions = {cid: ConditionDef(id=cid, name=cid, description="A test condition.") for cid in TEST_CONDITIONS}
     conditions["paralyzed"] = ConditionDef(id="paralyzed", name="Paralyzed", description="Test.", incapacitated=True)
@@ -123,15 +126,15 @@ def test_new_concentration_spell_ends_the_old(arena_content: Callable[..., Conte
     ("caster", "other", "reason"), [("wren", "wolf", "incapacitated"), ("wolf", "wren", "dead")], ids=["down", "dead"]
 )
 def test_downed_caster_loses_concentration(
-    arena_content: Callable[..., ContentDB], caster: str, other: str, reason: str
+    arena_content: Callable[..., ContentDB], caster: str, other: str, reason: ConcentrationReason
 ) -> None:
     state = _game(arena_content, [_spell()])
-    _link(state, caster, ["aria"])
+    _link(state, caster, ["aria", "bram"])
     events: list[Event] = []
     downed = state.creatures[caster]
     take_damage(state, downed, downed.hp, False, events)
     assert [e for e in events if isinstance(e, SavingThrowRolled)] == []
-    assert _endings(events) == [ConcentrationEnded(actor=caster, spell="bless_test", reason=reason)]  # type: ignore[arg-type]
+    assert _endings(events) == [ConcentrationEnded(actor=caster, spell="bless_test", reason=reason)]
     assert (downed.concentration, _blessed(state)) == (None, [])
 
 
@@ -181,11 +184,32 @@ def test_expiry_ends_concentration(arena_content: Callable[..., ContentDB]) -> N
     assert state.creatures["wren"].concentration is None
 
 
-@pytest.mark.parametrize(("wren_hp", "shown"), [(5, True), (0, False)], ids=["known", "unknown"])
+@pytest.mark.parametrize(("wall", "shown"), [(".", True), ("#", False)], ids=["known", "unknown"])
 def test_concentration_ended_is_hidden_without_the_caster(
-    arena_content: Callable[..., ContentDB], wren_hp: int, shown: bool
+    arena_content: Callable[..., ContentDB], wall: str, shown: bool
 ) -> None:
-    state = _game(arena_content, [_spell()], members=[WREN, WOLF])
-    state.creatures["wren"].hp = wren_hp  # a party with no conscious member sees nothing
+    rows = ["#######", f"#.{wall}...#", "#######"]
+    state = _game(
+        arena_content,
+        [_spell()],
+        members=[("a", "wren", "character", "wren", (1, 1)), ("b", "wolf", "monster", "wolf", (5, 1))],
+        rows=rows,
+    )
     ended = ConcentrationEnded(actor="wolf", spell="bless_test", reason="damage")
     assert (ended in party_events(state, state, "a", [ended])) == shown
+
+
+def test_curing_one_target_keeps_concentration_for_the_others(arena_content: Callable[..., ContentDB]) -> None:
+    state = _game(arena_content, [_spell()])
+    state, _ = apply(state, CastChoice(spell="bless_test", slot=1, targets=["aria", "bram"]))
+    events: list[Event] = []
+    effect = RemoveConditionEffect(type="remove_condition", conditions=["blessed"])
+    apply_effects(state, state.creatures["wren"], state.creatures["aria"], [effect], "cure", events)
+    assert _blessed(state) == ["bram"]
+    assert state.creatures["wren"].concentration is not None
+    assert _endings(events) == []
+
+
+def test_concentration_needs_a_creature_or_self_target() -> None:
+    with pytest.raises(ValidationError, match="concentration needs"):
+        _spell(target={"type": "cell"})

@@ -122,6 +122,8 @@ class SpellDef(ContentModel):
             or self.target.side == "enemy"
         ):
             problems.append("heal needs an ally or any creature target and no attack or save")
+        if self.concentration and not isinstance(self.target, SelfTarget | CreatureTarget | CreaturesTarget):
+            problems.append("concentration needs a self, creature or creatures target")
         if problems:
             raise ValueError("; ".join(problems))
         return self
