@@ -29,6 +29,7 @@ from dnd.engine.sightings import update_sightings
 from dnd.engine.spells import aim_option, check_aim, is_offered, needs_aim, resolve_aim, resolve_cast
 from dnd.engine.state import CastInProgress, Creature, GameState, TurnBudget
 from dnd.engine.stats import speed_ft
+from dnd.engine.stealth import find_hidden, hide
 from dnd.engine.turns import check_encounter_end, end_turn
 
 
@@ -152,6 +153,7 @@ def _attack(state: GameState, actor: Creature, choice: AttackChoice, events: lis
 
 def _offer_turn(state: GameState, events: list[Event]) -> None:
     """Offer the current actor its turn options, unless the encounter is over or the actor is down."""
+    find_hidden(state, events)
     if check_encounter_end(state, events):
         return
     actor = state.current_actor
@@ -268,6 +270,9 @@ def _simple_action(state: GameState, actor: Creature, choice: SimpleChoice, even
                 target=actor,
             )
             add_condition(state, actor, dodging, events)
+        case "hide":
+            budget.actions -= 1
+            hide(state, actor, events)
         case "stand_up":
             budget.movement_left_ft -= speed_ft(state, actor) // 2
             remove_conditions(state, actor, lambda active: active.condition != "prone", events)

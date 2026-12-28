@@ -12,6 +12,7 @@ from dnd.engine.profiles import AttackProfile, attack_profiles
 from dnd.engine.spells import cast_options
 from dnd.engine.state import Creature, GameState
 from dnd.engine.stats import speed_ft
+from dnd.engine.stealth import can_hide
 from dnd.engine.visibility import knows
 
 END_TURN = SimpleOption(type="end_turn", label="End turn", cost="free")
@@ -39,6 +40,8 @@ def turn_options(state: GameState, actor: Creature) -> list[Option]:
                 SimpleOption(type="dodge", label="Dodge", cost="action"),
             ]
         )
+    if actor.budget.actions >= 1 and can_hide(state, actor):
+        options.append(SimpleOption(type="hide", label="Hide", cost="action"))
     options.extend(use_options(state, actor))
     options.extend(cast_options(state, actor))
     stand_up_cost = speed_ft(state, actor) // 2

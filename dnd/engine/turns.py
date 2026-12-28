@@ -17,6 +17,7 @@ from dnd.engine.options import turn_options
 from dnd.engine.sightings import update_sightings
 from dnd.engine.state import Creature, GameState, Outcome, TurnBudget
 from dnd.engine.stats import speed_ft
+from dnd.engine.stealth import find_hidden
 from dnd.engine.triggers import HookContext, fire
 
 DeathSaveOutcome = Literal["continue", "stable", "dead"]
@@ -87,6 +88,7 @@ def _begin_turn(state: GameState, events: list[Event]) -> bool:
 
     Every creature's per-turn budget is restored at the start of its turn, even when the turn is skipped.
     """
+    find_hidden(state, events)
     actor = state.current_actor
     skipped = _skips_turn(actor)
     if not skipped:

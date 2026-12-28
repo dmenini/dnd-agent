@@ -69,6 +69,7 @@ class ActiveCondition(BaseModel):
     end: ConditionEndPoint | None = None
     concentration: bool = False
     repeat_save: ActiveRepeatSave | None = None
+    stealth_dc: int | None = None
 
     def __deepcopy__(self, memo: dict[int, object] | None = None) -> Self:
         return self

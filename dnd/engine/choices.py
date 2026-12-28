@@ -8,7 +8,7 @@ from dnd.content import ActionCost, AreaShape, Cell, CreatureType, SpellTargetKi
 
 MAX_WAYPOINTS = 10
 
-SimpleType = Literal["dash", "disengage", "dodge", "stand_up", "end_turn", "decline", "cancel"]
+SimpleType = Literal["dash", "disengage", "dodge", "hide", "stand_up", "end_turn", "decline", "cancel"]
 OptionCost = Literal[ActionCost, "movement"]
 
 
