@@ -5,7 +5,7 @@ from typing import Literal, Self
 from pydantic import Field, model_validator
 
 from dnd.content.expressions import DICE_TERM
-from dnd.content.schema.common import Ability, ContentModel, Expr
+from dnd.content.schema.common import Ability, ContentModel, DamageType, Expr
 from dnd.content.schema.predicates import Predicate
 
 QueryKind = Literal[
@@ -17,6 +17,7 @@ QueryKind = Literal[
     "speed",
     "sculpt_count",
     "healing",
+    "damage_taken",
 ]
 
 ROLL_KINDS: frozenset[str] = frozenset({"attack_roll", "damage_roll", "saving_throw"})
@@ -36,10 +37,20 @@ class Rule(ContentModel):
     set: int | None = Field(default=None, description="Overrides the result with this value")
     auto_fail: bool = Field(default=False, description="Automatically fails (saving throws)")
     auto_crit: bool = Field(default=False, description="Hits are automatic critical hits")
+    resist: list[DamageType] = Field(default=[], description="For damage_taken only: damage types halved")
+    immune: list[DamageType] = Field(default=[], description="For damage_taken only: damage types ignored")
+    vulnerable: list[DamageType] = Field(default=[], description="For damage_taken only: damage types doubled")
 
     @model_validator(mode="after")
     def _dice_only_in_rolls(self) -> Self:
         if self.add is not None and DICE_TERM.search(str(self.add)) and self.affects not in ROLL_KINDS:
             msg = f"a dice term in `add` is allowed only for rolls and saves, not {self.affects}"
+            raise ValueError(msg)
+        return self
+
+    @model_validator(mode="after")
+    def _damage_types_only_in_damage_taken(self) -> Self:
+        if (self.resist or self.immune or self.vulnerable) and self.affects != "damage_taken":
+            msg = f"resist, immune and vulnerable are allowed only for damage_taken, not {self.affects}"
             raise ValueError(msg)
         return self

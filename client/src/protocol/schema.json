@@ -3940,7 +3940,8 @@
             "saving_throw",
             "speed",
             "sculpt_count",
-            "healing"
+            "healing",
+            "damage_taken"
           ],
           "title": "Affects",
           "type": "string"
@@ -3962,6 +3963,54 @@
           "description": "Imposes disadvantage",
           "title": "Disadvantage",
           "type": "boolean"
+        },
+        "immune": {
+          "default": [],
+          "description": "For damage_taken only: damage types ignored",
+          "items": {
+            "enum": [
+              "acid",
+              "bludgeoning",
+              "cold",
+              "fire",
+              "force",
+              "lightning",
+              "necrotic",
+              "piercing",
+              "poison",
+              "psychic",
+              "radiant",
+              "slashing",
+              "thunder"
+            ],
+            "type": "string"
+          },
+          "title": "Immune",
+          "type": "array"
+        },
+        "resist": {
+          "default": [],
+          "description": "For damage_taken only: damage types halved",
+          "items": {
+            "enum": [
+              "acid",
+              "bludgeoning",
+              "cold",
+              "fire",
+              "force",
+              "lightning",
+              "necrotic",
+              "piercing",
+              "poison",
+              "psychic",
+              "radiant",
+              "slashing",
+              "thunder"
+            ],
+            "type": "string"
+          },
+          "title": "Resist",
+          "type": "array"
         },
         "scope": {
           "default": "self",
@@ -3985,6 +4034,30 @@
           "default": null,
           "description": "Overrides the result with this value",
           "title": "Set"
+        },
+        "vulnerable": {
+          "default": [],
+          "description": "For damage_taken only: damage types doubled",
+          "items": {
+            "enum": [
+              "acid",
+              "bludgeoning",
+              "cold",
+              "fire",
+              "force",
+              "lightning",
+              "necrotic",
+              "piercing",
+              "poison",
+              "psychic",
+              "radiant",
+              "slashing",
+              "thunder"
+            ],
+            "type": "string"
+          },
+          "title": "Vulnerable",
+          "type": "array"
         },
         "when": {
           "anyOf": [
@@ -4084,7 +4157,10 @@
         "disadvantage",
         "set",
         "auto_fail",
-        "auto_crit"
+        "auto_crit",
+        "resist",
+        "immune",
+        "vulnerable"
       ],
       "title": "Rule",
       "type": "object"

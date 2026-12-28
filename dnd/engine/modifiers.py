@@ -1,8 +1,10 @@
 """The single modifier pipeline: every rule that changes a roll or a stat goes through `query`."""
 
+from collections.abc import Iterable
+
 from pydantic import BaseModel, ConfigDict
 
-from dnd.content import Ability, QueryKind, Rule, SpellDef
+from dnd.content import Ability, DamageType, QueryKind, Rule, SpellDef
 from dnd.engine.abilities import variables_for
 from dnd.engine.dice import RollMode
 from dnd.engine.events import Contribution
@@ -31,6 +33,7 @@ class Query(BaseModel):
     ability: Ability | None = None
     spell: SpellDef | None = None
     spell_level: int = 0
+    damage_type: DamageType | None = None
     modes_only: bool = False  # previews: only advantage and disadvantage matter, so roll no dice
 
 
@@ -43,6 +46,9 @@ class QueryResult(BaseModel):
     set_value: int | None
     auto_fail: bool
     auto_crit: bool
+    resist: list[DamageType]
+    immune: list[DamageType]
+    vulnerable: list[DamageType]
 
 
 def _rules_of(state: GameState, creature: Creature) -> list[tuple[str, Rule]]:
@@ -54,6 +60,10 @@ def _rules_of(state: GameState, creature: Creature) -> list[tuple[str, Rule]]:
     return rules
 
 
+def _union(groups: Iterable[list[DamageType]]) -> list[DamageType]:
+    return list(dict.fromkeys(item for group in groups for item in group))
+
+
 def query(state: GameState, request: Query) -> QueryResult:
     actor = state.creatures[request.actor]
     target = state.creatures[request.target] if request.target is not None else None
@@ -62,6 +72,7 @@ def query(state: GameState, request: Query) -> QueryResult:
         owners.append((target, "incoming"))
 
     contributions: list[Contribution] = []
+    matched: list[tuple[Creature, str, Rule]] = []
     for owner, scope in owners:
         rules = _rules_of(state, owner)
         if scope == "self" and request.attack is not None:
@@ -75,10 +86,12 @@ def query(state: GameState, request: Query) -> QueryResult:
                 state, rule.when, actor, target, request.attack, request.spell
             ):
                 continue
+            matched.append((owner, source, rule))
             contributions.extend(
                 _contributions(state, owner, source, rule, request.spell_level, modes_only=request.modes_only)
             )
 
+    matching = [rule for _, _, rule in matched]
     set_values = [item.value for item in contributions if item.kind == "set" and item.value is not None]
     return QueryResult(
         contributions=contributions,
@@ -87,6 +100,9 @@ def query(state: GameState, request: Query) -> QueryResult:
         set_value=max(set_values) if set_values else None,
         auto_fail=any(item.kind == "auto_fail" for item in contributions),
         auto_crit=any(item.kind == "auto_crit" for item in contributions),
+        resist=_union(rule.resist for rule in matching),
+        immune=_union(rule.immune for rule in matching),
+        vulnerable=_union(rule.vulnerable for rule in matching),
     )
 
 

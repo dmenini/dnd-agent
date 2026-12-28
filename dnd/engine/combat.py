@@ -76,12 +76,25 @@ def ranged_penalties(
     return sources
 
 
-def _adjust(target: Creature, damage_type: DamageType, amount: int) -> tuple[int, Adjustment]:
-    if damage_type in target.immunities:
+def _adjust(
+    state: GameState, target: Creature, source: Creature | None, damage_type: DamageType, amount: int
+) -> tuple[int, Adjustment]:
+    taken = query(
+        state,
+        Query(
+            kind="damage_taken",
+            actor=target.id,
+            target=source.id if source is not None else None,
+            damage_type=damage_type,
+        ),
+    )
+    if damage_type in [*target.immunities, *taken.immune]:
         return 0, "immune"
-    if damage_type in target.resistances:
+    resisted = damage_type in [*target.resistances, *taken.resist]
+    vulnerable = damage_type in [*target.vulnerabilities, *taken.vulnerable]
+    if resisted and not vulnerable:
         return amount // 2, "resisted"
-    if damage_type in target.vulnerabilities:
+    if vulnerable and not resisted:
         return amount * 2, "vulnerable"
     return amount, "none"
 
@@ -152,7 +165,7 @@ def resolve_attack(
         ),
     )
     raw_amount = max(0, rolled.total + bonus.add)
-    amount, adjustment = _adjust(target, profile.damage_type, raw_amount)
+    amount, adjustment = _adjust(state, target, attacker, profile.damage_type, raw_amount)
     events.append(
         DamageDealt(
             target=target.id,
@@ -201,7 +214,7 @@ def apply_damage(
 ) -> None:
     """Apply resistance, immunity or vulnerability to rolled damage, report it and take it."""
     raw_amount = max(0, total)
-    adjusted, adjustment = _adjust(target, damage_type, raw_amount)
+    adjusted, adjustment = _adjust(state, target, source, damage_type, raw_amount)
     events.append(
         DamageDealt(
             target=target.id,

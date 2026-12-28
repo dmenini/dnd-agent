@@ -220,3 +220,8 @@ def test_dice_in_add_are_allowed_for_rolls(affects: QueryKind) -> None:
 def test_dice_in_add_are_rejected_outside_rolls(affects: QueryKind) -> None:
     with pytest.raises(ValidationError):
         Rule(affects=affects, add="1d4")
+
+
+def test_damage_types_are_rejected_outside_damage_taken() -> None:
+    with pytest.raises(ValidationError):
+        Rule(affects="speed", resist=["slashing"])

@@ -614,7 +614,8 @@ export type Affects =
   | "saving_throw"
   | "speed"
   | "sculpt_count"
-  | "healing";
+  | "healing"
+  | "damage_taken";
 /**
  * Hits are automatic critical hits
  */
@@ -628,6 +629,42 @@ export type AutoFail = boolean;
  */
 export type Disadvantage = boolean;
 /**
+ * For damage_taken only: damage types ignored
+ */
+export type Immune = (
+  | "acid"
+  | "bludgeoning"
+  | "cold"
+  | "fire"
+  | "force"
+  | "lightning"
+  | "necrotic"
+  | "piercing"
+  | "poison"
+  | "psychic"
+  | "radiant"
+  | "slashing"
+  | "thunder"
+)[];
+/**
+ * For damage_taken only: damage types halved
+ */
+export type Resist = (
+  | "acid"
+  | "bludgeoning"
+  | "cold"
+  | "fire"
+  | "force"
+  | "lightning"
+  | "necrotic"
+  | "piercing"
+  | "poison"
+  | "psychic"
+  | "radiant"
+  | "slashing"
+  | "thunder"
+)[];
+/**
  * `self`: the owner is the query's actor. `incoming`: the owner is the query's target
  */
 export type Scope = "self" | "incoming";
@@ -635,6 +672,24 @@ export type Scope = "self" | "incoming";
  * Overrides the result with this value
  */
 export type Set1 = number | null;
+/**
+ * For damage_taken only: damage types doubled
+ */
+export type Vulnerable = (
+  | "acid"
+  | "bludgeoning"
+  | "cold"
+  | "fire"
+  | "force"
+  | "lightning"
+  | "necrotic"
+  | "piercing"
+  | "poison"
+  | "psychic"
+  | "radiant"
+  | "slashing"
+  | "thunder"
+)[];
 /**
  * Predicate evaluated against the query's actor and target
  */
@@ -1530,8 +1585,11 @@ export interface Rule {
   auto_crit: AutoCrit;
   auto_fail: AutoFail;
   disadvantage: Disadvantage;
+  immune: Immune;
+  resist: Resist;
   scope: Scope;
   set: Set1;
+  vulnerable: Vulnerable;
   when: When;
 }
 export interface WearingArmor {
