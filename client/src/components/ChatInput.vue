@@ -4,13 +4,16 @@ import { STRINGS } from '../strings';
 import ActionButton from './ui/ActionButton.vue';
 import KeyCap from './ui/KeyCap.vue';
 
-defineProps<{ busy: boolean }>();
+const props = defineProps<{ busy: boolean }>();
 const emit = defineEmits<{ send: [text: string]; leave: [] }>();
 
 const text = ref('');
 const field = ref<HTMLInputElement | null>(null);
 
 function send(): void {
+  if (props.busy) {
+    return;
+  }
   const trimmed = text.value.trim();
   if (trimmed === '') {
     return;
@@ -35,7 +38,8 @@ defineExpose({ focus });
       type="text"
       data-test="chat-field"
       :aria-label="STRINGS.input.label"
-      :disabled="busy"
+      :readonly="busy"
+      :aria-busy="busy"
       :placeholder="busy ? STRINGS.input.thinking : STRINGS.input.placeholder"
       @keydown.enter.prevent="send"
       @keydown.esc.prevent="emit('leave')"

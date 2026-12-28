@@ -26,12 +26,33 @@ it('ChatInput_the_send_button_sends', async () => {
   expect(wrapper.emitted('send')).toEqual([['hi']]);
 });
 
-it('ChatInput_busy_disables_the_input_and_shows_the_thinking_text', () => {
+it('ChatInput_busy_makes_the_input_read_only_and_shows_the_thinking_text', () => {
   const wrapper = mount(ChatInput, { props: { busy: true } });
   const field = wrapper.find('input');
-  expect(field.element.disabled).toBe(true);
+  expect(field.element.readOnly).toBe(true);
+  expect(field.element.disabled).toBe(false);
+  expect(field.attributes('aria-busy')).toBe('true');
   expect(field.attributes('placeholder')).toBe(STRINGS.input.thinking);
   expect(wrapper.find('button').element.disabled).toBe(true);
+});
+
+it('ChatInput_busy_keeps_the_focus_in_the_field', async () => {
+  const wrapper = mount(ChatInput, {
+    props: { busy: false },
+    attachTo: document.body
+  });
+  const field = wrapper.find('input');
+  field.element.focus();
+  await wrapper.setProps({ busy: true });
+  expect(document.activeElement).toBe(field.element);
+  wrapper.unmount();
+});
+
+it('ChatInput_enter_does_not_send_while_busy', async () => {
+  const wrapper = mount(ChatInput, { props: { busy: true } });
+  await wrapper.find('input').setValue('hi');
+  await wrapper.find('input').trigger('keydown', { key: 'Enter' });
+  expect(wrapper.emitted('send')).toBeUndefined();
 });
 
 it('ChatInput_escape_emits_leave', async () => {
