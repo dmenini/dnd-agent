@@ -315,13 +315,7 @@ it('planGroup_drops_the_motion_but_keeps_the_sounds_when_reduced_motion', () => 
     cast(),
     damage('wolf_1')
   ];
-  expect(kinds(events, REDUCED)).toEqual([
-    'cue',
-    'cue',
-    'cue',
-    'spell',
-    'blink'
-  ]);
+  expect(kinds(events, REDUCED)).toEqual(['cue', 'cue', 'spell', 'blink']);
   expect(planGroup(events, view(), REDUCED)!.starts).toEqual({});
 });
 
@@ -449,34 +443,38 @@ function farView(): PartyView {
   });
 }
 
-it('planGroup_marks_a_spell_attack_silent_so_it_plays_no_weapon_sound', () => {
+it('planGroup_marks_a_ranged_spell_attack_silent_so_it_plays_no_bow_sound', () => {
   const group = planGroup(
     [spellCast('aria'), attack('aria', 'wolf_1', true)],
-    view(),
+    farView(),
     NORMAL
   )!;
-  expect(group.steps[1]).toMatchObject({ kind: 'lunge', silent: true });
+  expect(group.steps[1]).toMatchObject({ kind: 'shoot', silent: true });
 });
 
-it('planGroup_does_not_mark_a_weapon_attack_silent', () => {
-  const group = planGroup([attack('aria', 'wolf_1', true)], view(), NORMAL)!;
+it('planGroup_does_not_mark_a_ranged_weapon_attack_silent', () => {
+  const group = planGroup([attack('aria', 'wolf_1', true)], farView(), NORMAL)!;
   expect(group.steps[0]).not.toHaveProperty('silent');
 });
 
-it('planGroup_keeps_the_attack_sounds_under_reduced_motion', () => {
+it('planGroup_keeps_the_bow_and_miss_sounds_under_reduced_motion', () => {
   const cues = (events: GameEvent[], before = view()) =>
-    planGroup(events, before, REDUCED)!.steps.map((step) =>
+    planGroup(events, before, REDUCED)?.steps.map((step) =>
       step.kind === 'cue' ? step.cue : step.kind
     );
-  expect(cues([attack('aria', 'wolf_1', true)])).toEqual(['melee']);
-  expect(cues([attack('aria', 'wolf_1', false)])).toEqual(['melee', 'miss']);
+  expect(cues([attack('aria', 'wolf_1', true)])).toBeUndefined();
+  expect(cues([attack('aria', 'wolf_1', false)])).toEqual(['miss']);
   expect(cues([attack('aria', 'wolf_1', true)], farView())).toEqual(['bow']);
+  expect(cues([attack('aria', 'wolf_1', false)], farView())).toEqual([
+    'bow',
+    'miss'
+  ]);
 });
 
 it('planGroup_keeps_no_weapon_sound_for_a_spell_attack_under_reduced_motion', () => {
   const group = planGroup(
     [spellCast('aria'), attack('aria', 'wolf_1', true)],
-    view(),
+    farView(),
     REDUCED
   )!;
   expect(group.steps.map((step) => step.kind)).toEqual(['spell']);

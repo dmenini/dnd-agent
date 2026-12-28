@@ -5,7 +5,8 @@ import type { Cue } from './manifest';
 export function cueFor(step: EffectStep): Cue | null {
   switch (step.kind) {
     case 'lunge':
-      return step.silent ? null : 'melee';
+      // The swing is silent: a hit has the pain voice, a miss has the swish.
+      return null;
     case 'shoot':
       return step.silent ? null : 'bow';
     case 'dodge':

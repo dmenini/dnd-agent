@@ -168,15 +168,11 @@ export function planGroup(
               earlier.type === 'spell_cast' && earlier.actor === event.actor
           );
         if (options.reducedMotion) {
-          if (!silent) {
-            steps.push({
-              kind: 'cue',
-              cue: ranged ? 'bow' : 'melee',
-              durationMs: 0
-            });
-            if (!event.hit) {
-              steps.push({ kind: 'cue', cue: 'miss', durationMs: 0 });
-            }
+          if (ranged && !silent) {
+            steps.push({ kind: 'cue', cue: 'bow', durationMs: 0 });
+          }
+          if (!event.hit) {
+            steps.push({ kind: 'cue', cue: 'miss', durationMs: 0 });
           }
           break;
         }
@@ -196,7 +192,6 @@ export function planGroup(
             at,
             toward,
             crit: event.crit,
-            ...(silent ? { silent: true as const } : {}),
             durationMs: LUNGE_MS
           });
         }

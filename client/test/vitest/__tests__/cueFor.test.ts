@@ -8,7 +8,7 @@ const MS = 100;
 
 const CASES: [string, EffectStep, Cue | null][] = [
   [
-    'lunge',
+    'lunge (the swing is silent: the result has the sound)',
     {
       kind: 'lunge',
       actor: 'a',
@@ -17,7 +17,7 @@ const CASES: [string, EffectStep, Cue | null][] = [
       crit: false,
       durationMs: MS
     },
-    'melee'
+    null
   ],
   [
     'shoot',
@@ -91,19 +91,6 @@ const CASES: [string, EffectStep, Cue | null][] = [
     'monster fade',
     { kind: 'fade', target: 'a', at: AT, voice: 'monster', durationMs: MS },
     'death_monster'
-  ],
-  [
-    'silent lunge',
-    {
-      kind: 'lunge',
-      actor: 'a',
-      at: AT,
-      toward: AT,
-      crit: false,
-      silent: true,
-      durationMs: MS
-    },
-    null
   ],
   [
     'silent shoot',

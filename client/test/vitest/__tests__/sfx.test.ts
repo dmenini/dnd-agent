@@ -93,12 +93,12 @@ it('play_picks_the_variant_from_the_random_value', async () => {
   const picks = [0, 0.99];
   const first = makeSfx({ random: () => picks[0]! });
   await first.unlock();
-  first.play('melee');
+  first.play('miss');
   const second = makeSfx({ random: () => picks[1]! });
   await second.unlock();
-  second.play('melee');
-  expect(context.sources[0]!.buffer).toEqual({ name: '/sfx/melee-1.wav' });
-  expect(context.sources[1]!.buffer).toEqual({ name: '/sfx/melee-2.wav' });
+  second.play('miss');
+  expect(context.sources[0]!.buffer).toEqual({ name: '/sfx/miss-1.wav' });
+  expect(context.sources[1]!.buffer).toEqual({ name: '/sfx/miss-5.wav' });
 });
 
 it('play_limits_the_length_when_the_cue_has_max_seconds', async () => {
@@ -202,4 +202,17 @@ it('unlock_tries_to_resume_again_on_every_call_until_running', async () => {
   await sfx.unlock();
   expect(context.resume).toHaveBeenCalledTimes(2);
   expect(sfx.running).toBe(true);
+});
+
+it('play_does_not_repeat_the_variant_it_played_last', async () => {
+  const sfx = makeSfx({ random: () => 0 });
+  await sfx.unlock();
+  sfx.play('miss');
+  sfx.play('miss');
+  sfx.play('miss');
+  expect(context.sources.map((source) => source.buffer)).toEqual([
+    { name: '/sfx/miss-1.wav' },
+    { name: '/sfx/miss-2.wav' },
+    { name: '/sfx/miss-1.wav' }
+  ]);
 });

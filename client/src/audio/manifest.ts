@@ -1,5 +1,4 @@
 export type Cue =
-  | 'melee'
   | 'bow'
   | 'miss'
   | 'pain_male'
@@ -30,9 +29,8 @@ function numbered(prefix: string, count: number): string[] {
 }
 
 export const CUES: Record<Cue, CueSpec> = {
-  melee: { files: numbered('melee', 2), gain: 1 },
   bow: { files: ['bow.wav'], gain: 1 },
-  miss: { files: ['miss.wav'], gain: 1 },
+  miss: { files: numbered('miss', 5), gain: 1 },
   pain_male: { files: numbered('pain-male', 7), gain: 1 },
   pain_monster: { files: numbered('pain-monster', 6), gain: 1 },
   heal: { files: ['heal.wav'], gain: 1, maxSeconds: 1.2 },

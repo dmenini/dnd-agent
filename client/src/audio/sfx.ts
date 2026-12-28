@@ -46,6 +46,7 @@ export class Sfx {
   private context: AudioContext | null = null;
   private buffers = new Map<Cue, AudioBuffer[]>();
   private playing = new Set<AudioBufferSourceNode>();
+  private lastPicked = new Map<Cue, number>();
   private loading: Promise<void> | null = null;
   private mutedFlag: boolean;
   private readonly random: () => number;
@@ -104,13 +105,16 @@ export class Sfx {
     }
     try {
       const spec = CUES[cue];
-      const buffer =
-        variants[
-          Math.min(
-            Math.floor(this.random() * variants.length),
-            variants.length - 1
-          )
-        ]!;
+      let pick = Math.min(
+        Math.floor(this.random() * variants.length),
+        variants.length - 1
+      );
+      // Never play the same variant twice in a row.
+      if (variants.length > 1 && pick === this.lastPicked.get(cue)) {
+        pick = (pick + 1) % variants.length;
+      }
+      this.lastPicked.set(cue, pick);
+      const buffer = variants[pick]!;
       const source = context.createBufferSource();
       source.buffer = buffer;
       source.playbackRate.value =

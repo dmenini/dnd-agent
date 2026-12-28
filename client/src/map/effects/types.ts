@@ -28,14 +28,13 @@ export type EffectStep = { durationMs: number } & (
       at: Cell;
       toward: Cell;
       crit: boolean;
-      /** A spell attack: the spell has its own sound. */
-      silent?: true;
     }
   | {
       kind: 'shoot';
       actor: string;
       at: Cell;
       toward: Cell;
+      /** A spell attack: the spell has its own sound. */
       silent?: true;
     }
   | { kind: 'dodge'; target: string; at: Cell; awayFrom: Cell }

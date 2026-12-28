@@ -17,7 +17,7 @@ const PACK_TITLES = [
   'Win Sound #2',
   'Battle Sound Effects',
   'Doh!',
-  'Dragon Flap'
+  'RPG Sound Pack'
 ];
 
 const entries = Object.entries(CUES);
