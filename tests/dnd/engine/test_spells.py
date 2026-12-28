@@ -3,7 +3,7 @@ from collections.abc import Callable
 import pytest
 
 from dnd.content import ContentDB, SpellDef
-from dnd.engine import apply, new_game, party_events
+from dnd.engine import apply, party_events
 from dnd.engine.choices import CastChoice, CastOption, IllegalChoice
 from dnd.engine.events import (
     AttackRolled,
@@ -222,45 +222,25 @@ SPELL_DC = 13
 SAVE_FAILED_DAMAGE = 6
 
 
-def _test_spell(spell_id: str, **changes: object) -> SpellDef:
-    base: dict[str, object] = {
-        "id": spell_id,
-        "name": spell_id,
-        "description": "A test spell.",
-        "level": 0,
-        "school": "evocation",
-        "cost": "action",
-        "range_ft": 60,
-        "target": {"type": "creature"},
-    }
-    return SpellDef.model_validate({**base, **changes})
-
-
-def _wren_with(
-    arena_content: Callable[..., ContentDB], members: list[tuple], rows: list[str], *spells: SpellDef
-) -> GameState:
-    content = arena_content(rows, members)
-    wren = content.characters["wren"].model_copy(update={"spells": [spell.id for spell in spells]})
-    extended = content.extend(spells={spell.id: spell for spell in spells}, characters={"wren": wren})
-    state, _ = new_game(extended, "arena", 1, forced_rolls=WREN_FIRST)
-    return state
-
-
 def _offered(state: GameState, spell_id: str) -> CastOption | None:
     return next((option for option in _wren_options(state) if option.spell == spell_id), None)
 
 
-def test_ally_spell_offers_the_party_and_the_caster(arena_content: Callable[..., ContentDB]) -> None:
-    spell = _test_spell("kindness", target={"type": "creature", "side": "ally"})
-    state = _wren_with(arena_content, [WREN, ARIA_ALLY, WOLF_NEAR], ROWS, spell)
+def test_ally_spell_offers_the_party_and_the_caster(
+    make_spell: Callable[..., SpellDef], wren_game: Callable[..., GameState]
+) -> None:
+    spell = make_spell("kindness", target={"type": "creature", "side": "ally"})
+    state = wren_game([spell], [WREN, ARIA_ALLY, WOLF_NEAR], ROWS)
     option = _offered(state, "kindness")
     assert option is not None
     assert sorted(option.targets) == ["aria", "wren"]
 
 
-def test_creature_types_filter_targets(arena_content: Callable[..., ContentDB]) -> None:
-    spell = _test_spell("shame", target={"type": "creature", "creature_types": ["humanoid"]})
-    state = _wren_with(arena_content, [WREN, WOLF_NEAR, BANDIT_NEAR], ROWS, spell)
+def test_creature_types_filter_targets(
+    make_spell: Callable[..., SpellDef], wren_game: Callable[..., GameState]
+) -> None:
+    spell = make_spell("shame", target={"type": "creature", "creature_types": ["humanoid"]})
+    state = wren_game([spell], [WREN, WOLF_NEAR, BANDIT_NEAR], ROWS)
     option = _offered(state, "shame")
     assert option is not None
     assert option.targets == ["bandit"]
@@ -277,9 +257,11 @@ def test_creature_types_filter_targets(arena_content: Callable[..., ContentDB]) 
         ([], False),
     ],
 )
-def test_distinct_targets(arena_content: Callable[..., ContentDB], targets: list[str], legal: bool) -> None:
-    spell = _test_spell("trio", target={"type": "creatures", "count": 3, "side": "any", "repeat": False})
-    state = _wren_with(arena_content, [WREN, ARIA_ALLY, WOLF_NEAR], ROWS, spell)
+def test_distinct_targets(
+    targets: list[str], legal: bool, make_spell: Callable[..., SpellDef], wren_game: Callable[..., GameState]
+) -> None:
+    spell = make_spell("trio", target={"type": "creatures", "count": 3, "side": "any", "repeat": False})
+    state = wren_game([spell], [WREN, ARIA_ALLY, WOLF_NEAR], ROWS)
     option = _offered(state, "trio")
     assert option is not None
     assert (option.distinct, option.count) == (True, {0: 3})
@@ -291,17 +273,16 @@ def test_distinct_targets(arena_content: Callable[..., ContentDB], targets: list
 
 
 @pytest.mark.parametrize(("roll", "damage"), [(1, SAVE_FAILED_DAMAGE), (20, 0)])
-def test_single_target_save(arena_content: Callable[..., ContentDB], roll: int, damage: int) -> None:
-    spell = _test_spell(
+def test_single_target_save(
+    roll: int, damage: int, make_spell: Callable[..., SpellDef], wren_game: Callable[..., GameState]
+) -> None:
+    spell = make_spell(
         "flame",
         target={"type": "creature"},
         save={"ability": "dex", "half_on_success": False},
         damage={"amount": "1d8", "damage_type": "radiant"},
     )
-    content = arena_content(ROWS, [WREN, WOLF_NEAR])
-    wren = content.characters["wren"].model_copy(update={"spells": ["flame"]})
-    extended = content.extend(spells={"flame": spell}, characters={"wren": wren})
-    state, _ = new_game(extended, "arena", 1, forced_rolls=[*WREN_FIRST, roll, SAVE_FAILED_DAMAGE])
+    state = wren_game([spell], [WREN, WOLF_NEAR], forced_rolls=[roll, SAVE_FAILED_DAMAGE])
     state, events = apply(state, CastChoice(spell="flame", targets=["near"]))
     save = _only(events, SavingThrowRolled)
     assert (save.dc, save.purpose, save.success) == (SPELL_DC, "spell", roll == 20)
@@ -310,23 +291,22 @@ def test_single_target_save(arena_content: Callable[..., ContentDB], roll: int, 
 
 @pytest.mark.parametrize(("roll", "damage"), [(1, 7), (20, 3)])
 def test_creatures_save_halves_damage_on_success(
-    arena_content: Callable[..., ContentDB], roll: int, damage: int
+    roll: int, damage: int, make_spell: Callable[..., SpellDef], wren_game: Callable[..., GameState]
 ) -> None:
-    spell = _test_spell(
+    spell = make_spell(
         "grip",
         target={"type": "creatures", "count": 1, "repeat": False},
         save={"ability": "wis"},
         damage={"amount": "1d8", "damage_type": "psychic"},
     )
-    content = arena_content(ROWS, [WREN, WOLF_NEAR])
-    wren = content.characters["wren"].model_copy(update={"spells": ["grip"]})
-    extended = content.extend(spells={"grip": spell}, characters={"wren": wren})
-    state, _ = new_game(extended, "arena", 1, forced_rolls=[*WREN_FIRST, roll, 7])
+    state = wren_game([spell], [WREN, WOLF_NEAR], forced_rolls=[roll, 7])
     state, _ = apply(state, CastChoice(spell="grip", targets=["near"]))
     assert state.creatures["near"].hp == WOLF_HP - damage
 
 
-def test_save_spell_needs_a_known_target(arena_content: Callable[..., ContentDB]) -> None:
-    spell = _test_spell("flame", save={"ability": "dex"}, damage={"amount": "1d8", "damage_type": "radiant"})
-    state = _wren_with(arena_content, [WREN, WOLF_BEHIND_WALL], WALLED_ROWS, spell)
+def test_save_spell_needs_a_known_target(
+    make_spell: Callable[..., SpellDef], wren_game: Callable[..., GameState]
+) -> None:
+    spell = make_spell("flame", save={"ability": "dex"}, damage={"amount": "1d8", "damage_type": "radiant"})
+    state = wren_game([spell], [WREN, WOLF_BEHIND_WALL], WALLED_ROWS)
     assert _offered(state, "flame") is None

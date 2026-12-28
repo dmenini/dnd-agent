@@ -3,11 +3,11 @@ from collections.abc import Callable
 import pytest
 from pydantic import ValidationError
 
-from dnd.content import ContentDB, SpellDef
+from dnd.content import SpellDef
 from dnd.content.schema.effects import SplitHealEffect
 from dnd.content.schema.predicates import SpellMinLevel
 from dnd.content.schema.rules import Rule
-from dnd.engine import apply, new_game
+from dnd.engine import apply
 from dnd.engine.choices import CastChoice
 from dnd.engine.combat import apply_effects, take_damage
 from dnd.engine.events import Event, Healed
@@ -20,38 +20,36 @@ ARIA = ("a", "aria", "character", "aria", (2, 3))
 ARIA_FAR = ("a", "aria", "character", "aria", (8, 3))
 BRAM = ("a", "bram", "character", "bram", (3, 2))
 WOLF_FAR = ("b", "wolf", "monster", "wolf", (10, 2))
-INITIATIVE = [20, 1, 1, 1]
 WIS_MOD = 1
 
 
-def _heal_spell(**changes: object) -> SpellDef:
-    base: dict[str, object] = {
-        "id": "mend",
-        "name": "Mend",
-        "description": "A test healing spell.",
-        "level": 1,
-        "school": "abjuration",
-        "cost": "action",
-        "range_ft": 60,
-        "target": {"type": "creature", "side": "ally"},
-        "heal": "1d8 + wis_mod",
-        "upcast": {"heal": "1d8"},
-    }
-    return SpellDef.model_validate({**base, **changes})
+HEAL_FIELDS = {
+    "name": "Mend",
+    "description": "A test healing spell.",
+    "level": 1,
+    "school": "abjuration",
+    "target": {"type": "creature", "side": "ally"},
+    "heal": "1d8 + wis_mod",
+    "upcast": {"heal": "1d8"},
+}
 
 
-def _cleric_game(
-    arena_content: Callable[..., ContentDB],
-    spell: SpellDef,
-    forced_rolls: list[int],
-    members: list[tuple] | None = None,
-) -> GameState:
-    members = members or [WREN, ARIA, WOLF_FAR]
-    content = arena_content(ROWS, members)
-    wren = content.characters["wren"].model_copy(update={"spells": [spell.id]})
-    extended = content.extend(spells={spell.id: spell}, characters={"wren": wren})
-    state, _ = new_game(extended, "arena", 1, forced_rolls=[*INITIATIVE[: len(members)], *forced_rolls])
-    return state
+@pytest.fixture
+def heal_spell(make_spell: Callable[..., SpellDef]) -> Callable[..., SpellDef]:
+    def build(**changes: object) -> SpellDef:
+        return make_spell("mend", **{**HEAL_FIELDS, **changes})
+
+    return build
+
+
+@pytest.fixture
+def cleric_game(wren_game: Callable[..., GameState]) -> Callable[..., GameState]:
+    """Wren knows `spell`. Members default to Wren, Aria and a far wolf."""
+
+    def build(spell: SpellDef, forced_rolls: list[int], members: list[tuple] | None = None) -> GameState:
+        return wren_game([spell], members or [WREN, ARIA, WOLF_FAR], ROWS, forced_rolls)
+
+    return build
 
 
 def _healed(events: list[Event]) -> dict[str, int]:
@@ -59,8 +57,10 @@ def _healed(events: list[Event]) -> dict[str, int]:
 
 
 @pytest.mark.parametrize(("slot", "rolls"), [(1, [5]), (2, [5, 3])])
-def test_heal_spell_upcasts(arena_content: Callable[..., ContentDB], slot: int, rolls: list[int]) -> None:
-    state = _cleric_game(arena_content, _heal_spell(), rolls)
+def test_heal_spell_upcasts(
+    slot: int, rolls: list[int], heal_spell: Callable[..., SpellDef], cleric_game: Callable[..., GameState]
+) -> None:
+    state = cleric_game(heal_spell(), rolls)
     state.creatures["aria"].hp = 1
     state, events = apply(state, CastChoice(spell="mend", slot=slot, targets=["aria"]))
     assert _healed(events) == {"aria": sum(rolls) + WIS_MOD}
@@ -73,13 +73,14 @@ def test_heal_spell_upcasts(arena_content: Callable[..., ContentDB], slot: int, 
     ids=["slot_two", "cantrip_heal"],
 )
 def test_disciple_of_life_adds_two_plus_slot(
-    arena_content: Callable[..., ContentDB],
     spell_changes: dict[str, object],
     slot: int | None,
     rolls: list[int],
     bonus: int,
+    heal_spell: Callable[..., SpellDef],
+    cleric_game: Callable[..., GameState],
 ) -> None:
-    state = _cleric_game(arena_content, _heal_spell(**spell_changes), rolls)
+    state = cleric_game(heal_spell(**spell_changes), rolls)
     disciple = Rule(affects="healing", add="2 + spell_level", when=SpellMinLevel(type="spell_min_level", level=1))
     state.creatures["wren"].rules.append(SourcedRule(source="disciple_of_life", rule=disciple))
     state.creatures["aria"].hp = 1
@@ -87,8 +88,10 @@ def test_disciple_of_life_adds_two_plus_slot(
     assert _healed(events) == {"aria": sum(rolls) + WIS_MOD + bonus}
 
 
-def test_heal_brings_a_dying_ally_up(arena_content: Callable[..., ContentDB]) -> None:
-    state = _cleric_game(arena_content, _heal_spell(), [5])
+def test_heal_brings_a_dying_ally_up(
+    heal_spell: Callable[..., SpellDef], cleric_game: Callable[..., GameState]
+) -> None:
+    state = cleric_game(heal_spell(), [5])
     aria = state.creatures["aria"]
     take_damage(state, aria, aria.hp, False, [])
     assert "unconscious" in condition_ids(state, aria)
@@ -98,8 +101,10 @@ def test_heal_brings_a_dying_ally_up(arena_content: Callable[..., ContentDB]) ->
     assert "unconscious" not in condition_ids(state, aria)
 
 
-def test_split_heal_caps_at_half_and_prefers_the_most_hurt(arena_content: Callable[..., ContentDB]) -> None:
-    state = _cleric_game(arena_content, _heal_spell(), [], members=[WREN, ARIA, BRAM, WOLF_FAR])
+def test_split_heal_caps_at_half_and_prefers_the_most_hurt(
+    heal_spell: Callable[..., SpellDef], cleric_game: Callable[..., GameState]
+) -> None:
+    state = cleric_game(heal_spell(), [], members=[WREN, ARIA, BRAM, WOLF_FAR])
     for creature_id, hp in {"wren": 20, "aria": 2, "bram": 10}.items():
         state.creatures[creature_id].max_hp = 24
         state.creatures[creature_id].hp = hp
@@ -110,8 +115,10 @@ def test_split_heal_caps_at_half_and_prefers_the_most_hurt(arena_content: Callab
     assert [state.creatures[c].hp for c in ("wren", "aria", "bram")] == [20, 12, 12]
 
 
-def test_split_heal_skips_allies_out_of_range(arena_content: Callable[..., ContentDB]) -> None:
-    state = _cleric_game(arena_content, _heal_spell(), [], members=[WREN, ARIA_FAR, WOLF_FAR])
+def test_split_heal_skips_allies_out_of_range(
+    heal_spell: Callable[..., SpellDef], cleric_game: Callable[..., GameState]
+) -> None:
+    state = cleric_game(heal_spell(), [], members=[WREN, ARIA_FAR, WOLF_FAR])
     state.creatures["aria"].hp = 1
     effect = SplitHealEffect(type="split_heal", amount=15, range_ft=5)
     events: list[Event] = []
@@ -129,6 +136,8 @@ def test_split_heal_skips_allies_out_of_range(arena_content: Callable[..., Conte
     ],
     ids=["enemy_target", "self_target", "attack", "save"],
 )
-def test_heal_needs_an_ally_target_and_no_attack_or_save(changes: dict[str, object]) -> None:
+def test_heal_needs_an_ally_target_and_no_attack_or_save(
+    changes: dict[str, object], heal_spell: Callable[..., SpellDef]
+) -> None:
     with pytest.raises(ValidationError):
-        _heal_spell(**changes)
+        heal_spell(**changes)

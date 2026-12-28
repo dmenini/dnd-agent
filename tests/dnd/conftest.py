@@ -2,7 +2,18 @@ from collections.abc import Callable, Mapping, Sequence
 
 import pytest
 
-from dnd.content import Cell, ContentDB, EncounterDef, MapDef, MemberDef, MonsterDef, PartyDef, default_content
+from dnd.content import (
+    Cell,
+    ConditionDef,
+    ContentDB,
+    EncounterDef,
+    MapDef,
+    MemberDef,
+    MonsterDef,
+    PartyDef,
+    SpellDef,
+    default_content,
+)
 from dnd.engine.events import Event
 from dnd.engine.setup import new_game
 from dnd.engine.state import GameState
@@ -66,5 +77,52 @@ def arena(arena_content: Callable[..., ContentDB]) -> Callable[..., tuple[GameSt
     ) -> tuple[GameState, list[Event]]:
         extended = arena_content(rows, members, monsters, disengage_after_rounds)
         return new_game(extended, "arena", seed, forced_rolls=forced_rolls)
+
+    return build
+
+
+DEFAULT_ROWS = ["############", "#..........#", "#..........#", "#..........#", "############"]
+DEFAULT_INITIATIVE = [20, 1, 1, 1]
+
+
+@pytest.fixture
+def make_spell() -> Callable[..., SpellDef]:
+    """Build a SpellDef from a minimal valid base (a cantrip that targets one enemy). `fields` override the base."""
+
+    def build(spell_id: str = "test_spell", **fields: object) -> SpellDef:
+        base: dict[str, object] = {
+            "id": spell_id,
+            "name": spell_id,
+            "description": "A test spell.",
+            "level": 0,
+            "school": "evocation",
+            "cost": "action",
+            "range_ft": 60,
+            "target": {"type": "creature"},
+        }
+        return SpellDef.model_validate({**base, **fields})
+
+    return build
+
+
+@pytest.fixture
+def wren_game(arena_content: Callable[..., ContentDB]) -> Callable[..., GameState]:
+    """A game on `arena` where Wren knows `spells` and acts first. Members are (party_id, member_id, kind, ref, at)."""
+
+    def build(
+        spells: Sequence[SpellDef],
+        members: list[Member],
+        rows: list[str] | None = None,
+        forced_rolls: Sequence[int] = (),
+        conditions: Mapping[str, ConditionDef] | None = None,
+    ) -> GameState:
+        content = arena_content(rows or DEFAULT_ROWS, members)
+        wren = content.characters["wren"].model_copy(update={"spells": [spell.id for spell in spells]})
+        extended = content.extend(
+            spells={spell.id: spell for spell in spells}, characters={"wren": wren}, conditions=conditions or {}
+        )
+        initiative = DEFAULT_INITIATIVE[: len(members)]
+        state, _ = new_game(extended, "arena", 1, forced_rolls=[*initiative, *forced_rolls])
+        return state
 
     return build
