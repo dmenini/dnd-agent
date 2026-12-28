@@ -5,6 +5,9 @@ import {
   addTarget,
   beginIntent,
   confirmText,
+  conditionChoices,
+  pickCondition,
+  selectedCondition,
   type IntentState,
   currentStep,
   needsSlot,
@@ -69,6 +72,42 @@ const MISTY_STEP: Intent = {
     level: 2,
     slots: [2],
     target: 'cell'
+  })
+};
+const HOLD_PERSON: Intent = {
+  kind: 'cast',
+  option: castOption({
+    spell: 'hold_person',
+    level: 2,
+    slots: [2],
+    effect: 'control',
+    target: 'creatures',
+    distinct: true,
+    count: { 2: 1 }
+  })
+};
+const BLESS: Intent = {
+  kind: 'cast',
+  option: castOption({
+    spell: 'bless',
+    level: 1,
+    slots: [1],
+    effect: 'buff',
+    target: 'creatures',
+    distinct: true,
+    count: { 1: 3 },
+    targets: ['wren', 'wolf_a', 'wolf_b']
+  })
+};
+const LESSER_RESTORATION: Intent = {
+  kind: 'cast',
+  option: castOption({
+    spell: 'lesser_restoration',
+    level: 2,
+    slots: [2],
+    effect: 'cure',
+    targets: ['wren', 'wolf_a'],
+    cures: { wren: ['poisoned'], wolf_a: ['blinded', 'poisoned'] }
   })
 };
 const LONGSWORD: Intent = {
@@ -166,7 +205,8 @@ it('confirmText_builds_a_cast_choice_when_exact', () => {
       type: 'cast',
       spell: 'magic_missile',
       slot: 1,
-      targets: ['wolf_a', 'wolf_a', 'wolf_b']
+      targets: ['wolf_a', 'wolf_a', 'wolf_b'],
+      condition: null
     },
     missing: 0
   });
@@ -181,12 +221,18 @@ it.each([
   [
     'a cantrip',
     FIRE_BOLT,
-    { type: 'cast', spell: 'spell', slot: null, targets: ['wolf_a'] }
+    {
+      type: 'cast',
+      spell: 'spell',
+      slot: null,
+      targets: ['wolf_a'],
+      condition: null
+    }
   ],
   [
     'a cell spell',
     MISTY_STEP,
-    { type: 'cast', spell: 'misty_step', slot: 2, targets: [] }
+    { type: 'cast', spell: 'misty_step', slot: 2, targets: [], condition: null }
   ]
 ])('confirmText_builds_the_choice_for_%s', (_name, intent, choice) => {
   expect(confirmText(begin(intent))).toEqual({ choice, missing: 0 });
@@ -248,4 +294,68 @@ it('pickSlot_falls_back_to_the_nearest_foe_when_no_target_is_left_or_legal', () 
   expect(pickSlot({ ...state, targets: ['gone'] }, 2).targets).toEqual([
     'wolf_a'
   ]);
+});
+
+it('addTarget_on_a_distinct_spell_removes_a_picked_target_and_never_repeats', () => {
+  let state: IntentState = { ...begin(BLESS), slot: 1 };
+  for (const id of ['wren', 'wolf_a', 'wren', 'wolf_b', 'wolf_far']) {
+    state = addTarget(state, id);
+  }
+  expect(state.targets).toEqual(['wolf_a', 'wolf_b', 'wolf_far']);
+});
+
+it('confirmText_accepts_one_to_count_picks_on_a_distinct_spell', () => {
+  const state: IntentState = { ...begin(BLESS), slot: 1 };
+  expect(confirmText(state)).toEqual({ choice: null, missing: 1 });
+  const one = addTarget(state, 'wren');
+  expect(confirmText(one).choice).toMatchObject({ targets: ['wren'] });
+  const two = addTarget(one, 'wolf_a');
+  expect(confirmText(two).choice).toMatchObject({
+    targets: ['wren', 'wolf_a']
+  });
+});
+
+it('hold_person_picks_one_target_and_a_click_on_it_clears_the_pick', () => {
+  const picked = addTarget({ ...begin(HOLD_PERSON), slot: 2 }, 'wolf_a');
+  expect(confirmText(picked).choice).toMatchObject({ targets: ['wolf_a'] });
+  expect(addTarget(picked, 'wolf_b').targets).toEqual(['wolf_b']);
+  expect(confirmText(addTarget(picked, 'wolf_a'))).toEqual({
+    choice: null,
+    missing: 1
+  });
+});
+
+it('a_cure_spell_offers_only_targets_that_bear_a_listed_condition', () => {
+  expect(begin(LESSER_RESTORATION).targets).toEqual(['wren']);
+});
+
+it('a_cure_target_with_one_condition_preselects_it', () => {
+  const state = { ...begin(LESSER_RESTORATION), slot: 2 };
+  expect(conditionChoices(state)).toEqual(['poisoned']);
+  expect(confirmText(state).choice).toEqual({
+    type: 'cast',
+    spell: 'lesser_restoration',
+    slot: 2,
+    targets: ['wren'],
+    condition: 'poisoned'
+  });
+});
+
+it('a_cure_target_with_several_conditions_needs_one_picked', () => {
+  const state = addTarget({ ...begin(LESSER_RESTORATION), slot: 2 }, 'wolf_a');
+  expect(conditionChoices(state)).toEqual(['blinded', 'poisoned']);
+  expect(selectedCondition(state)).toBeNull();
+  expect(confirmText(state)).toEqual({ choice: null, missing: 0 });
+  expect(confirmText(pickCondition(state, 'blinded')).choice).toMatchObject({
+    targets: ['wolf_a'],
+    condition: 'blinded'
+  });
+});
+
+it('changing_the_cure_target_drops_the_picked_condition', () => {
+  const picked = pickCondition(
+    addTarget({ ...begin(LESSER_RESTORATION), slot: 2 }, 'wolf_a'),
+    'blinded'
+  );
+  expect(addTarget(picked, 'wren').condition).toBeNull();
 });
