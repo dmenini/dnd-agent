@@ -88,6 +88,9 @@ describe the old `agent/` package.
 - **NPC controllers.** `NpcController` plans a turn with one LLM call (Strands, Bedrock Sonnet 5.5) and falls back to
   `BasicPolicy`. `run_session` feeds party-filtered events (`party_events`) to controllers that implement `observe`.
   `make play-npc` runs a live headless encounter.
+- **Text resolver.** `dnd/agents/resolver.py` turns typed text into a `Matched` choice, or an `Ask` with a `Question`
+  (text plus answer choices). `--npc llm` uses the LLM resolver (Haiku) with the keyword resolver as fallback;
+  `--npc basic` uses the keyword resolver only.
 - **Game server.** `make serve` starts a FastAPI WebSocket server with the defaults (`--npc llm`, which needs AWS
   credentials). For other flags, run `uv run python -m dnd.server.serve --npc basic` (or `--debug-view`, the start
   value of a per-game DM view). Games live in a `GameRegistry` by id and keep running when a client disconnects, so a
@@ -99,6 +102,9 @@ describe the old `agent/` package.
 - **Client.** `client/` is a Vue 3 browser client. `/` is the game screen and `/debug` is the raw debug page. Fixed UI text lives in `client/src/strings.ts`. `client/src/protocol/protocol.ts` is generated from the server
   protocol schema: run `make client-types` after you change a protocol model. Only this target regenerates it.
   `make client-test` and the pytest guard fail when `schema.json` or `protocol.ts` is stale.
+  The chat input sends `{"type": "say", "text": ...}`. The server logs the line, resolves it in the background and
+  sends live `entry` and `chat_status` messages. A `QuestionCard` shows a resolver question as chips; only the
+  question of the open prompt can be answered.
 
 ## Architecture
 
