@@ -75,7 +75,7 @@ describe the old `agent/` package.
 - **Determinism.** Dice are seeded per draw. A save is the seed plus the list of choices, and it replays exactly.
   `load_game` refuses a save from another engine or content version.
 - **Fog of war.** `party_view(state, party)` is what a controller or client may see: the union of what conscious
-  party members see, with enemy stats hidden (`debug=True` shows them). Never give a controller the raw `GameState`.
+  party members see (minus hidden enemies), with enemy stats hidden (`debug=True` shows them). Never give a controller the raw `GameState`.
   `PartyView.last_seen` holds where the party last saw enemies it cannot see now. With no contact for
   `disengage_after_rounds` (default 3) full rounds, the encounter ends as `disengaged`, with no winner.
 - **Geometry.** 5 ft squares, Chebyshev distance (not Manhattan), no corner cutting.
@@ -86,6 +86,18 @@ describe the old `agent/` package.
 - **Triggers.** Triggers (`on:` an event, optional `when`, `effects`) live in content on features and conditions.
   `fire()` in `dnd/engine/triggers.py` runs them from engine hooks; they report through the normal events. Damage
   resistance comes from `Rule.resist` through `query()` and from the monster `resistances` field.
+- **Skills and checks.** `roll_check(state, creature_id, ability=, skill=, events=)` in `dnd/engine/checks.py` rolls an
+  ability check with proficiency and expertise. `passive_score` gives the passive value. Rules reach checks through the
+  `ability_check` query kind and `Rule.skill`, so advantage on a check (Rage on STR) is content.
+- **Hide and concealment.** Map cells marked `,` are concealed (`GridMap.concealed`). The Hide action (`dnd/engine/stealth.py`)
+  rolls Stealth once and adds the `hidden` condition with that total as the DC. A creature can hide in a concealed cell or
+  when no enemy sees it. The found-check (passive Perception against the DC) runs after a move completes, not per step.
+  `knows` in `dnd/engine/visibility.py` removes hidden creatures for enemy parties, so use `knows` for any new "can the
+  party see X" logic.
+- **Sneak Attack and Cunning Action.** Sneak Attack is a `made_attack` trigger. Its `when` uses the predicates
+  `attack_hit`, `attack_roll_mode` and `attack_is_finesse_or_ranged`, and its damage uses `damage_type: weapon`.
+  `FeatureDef.replaces` swaps a lower-level feature for a better one. `FeatureDef.bonus_actions` gives Cunning Action
+  as bonus-action options, and a `SimpleChoice` carries a `cost`. See `dnd/content/data/classes/rogue.yaml`.
 - **Controllers.** `async choose(view, pending) -> Choice`. `run_session` in `dnd/server/session.py` drives a game
   with one controller per actor id.
 - **NPC controllers.** `NpcController` plans a turn with one LLM call (Strands, Bedrock Sonnet 5.5) and falls back to
