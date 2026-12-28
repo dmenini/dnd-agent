@@ -32,6 +32,10 @@ function castOption(overrides: object = {}): object {
     school: 'evocation',
     description: '',
     damage: '1d4 + 1 force',
+    cures: {},
+    distinct: false,
+    effect: 'damage',
+    heal: null,
     ...overrides
   };
 }
@@ -114,7 +118,8 @@ it('clickFoe_adds_a_dart_and_confirm_sends_the_cast_choice', () => {
       type: 'cast',
       spell: 'magic_missile',
       slot: 1,
-      targets: ['wolf_1', 'wolf_1', 'wolf_2']
+      targets: ['wolf_1', 'wolf_1', 'wolf_2'],
+      condition: null
     }
   ]);
   expect(flow.mode.value).toBe('idle');
@@ -179,7 +184,7 @@ it('an_area_cast_with_one_slot_level_is_sent_without_a_confirm_click', () => {
   const { flow, chips, chosen } = setup(turn(shatter));
   flow.begin(chips()[0]!);
   expect(chosen).toEqual([
-    { type: 'cast', spell: 'shatter', slot: 2, targets: [] }
+    { type: 'cast', spell: 'shatter', slot: 2, targets: [], condition: null }
   ]);
 });
 

@@ -64,9 +64,13 @@ function spellTooltip(
   }
   const counts = Object.values(option.count);
   if (counts.length > 0) {
+    const fewest = Math.min(...counts);
     list.push({
       label: fields.targets,
-      value: STRINGS.tooltip.targetCount(Math.min(...counts))
+      value:
+        option.distinct && fewest > 1
+          ? STRINGS.tooltip.targetsUpTo(fewest)
+          : STRINGS.tooltip.targetCount(fewest)
     });
   }
   if (option.damage !== null) {

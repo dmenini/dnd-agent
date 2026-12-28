@@ -13,6 +13,7 @@ const MODEL: TrayModel = {
   facts: ['Level 1'],
   slots: null,
   picks: [{ id: 'wolf_1', label: 'Wolf 1' }],
+  conditions: null,
   confirm: { label: 'Cast Magic Missile', enabled: true },
   backLabel: 'Back',
   sculpt: null

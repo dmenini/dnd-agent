@@ -18,13 +18,16 @@ import {
   confirmText,
   currentStep,
   legalTargetIds,
+  isDistinct,
   needsSlot,
+  pickCondition as pickIntentCondition,
   pickSlot as pickIntentSlot,
   pruneTargets,
   removeTarget,
   targetCount,
   type IntentState
 } from './intent';
+import { isFriendly } from './creatures';
 import { trayForAim, trayForIntent, type TrayModel } from './tray';
 
 export interface AimState {
@@ -187,7 +190,7 @@ export function useCastFlow(input: {
       : []
   );
 
-  /** Legal foes with the darts picked on each. Cells come from the view. */
+  /** Legal creatures, allies and the caster included, with the darts picked on each. Cells come from the view. */
   const reticleTargets = computed(() =>
     legalTargets.value.flatMap((id) => {
       const creature = view.value?.creatures.find((item) => item.id === id);
@@ -198,6 +201,7 @@ export function useCastFlow(input: {
         {
           id,
           cell: creature.position,
+          friendly: isFriendly(view.value!, creature),
           count: state.value?.targets.filter((pick) => pick === id).length ?? 0
         }
       ];
@@ -266,6 +270,12 @@ export function useCastFlow(input: {
   function contextFoe(id: string): void {
     if (mode.value === 'intent' && state.value !== null) {
       state.value = removeTarget(state.value, id);
+    }
+  }
+
+  function pickCondition(id: string): void {
+    if (state.value !== null) {
+      state.value = pickIntentCondition(state.value, id);
     }
   }
 
@@ -483,6 +493,7 @@ export function useCastFlow(input: {
     clickFoe,
     contextFoe,
     pickSlot,
+    pickCondition,
     clickAimCell,
     toggleSculpt,
     confirm,

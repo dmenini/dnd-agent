@@ -487,6 +487,10 @@ function castSetup(castOverrides: object = {}) {
         school: 'evocation',
         description: '',
         damage: '1d10 fire',
+        cures: {},
+        distinct: false,
+        effect: 'damage',
+        heal: null,
         ...castOverrides
       }
     ]
@@ -625,7 +629,13 @@ it('while_casting_enter_on_a_picked_foe_confirms_when_the_count_is_exact', () =>
   press('ArrowRight');
   press('Enter');
   expect(chosen).toEqual([
-    { type: 'cast', spell: 'fire_bolt', slot: null, targets: ['wolf_1'] }
+    {
+      type: 'cast',
+      spell: 'fire_bolt',
+      slot: null,
+      targets: ['wolf_1'],
+      condition: null
+    }
   ]);
 });
 

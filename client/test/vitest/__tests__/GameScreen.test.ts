@@ -269,7 +269,11 @@ const CAST_PENDING = {
       range_ft: 120,
       school: 'evocation',
       description: '',
-      damage: '1d10 fire'
+      damage: '1d10 fire',
+      heal: null,
+      cures: {},
+      distinct: false,
+      effect: 'damage'
     },
     { type: 'end_turn', cost: 'free', label: 'End turn' }
   ]

@@ -91,8 +91,8 @@ it('buildOverlay marks idle, hover and selected reticles', () => {
     state: { hover: [2, 1], selectedFoe: 'wolf_2' }
   });
   expect(overlay.reticles).toEqual([
-    { id: 'wolf_1', cell: [2, 1], state: 'hover' },
-    { id: 'wolf_2', cell: [3, 2], state: 'selected' }
+    { id: 'wolf_1', cell: [2, 1], state: 'hover', friendly: false },
+    { id: 'wolf_2', cell: [3, 2], state: 'selected', friendly: false }
   ]);
   expect(build().reticles.map((reticle) => reticle.state)).toEqual([
     'idle',
@@ -212,14 +212,16 @@ it('overlay_shows_reticles_only_for_legal_targets_with_dart_counts', () => {
     view: VIEW,
     targets: [
       { id: 'wolf_1', cell: [2, 1], count: 2 },
-      { id: 'wolf_2', cell: [3, 2], count: 0 }
+      { id: 'wolf_2', cell: [3, 2], count: 0 },
+      { id: 'aria', cell: [1, 1], count: 0, friendly: true }
     ],
     hover: [3, 2],
     focus: null
   });
   expect(overlay.reticles).toEqual([
-    { id: 'wolf_1', cell: [2, 1], state: 'selected' },
-    { id: 'wolf_2', cell: [3, 2], state: 'hover' }
+    { id: 'wolf_1', cell: [2, 1], state: 'selected', friendly: false },
+    { id: 'wolf_2', cell: [3, 2], state: 'hover', friendly: false },
+    { id: 'aria', cell: [1, 1], state: 'idle', friendly: true }
   ]);
   expect(overlay.darts).toEqual([{ id: 'wolf_1', count: 2 }]);
   expect(overlay.reachCells).toEqual([]);

@@ -7,6 +7,7 @@ import KeyCap from './ui/KeyCap.vue';
 defineProps<{ model: TrayModel }>();
 defineEmits<{
   pickSlot: [level: number];
+  pickCondition: [id: string];
   removePick: [id: string];
   confirm: [];
   back: [];
@@ -85,6 +86,22 @@ defineEmits<{
         </button>
       </span>
     </div>
+    <template v-if="model.conditions !== null">
+      <p class="question">{{ STRINGS.tray.whichCondition }}</p>
+      <div class="conditions">
+        <button
+          v-for="condition in model.conditions"
+          :key="condition.id"
+          class="slot"
+          :class="{ selected: condition.selected }"
+          type="button"
+          data-test="tray-condition"
+          @click="$emit('pickCondition', condition.id)"
+        >
+          <b>{{ condition.label }}</b>
+        </button>
+      </div>
+    </template>
     <span v-if="model.sculpt" class="sculpt" data-test="tray-sculpt">{{
       STRINGS.tray.sculpt(model.sculpt.used, model.sculpt.max)
     }}</span>
@@ -235,6 +252,11 @@ defineEmits<{
 .slot:disabled {
   opacity: 0.45;
   cursor: default;
+}
+.conditions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 .picks {
   display: flex;
