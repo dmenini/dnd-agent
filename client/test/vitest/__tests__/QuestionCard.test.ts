@@ -1,5 +1,6 @@
 import { mount } from '@vue/test-utils';
 import { expect, it } from 'vitest';
+import { defineComponent, h } from 'vue';
 import QuestionCard from '../../../src/components/ui/QuestionCard.vue';
 
 const ANSWERS = [{ label: 'Goblin' }, { label: 'Wolf' }];
@@ -29,16 +30,17 @@ it('QuestionCard_blocks_answers_while_disabled', async () => {
 });
 
 it('QuestionCard_is_a_group_named_by_its_question_text', () => {
-  const first = mount(QuestionCard, {
-    props: { text: 'First?', answers: ANSWERS, disabled: false }
+  const Pair = defineComponent({
+    render: () =>
+      h('div', [
+        h(QuestionCard, { text: 'First?', answers: ANSWERS, disabled: false }),
+        h(QuestionCard, { text: 'Second?', answers: ANSWERS, disabled: false })
+      ])
   });
-  const second = mount(QuestionCard, {
-    props: { text: 'Second?', answers: ANSWERS, disabled: false }
-  });
-  const root = first.find('[role="group"]');
-  const labelId = root.attributes('aria-labelledby')!;
-  expect(first.find(`#${labelId}`).text()).toBe('First?');
-  expect(second.find('[role="group"]').attributes('aria-labelledby')).not.toBe(
-    labelId
-  );
+  const wrapper = mount(Pair);
+  const groups = wrapper.findAll('[role="group"]');
+  const ids = groups.map((group) => group.attributes('aria-labelledby')!);
+  expect(ids[0]).not.toBe(ids[1]);
+  expect(wrapper.find(`#${ids[0]}`).text()).toBe('First?');
+  expect(wrapper.find(`#${ids[1]}`).text()).toBe('Second?');
 });
