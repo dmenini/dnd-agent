@@ -6,11 +6,14 @@ from dnd.content import Boundary, NeverUntil, RoundsUntil, TurnUntil, Until
 from dnd.engine.events import ConcentrationEnded, ConcentrationReason, ConditionAdded, ConditionRemoved, Event
 from dnd.engine.predicates import condition_ids, is_incapacitated
 from dnd.engine.savingthrows import saving_throw
-from dnd.engine.state import ActiveCondition, Creature, GameState
+from dnd.engine.state import ActiveCondition, ConditionEndPoint, Creature, GameState
 
 
-def end_point(state: GameState, of: str, boundary: Boundary) -> int:  # noqa: ARG001 - same round either way
-    """The round of the next `boundary` of creature `of`: this round if `of` acts later in it, else the next."""
+def end_point(state: GameState, of: str) -> int:
+    """The round of the next turn boundary of creature `of`: this round if `of` acts later in it, else the next.
+
+    Start and end of a turn fall in the same round, so the boundary does not matter.
+    """
     if state.turn_order.index(of) > state.turn_index:
         return state.round
     return state.round + 1
@@ -27,18 +30,14 @@ def instance_for(
                 condition=condition,
                 source=source,
                 caster=caster.id,
-                ends_of=of,
-                ends_at=until.boundary,
-                ends_round=end_point(state, of, until.boundary),
+                end=ConditionEndPoint(of=of, at=until.boundary, round=end_point(state, of)),
             )
         case RoundsUntil():
             return ActiveCondition(
                 condition=condition,
                 source=source,
                 caster=caster.id,
-                ends_of=caster.id,
-                ends_at="start",
-                ends_round=state.round + until.rounds,
+                end=ConditionEndPoint(of=caster.id, at="start", round=state.round + until.rounds),
             )
         case NeverUntil():
             return ActiveCondition(condition=condition, source=source, caster=caster.id)
@@ -94,15 +93,18 @@ def remove_conditions(
     *,
     reason: ConcentrationReason = "no_targets",
 ) -> None:
-    """Remove the instances `keep` rejects. `keep` must be pure: it may be called more than once per instance.
+    """Remove the instances `keep` rejects.
 
     `ConditionRemoved` fires once per id that is no longer in effect, also through another condition's `also_apply`.
     A caster whose last linked instance goes loses concentration, for `reason`.
     """
-    removed = [active for active in target.conditions if not keep(active)]
+    kept: list[ActiveCondition] = []
+    removed: list[ActiveCondition] = []
+    for active in target.conditions:
+        (kept if keep(active) else removed).append(active)
     if not removed:
         return
-    target.conditions = [active for active in target.conditions if keep(active)]
+    target.conditions = kept
     still_in_effect = set(condition_ids(state, target))
     announced = dict.fromkeys(active.condition for active in removed if active.condition not in still_in_effect)
     events.extend(ConditionRemoved(target=target.id, condition=condition) for condition in announced)
@@ -137,18 +139,20 @@ def turn_boundary(state: GameState, creature: Creature, boundary: Boundary, even
         expired = [
             active
             for active in holder.conditions
-            if active.ends_of == creature.id
-            and active.ends_at == boundary
-            and active.ends_round is not None
-            and active.ends_round <= state.round
+            if active.end is not None
+            and active.end.of == creature.id
+            and active.end.at == boundary
+            and active.end.round <= state.round
         ]
-        _remove_instances(state, holder, expired, events, reason="expired")
+        if expired:
+            _remove_instances(state, holder, expired, events, reason="expired")
     if creature.dead:
         return
     for active in list(creature.conditions):
         if not any(active is present for present in creature.conditions):
             continue  # an earlier save in this loop already removed it
-        if active.save_ability is None or active.save_dc is None or active.save_at != boundary:
+        save = active.repeat_save
+        if save is None or save.at != boundary:
             continue
-        if saving_throw(state, creature, active.save_ability, active.save_dc, events, purpose="repeat"):
+        if saving_throw(state, creature, save.ability, save.dc, events, purpose="repeat"):
             _remove_instances(state, creature, [active], events)

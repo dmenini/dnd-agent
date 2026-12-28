@@ -1,15 +1,23 @@
 from collections.abc import Callable
 
 import pytest
+from pytest_mock import MockerFixture
 
 from dnd.content import ApplyConditionEffect, RemoveConditionEffect, RepeatSave, RoundsUntil, SaveEffect
 from dnd.engine import apply
 from dnd.engine.abilities import variables_for
 from dnd.engine.choices import AimChoice, AttackChoice, CastChoice, SimpleChoice
 from dnd.engine.combat import apply_effects
-from dnd.engine.durations import _remove_instances, add_condition, end_point, instance_for, turn_boundary
+from dnd.engine.durations import (
+    _remove_instances,
+    add_condition,
+    end_point,
+    instance_for,
+    remove_conditions,
+    turn_boundary,
+)
 from dnd.engine.events import ConditionAdded, ConditionRemoved, Event, SavingThrowRolled, TurnEnded
-from dnd.engine.state import ActiveCondition, GameState
+from dnd.engine.state import ActiveCondition, ActiveRepeatSave, ConditionEndPoint, GameState
 
 Arena = Callable[..., tuple[GameState, list[Event]]]
 
@@ -30,17 +38,16 @@ def state(arena: Arena) -> GameState:
 
 
 @pytest.mark.parametrize(
-    ("current", "of", "boundary", "expected_round"),
+    ("current", "of", "expected_round"),
     [
-        (0, "a", "start", 2),  # own next start
-        (0, "a", "end", 2),  # "end of your next turn" is never the end of this turn
-        (0, "c", "start", 1),  # c still acts this round
-        (1, "a", "start", 2),  # a already acted
+        (0, "a", 2),  # own next turn, never this one
+        (0, "c", 1),  # c still acts this round
+        (1, "a", 2),  # a already acted
     ],
 )
-def test_end_point(state: GameState, current: int, of: str, boundary: str, expected_round: int) -> None:
+def test_end_point(state: GameState, current: int, of: str, expected_round: int) -> None:
     state.turn_index = current
-    assert end_point(state, of, boundary) == expected_round  # type: ignore[arg-type]
+    assert end_point(state, of) == expected_round
 
 
 def test_rounds_end_at_the_casters_start(state: GameState) -> None:
@@ -52,21 +59,21 @@ def test_rounds_end_at_the_casters_start(state: GameState) -> None:
         caster=state.creatures["a"],
         target=state.creatures["b"],
     )
-    assert (instance.ends_of, instance.ends_at, instance.ends_round) == ("a", "start", 11)
+    assert instance.end == ConditionEndPoint(of="a", at="start", round=11)
 
 
 def test_dodge_ends_at_start_of_own_next_turn(state: GameState) -> None:
     state, _ = apply(state, SimpleChoice(type="dodge"))
     (dodging,) = state.creatures["a"].conditions
-    assert (dodging.ends_of, dodging.ends_at, dodging.ends_round) == ("a", "start", 2)
+    assert dodging.end == ConditionEndPoint(of="a", at="start", round=2)
 
 
 def test_turn_boundary_removes_only_matching_instances(state: GameState) -> None:
     holder = state.creatures["b"]
     holder.conditions = [
-        ActiveCondition(condition="x", source="s", ends_of="a", ends_at="start", ends_round=1),
-        ActiveCondition(condition="y", source="s", ends_of="a", ends_at="end", ends_round=1),
-        ActiveCondition(condition="z", source="s", ends_of="c", ends_at="start", ends_round=1),
+        ActiveCondition(condition="x", source="s", end=ConditionEndPoint(of="a", at="start", round=1)),
+        ActiveCondition(condition="y", source="s", end=ConditionEndPoint(of="a", at="end", round=1)),
+        ActiveCondition(condition="z", source="s", end=ConditionEndPoint(of="c", at="start", round=1)),
     ]
     events: list[Event] = []
     turn_boundary(state, state.creatures["a"], "start", events)
@@ -76,7 +83,7 @@ def test_turn_boundary_removes_only_matching_instances(state: GameState) -> None
 
 def _end_turn_of_a_then_b(state: GameState) -> tuple[GameState, list[Event]]:
     state.creatures["b"].conditions = [
-        ActiveCondition(condition="x", source="s", ends_of="b", ends_at="end", ends_round=1)
+        ActiveCondition(condition="x", source="s", end=ConditionEndPoint(of="b", at="end", round=1))
     ]
     return apply(state, SimpleChoice(type="end_turn"))
 
@@ -112,7 +119,7 @@ def test_end_boundary_runs_before_turn_ended_when_the_actor_does_not_choose(stat
 
 def test_removing_one_of_two_equal_instances_keeps_the_twin(state: GameState) -> None:
     holder = state.creatures["b"]
-    first = ActiveCondition(condition="x", source="s", ends_of="a", ends_at="start", ends_round=1)
+    first = ActiveCondition(condition="x", source="s", end=ConditionEndPoint(of="a", at="start", round=1))
     twin = first.model_copy()
     assert first == twin
     holder.conditions = [first, twin]
@@ -125,9 +132,12 @@ def test_removing_one_of_two_equal_instances_keeps_the_twin(state: GameState) ->
 
 def _paralysis(caster: str, source: str, *, ends_round: int | None = None) -> ActiveCondition:
     return ActiveCondition(
-        condition="paralyzed", source=source, caster=caster, save_ability="con", save_at="end", save_dc=10,
-        ends_of="c" if ends_round else None, ends_at="end" if ends_round else None, ends_round=ends_round,
-    )  # fmt: skip
+        condition="paralyzed",
+        source=source,
+        caster=caster,
+        repeat_save=ActiveRepeatSave(ability="con", at="end", dc=10),
+        end=ConditionEndPoint(of="c", at="end", round=ends_round) if ends_round else None,
+    )
 
 
 def test_same_source_refreshes_without_event(state: GameState) -> None:
@@ -136,7 +146,8 @@ def test_same_source_refreshes_without_event(state: GameState) -> None:
     add_condition(state, target, _paralysis("a", "hold", ends_round=2), events)
     add_condition(state, target, _paralysis("a", "hold", ends_round=5), events)
     (only,) = target.conditions
-    assert only.ends_round == 5
+    assert only.end is not None
+    assert only.end.round == 5
     assert events == [ConditionAdded(target="c", condition="paralyzed")]
 
 
@@ -189,7 +200,8 @@ def test_repeat_save_uses_the_imposing_dc(arena: Arena) -> None:
     )
     apply_effects(state, state.creatures["a"], state.creatures["c"], [hold], "hold", [])
     (instance,) = state.creatures["c"].conditions
-    assert (instance.save_ability, instance.save_dc, instance.save_at, instance.caster) == ("wis", 13, "end", "a")
+    assert instance.repeat_save == ActiveRepeatSave(ability="wis", at="end", dc=13)
+    assert instance.caster == "a"
 
 
 def test_repeat_save_without_a_save_effect_uses_the_spell_dc(state: GameState) -> None:
@@ -198,8 +210,9 @@ def test_repeat_save_without_a_save_effect_uses_the_spell_dc(state: GameState) -
     )
     apply_effects(state, state.creatures["b"], state.creatures["c"], [effect], "hold", [])
     (instance,) = state.creatures["c"].conditions
-    assert instance.save_dc == variables_for(state.creatures["b"])["spell_dc"]
-    assert instance.save_at == "start"
+    assert instance.repeat_save == ActiveRepeatSave(
+        ability="con", at="start", dc=variables_for(state.creatures["b"])["spell_dc"]
+    )
 
 
 def test_remove_condition_effect_removes_every_instance(state: GameState) -> None:
@@ -257,3 +270,12 @@ def test_condition_already_in_effect_through_another_is_not_announced(state: Gam
     remove = RemoveConditionEffect(type="remove_condition", conditions=["prone"])
     apply_effects(state, state.creatures["c"], target, [remove], "stand", events)
     assert events == []  # unconscious still implies prone
+
+
+def test_remove_conditions_asks_keep_once_per_instance(state: GameState, mocker: MockerFixture) -> None:
+    holder = state.creatures["b"]
+    holder.conditions = [ActiveCondition(condition="x", source="s"), ActiveCondition(condition="y", source="s")]
+    keep = mocker.Mock(side_effect=[True, False])
+    remove_conditions(state, holder, keep, [])
+    assert keep.call_count == 2
+    assert [active.condition for active in holder.conditions] == ["x"]

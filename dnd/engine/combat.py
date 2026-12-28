@@ -39,7 +39,7 @@ from dnd.engine.modifiers import Query, query, roll_mode
 from dnd.engine.predicates import ADJACENT_FT, is_incapacitated
 from dnd.engine.profiles import AttackProfile
 from dnd.engine.savingthrows import saving_throw
-from dnd.engine.state import ActiveCondition, Creature, DeathSaves, GameState
+from dnd.engine.state import ActiveCondition, ActiveRepeatSave, Creature, DeathSaves, GameState
 from dnd.engine.stats import armor_class, crit_threshold
 
 Adjustment = Literal["none", "resisted", "vulnerable", "immune"]
@@ -326,9 +326,11 @@ def _apply_condition(
     if effect.repeat_save is not None:
         instance = instance.model_copy(
             update={
-                "save_ability": effect.repeat_save.ability,
-                "save_at": effect.repeat_save.boundary,
-                "save_dc": variables_for(source)["spell_dc"] if save_dc is None else save_dc,
+                "repeat_save": ActiveRepeatSave(
+                    ability=effect.repeat_save.ability,
+                    at=effect.repeat_save.boundary,
+                    dc=variables_for(source)["spell_dc"] if save_dc is None else save_dc,
+                )
             }
         )
     add_condition(state, target, instance, events)

@@ -2,13 +2,14 @@ from collections.abc import Callable
 
 import pytest
 
-from dnd.agents.brief import Persona, _cast_line, render_brief
+from dnd.agents.brief import Persona, _cast_line, _condition_text, render_brief
 from dnd.agents.candidates import candidate_cells
 from dnd.content import ContentDB
 from dnd.engine import apply, party_view
 from dnd.engine.choices import CastChoice, CastOption
 from dnd.engine.events import Event
-from dnd.engine.state import GameState, Sighting
+from dnd.engine.state import ConditionEndPoint, GameState, Sighting
+from dnd.engine.view import ConditionEnd
 
 Arena = Callable[..., tuple[GameState, list[Event]]]
 
@@ -127,9 +128,25 @@ def test_brief_shows_own_concentration_and_condition_ends(arena: Arena) -> None:
     state, _ = apply(state, CastChoice(spell="bless", slot=1, targets=["ione", "aria"]))
     brief = _brief(state)
     assert "Concentrating: bless (ends round 11)" in brief
-    assert "Conditions: blessed until round 11" in brief
+    assert "Conditions: blessed until the start of ione's turn in round 11" in brief
     (aria_line,) = [line for line in brief.splitlines() if line.startswith("- aria ")]
     assert "conditions: blessed," in aria_line  # allies show ids only, no end round
+
+
+@pytest.mark.parametrize(
+    ("ends", "expected"),
+    [
+        ([], "held"),
+        ([ConditionEnd(condition="held", end=None, concentration=False)], "held"),  # blanked: an enemy applied it
+        (
+            [ConditionEnd(condition="held", end=ConditionEndPoint(of="ione", at="end", round=5), concentration=True)],
+            "held until the end of ione's turn in round 5",
+        ),
+    ],
+    ids=["no_entry", "blanked", "known"],
+)
+def test_condition_text_shows_what_is_known(ends: list[ConditionEnd], expected: str) -> None:
+    assert _condition_text("held", ends) == expected
 
 
 def _cast_option(**fields: object) -> CastOption:

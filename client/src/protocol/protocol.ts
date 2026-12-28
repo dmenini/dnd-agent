@@ -889,9 +889,9 @@ export type EndsRound = number | null;
 export type Spell3 = string;
 export type Concentration1 = boolean;
 export type Condition6 = string;
-export type EndsAt = "start" | "end" | null;
-export type EndsOf = string | null;
-export type EndsRound1 = number | null;
+export type At1 = "start" | "end";
+export type Of4 = string;
+export type Round2 = number;
 export type ConditionEnds = ConditionEnd[];
 export type Failures1 = number;
 export type Stable = boolean;
@@ -919,10 +919,10 @@ export type Height = number;
 export type Cell = [number, number];
 export type Creature = string;
 export type Name4 = string;
-export type Round2 = number;
+export type Round3 = number;
 export type LastSeen = SightingView[];
 export type Result1 = "victory" | "disengaged";
-export type Round3 = number;
+export type Round4 = number;
 export type Winner1 = string | null;
 export type Party1 = string;
 export type PartyVisibleCells = [number, number][] | null;
@@ -977,7 +977,7 @@ export type Type77 = "opportunity_attack";
 export type Options = (
   MoveOption | AttackOption | UseOption | CastOption | AimOption | SimpleOption | OpportunityAttackOption
 )[];
-export type Round4 = number;
+export type Round5 = number;
 export type TurnOrder = string[];
 export type VisibleCells = [number, number][];
 export type Walls = [number, number][];
@@ -1400,7 +1400,7 @@ export interface PartyView {
   party: Party1;
   party_visible_cells: PartyVisibleCells;
   pending: PendingChoice | null;
-  round: Round4;
+  round: Round5;
   turn_order: TurnOrder;
   visible_cells: VisibleCells;
   walls: Walls;
@@ -1626,9 +1626,15 @@ export interface Concentration {
 export interface ConditionEnd {
   concentration: Concentration1;
   condition: Condition6;
-  ends_at: EndsAt;
-  ends_of: EndsOf;
-  ends_round: EndsRound1;
+  end: ConditionEndPoint | null;
+}
+/**
+ * When an instance ends: at the `at` boundary of the turn of creature `of`, in round `round`.
+ */
+export interface ConditionEndPoint {
+  at: At1;
+  of: Of4;
+  round: Round2;
 }
 export interface DeathSaves {
   failures: Failures1;
@@ -1645,11 +1651,11 @@ export interface SightingView {
   cell: Cell;
   creature: Creature;
   name: Name4;
-  round: Round2;
+  round: Round3;
 }
 export interface Outcome1 {
   result: Result1;
-  round: Round3;
+  round: Round4;
   winner: Winner1;
 }
 export interface PendingChoice {

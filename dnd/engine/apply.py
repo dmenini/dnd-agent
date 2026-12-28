@@ -1,6 +1,6 @@
 """The engine's single entry point."""
 
-from dnd.content import ActionCost, SpellDef
+from dnd.content import ActionCost, SpellDef, TurnUntil
 from dnd.engine.choices import (
     AimChoice,
     AimOption,
@@ -20,14 +20,14 @@ from dnd.engine.choices import (
     UseOption,
 )
 from dnd.engine.combat import apply_effects, resolve_attack
-from dnd.engine.durations import add_condition, end_point, remove_conditions
+from dnd.engine.durations import add_condition, instance_for, remove_conditions
 from dnd.engine.events import ActionTaken, Event, ResourceSpent
 from dnd.engine.movement import continue_move, preview_move, walk
 from dnd.engine.options import turn_options
 from dnd.engine.profiles import AttackProfile, attack_profiles
 from dnd.engine.sightings import update_sightings
 from dnd.engine.spells import aim_option, check_aim, is_offered, needs_aim, resolve_aim, resolve_cast
-from dnd.engine.state import ActiveCondition, CastInProgress, Creature, GameState, TurnBudget
+from dnd.engine.state import CastInProgress, Creature, GameState, TurnBudget
 from dnd.engine.stats import speed_ft
 from dnd.engine.turns import check_encounter_end, end_turn
 
@@ -236,13 +236,13 @@ def _simple_action(state: GameState, actor: Creature, choice: SimpleChoice, even
             budget.disengaged = True
         case "dodge":
             budget.actions -= 1
-            dodging = ActiveCondition(
+            dodging = instance_for(
+                state,
+                TurnUntil(type="turn", boundary="start", of="caster"),
                 condition="dodging",
                 source=actor.id,
-                caster=actor.id,
-                ends_of=actor.id,
-                ends_at="start",
-                ends_round=end_point(state, actor.id, "start"),
+                caster=actor,
+                target=actor,
             )
             add_condition(state, actor, dodging, events)
         case "stand_up":

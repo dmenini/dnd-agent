@@ -1566,52 +1566,52 @@
           "title": "Condition",
           "type": "string"
         },
-        "ends_at": {
+        "end": {
           "anyOf": [
             {
-              "enum": [
-                "start",
-                "end"
-              ],
-              "type": "string"
+              "$ref": "#/$defs/ConditionEndPoint"
             },
             {
               "type": "null"
             }
-          ],
-          "title": "Ends At"
-        },
-        "ends_of": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Ends Of"
-        },
-        "ends_round": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Ends Round"
+          ]
         }
       },
       "required": [
         "condition",
-        "ends_of",
-        "ends_at",
-        "ends_round",
+        "end",
         "concentration"
       ],
       "title": "ConditionEnd",
+      "type": "object"
+    },
+    "ConditionEndPoint": {
+      "additionalProperties": false,
+      "description": "When an instance ends: at the `at` boundary of the turn of creature `of`, in round `round`.",
+      "properties": {
+        "at": {
+          "enum": [
+            "start",
+            "end"
+          ],
+          "title": "At",
+          "type": "string"
+        },
+        "of": {
+          "title": "Of",
+          "type": "string"
+        },
+        "round": {
+          "title": "Round",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "of",
+        "at",
+        "round"
+      ],
+      "title": "ConditionEndPoint",
       "type": "object"
     },
     "ConditionRemoved": {

@@ -5,7 +5,7 @@ from typing import Any
 import pytest
 
 from dnd.engine.choices import PendingChoice, SimpleOption
-from dnd.engine.state import ActiveCondition, Concentration, GameState, Sighting
+from dnd.engine.state import ActiveCondition, Concentration, ConditionEndPoint, GameState, Sighting
 from dnd.engine.view import ConditionEnd, HealthState, SightingView, health_state, party_view
 
 Arena = Callable[..., tuple[GameState, list]]
@@ -181,15 +181,15 @@ def test_party_view_leaves_state_alone(arena: Arena) -> None:
 
 def test_own_condition_ends_are_shown_enemy_ids_only(arena: Arena) -> None:
     state, _ = arena(ROWS, [ARIA, BRAM, WOLF])
-    _bless(state, "aria", ends_of="aria", ends_at="end", ends_round=3, concentration=True)
+    _bless(state, "aria", end=ConditionEndPoint(of="aria", at="end", round=3), concentration=True)
     state.creatures["aria"].concentration = Concentration(spell="bless", ends_round=3)
-    _bless(state, "wolf", ends_of="aria", ends_at="end", ends_round=3, concentration=True)
+    _bless(state, "wolf", end=ConditionEndPoint(of="aria", at="end", round=3), concentration=True)
     state.creatures["wolf"].concentration = Concentration(spell="bless", ends_round=3)
     creatures = {creature.id: creature for creature in party_view(state, "hero").creatures}
     own = creatures["aria"].details
     assert own is not None
     assert own.condition_ends == [
-        ConditionEnd(condition="blessed", ends_of="aria", ends_at="end", ends_round=3, concentration=True)
+        ConditionEnd(condition="blessed", end=ConditionEndPoint(of="aria", at="end", round=3), concentration=True)
     ]
     assert own.concentration == Concentration(spell="bless", ends_round=3)
     assert creatures["wolf"].conditions == ["blessed"]
@@ -199,8 +199,11 @@ def test_own_condition_ends_are_shown_enemy_ids_only(arena: Arena) -> None:
 @pytest.mark.parametrize(
     ("caster", "shown"),
     [
-        ("aria", ConditionEnd(condition="held", ends_of="aria", ends_at="start", ends_round=4, concentration=True)),
-        ("wolf", ConditionEnd(condition="held", ends_of=None, ends_at=None, ends_round=None, concentration=False)),
+        (
+            "aria",
+            ConditionEnd(condition="held", end=ConditionEndPoint(of="aria", at="start", round=4), concentration=True),
+        ),
+        ("wolf", ConditionEnd(condition="held", end=None, concentration=False)),
     ],
 )
 def test_condition_end_hides_what_an_enemy_applied(arena: Arena, caster: str, shown: ConditionEnd) -> None:
@@ -210,9 +213,7 @@ def test_condition_end_hides_what_an_enemy_applied(arena: Arena, caster: str, sh
             condition="held",
             source="hold",
             caster=caster,
-            ends_of=caster,
-            ends_at="start",
-            ends_round=4,
+            end=ConditionEndPoint(of=caster, at="start", round=4),
             concentration=True,
         )
     )
@@ -222,4 +223,4 @@ def test_condition_end_hides_what_an_enemy_applied(arena: Arena, caster: str, sh
     assert details.condition_ends == [shown]
     debug = {creature.id: creature for creature in party_view(state, "hero", debug=True).creatures}
     assert debug["bram"].details is not None
-    assert debug["bram"].details.condition_ends[0].ends_of == caster
+    assert debug["bram"].details.condition_ends[0].end == ConditionEndPoint(of=caster, at="start", round=4)

@@ -4,11 +4,20 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from dnd.content import Ability, ActionDef, Boundary, Cell
+from dnd.content import Ability, ActionDef, Cell
 from dnd.engine.choices import PendingChoice
 from dnd.engine.predicates import condition_ids
 from dnd.engine.profiles import AttackProfile, attack_profiles
-from dnd.engine.state import ActiveCondition, Concentration, Creature, DeathSaves, GameState, Outcome, TurnBudget
+from dnd.engine.state import (
+    ActiveCondition,
+    Concentration,
+    ConditionEndPoint,
+    Creature,
+    DeathSaves,
+    GameState,
+    Outcome,
+    TurnBudget,
+)
 from dnd.engine.stats import armor_class, speed_ft
 from dnd.engine.visibility import sees
 
@@ -21,9 +30,7 @@ class _Model(BaseModel):
 
 class ConditionEnd(_Model):
     condition: str
-    ends_of: str | None
-    ends_at: Boundary | None
-    ends_round: int | None
+    end: ConditionEndPoint | None
     concentration: bool
 
 
@@ -98,14 +105,10 @@ def _row_major(cell: Cell) -> tuple[int, int]:
 def _condition_end(state: GameState, active: ActiveCondition, party: str, *, debug: bool) -> ConditionEnd:
     """The end of an instance. What an enemy caster applied shows no caster, end or concentration."""
     if not debug and active.caster is not None and state.creatures[active.caster].party != party:
-        return ConditionEnd(
-            condition=active.condition, ends_of=None, ends_at=None, ends_round=None, concentration=False
-        )
+        return ConditionEnd(condition=active.condition, end=None, concentration=False)
     return ConditionEnd(
         condition=active.condition,
-        ends_of=active.ends_of,
-        ends_at=active.ends_at,
-        ends_round=active.ends_round,
+        end=active.end,
         concentration=active.concentration,
     )
 

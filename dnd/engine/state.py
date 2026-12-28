@@ -29,6 +29,32 @@ class _Model(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+class ConditionEndPoint(BaseModel):
+    """When an instance ends: at the `at` boundary of the turn of creature `of`, in round `round`."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    of: str
+    at: Boundary
+    round: int
+
+    def __deepcopy__(self, memo: dict[int, object] | None = None) -> Self:
+        return self
+
+
+class ActiveRepeatSave(BaseModel):
+    """A save the bearer repeats at the `at` boundary of its own turn. `dc` is the DC when the caster applied it."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    ability: Ability
+    at: Boundary
+    dc: int
+
+    def __deepcopy__(self, memo: dict[int, object] | None = None) -> Self:
+        return self
+
+
 class ActiveCondition(BaseModel):
     """A condition on a creature. Frozen: a change is a replacement in the creature's list."""
 
@@ -37,13 +63,9 @@ class ActiveCondition(BaseModel):
     condition: str
     source: str
     caster: str | None = None
-    ends_of: str | None = None
-    ends_at: Boundary | None = None
-    ends_round: int | None = None
+    end: ConditionEndPoint | None = None
     concentration: bool = False
-    save_ability: Ability | None = None
-    save_at: Boundary | None = None
-    save_dc: int | None = None
+    repeat_save: ActiveRepeatSave | None = None
 
     def __deepcopy__(self, memo: dict[int, object] | None = None) -> Self:
         return self

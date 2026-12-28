@@ -42,13 +42,9 @@ def _sighting_line(sighting: SightingView, origin: CreatureView) -> str:
 
 def _condition_text(condition: str, ends: list[ConditionEnd]) -> str:
     end = next((end for end in ends if end.condition == condition), None)
-    if end is None:
+    if end is None or end.end is None:
         return condition
-    if end.ends_round is not None:
-        return f"{condition} until round {end.ends_round}"
-    if end.ends_at is not None and end.ends_of is not None:
-        return f"{condition} until the {end.ends_at} of {end.ends_of}'s turn"
-    return condition
+    return f"{condition} until the {end.end.at} of {end.end.of}'s turn in round {end.end.round}"
 
 
 def _you_section(actor: CreatureView, persona: Persona, pending: PendingChoice) -> list[str]:
