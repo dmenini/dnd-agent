@@ -194,3 +194,32 @@ def test_own_condition_ends_are_shown_enemy_ids_only(arena: Arena) -> None:
     assert own.concentration == Concentration(spell="bless", ends_round=3)
     assert creatures["wolf"].conditions == ["blessed"]
     assert creatures["wolf"].details is None
+
+
+@pytest.mark.parametrize(
+    ("caster", "shown"),
+    [
+        ("aria", ConditionEnd(condition="held", ends_of="aria", ends_at="start", ends_round=4, concentration=True)),
+        ("wolf", ConditionEnd(condition="held", ends_of=None, ends_at=None, ends_round=None, concentration=False)),
+    ],
+)
+def test_condition_end_hides_what_an_enemy_applied(arena: Arena, caster: str, shown: ConditionEnd) -> None:
+    state, _ = arena(ROWS, [ARIA, BRAM, WOLF])
+    state.creatures["bram"].conditions.append(
+        ActiveCondition(
+            condition="held",
+            source="hold",
+            caster=caster,
+            ends_of=caster,
+            ends_at="start",
+            ends_round=4,
+            concentration=True,
+        )
+    )
+    creatures = {creature.id: creature for creature in party_view(state, "hero").creatures}
+    details = creatures["bram"].details
+    assert details is not None
+    assert details.condition_ends == [shown]
+    debug = {creature.id: creature for creature in party_view(state, "hero", debug=True).creatures}
+    assert debug["bram"].details is not None
+    assert debug["bram"].details.condition_ends[0].ends_of == caster

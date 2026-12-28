@@ -16,7 +16,13 @@ from dnd.content.schema.effects import (
     TeleportEffect,
 )
 from dnd.engine.abilities import variables_for
-from dnd.engine.durations import add_condition, end_concentration, instance_for, remove_conditions
+from dnd.engine.durations import (
+    add_condition,
+    end_concentration,
+    end_linked_on_death,
+    instance_for,
+    remove_conditions,
+)
 from dnd.engine.events import (
     AttackRolled,
     Contribution,
@@ -216,7 +222,7 @@ def take_damage(state: GameState, target: Creature, amount: int, crit: bool, eve
     if target.dead or amount <= 0:
         return
     if target.hp == 0:
-        _damage_while_down(target, amount, crit, events)
+        _damage_while_down(state, target, amount, crit, events)
         return
     previous_hp = target.hp
     target.hp = max(0, target.hp - amount)
@@ -226,6 +232,7 @@ def take_damage(state: GameState, target: Creature, amount: int, crit: bool, eve
     if target.kind == "monster" or amount - previous_hp >= target.max_hp:
         target.dead = True
         end_concentration(state, target, "dead", events)
+        end_linked_on_death(state, target, events)
     else:
         _add_dying_condition(state, target, "unconscious", events)
         _add_dying_condition(state, target, "prone", events)
@@ -241,7 +248,7 @@ def _concentration_check(state: GameState, target: Creature, amount: int, events
         end_concentration(state, target, "damage", events)
 
 
-def _damage_while_down(target: Creature, amount: int, crit: bool, events: list[Event]) -> None:  # noqa: FBT001
+def _damage_while_down(state: GameState, target: Creature, amount: int, crit: bool, events: list[Event]) -> None:  # noqa: FBT001
     """Damage at 0 HP: massive damage kills; otherwise add failures, restarting the saves of a stable creature."""
     if target.death_saves.stable:
         target.death_saves = DeathSaves()
@@ -250,6 +257,7 @@ def _damage_while_down(target: Creature, amount: int, crit: bool, events: list[E
     if amount >= target.max_hp or saves.failures >= DEATH_SAVES_NEEDED:
         target.dead = True
         events.append(CreatureDowned(target=target.id, dead=True))
+        end_linked_on_death(state, target, events)
 
 
 def _add_dying_condition(state: GameState, target: Creature, condition: str, events: list[Event]) -> None:

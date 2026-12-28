@@ -8,7 +8,7 @@ from dnd.content import Ability, ActionDef, Boundary, Cell
 from dnd.engine.choices import PendingChoice
 from dnd.engine.predicates import condition_ids
 from dnd.engine.profiles import AttackProfile, attack_profiles
-from dnd.engine.state import Concentration, Creature, DeathSaves, GameState, Outcome, TurnBudget
+from dnd.engine.state import ActiveCondition, Concentration, Creature, DeathSaves, GameState, Outcome, TurnBudget
 from dnd.engine.stats import armor_class, speed_ft
 from dnd.engine.visibility import sees
 
@@ -95,7 +95,22 @@ def _row_major(cell: Cell) -> tuple[int, int]:
     return cell[1], cell[0]
 
 
-def _details(state: GameState, creature_id: str) -> CreatureDetails:
+def _condition_end(state: GameState, active: ActiveCondition, party: str, *, debug: bool) -> ConditionEnd:
+    """The end of an instance. What an enemy caster applied shows no caster, end or concentration."""
+    if not debug and active.caster is not None and state.creatures[active.caster].party != party:
+        return ConditionEnd(
+            condition=active.condition, ends_of=None, ends_at=None, ends_round=None, concentration=False
+        )
+    return ConditionEnd(
+        condition=active.condition,
+        ends_of=active.ends_of,
+        ends_at=active.ends_at,
+        ends_round=active.ends_round,
+        concentration=active.concentration,
+    )
+
+
+def _details(state: GameState, creature_id: str, party: str, *, debug: bool) -> CreatureDetails:
     creature = state.creatures[creature_id]
     return CreatureDetails(
         hp=creature.hp,
@@ -109,21 +124,14 @@ def _details(state: GameState, creature_id: str) -> CreatureDetails:
         attacks=attack_profiles(creature),
         actions=list(creature.actions),
         budget=creature.budget.model_copy(),
-        condition_ends=[
-            ConditionEnd(
-                condition=active.condition,
-                ends_of=active.ends_of,
-                ends_at=active.ends_at,
-                ends_round=active.ends_round,
-                concentration=active.concentration,
-            )
-            for active in creature.conditions
-        ],
+        condition_ends=[_condition_end(state, active, party, debug=debug) for active in creature.conditions],
         concentration=creature.concentration,
     )
 
 
-def _creature_view(state: GameState, creature: Creature, *, with_details: bool) -> CreatureView:
+def _creature_view(
+    state: GameState, creature: Creature, party: str, *, debug: bool, with_details: bool
+) -> CreatureView:
     return CreatureView(
         id=creature.id,
         name=creature.name,
@@ -133,7 +141,7 @@ def _creature_view(state: GameState, creature: Creature, *, with_details: bool) 
         conditions=condition_ids(state, creature),
         health=health_state(creature.hp, creature.max_hp, dead=creature.dead),
         dead=creature.dead,
-        details=_details(state, creature.id) if with_details else None,
+        details=_details(state, creature.id, party, debug=debug) if with_details else None,
     )
 
 
@@ -145,7 +153,7 @@ def party_view(state: GameState, party: str, *, debug: bool = False) -> PartyVie
     visible_set = set(visible)
 
     creatures = [
-        _creature_view(state, creature, with_details=debug or creature.party == party)
+        _creature_view(state, creature, party, debug=debug, with_details=debug or creature.party == party)
         for creature in state.creatures.values()
         if debug or creature.party == party or creature.position in visible_set
     ]

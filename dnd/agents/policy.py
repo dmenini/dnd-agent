@@ -98,7 +98,12 @@ class BasicPolicy:
         if actor.details is None or actor.details.concentration is not None:
             return None
         for option in casts:
-            if option.effect == "buff" and option.target == "creatures" and len(option.targets) >= MIN_BLESSED:
+            if (
+                option.effect == "buff"
+                and option.target == "creatures"
+                and len(option.targets) >= MIN_BLESSED
+                and option.slots
+            ):
                 slot = min(option.slots)
                 return CastChoice(spell=option.spell, slot=slot, targets=sorted(option.targets)[: option.count[slot]])
         return None

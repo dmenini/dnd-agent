@@ -112,6 +112,11 @@ def remove_conditions(
             end_concentration(state, caster, reason, events)
 
 
+def end_linked_on_death(state: GameState, creature: Creature, events: list[Event]) -> None:
+    """A dead creature keeps no concentration-linked instance, so a caster loses a spell with no target left."""
+    remove_conditions(state, creature, lambda active: not active.concentration, events)
+
+
 def _remove_instances(
     state: GameState,
     target: Creature,
@@ -141,6 +146,8 @@ def turn_boundary(state: GameState, creature: Creature, boundary: Boundary, even
     if creature.dead:
         return
     for active in list(creature.conditions):
+        if not any(active is present for present in creature.conditions):
+            continue  # an earlier save in this loop already removed it
         if active.save_ability is None or active.save_dc is None or active.save_at != boundary:
             continue
         if saving_throw(state, creature, active.save_ability, active.save_dc, events, purpose="repeat"):

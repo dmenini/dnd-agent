@@ -213,3 +213,22 @@ def test_curing_one_target_keeps_concentration_for_the_others(arena_content: Cal
 def test_concentration_needs_a_creature_or_self_target() -> None:
     with pytest.raises(ValidationError, match="concentration needs"):
         _spell(target={"type": "cell"})
+
+
+def test_killing_the_only_target_ends_concentration(arena_content: Callable[..., ContentDB]) -> None:
+    state = _game(arena_content, [_spell()])
+    _link(state, "wren", ["wolf"])
+    events: list[Event] = []
+    take_damage(state, state.creatures["wolf"], 999, False, events)
+    assert [(event.actor, event.reason) for event in _endings(events)] == [("wren", "no_targets")]
+    assert state.creatures["wren"].concentration is None
+
+
+def test_killing_one_of_two_targets_keeps_concentration(arena_content: Callable[..., ContentDB]) -> None:
+    state = _game(arena_content, [_spell()])
+    _link(state, "wren", ["aria", "bram"])
+    events: list[Event] = []
+    take_damage(state, state.creatures["aria"], 999, False, events)
+    assert _endings(events) == []
+    assert state.creatures["wren"].concentration is not None
+    assert _blessed(state) == ["bram"]

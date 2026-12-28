@@ -4,7 +4,7 @@ from typing import Literal
 
 from dnd.engine.choices import PendingChoice
 from dnd.engine.combat import DEATH_SAVES_NEEDED, remove_unconscious
-from dnd.engine.durations import turn_boundary
+from dnd.engine.durations import end_linked_on_death, turn_boundary
 from dnd.engine.events import (
     CreatureDowned,
     DeathSaveRolled,
@@ -72,6 +72,7 @@ def _death_save(state: GameState, actor: Creature, events: list[Event]) -> bool:
     )
     if actor.dead:
         events.append(CreatureDowned(target=actor.id, dead=True))
+        end_linked_on_death(state, actor, events)
     return False
 
 
