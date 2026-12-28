@@ -2,13 +2,22 @@ from collections.abc import Callable
 
 import pytest
 
-from dnd.content import ContentDB
+from dnd.content import ConditionDef, ContentDB, TriggerDef
 from dnd.engine import apply, new_game
 from dnd.engine.abilities import ability_mod
 from dnd.engine.checks import passive_score
-from dnd.engine.choices import AttackChoice, IllegalChoice, SimpleChoice, SimpleOption
+from dnd.engine.choices import (
+    AimChoice,
+    AttackChoice,
+    CastChoice,
+    IllegalChoice,
+    MoveChoice,
+    OpportunityAttackChoice,
+    SimpleChoice,
+    SimpleOption,
+)
 from dnd.engine.durations import add_condition
-from dnd.engine.events import AbilityCheckRolled, AttackRolled, ConditionRemoved, Event
+from dnd.engine.events import AbilityCheckRolled, AttackRolled, ConditionRemoved, Event, Healed
 from dnd.engine.predicates import condition_ids
 from dnd.engine.state import ActiveCondition, GameState
 from dnd.engine.stealth import find_hidden, is_hidden
@@ -120,3 +129,92 @@ def test_attack_from_hiding_has_advantage(hide_game: Callable[[list[str]], GameS
     roll = next(event for event in events if isinstance(event, AttackRolled))
     assert roll.d20.mode == "advantage"
     assert len(roll.d20.rolls) == 2
+
+
+WREN_MEMBERS = [("a", "wren", "character", "wren", (1, 1)), ("b", "wolf", "monster", "wolf", (3, 1))]
+AIM_CELL = (2, 1)
+SPOTTER = ConditionDef(
+    id="spotter",
+    name="Spotter",
+    description="Heals when it attacks while hidden",
+    triggers=[
+        TriggerDef.model_validate(
+            {
+                "on": "made_attack",
+                "when": {"type": "self_has_condition", "condition": "hidden"},
+                "effects": [{"type": "heal", "amount": 1}],
+            }
+        )
+    ],
+)
+
+
+def _removed_after_roll(events: list[Event]) -> bool:
+    kinds = [type(event) for event in events if isinstance(event, (AttackRolled, ConditionRemoved))]
+    return kinds == [AttackRolled, ConditionRemoved]
+
+
+@pytest.mark.parametrize("roll", [FOUND_ROLL, MISS_ROLL], ids=["hit", "miss"])
+def test_attack_reveals_attacker_after_roll(hide_game: Callable[[list[str]], GameState], roll: int) -> None:
+    state = hide_game(OPEN_ROWS)
+    _make_hidden(state, NEVER_FOUND_DC)
+    state.dice.forced.extend([roll, roll])
+    after, events = apply(state, AttackChoice(attack="longbow", target="wolf"))
+    rolled = next(event for event in events if isinstance(event, AttackRolled))
+    assert rolled.d20.mode == "advantage"
+    assert "hidden" not in condition_ids(after, after.creatures["bram"])
+    assert _removed_after_roll(events)
+
+
+def test_made_attack_trigger_sees_hidden_state(
+    arena_content: Callable[..., ContentDB],
+) -> None:
+    content = arena_content(OPEN_ROWS, MEMBERS)
+    bram = content.characters["bram"]
+    state, _ = new_game(content.extend(conditions={"spotter": SPOTTER}), "arena", 1, forced_rolls=BRAM_FIRST)
+    bram_creature = state.creatures[bram.id]
+    bram_creature.hp -= 3
+    add_condition(state, bram_creature, ActiveCondition(condition="spotter", source="bram"), [])
+    _make_hidden(state, NEVER_FOUND_DC)
+    state.dice.forced.extend([FOUND_ROLL, MISS_ROLL])
+    _, events = apply(state, AttackChoice(attack="longbow", target="wolf"))
+    assert any(isinstance(event, Healed) for event in events)
+
+
+def test_hidden_opportunity_attacker_is_revealed(arena_content: Callable[..., ContentDB]) -> None:
+    members = [("a", "bram", "character", "bram", (3, 1)), ("b", "wolf", "monster", "wolf", (4, 1))]
+    state, _ = new_game(arena_content(OPEN_ROWS, members), "arena", 1, forced_rolls=[*BRAM_FIRST, MISS_ROLL])
+    add_condition(
+        state,
+        state.creatures["wolf"],
+        ActiveCondition(condition="hidden", source="wolf", stealth_dc=NEVER_FOUND_DC),
+        [],
+    )
+    state, _ = apply(state, MoveChoice(to=(1, 1)))
+    assert state.pending is not None
+    assert state.pending.kind == "reaction"
+    after, events = apply(state, OpportunityAttackChoice(attack="bite", target="bram"))
+    assert "hidden" not in condition_ids(after, after.creatures["wolf"])
+    assert any(isinstance(event, ConditionRemoved) and event.target == "wolf" for event in events)
+
+
+@pytest.fixture
+def wren_hidden(arena_content: Callable[..., ContentDB]) -> GameState:
+    state, _ = new_game(arena_content(OPEN_ROWS, WREN_MEMBERS), "arena", 1, forced_rolls=BRAM_FIRST)
+    wren = state.creatures["wren"]
+    add_condition(state, wren, ActiveCondition(condition="hidden", source="wren", stealth_dc=NEVER_FOUND_DC), [])
+    return state
+
+
+def test_cantrip_reveals_caster(wren_hidden: GameState) -> None:
+    after, _ = apply(wren_hidden, CastChoice(spell="fire_bolt", targets=["wolf"]))
+    assert "hidden" not in condition_ids(after, after.creatures["wren"])
+
+
+def test_aimed_spell_reveals_only_when_cast(wren_hidden: GameState) -> None:
+    aiming, _ = apply(wren_hidden, CastChoice(spell="thunderwave", slot=1))
+    assert "hidden" in condition_ids(aiming, aiming.creatures["wren"])
+    cancelled, _ = apply(aiming, SimpleChoice(type="cancel"))
+    assert "hidden" in condition_ids(cancelled, cancelled.creatures["wren"])
+    after, _ = apply(aiming, AimChoice(at=AIM_CELL))
+    assert "hidden" not in condition_ids(after, after.creatures["wren"])

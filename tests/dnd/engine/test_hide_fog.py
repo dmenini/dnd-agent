@@ -7,12 +7,12 @@ from dnd.engine import apply, new_game
 from dnd.engine.choices import AttackChoice, AttackOption, CastOption, MoveChoice, SimpleChoice
 from dnd.engine.combat import take_damage
 from dnd.engine.durations import add_condition
-from dnd.engine.events import AttackRolled, ConditionAdded, Event, Moved
+from dnd.engine.events import AttackRolled, ConditionAdded, ConditionRemoved, Event, Moved
 from dnd.engine.options import attack_options, turn_options
 from dnd.engine.perception import party_events
 from dnd.engine.predicates import condition_ids
 from dnd.engine.state import ActiveCondition, GameState
-from dnd.engine.stealth import is_hidden, reveal
+from dnd.engine.stealth import is_hidden
 from dnd.engine.view import party_view
 
 OPEN_ROWS = ["#########", "#.......#", "#.......#", "#########"]
@@ -123,10 +123,19 @@ def test_attack_that_reveals_is_still_perceived(fog_game: Callable[..., GameStat
     _hide(state, "bram")
     state.dice.forced.extend([FOUND_ROLL, 1])
     after, events = apply(state, AttackChoice(attack="longbow", target="wolf"))
-    revealed = after.model_copy(deep=True)
-    reveal(revealed, revealed.creatures["bram"], [])
-    seen = party_events(state, revealed, "raiders", events)
+    assert not is_hidden(after.creatures["bram"])
+    seen = party_events(state, after, "raiders", events)
     assert any(isinstance(event, AttackRolled) for event in seen)
+    assert not any(isinstance(event, ConditionRemoved) and event.condition == "hidden" for event in seen)
+
+
+def test_surviving_damage_reveals(fog_game: Callable[..., GameState]) -> None:
+    state = fog_game(PAIR)
+    _hide(state, "bram")
+    bram = state.creatures["bram"]
+    take_damage(state, bram, 1, False, [])
+    assert bram.hp > 0
+    assert "hidden" not in condition_ids(state, bram)
 
 
 def test_damage_reveals_and_downed_is_not_hidden(fog_game: Callable[..., GameState]) -> None:

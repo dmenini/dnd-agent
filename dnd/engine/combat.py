@@ -164,7 +164,8 @@ def resolve_attack(
     if target.party != attacker.party:
         attacker.add_mark("attacked_hostile")
     triggers.fire(state, "made_attack", attacker, target, triggers.HookContext(attack=profile), events)
-    if not hit:
+    reveal(state, attacker, events)
+    if not hit or target.dead:
         return
     rolled = evaluate(profile.damage, variables_for(attacker, spell_level=spell_level), state.dice, crit=crit)
     bonus = query(

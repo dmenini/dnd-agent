@@ -29,7 +29,7 @@ from dnd.engine.sightings import update_sightings
 from dnd.engine.spells import aim_option, check_aim, is_offered, needs_aim, resolve_aim, resolve_cast
 from dnd.engine.state import CastInProgress, Creature, GameState, TurnBudget
 from dnd.engine.stats import speed_ft
-from dnd.engine.stealth import find_hidden, hide
+from dnd.engine.stealth import find_hidden, hide, reveal
 from dnd.engine.turns import check_encounter_end, end_turn
 
 
@@ -227,6 +227,7 @@ def _cast(state: GameState, actor: Creature, choice: CastChoice, events: list[Ev
         return True
     _spend_spell_cost(actor, spell)
     resolve_cast(state, actor, choice, events)
+    reveal(state, actor, events)
     return False
 
 
@@ -239,6 +240,7 @@ def _aim(state: GameState, actor: Creature, choice: AimChoice, events: list[Even
     spell = next(spell for spell in actor.spells if spell.id == cast.spell)
     _spend_spell_cost(actor, spell)
     resolve_aim(state, actor, spell, cast.slot, choice, events)
+    reveal(state, actor, events)
 
 
 def _spend_spell_cost(actor: Creature, spell: SpellDef) -> None:
