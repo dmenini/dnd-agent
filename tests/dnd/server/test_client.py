@@ -224,20 +224,30 @@ RECKLESS_ATTACK = AttackOption(label="Attack (greataxe)", attack="greataxe", tar
 BONUS_ATTACK = AttackOption(label="Attack (greataxe)", cost="bonus_action", attack="greataxe", targets=["wolf1"])
 
 
+RECKLESS_PAIR = AttackOption(label="Attack (greataxe)", attack="greataxe", targets=["wolf1", "wolf2"], reckless=True)
+
+
 @pytest.mark.parametrize(
     ("option", "answer", "expected"),
     [
         (RECKLESS_ATTACK, "reckless", AttackChoice(attack="greataxe", target="wolf1", reckless=True)),
-        (ATTACK, "2 reckless", None),
         (RECKLESS_ATTACK, "", AttackChoice(attack="greataxe", target="wolf1")),
         (BONUS_ATTACK, "", AttackChoice(attack="greataxe", target="wolf1", bonus=True)),
+        (RECKLESS_PAIR, "2 reckless", AttackChoice(attack="greataxe", target="wolf2", reckless=True)),
+        (RECKLESS_PAIR, "reckless 2", AttackChoice(attack="greataxe", target="wolf2", reckless=True)),
+        (RECKLESS_PAIR, "2 Reckless", AttackChoice(attack="greataxe", target="wolf2", reckless=True)),
     ],
-    ids=["reckless", "reckless not allowed", "plain", "bonus"],
+    ids=["reckless", "plain", "bonus", "trailing", "leading", "any case"],
 )
-def test_client_reckless_answer(option: Option, answer: str, expected: Choice | None) -> None:
-    if expected is None:
-        with pytest.raises(ValueError, match="cannot be reckless"):
-            build_choice(option, answer)
-    else:
-        assert build_choice(option, answer) == expected
-    assert "reckless" in option_lines(PendingChoice(actor="hero", kind="turn", options=[RECKLESS_ATTACK]), NAMES)[0]
+def test_client_reckless_answer(option: Option, answer: str, expected: Choice) -> None:
+    assert build_choice(option, answer) == expected
+
+
+def test_client_rejects_reckless_where_the_attack_does_not_allow_it() -> None:
+    with pytest.raises(ValueError, match="cannot be reckless"):
+        build_choice(ATTACK, "2 reckless")
+
+
+def test_client_option_line_offers_reckless() -> None:
+    (line,) = option_lines(PendingChoice(actor="hero", kind="turn", options=[RECKLESS_ATTACK]), NAMES)
+    assert "reckless" in line

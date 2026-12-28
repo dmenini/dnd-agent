@@ -242,37 +242,53 @@ TORVA = ("a", "torva", "character", "torva", (1, 2))
 RAGE_ROWS = ["############", "#..........#", "#..........#", "#..........#", "############"]
 
 
-def _torva_game(arena: Arena, wolf_at: tuple[int, int], *, torva_hp: int | None = None) -> GameState:
-    state, _ = arena(RAGE_ROWS, [TORVA, ("b", "wolf", "monster", "wolf", wolf_at)], forced_rolls=HERO_FIRST)
-    if torva_hp is not None:
-        state.creatures["torva"].hp = torva_hp
-    return state
+TorvaGame = Callable[..., GameState]
+
+
+@pytest.fixture
+def torva_game(arena: Arena) -> TorvaGame:
+    """Torva at (1, 2), acting first, against wolves at the given cells: `wolf`, then `wolf_2`, ..."""
+
+    def build(*wolf_cells: tuple[int, int]) -> GameState:
+        names = ["wolf", *(f"wolf_{index}" for index in range(2, len(wolf_cells) + 1))]
+        wolves = [("b", name, "monster", "wolf", cell) for name, cell in zip(names, wolf_cells, strict=True)]
+        state, _ = arena(RAGE_ROWS, [TORVA, *wolves], forced_rolls=[*HERO_FIRST, *([1] * (len(wolves) - 1))])
+        assert state.current_actor.id == "torva"
+        return state
+
+    return build
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("wolf_at", "expected"),
-    [((4, 2), UseChoice(action="rage", target="torva")), ((10, 2), None)],
+    [((4, 2), UseChoice(action="rage", target="torva")), ((10, 2), MoveChoice(to=(7, 1)))],
     ids=["foe within movement and reach", "foe out of reach"],
 )
-async def test_policy_rages_when_a_foe_is_near(arena: Arena, wolf_at: tuple[int, int], expected: Choice | None) -> None:
-    choice = await _decide(_torva_game(arena, wolf_at))
-    if expected is None:
-        assert choice == MoveChoice(to=(7, 1))
-    else:
-        assert choice == expected
+async def test_policy_rages_when_a_foe_is_near(
+    torva_game: TorvaGame, wolf_at: tuple[int, int], expected: Choice
+) -> None:
+    assert await _decide(torva_game(wolf_at)) == expected
 
 
 @pytest.mark.asyncio
-async def test_policy_does_not_frenzy(arena: Arena) -> None:
-    choice = await _decide(_torva_game(arena, (2, 2)))  # both rages are offered; exhaustion makes frenzy a bad default
+async def test_policy_does_not_rage_for_a_downed_foe(torva_game: TorvaGame) -> None:
+    state = torva_game((2, 2), (10, 2))
+    state.creatures["wolf"].hp = 0
+    choice = await _decide(state)
+    assert choice == AttackChoice(attack="greataxe", target="wolf", reckless=True)  # no rage first
+
+
+@pytest.mark.asyncio
+async def test_policy_does_not_frenzy(torva_game: TorvaGame) -> None:
+    choice = await _decide(torva_game((2, 2)))  # both rages are offered; exhaustion makes frenzy a bad default
     assert choice == UseChoice(action="rage", target="torva")
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(("hp_share", "reckless"), [(1.0, True), (0.4, False)], ids=["full hp", "40 percent"])
-async def test_policy_attacks_recklessly_above_half_hp(arena: Arena, hp_share: float, reckless: bool) -> None:
-    state = _torva_game(arena, (2, 2))
+async def test_policy_attacks_recklessly_above_half_hp(torva_game: TorvaGame, hp_share: float, reckless: bool) -> None:
+    state = torva_game((2, 2))
     state.creatures["torva"].hp = int(state.creatures["torva"].max_hp * hp_share)
     state, _ = apply(state, UseChoice(action="rage", target="torva"))
     choice = await _decide(state)
@@ -280,8 +296,8 @@ async def test_policy_attacks_recklessly_above_half_hp(arena: Arena, hp_share: f
 
 
 @pytest.mark.asyncio
-async def test_policy_takes_a_bonus_attack(arena: Arena) -> None:
-    state = _torva_game(arena, (2, 2))
+async def test_policy_takes_a_bonus_attack(torva_game: TorvaGame) -> None:
+    state = torva_game((2, 2))
     state.creatures["wolf"].hp = 50  # survives every swing
     state, _ = apply(state, UseChoice(action="frenzied_rage", target="torva"))
     state.dice.forced.extend([1])  # a miss keeps the rage alive: it ends when you neither attack nor take damage

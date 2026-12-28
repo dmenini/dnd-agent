@@ -107,14 +107,13 @@ def _pick_target(targets: list[str], answer: str) -> str:
 
 
 def _build_attack(option: AttackOption, answer: str) -> AttackChoice:
-    """An attack answer is a target number; a trailing `reckless` sets the flag."""
-    parts = answer.split()
-    reckless = bool(parts) and parts[-1] == RECKLESS_WORD
-    if reckless:
-        if not option.reckless:
-            msg = "this attack cannot be reckless"
-            raise ValueError(msg)
-        parts.pop()
+    """An attack answer is a target number; the word `reckless`, in any position and case, sets the flag."""
+    words = answer.split()
+    parts = [word for word in words if word.lower() != RECKLESS_WORD]
+    reckless = len(parts) < len(words)
+    if reckless and not option.reckless:
+        msg = "this attack cannot be reckless"
+        raise ValueError(msg)
     return AttackChoice(
         attack=option.attack,
         target=_pick_target(option.targets, " ".join(parts)),

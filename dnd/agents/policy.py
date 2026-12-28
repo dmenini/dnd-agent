@@ -70,7 +70,7 @@ class BasicPolicy:
 
     @staticmethod
     def _rage(pending: PendingChoice, actor: CreatureView, enemies: list[CreatureView]) -> Choice | None:
-        """Rage when a known hostile is within the movement left plus the longest melee reach."""
+        """Rage when a known hostile that is not down is within the movement left plus the longest melee reach."""
         option = next(
             (item for item in pending.options if isinstance(item, UseOption) and item.action == RAGE_ACTION), None
         )
@@ -80,7 +80,10 @@ class BasicPolicy:
         movement_left = details.budget.movement_left_ft if details is not None else 0
         attacks = details.attacks if details is not None else []
         reach = max((attack.reach_ft for attack in attacks if attack.kind == "melee"), default=DEFAULT_REACH_FT)
-        if any(distance_ft(actor.position, enemy.position) <= movement_left + reach for enemy in enemies):
+        if any(
+            enemy.health != "down" and distance_ft(actor.position, enemy.position) <= movement_left + reach
+            for enemy in enemies
+        ):
             return UseChoice(action=RAGE_ACTION, target=option.targets[0])
         return None
 

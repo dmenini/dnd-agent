@@ -323,6 +323,21 @@ def test_frenzy_bonus_attack_is_not_reckless_but_gets_advantage(game: GameState)
     assert _modes(second) == ["advantage"]
 
 
+def test_frenzy_bonus_attack_first_may_be_reckless(game: GameState) -> None:
+    game = _rage(game, "frenzied_rage")
+    game, _ = _swing(game, [MISS])
+    game, _ = _end_turn(game)
+    game, _ = _end_turn(game)
+    (bonus,) = [option for option in _attack_options(game) if option.cost == "bonus_action"]
+    assert bonus.reckless
+    game.dice.forced.extend([MISS, MISS])
+    game, events = apply(game, AttackChoice(attack="greataxe", target="wolf", bonus=True, reckless=True))
+    assert _modes(events) == ["advantage"]
+    assert "reckless" in _conditions(game)
+    (action,) = [option for option in _attack_options(game) if option.cost == "action"]
+    assert not action.reckless
+
+
 def test_danger_sense_through_an_enemy_save_effect(arena: Arena, content: ContentDB) -> None:
     wolf: MonsterDef = content.monsters["wolf"]
     dex_save = SaveEffect(

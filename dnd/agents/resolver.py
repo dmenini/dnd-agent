@@ -109,7 +109,12 @@ def _allows(option: Option, choice: Choice) -> bool:
         case SimpleChoice(), SimpleOption():
             return option.type == choice.type
         case AttackChoice(), AttackOption():
-            return option.attack == choice.attack and choice.target in option.targets
+            return (
+                option.attack == choice.attack
+                and choice.target in option.targets
+                and option.cost == ("bonus_action" if choice.bonus else "action")
+                and (option.reckless or not choice.reckless)
+            )
         case UseChoice(), UseOption():
             return option.action == choice.action and choice.target in option.targets
         case OpportunityAttackChoice(), OpportunityAttackOption():
@@ -397,7 +402,7 @@ def _text_triples(options: list[Option], tokens: set[str]) -> list[tuple[Option,
     """The (option, target, choice) triples of the options, with the text deciding two things.
 
     When an action option and a bonus option offer the same (target, attack), only one triple stays: the action one,
-    unless the text says "bonus". The word "reckless" sets `reckless` on an attack that allows it.
+    unless the text says "bonus". A word that starts with "reckless" sets `reckless` on an attack that allows it.
     """
     attacks = [option for option in options if isinstance(option, AttackOption)]
     both = {
@@ -416,7 +421,7 @@ def _text_triples(options: list[Option], tokens: set[str]) -> list[tuple[Option,
             if isinstance(option, AttackOption) and isinstance(choice, AttackChoice):
                 if (target, option.attack) in both and (option.cost == "bonus_action") != wants_bonus:
                     continue
-                if option.reckless and "reckless" in tokens:
+                if option.reckless and any(token.startswith("reckless") for token in tokens):
                     choice = choice.model_copy(update={"reckless": True})  # noqa: PLW2901
             triples.append((option, target, choice))
     return triples

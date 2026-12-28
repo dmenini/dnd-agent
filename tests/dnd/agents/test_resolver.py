@@ -92,6 +92,25 @@ def test_choice_in_options(choice: Choice, expected: bool) -> None:
     assert choice_in_options(SAMPLE, choice) is expected
 
 
+BONUS_ONLY = PendingChoice(
+    actor="hero",
+    kind="turn",
+    options=[AttackOption(label="Greataxe", cost="bonus_action", attack="greataxe", targets=["wolf"])],
+)
+
+
+@pytest.mark.parametrize(
+    ("choice", "expected"),
+    [
+        (AttackChoice(attack="greataxe", target="wolf", bonus=True), True),
+        (AttackChoice(attack="greataxe", target="wolf"), False),
+        (AttackChoice(attack="greataxe", target="wolf", bonus=True, reckless=True), False),
+    ],
+)
+def test_choice_in_options_checks_attack_cost_and_reckless(choice: Choice, expected: bool) -> None:
+    assert choice_in_options(BONUS_ONLY, choice) is expected
+
+
 CASTS = PendingChoice(
     actor="wren",
     kind="turn",
@@ -434,6 +453,7 @@ GREATAXE_TURN = PendingChoice(
         ("attack the wolf with a bonus attack", True, False),
         ("reckless attack on the wolf", False, True),
         ("bonus reckless attack on the wolf", True, False),
+        ("recklessly attack the wolf", False, True),
     ],
 )
 async def test_keyword_resolver_picks_action_or_bonus_and_reckless(

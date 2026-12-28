@@ -108,7 +108,7 @@ def _cast_line(option: CastOption) -> str:
 
 
 def _attack_option_line(option: AttackOption) -> str:
-    bonus = ", as a bonus action: an extra attack" if option.cost == "bonus_action" else ""
+    bonus = ", bonus action" if option.cost == "bonus_action" else ""
     reckless = (
         "; set reckless = true for advantage on your attacks, and enemies get advantage against you "
         "until your next turn"

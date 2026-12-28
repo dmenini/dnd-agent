@@ -2,7 +2,7 @@ from collections.abc import Callable
 
 import pytest
 
-from dnd.agents.brief import Persona, _cast_line, _condition_text, _options_section, render_brief
+from dnd.agents.brief import Persona, _cast_line, _condition_text, render_brief
 from dnd.agents.candidates import candidate_cells
 from dnd.content import ContentDB
 from dnd.engine import apply, party_view
@@ -186,15 +186,19 @@ def test_cast_line_for_cleric_spells(option: CastOption, expected: str) -> None:
     assert expected in _cast_line(option)
 
 
-def test_brief_mentions_reckless_and_the_bonus_attack() -> None:
-    swing = AttackOption(label="Greataxe", attack="greataxe", targets=["wolf"], reckless=True)
-    extra = AttackOption(label="Greataxe", cost="bonus_action", attack="greataxe", targets=["wolf"])
-    lines = _options_section(PendingChoice(actor="torva", kind="turn", options=[swing, extra]))
-    assert "reckless" in lines[1]
-    assert "advantage" in lines[1]
-    assert "bonus action" in lines[2]
-    assert "frenzy" not in lines[2]
-    assert "reckless" not in lines[2]
+def test_brief_mentions_reckless_and_the_bonus_attack(arena: Arena) -> None:
+    members = [("a", "torva", "character", "torva", (2, 2)), ("b", "wolf", "monster", "wolf", (3, 2))]
+    state, _ = arena(ROWS, members, forced_rolls=[20, 1])
+    swing = AttackOption(label="Attack with Greataxe", attack="greataxe", targets=["wolf"], reckless=True)
+    extra = AttackOption(label="Bonus attack with Greataxe", cost="bonus_action", attack="greataxe", targets=["wolf"])
+    state.pending = PendingChoice(actor="torva", kind="turn", options=[swing, extra])
+    lines = _brief(state).splitlines()
+    (swing_line,) = [line for line in lines if "(Attack with Greataxe" in line]
+    (extra_line,) = [line for line in lines if "(Bonus attack with Greataxe" in line]
+    assert "reckless" in swing_line
+    assert "advantage" in swing_line
+    assert "(Bonus attack with Greataxe, bonus action) on: wolf" in extra_line
+    assert "reckless" not in extra_line
 
 
 def test_brief_lists_ability_descriptions(arena: Arena) -> None:
