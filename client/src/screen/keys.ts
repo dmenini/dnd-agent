@@ -23,11 +23,11 @@ export function keyAction(
   if (event.ctrlKey || event.metaKey || event.altKey || event.typing) {
     return null;
   }
-  if (event.key.toLowerCase() === 'e') {
-    return endTurn === null ? null : { type: 'choose', choice: endTurn };
-  }
   if (event.intentOpen) {
     return null;
+  }
+  if (event.key.toLowerCase() === 'e') {
+    return endTurn === null ? null : { type: 'choose', choice: endTurn };
   }
   const chip = chips.find((candidate) => String(candidate.key) === event.key);
   if (!chip) {

@@ -95,3 +95,9 @@ it('keyAction_ignores_number_keys_during_an_intent', () => {
     keyAction({ key: '1', ...PLAIN, intentOpen: true }, CHIPS, END_TURN)
   ).toBeNull();
 });
+
+it('keyAction_does_not_end_the_turn_while_an_intent_is_open', () => {
+  expect(
+    keyAction({ key: 'e', ...PLAIN, intentOpen: true }, CHIPS, END_TURN)
+  ).toBeNull();
+});
