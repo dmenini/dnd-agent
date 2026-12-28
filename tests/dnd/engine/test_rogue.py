@@ -34,7 +34,7 @@ def test_kestrel_sneaks_from_the_reeds(arena: Callable[..., tuple[GameState, lis
     assert state.current_actor.id == "kestrel"
     state.creatures["wolf"].hp = WOLF_HP
     state.dice.forced.append(STEALTH_ROLL)
-    state, _ = apply(state, SimpleChoice(type="hide", cost="bonus_action"))
+    state, _ = apply(state, SimpleChoice(type="hide", bonus=True))
     assert "hidden" in condition_ids(state, state.creatures["kestrel"])
     state.dice.forced.extend([HIT, HIT, *SNEAK_DICE, WEAPON_DIE])
     state, events = apply(state, AttackChoice(attack="shortsword", target="wolf"))

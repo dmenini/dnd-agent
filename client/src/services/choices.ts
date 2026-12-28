@@ -8,7 +8,7 @@ export function simpleChoice(
 ): Choice {
   return {
     type: option.type,
-    cost: option.cost === 'bonus_action' ? 'bonus_action' : 'action'
+    bonus: option.cost === 'bonus_action'
   };
 }
 

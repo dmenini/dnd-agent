@@ -5372,14 +5372,10 @@
     "SimpleChoice": {
       "additionalProperties": false,
       "properties": {
-        "cost": {
-          "default": "action",
-          "enum": [
-            "action",
-            "bonus_action"
-          ],
-          "title": "Cost",
-          "type": "string"
+        "bonus": {
+          "default": false,
+          "title": "Bonus",
+          "type": "boolean"
         },
         "type": {
           "enum": [
@@ -5398,7 +5394,7 @@
       },
       "required": [
         "type",
-        "cost"
+        "bonus"
       ],
       "title": "SimpleChoice",
       "type": "object"
@@ -5447,22 +5443,18 @@
     "SimpleStep": {
       "additionalProperties": false,
       "properties": {
-        "cost": {
+        "bonus": {
           "anyOf": [
             {
-              "enum": [
-                "action",
-                "bonus_action"
-              ],
-              "type": "string"
+              "type": "boolean"
             },
             {
               "type": "null"
             }
           ],
           "default": null,
-          "description": "Dash, disengage and hide: \"bonus_action\" to use the bonus-action version the brief offers; otherwise null",
-          "title": "Cost"
+          "description": "Dash, disengage and hide: true to use the bonus-action version the brief offers; otherwise null",
+          "title": "Bonus"
         },
         "kind": {
           "const": "simple",
@@ -5487,7 +5479,7 @@
       "required": [
         "kind",
         "type",
-        "cost"
+        "bonus"
       ],
       "title": "SimpleStep",
       "type": "object"

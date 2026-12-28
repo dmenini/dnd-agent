@@ -57,27 +57,32 @@ def test_cunning_action_offers_bonus_options(cunning_game: Callable[[bool], Game
 def test_bonus_dash_spends_bonus_action_only(cunning_game: Callable[[bool], GameState]) -> None:
     state = cunning_game(True)
     before = state.creatures["bram"].budget
-    after, _ = apply(state, SimpleChoice(type="dash", cost="bonus_action"))
+    after, _ = apply(state, SimpleChoice(type="dash", bonus=True))
     budget = after.creatures["bram"].budget
     assert (budget.actions, budget.bonus_actions) == (before.actions, 0)
     assert budget.movement_left_ft > before.movement_left_ft
 
 
 def test_bonus_choice_after_bonus_spent_is_illegal(cunning_game: Callable[[bool], GameState]) -> None:
-    state, _ = apply(cunning_game(True), SimpleChoice(type="dash", cost="bonus_action"))
+    state, _ = apply(cunning_game(True), SimpleChoice(type="dash", bonus=True))
     with pytest.raises(IllegalChoice):
-        apply(state, SimpleChoice(type="disengage", cost="bonus_action"))
+        apply(state, SimpleChoice(type="disengage", bonus=True))
 
 
 def test_bonus_choice_without_feature_is_illegal(cunning_game: Callable[[bool], GameState]) -> None:
     with pytest.raises(IllegalChoice):
-        apply(cunning_game(False), SimpleChoice(type="dash", cost="bonus_action"))
+        apply(cunning_game(False), SimpleChoice(type="dash", bonus=True))
+
+
+def test_bonus_flag_on_an_action_only_type_is_illegal(cunning_game: Callable[[bool], GameState]) -> None:
+    with pytest.raises(IllegalChoice):
+        apply(cunning_game(True), SimpleChoice(type="dodge", bonus=True))
 
 
 def test_bonus_hide_then_attack_with_advantage(cunning_game: Callable[[bool], GameState]) -> None:
     state = cunning_game(True)
     state.dice.forced.append(STEALTH_ROLL)
-    hidden, _ = apply(state, SimpleChoice(type="hide", cost="bonus_action"))
+    hidden, _ = apply(state, SimpleChoice(type="hide", bonus=True))
     assert hidden.creatures["bram"].budget.actions == state.creatures["bram"].budget.actions
     hidden.dice.forced.extend([FOUND_ROLL, MISS_ROLL])
     _, events = apply(hidden, AttackChoice(attack="longbow", target="wolf"))

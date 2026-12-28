@@ -60,9 +60,7 @@ def _validate(state: GameState, pending: PendingChoice, choice: Choice) -> None:
             preview_move(state, pending.actor, choice.to, choice.via)
         case SimpleChoice():
             matched = any(
-                isinstance(o, SimpleOption)
-                and o.type == choice.type
-                and (choice.type not in BONUS_CAPABLE or o.cost == choice.cost)
+                isinstance(o, SimpleOption) and o.type == choice.type and (o.cost == "bonus_action") == choice.bonus
                 for o in pending.options
             )
         case AttackChoice():
@@ -256,11 +254,8 @@ def _spend_spell_cost(actor: Creature, spell: SpellDef) -> None:
         actor.budget.cast_leveled_action_spell = True
 
 
-BONUS_CAPABLE = {"dash", "disengage", "hide"}
-
-
 def _spend_action(budget: TurnBudget, choice: SimpleChoice) -> None:
-    if choice.cost == "bonus_action":
+    if choice.bonus:
         budget.bonus_actions -= 1
     else:
         budget.actions -= 1

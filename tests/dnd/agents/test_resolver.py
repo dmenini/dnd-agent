@@ -504,12 +504,12 @@ async def test_resolver_matches_hide_text(arena: Arena, text: str) -> None:
     assert state.pending is not None
     view = party_view(state, "a")
     result = await KeywordTextResolver().resolve(view, state.pending, text)
-    assert result == Matched(choice=SimpleChoice(type="hide", cost="bonus_action"))
+    assert result == Matched(choice=SimpleChoice(type="hide", bonus=True))
 
 
 def test_choice_in_options_checks_simple_cost() -> None:
     pending = PendingChoice(
         actor="hero", kind="turn", options=[SimpleOption(type="hide", label="Hide (bonus action)", cost="bonus_action")]
     )
-    assert choice_in_options(pending, SimpleChoice(type="hide", cost="bonus_action"))
-    assert not choice_in_options(pending, SimpleChoice(type="hide", cost="action"))
+    assert choice_in_options(pending, SimpleChoice(type="hide", bonus=True))
+    assert not choice_in_options(pending, SimpleChoice(type="hide", bonus=False))

@@ -18,6 +18,9 @@ def check_all_abilities(abilities: dict[Ability, int]) -> None:
         raise ValueError(msg)
 
 
+BonusSimpleType = Literal["dash", "disengage", "hide"]
+
+
 class ResourceDef(ContentModel):
     id: str = Field(description="Resource id")
     max: Expr = Field(description="Maximum uses")
@@ -41,7 +44,7 @@ class FeatureDef(ContentModel):
         default=None,
         description="Condition id applied until the bearer's next turn when it attacks recklessly first",
     )
-    bonus_actions: list[Literal["dash", "disengage", "hide"]] = Field(
+    bonus_actions: list[BonusSimpleType] = Field(
         default=[], description="Simple actions the bearer may also take as a bonus action"
     )
 

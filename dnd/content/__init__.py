@@ -17,6 +17,7 @@ from dnd.content.schema.common import (
 )
 from dnd.content.schema.conditions import ConditionDef
 from dnd.content.schema.creatures import (
+    BonusSimpleType,
     CharacterDef,
     ClassDef,
     FeatureDef,
@@ -68,6 +69,7 @@ __all__ = [
     "ArmorDef",
     "AttackDef",
     "AttackKind",
+    "BonusSimpleType",
     "Boundary",
     "Cell",
     "CellTarget",

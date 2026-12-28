@@ -487,8 +487,8 @@ HIDE_MEMBERS = [("a", "kestrel", "character", "kestrel", (1, 2)), ("b", "wolf", 
 @pytest.mark.parametrize(
     ("step", "expected"),
     [
-        (SimpleStep(type="hide"), SimpleChoice(type="hide", cost="action")),
-        (SimpleStep(type="hide", cost="bonus_action"), SimpleChoice(type="hide", cost="bonus_action")),
+        (SimpleStep(type="hide"), SimpleChoice(type="hide", bonus=False)),
+        (SimpleStep(type="hide", bonus=True), SimpleChoice(type="hide", bonus=True)),
     ],
     ids=["action cost", "bonus cost"],
 )
@@ -516,4 +516,4 @@ async def test_npc_hide_step_without_cost_takes_any_offered_option(arena: Arena)
     choice = await NpcController("kestrel", PERSONA, _FakePlanner([_plan(SimpleStep(type="hide"))])).choose(
         party_view(state, "a"), only_bonus
     )
-    assert choice == SimpleChoice(type="hide", cost="bonus_action")
+    assert choice == SimpleChoice(type="hide", bonus=True)

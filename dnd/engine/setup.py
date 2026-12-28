@@ -3,7 +3,16 @@
 from collections import Counter
 from collections.abc import Sequence
 
-from dnd.content import CharacterDef, ContentDB, EncounterDef, FeatureDef, MemberDef, MonsterDef, ResourceDef
+from dnd.content import (
+    BonusSimpleType,
+    CharacterDef,
+    ContentDB,
+    EncounterDef,
+    FeatureDef,
+    MemberDef,
+    MonsterDef,
+    ResourceDef,
+)
 from dnd.engine.abilities import ability_mod, proficiency_bonus, spell_bonuses
 from dnd.engine.dice import Dice
 from dnd.engine.events import Event, InitiativeEntry, InitiativeRolled
@@ -125,7 +134,7 @@ def _build_character(content: ContentDB, member: MemberDef, party_id: str) -> Cr
     ]
     actions = [action for _, feature in selected for action in feature.actions]
     reckless_condition = next((feature.reckless_attack for _, feature in selected if feature.reckless_attack), None)
-    bonus_simple_actions: list[str] = list(
+    bonus_simple_actions: list[BonusSimpleType] = list(
         dict.fromkeys(action for _, feature in selected for action in feature.bonus_actions)
     )
     resource_defs: list[ResourceDef] = [resource for _, feature in selected for resource in feature.resources]

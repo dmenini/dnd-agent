@@ -150,12 +150,12 @@ class AimChoice(_Model):
 
 class SimpleChoice(_Model):
     type: SimpleType
-    cost: Literal["action", "bonus_action"] = "action"
+    bonus: bool = False
 
 
 def simple_choice_for(option: SimpleOption) -> SimpleChoice:
     """The choice that takes `option`: a bonus-action option gives a bonus-action choice."""
-    return SimpleChoice(type=option.type, cost="bonus_action" if option.cost == "bonus_action" else "action")
+    return SimpleChoice(type=option.type, bonus=option.cost == "bonus_action")
 
 
 class OpportunityAttackChoice(_Model):

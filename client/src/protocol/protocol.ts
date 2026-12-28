@@ -88,7 +88,7 @@ export type Type5 = "cast";
 export type At = [number, number];
 export type Sculpt = string[];
 export type Type6 = "aim";
-export type Cost = "action" | "bonus_action";
+export type Bonus1 = boolean;
 export type Type7 = "dash" | "disengage" | "dodge" | "hide" | "stand_up" | "end_turn" | "decline" | "cancel";
 export type Attack1 = string;
 export type Target2 = string;
@@ -411,7 +411,7 @@ export type Ac = number;
 /**
  * Action economy cost
  */
-export type Cost1 = "action" | "bonus_action" | "reaction" | "free";
+export type Cost = "action" | "bonus_action" | "reaction" | "free";
 /**
  * Rules text
  */
@@ -1162,7 +1162,7 @@ export type Party1 = string;
 export type PartyVisibleCells = [number, number][] | null;
 export type Actor16 = string;
 export type Kind4 = "turn" | "reaction" | "aim";
-export type Cost2 = "action" | "bonus_action" | "reaction" | "free" | "movement";
+export type Cost1 = "action" | "bonus_action" | "reaction" | "free" | "movement";
 export type Label1 = string;
 export type Attack3 = string;
 export type Mode2 = "advantage" | "disadvantage";
@@ -1171,17 +1171,17 @@ export type AttackModes = AttackMode[];
 export type Provokes = string[];
 export type Type80 = "move";
 export type Attack4 = string;
-export type Cost3 = "action" | "bonus_action" | "reaction" | "free" | "movement";
+export type Cost2 = "action" | "bonus_action" | "reaction" | "free" | "movement";
 export type Label2 = string;
 export type Reckless1 = boolean;
 export type Targets1 = string[];
 export type Type81 = "attack";
 export type Action2 = string;
-export type Cost4 = "action" | "bonus_action" | "reaction" | "free" | "movement";
+export type Cost3 = "action" | "bonus_action" | "reaction" | "free" | "movement";
 export type Label3 = string;
 export type Targets2 = string[];
 export type Type82 = "use";
-export type Cost5 = "action" | "bonus_action" | "reaction" | "free" | "movement";
+export type Cost4 = "action" | "bonus_action" | "reaction" | "free" | "movement";
 export type CreatureTypes = (
   | "aberration"
   | "beast"
@@ -1217,7 +1217,7 @@ export type Spell4 = string;
 export type Target11 = "self" | "creature" | "creatures" | "area" | "cell";
 export type Targets3 = string[];
 export type Type83 = "cast";
-export type Cost6 = "action" | "bonus_action" | "reaction" | "free" | "movement";
+export type Cost5 = "action" | "bonus_action" | "reaction" | "free" | "movement";
 export type Label5 = string;
 export type Name6 = string;
 export type SculptMax = number;
@@ -1225,11 +1225,11 @@ export type Slot2 = number | null;
 export type Spell5 = string;
 export type Template = [number, number][];
 export type Type84 = "aim";
-export type Cost7 = "action" | "bonus_action" | "reaction" | "free" | "movement";
+export type Cost6 = "action" | "bonus_action" | "reaction" | "free" | "movement";
 export type Label6 = string;
 export type Type85 = "dash" | "disengage" | "dodge" | "hide" | "stand_up" | "end_turn" | "decline" | "cancel";
 export type Attack5 = string;
-export type Cost8 = "action" | "bonus_action" | "reaction" | "free" | "movement";
+export type Cost7 = "action" | "bonus_action" | "reaction" | "free" | "movement";
 export type Label7 = string;
 export type Target12 = string;
 export type Type86 = "opportunity_attack";
@@ -1345,9 +1345,9 @@ export type Spell6 = string;
  */
 export type Targets4 = string[];
 /**
- * Dash, disengage and hide: "bonus_action" to use the bonus-action version the brief offers; otherwise null
+ * Dash, disengage and hide: true to use the bonus-action version the brief offers; otherwise null
  */
-export type Cost9 = "action" | "bonus_action" | null;
+export type Bonus2 = boolean | null;
 /**
  * Step kind: a simple action
  */
@@ -1431,7 +1431,7 @@ export interface AimChoice {
   type: Type6;
 }
 export interface SimpleChoice {
-  cost: Cost;
+  bonus: Bonus1;
   type: Type7;
 }
 export interface OpportunityAttackChoice {
@@ -1720,7 +1720,7 @@ export interface Abilities {
   [k: string]: number;
 }
 export interface ActionDef {
-  cost: Cost1;
+  cost: Cost;
   description: Description;
   effects: Effects;
   id: Id;
@@ -1985,7 +1985,7 @@ export interface PendingChoice {
   options: Options;
 }
 export interface MoveOption {
-  cost: Cost2;
+  cost: Cost1;
   label: Label1;
   reachable: Reachable;
   tactics: Tactics;
@@ -2008,7 +2008,7 @@ export interface AttackMode {
 }
 export interface AttackOption {
   attack: Attack4;
-  cost: Cost3;
+  cost: Cost2;
   label: Label2;
   modes: Modes;
   reckless: Reckless1;
@@ -2020,13 +2020,13 @@ export interface Modes {
 }
 export interface UseOption {
   action: Action2;
-  cost: Cost4;
+  cost: Cost3;
   label: Label3;
   targets: Targets2;
   type: Type82;
 }
 export interface CastOption {
-  cost: Cost5;
+  cost: Cost4;
   count: Count;
   creature_types: CreatureTypes;
   cure_conditions: CureConditions;
@@ -2062,7 +2062,7 @@ export interface Cures {
 export interface AimOption {
   aims: Aims;
   cells: Cells;
-  cost: Cost6;
+  cost: Cost5;
   label: Label5;
   name: Name6;
   sculpt_max: SculptMax;
@@ -2078,13 +2078,13 @@ export interface Cells {
   [k: string]: [number, number][];
 }
 export interface SimpleOption {
-  cost: Cost7;
+  cost: Cost6;
   label: Label6;
   type: Type85;
 }
 export interface OpportunityAttackOption {
   attack: Attack5;
-  cost: Cost8;
+  cost: Cost7;
   label: Label7;
   target: Target12;
   type: Type86;
@@ -2147,7 +2147,7 @@ export interface CastStep {
   targets: Targets4;
 }
 export interface SimpleStep {
-  cost: Cost9;
+  bonus: Bonus2;
   kind: Kind9;
   type: Type91;
 }

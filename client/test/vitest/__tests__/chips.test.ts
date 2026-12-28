@@ -165,7 +165,7 @@ it('endTurnChoice_is_null_without_the_option', () => {
   expect(endTurnChoice(pendingWith(ATTACK))).toBeNull();
   expect(endTurnChoice(pendingWith(END_TURN))).toEqual({
     type: 'end_turn',
-    cost: 'action'
+    bonus: false
   });
   expect(endTurnChoice(null)).toBeNull();
 });
@@ -195,7 +195,7 @@ it('buildChips_keeps_cancel_as_a_chip_in_an_aim_step', () => {
   const cancel = { type: 'cancel', cost: 'free', label: 'Cancel' };
   const chips = buildChips(pendingWith(aim, cancel), nameOf, false);
   expect(chips.map((chip) => chip.choice)).toEqual([
-    { type: 'cancel', cost: 'action' }
+    { type: 'cancel', bonus: false }
   ]);
 });
 

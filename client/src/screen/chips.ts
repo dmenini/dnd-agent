@@ -197,5 +197,5 @@ export function endTurnChoice(pending: PendingChoice | null): Choice | null {
   const hasEndTurn = pending?.options.some(
     (option) => option.type === 'end_turn'
   );
-  return hasEndTurn ? { type: 'end_turn', cost: 'action' } : null;
+  return hasEndTurn ? { type: 'end_turn', bonus: false } : null;
 }

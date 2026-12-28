@@ -99,7 +99,7 @@ it('begin_starts_an_intent_for_a_cast_chip', () => {
 it('begin_sends_a_direct_choice_chip_at_once', () => {
   const { flow, chips, chosen } = setup();
   flow.begin(chips().find((chip) => chip.label === 'Dodge')!);
-  expect(chosen).toEqual([{ type: 'dodge', cost: 'action' }]);
+  expect(chosen).toEqual([{ type: 'dodge', bonus: false }]);
   expect(flow.mode.value).toBe('idle');
 });
 
@@ -265,7 +265,7 @@ it('toggleSculpt_stops_at_sculpt_max', () => {
 it('escape_in_aim_sends_cancel', () => {
   const { flow, chosen } = aimSetup();
   flow.escape();
-  expect(chosen).toEqual([{ type: 'cancel', cost: 'action' }]);
+  expect(chosen).toEqual([{ type: 'cancel', bonus: false }]);
 });
 
 it('the_aim_step_reads_back_as_cancel_in_the_tray', () => {

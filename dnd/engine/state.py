@@ -9,6 +9,7 @@ from dnd.content import (
     ActionDef,
     ArmorDef,
     AttackDef,
+    BonusSimpleType,
     Boundary,
     Cell,
     ConditionDef,
@@ -159,7 +160,7 @@ class Creature(_Model):
     dead: bool = False
     marks: list[Mark] = Field(default_factory=list)
     reckless_condition: str | None = None
-    bonus_simple_actions: list[str] = Field(default_factory=list)
+    bonus_simple_actions: list[BonusSimpleType] = Field(default_factory=list)
 
     def add_mark(self, mark: Mark) -> None:
         if mark not in self.marks:

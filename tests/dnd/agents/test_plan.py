@@ -73,8 +73,7 @@ def test_every_step_schema_requires_kind() -> None:
 
 def test_plan_accepts_hide_step() -> None:
     plan = TurnPlan.model_validate_json(
-        '{"steps": [{"kind": "simple", "type": "hide", "cost": "bonus_action"}, {"kind": "end_turn"}],'
-        ' "narration": "x"}'
+        '{"steps": [{"kind": "simple", "type": "hide", "bonus": true}, {"kind": "end_turn"}], "narration": "x"}'
     )
-    assert plan.steps[0] == SimpleStep(type="hide", cost="bonus_action")
-    assert SimpleStep(type="hide").cost is None
+    assert plan.steps[0] == SimpleStep(type="hide", bonus=True)
+    assert SimpleStep(type="hide").bonus is None
