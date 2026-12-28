@@ -11,6 +11,7 @@ from dnd.server.session import Step, run_session
 TROLL = "briar_troll_1"
 MIN_ROUNDS = 2
 WOUND = 20
+HIDDEN_CELL = (12, 7)  # behind a wall from every hero start cell
 
 
 async def _play(content: ContentDB, seed: int, *, troll_wound: int = 0) -> tuple[GameState, list[Step]]:
@@ -57,14 +58,10 @@ async def test_regeneration_is_reported_as_healing_only(content: ContentDB) -> N
     assert regenerations
     step, healed = regenerations[0]
     seen = party_events(step.before, step.after, "heroes", healed)
-    assert [event.type for event in seen] == ["healed"]
-    assert seen[0].model_dump().keys() == healed[0].model_dump().keys()  # type: ignore[union-attr]
-    # Same event, but the heroes cannot see the troll: no event at all.
-    blind = step.before.model_copy(
-        update={
-            "creatures": {
-                key: value for key, value in step.before.creatures.items() if key not in {"torva", "aria", "ione"}
-            }
-        }
-    )
-    assert party_events(blind, blind, "heroes", healed) == []
+    assert seen == [event.model_copy(update={"rolled": None}) for event in healed]  # foreign roll is redacted
+
+    start, _ = new_game(content, "briar_hollow", 1)
+    hidden_troll = start.creatures[TROLL].model_copy(update={"position": HIDDEN_CELL})
+    hidden = start.model_copy(update={"creatures": {**start.creatures, TROLL: hidden_troll}})
+    assert party_events(start, start, "heroes", healed) != []
+    assert party_events(hidden, hidden, "heroes", healed) == []

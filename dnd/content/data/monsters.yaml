@@ -50,7 +50,7 @@
   immunities: [poison]
   tactics: Hungry and fearless. Claws first to paralyze, then bites the helpless.
   attacks:
-    - {id: bite, name: Bite, kind: melee, to_hit: 2, reach_ft: 5, damage: "2d6+4", damage_type: piercing}
+    - {id: bite, name: Bite, kind: melee, to_hit: 2, reach_ft: 5, damage: "2d6+2", damage_type: piercing}
     - id: claws
       name: Claws
       kind: melee
