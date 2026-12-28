@@ -46,7 +46,7 @@ def new_game(
         entries.append((total, creature.abilities["dex"], member_order, creature.id, roll))
     entries.sort(key=lambda entry: (-entry[0], -entry[1], entry[2]))
 
-    state = GameState(
+    built = GameState(
         encounter=encounter_def.id,
         content_version=content.version,
         seed=seed,
@@ -61,7 +61,10 @@ def new_game(
         consumables=dict(content.consumables),
         pending=None,
         disengage_after_rounds=encounter_def.disengage_after_rounds,
-    ).model_copy(deep=True)  # the state owns its defs: nothing it holds is shared with the content
+    )
+    # Rebuild from plain data once per game: deep copies share content defs, so this keeps a game from sharing them
+    # with the content.
+    state = GameState.model_validate(built.model_dump())
     events: list[Event] = [
         InitiativeRolled(order=[InitiativeEntry(actor=entry[3], roll=entry[4], total=entry[0]) for entry in entries])
     ]

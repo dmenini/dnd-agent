@@ -1,6 +1,6 @@
 """Shared building blocks for content schemas."""
 
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
 from pydantic import AfterValidator, BaseModel, ConfigDict
 
@@ -45,6 +45,13 @@ Cell = tuple[int, int]
 
 
 class ContentModel(BaseModel):
-    """Base for all content models: unknown fields are errors and instances are immutable."""
+    """Base for all content models: unknown fields are errors and instances are immutable.
+
+    Deep copies return the same object, so a copied game state shares its content defs instead of copying them. Never
+    change a def's lists or dicts in place: build a new def with `model_copy(update=...)`.
+    """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
+
+    def __deepcopy__(self, memo: dict[int, object] | None = None) -> Self:
+        return self

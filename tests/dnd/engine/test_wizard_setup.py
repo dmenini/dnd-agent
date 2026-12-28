@@ -1,4 +1,5 @@
 import pytest
+from pydantic import ValidationError
 
 from dnd.content import ContentDB
 from dnd.engine.abilities import variables_for
@@ -74,3 +75,12 @@ def test_wolf_pack_groups_fit_one_sphere(content: ContentDB, group: list[str], e
     cells = [state.creatures[creature_id].position for creature_id in group]
     assert max(x for x, _ in cells) - min(x for x, _ in cells) <= expected
     assert max(y for _, y in cells) - min(y for _, y in cells) <= expected
+
+
+def test_state_copies_share_defs_within_a_game(content: ContentDB) -> None:
+    state, _ = new_game(content, "wolf_pack", 1)
+    copied = state.model_copy(deep=True)
+    assert copied.creatures["wren"] is not state.creatures["wren"]
+    assert copied.creatures["wren"].spells[0] is state.creatures["wren"].spells[0]
+    with pytest.raises(ValidationError):
+        copied.creatures["wren"].spells[0].range_ft = 5  # type: ignore[misc]
