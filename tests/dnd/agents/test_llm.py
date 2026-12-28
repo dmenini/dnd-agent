@@ -1,4 +1,5 @@
 import time
+from collections.abc import Callable
 from typing import Literal
 from unittest.mock import MagicMock
 
@@ -8,14 +9,49 @@ from pytest_mock import MockerFixture
 from dnd.agents import BasicPolicy, Persona, PlannerError, TurnPlan
 from dnd.agents.brief import render_brief
 from dnd.agents.candidates import candidate_cells
-from dnd.agents.llm import SYSTEM_PROMPT_PATH, NpcLlmSettings, StrandsPlanner
+from dnd.agents.llm import (
+    RESOLVER_PROMPT_PATH,
+    SYSTEM_PROMPT_PATH,
+    NpcLlmSettings,
+    ResolverReply,
+    StrandsPlanner,
+    StrandsTextResolver,
+    TextResolverSettings,
+    build_resolution,
+    render_resolver_brief,
+)
 from dnd.agents.plan import MAX_PLAN_STEPS, EndTurnStep
+from dnd.agents.resolver import Ask, Matched, ResolverError, choice_in_options
 from dnd.content import ContentDB
 from dnd.engine import apply, new_game, party_view
+from dnd.engine.choices import (
+    AttackChoice,
+    AttackOption,
+    MoveChoice,
+    MoveOption,
+    PendingChoice,
+    SimpleChoice,
+    SimpleOption,
+)
+from dnd.engine.events import Event
+from dnd.engine.state import GameState
+from dnd.engine.view import PartyView
 
 BRIEF = "Plan your turn."
 RAIDERS = "raiders"
 
+
+ROWS = ["############", "#..........#", "#..........#", "#..........#", "############"]
+HERO_FIRST = [20, 1, 1]
+PACK = [
+    ("a", "hero", "character", "aria", (2, 2)),
+    ("b", "wolf_1", "monster", "wolf", (3, 2)),
+    ("b", "wolf_2", "monster", "wolf", (1, 2)),
+]
+ASK_TEXT = "Which wolf?"
+RESOLVER_MODEL_ID = "eu.anthropic.claude-haiku-5-5"
+RESOLVER_MAX_TOKENS = 1000
+PLAYER_TEXT = "hit the left one"
 
 MODEL_ID = "eu.anthropic.claude-sonnet-5-5"
 REGION = "eu-central-1"
@@ -104,3 +140,145 @@ async def test_live_plan_for_wolf_ambush(content: ContentDB) -> None:
     print(f"--- plan ({time.perf_counter() - started:.1f}s) ---\n{plan.model_dump_json(indent=2)}")
     assert isinstance(plan, TurnPlan)
     assert len(plan.steps) >= 1
+
+
+def _arena_view(arena: Callable[..., tuple[GameState, list[Event]]]) -> tuple[PartyView, PendingChoice]:
+    state, _ = arena(ROWS, PACK, forced_rolls=HERO_FIRST)
+    assert state.pending is not None
+    return party_view(state, state.creatures[state.pending.actor].party), state.pending
+
+
+def _number(pending: PendingChoice, kind: type) -> int:
+    return next(index for index, option in enumerate(pending.options, start=1) if isinstance(option, kind))
+
+
+@pytest.mark.parametrize(
+    ("reply", "expected"),
+    [
+        ("attack_wolf_2", Matched(choice=AttackChoice(attack="", target="wolf_2"))),
+        ("number_zero", "ask"),
+        ("number_too_high", "ask"),
+        ("unknown_target", "ask"),
+        ("unknown_cell", "ask"),
+        ("target_not_in_option", "ask"),
+        ("attack_without_target", "ask"),
+        ("no_option_no_question", "ask"),
+        ("no_option_with_question", ASK_TEXT),
+        ("answers", "answers"),
+        ("move_to_label", "move"),
+        ("simple", "simple"),
+    ],
+)
+def test_build_resolution(arena: Callable[..., tuple[GameState, list[Event]]], reply: str, expected: object) -> None:
+    view, pending = _arena_view(arena)
+    attack = _number(pending, AttackOption)
+    attack_option = pending.options[attack - 1]
+    assert isinstance(attack_option, AttackOption)
+    replies = {
+        "attack_wolf_2": ResolverReply(option=attack, target="wolf_2"),
+        "number_zero": ResolverReply(option=0, target="wolf_2"),
+        "number_too_high": ResolverReply(option=99, target="wolf_2"),
+        "unknown_target": ResolverReply(option=attack, target="dragon"),
+        "unknown_cell": ResolverReply(option=_number(pending, MoveOption), cell="P99"),
+        "target_not_in_option": ResolverReply(option=attack, target="hero"),
+        "attack_without_target": ResolverReply(option=attack),
+        "no_option_no_question": ResolverReply(),
+        "no_option_with_question": ResolverReply(question=ASK_TEXT),
+        "answers": ResolverReply(question=ASK_TEXT, answers=[attack, 99]),
+        "move_to_label": ResolverReply(option=_number(pending, MoveOption), cell="P1"),
+        "simple": ResolverReply(option=_number(pending, SimpleOption)),
+    }
+    result = build_resolution(replies[reply], view, pending)
+    if isinstance(expected, Matched):
+        assert isinstance(result, Matched)
+        assert isinstance(result.choice, AttackChoice)
+        assert result.choice.target == "wolf_2"
+        assert result.choice.attack == attack_option.attack
+    elif expected == "ask":
+        assert isinstance(result, Ask)
+        assert result.question.answers
+    elif expected == ASK_TEXT:
+        assert isinstance(result, Ask)
+        assert result.question.text == ASK_TEXT
+    elif expected == "answers":
+        assert isinstance(result, Ask)
+        assert result.question.text == ASK_TEXT
+        assert {
+            answer.choice.target for answer in result.question.answers if isinstance(answer.choice, AttackChoice)
+        } == {
+            "wolf_1",
+            "wolf_2",
+        }
+    elif expected == "move":
+        assert isinstance(result, Matched)
+        assert isinstance(result.choice, MoveChoice)
+        assert choice_in_options(pending, result.choice)
+    else:
+        assert isinstance(result, Matched)
+        assert isinstance(result.choice, SimpleChoice)
+
+
+def test_build_resolution_reply_with_a_move_and_no_cell_asks(
+    arena: Callable[..., tuple[GameState, list[Event]]],
+) -> None:
+    view, pending = _arena_view(arena)
+    result = build_resolution(ResolverReply(option=_number(pending, MoveOption)), view, pending)
+    assert isinstance(result, Ask)
+
+
+def test_resolver_brief_lists_options_creatures_and_cells(arena: Callable[..., tuple[GameState, list[Event]]]) -> None:
+    view, pending = _arena_view(arena)
+    brief = render_resolver_brief(view, pending, PLAYER_TEXT)
+    assert PLAYER_TEXT in brief
+    assert "wolf_2" in brief
+    assert "P0" in brief
+    assert "1." in brief
+
+
+@pytest.mark.asyncio
+async def test_strands_resolver_returns_matched(
+    arena: Callable[..., tuple[GameState, list[Event]]], mocker: MockerFixture
+) -> None:
+    view, pending = _arena_view(arena)
+    model_class = mocker.patch("dnd.agents.llm.BedrockModel")
+    agent_class = mocker.patch("dnd.agents.llm.Agent")
+    attack = _number(pending, AttackOption)
+    reply = ResolverReply(option=attack, target="wolf_2")
+    agent_class.return_value.invoke_async = mocker.AsyncMock(return_value=mocker.Mock(structured_output=reply))
+    settings = TextResolverSettings()
+    assert (settings.model_id, settings.region, settings.max_tokens) == (RESOLVER_MODEL_ID, REGION, RESOLVER_MAX_TOKENS)
+    resolver = StrandsTextResolver(settings)
+    result = await resolver.resolve(view, pending, PLAYER_TEXT)
+    assert isinstance(result, Matched)
+    assert isinstance(result.choice, AttackChoice)
+    assert result.choice.target == "wolf_2"
+    model_class.assert_called_once()
+    assert agent_class.call_args.kwargs == {
+        "model": model_class.return_value,
+        "system_prompt": RESOLVER_PROMPT_PATH.read_text(encoding="utf-8"),
+        "callback_handler": None,
+    }
+    brief = agent_class.return_value.invoke_async.call_args.args[0]
+    assert PLAYER_TEXT in brief
+    assert agent_class.return_value.invoke_async.call_args.kwargs == {"structured_output_model": ResolverReply}
+
+
+@pytest.mark.parametrize("failure", ["call", "no_output", "nothing_to_ask"])
+@pytest.mark.asyncio
+async def test_strands_resolver_wraps_failures(
+    arena: Callable[..., tuple[GameState, list[Event]]], mocker: MockerFixture, failure: str
+) -> None:
+    view, pending = _arena_view(arena)
+    mocker.patch("dnd.agents.llm.BedrockModel")
+    agent_class = mocker.patch("dnd.agents.llm.Agent")
+    if failure == "call":
+        agent_class.return_value.invoke_async = mocker.AsyncMock(side_effect=RuntimeError("throttled"))
+    elif failure == "no_output":
+        agent_class.return_value.invoke_async = mocker.AsyncMock(return_value=mocker.Mock(structured_output=None))
+    else:
+        agent_class.return_value.invoke_async = mocker.AsyncMock(
+            return_value=mocker.Mock(structured_output=ResolverReply())
+        )
+        pending = PendingChoice(actor=pending.actor, kind="turn", options=[])
+    with pytest.raises(ResolverError):
+        await StrandsTextResolver().resolve(view, pending, PLAYER_TEXT)

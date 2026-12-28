@@ -1,8 +1,18 @@
+import asyncio
 from collections.abc import Callable
 
 import pytest
 
-from dnd.agents.resolver import Ask, KeywordTextResolver, Matched, choice_in_options, fallback_question
+from dnd.agents.resolver import (
+    Ask,
+    FallbackResolver,
+    KeywordTextResolver,
+    Matched,
+    Resolution,
+    ResolverError,
+    choice_in_options,
+    fallback_question,
+)
 from dnd.engine import party_view
 from dnd.engine.choices import (
     AttackChoice,
@@ -190,3 +200,44 @@ async def test_use_option_with_no_keywords_never_matches() -> None:
     )
     result = await KeywordTextResolver().resolve(PartyView.model_construct(creatures=[]), pending, "anything at all")
     assert isinstance(result, Ask)
+
+
+TIMEOUT_S = 0.05
+SLOW_S = 1.0
+
+
+class _FailingResolver:
+    def __init__(self, error: Exception) -> None:
+        self._error = error
+
+    async def resolve(self, view: PartyView, pending: PendingChoice, text: str) -> Resolution:
+        raise self._error
+
+
+class _SlowResolver:
+    async def resolve(self, view: PartyView, pending: PendingChoice, text: str) -> Resolution:
+        await asyncio.sleep(SLOW_S)
+        return Matched(choice=SimpleChoice(type="dodge"))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("error", [ResolverError("bad reply"), RuntimeError("boom")])
+async def test_fallback_uses_keywords_on_error(arena: Arena, error: Exception) -> None:
+    view, pending = _setup(arena, DUEL)
+    resolver = FallbackResolver(_FailingResolver(error), KeywordTextResolver(), timeout_s=TIMEOUT_S)
+    assert await resolver.resolve(view, pending, "dash") == Matched(choice=SimpleChoice(type="dash"))
+
+
+@pytest.mark.asyncio
+async def test_fallback_on_timeout(arena: Arena) -> None:
+    view, pending = _setup(arena, DUEL)
+    resolver = FallbackResolver(_SlowResolver(), KeywordTextResolver(), timeout_s=TIMEOUT_S)
+    assert await resolver.resolve(view, pending, "dash") == Matched(choice=SimpleChoice(type="dash"))
+
+
+@pytest.mark.asyncio
+async def test_fallback_errors_propagate(arena: Arena) -> None:
+    view, pending = _setup(arena, DUEL)
+    resolver = FallbackResolver(_FailingResolver(ResolverError("a")), _FailingResolver(ValueError("b")))
+    with pytest.raises(ValueError, match="b"):
+        await resolver.resolve(view, pending, "dash")

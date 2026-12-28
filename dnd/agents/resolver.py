@@ -1,5 +1,7 @@
 """Turn typed player text into a legal choice or a clarifying question."""
 
+import asyncio
+import logging
 import re
 from typing import Final, Literal, Protocol
 
@@ -25,6 +27,7 @@ from dnd.engine.choices import (
 from dnd.engine.geometry import distance_ft
 from dnd.engine.view import CreatureView, PartyView
 
+_LOG = logging.getLogger(__name__)
 MAX_QUESTION_CHARS: Final = 200
 MAX_ANSWERS: Final = 4
 _FALLBACK_ANSWERS: Final = 3
@@ -63,6 +66,27 @@ Resolution = Matched | Ask
 
 class TextResolver(Protocol):
     async def resolve(self, view: PartyView, pending: PendingChoice, text: str) -> Resolution: ...
+
+
+class ResolverError(RuntimeError):
+    """The text resolver could not produce a resolution."""
+
+
+class FallbackResolver:
+    """Use the primary resolver; on any failure or timeout use the fallback. Fallback errors propagate."""
+
+    def __init__(self, primary: TextResolver, fallback: TextResolver, timeout_s: float = 8.0) -> None:
+        self._primary = primary
+        self._fallback = fallback
+        self._timeout_s = timeout_s
+
+    async def resolve(self, view: PartyView, pending: PendingChoice, text: str) -> Resolution:
+        try:
+            async with asyncio.timeout(self._timeout_s):
+                return await self._primary.resolve(view, pending, text)
+        except Exception as exc:  # noqa: BLE001 - the primary is an external service: any failure means fall back
+            _LOG.warning("text resolver failed, using the fallback: %r", exc)
+        return await self._fallback.resolve(view, pending, text)
 
 
 def _allows(option: Option, choice: Choice) -> bool:
