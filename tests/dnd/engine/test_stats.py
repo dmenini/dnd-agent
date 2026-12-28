@@ -72,5 +72,5 @@ def test_unconscious_speed_is_zero(content: ContentDB) -> None:
     state, _ = new_game(content, "wolf_ambush", seed=1)
     aria = state.creatures["aria"]
     assert speed_ft(state, aria) == 30
-    aria.conditions.append(ActiveCondition(condition="unconscious", source="test", expires="never"))
+    aria.conditions.append(ActiveCondition(condition="unconscious", source="test"))
     assert speed_ft(state, aria) == 0

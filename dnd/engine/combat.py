@@ -14,6 +14,7 @@ from dnd.content.schema.effects import (
     TeleportEffect,
 )
 from dnd.engine.abilities import ability_mod, variables_for
+from dnd.engine.durations import instance_for
 from dnd.engine.events import (
     AttackRolled,
     ConditionAdded,
@@ -237,7 +238,7 @@ def _damage_while_down(target: Creature, amount: int, crit: bool, events: list[E
 def _add_dying_condition(target: Creature, condition: str, events: list[Event]) -> None:
     if any(active.condition == condition for active in target.conditions):
         return
-    target.conditions.append(ActiveCondition(condition=condition, source="dying", expires="never"))
+    target.conditions.append(ActiveCondition(condition=condition, source="dying"))
     events.append(ConditionAdded(target=target.id, condition=condition))
 
 
@@ -314,7 +315,9 @@ def apply_effects(
                 if effect.condition in condition_ids(state, target):
                     continue
                 target.conditions.append(
-                    ActiveCondition(condition=effect.condition, source=origin, expires=effect.expires)
+                    instance_for(
+                        state, effect.until, condition=effect.condition, source=origin, caster=source, target=target
+                    )
                 )
                 events.append(ConditionAdded(target=target.id, condition=effect.condition))
             case GrantActionEffect():

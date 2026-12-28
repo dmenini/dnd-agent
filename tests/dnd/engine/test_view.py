@@ -54,7 +54,7 @@ def test_unconscious_member_does_not_see(arena: Arena) -> None:
     state, _ = arena(ROWS, [ARIA, BRAM, WOLF])
     bram = state.creatures["bram"]
     bram.hp = 0
-    bram.conditions.append(ActiveCondition(condition="unconscious", source="test", expires="never"))
+    bram.conditions.append(ActiveCondition(condition="unconscious", source="test"))
     view = party_view(state, "hero")
     assert _foe_ids(view.creatures) == []
     assert (4, 1) not in view.visible_cells

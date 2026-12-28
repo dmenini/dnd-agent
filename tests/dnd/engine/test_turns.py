@@ -129,7 +129,7 @@ def test_move_spends_feet_and_updates_position(arena: Arena) -> None:
 
 def test_prone_movement_and_stand_up(arena: Arena) -> None:
     state, _ = arena(ROWS, DUEL, forced_rolls=[20, 1])
-    state.creatures["hero"].conditions.append(ActiveCondition(condition="prone", source="test", expires="never"))
+    state.creatures["hero"].conditions.append(ActiveCondition(condition="prone", source="test"))
     _refresh_pending(state)
     assert "stand_up" in _option_types(state)
     moved_state, _ = apply(state, MoveChoice(to=(3, 1)))
@@ -143,7 +143,7 @@ def test_prone_movement_and_stand_up(arena: Arena) -> None:
 
 def test_stand_up_not_offered_without_enough_movement(arena: Arena) -> None:
     state, _ = arena(ROWS, DUEL, forced_rolls=[20, 1])
-    state.creatures["hero"].conditions.append(ActiveCondition(condition="prone", source="test", expires="never"))
+    state.creatures["hero"].conditions.append(ActiveCondition(condition="prone", source="test"))
     state.creatures["hero"].budget.movement_left_ft = 10
     _refresh_pending(state)
     assert "stand_up" not in _option_types(state)
@@ -151,7 +151,7 @@ def test_stand_up_not_offered_without_enough_movement(arena: Arena) -> None:
 
 def test_incapacitated_actor_only_ends_turn(arena: Arena) -> None:
     state, _ = arena(ROWS, DUEL, forced_rolls=[20, 1])
-    state.creatures["hero"].conditions.append(ActiveCondition(condition="unconscious", source="t", expires="never"))
+    state.creatures["hero"].conditions.append(ActiveCondition(condition="unconscious", source="t"))
     _refresh_pending(state)
     assert _option_types(state) == ["end_turn"]
 

@@ -12,7 +12,7 @@ from dnd.engine.events import Event
 from dnd.engine.setup import new_game
 from dnd.engine.state import GameState
 
-ENGINE_VERSION = "0.4.0"
+ENGINE_VERSION = "0.5.0"
 
 
 class IncompatibleSave(ValueError):  # noqa: N818

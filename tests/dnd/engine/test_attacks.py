@@ -109,7 +109,7 @@ def test_unconscious_adjacent_enemy_does_not_impose_disadvantage(arena: Arena) -
     members = [*LONG_SHOT, ("b", "sleeper", "monster", "bandit", (1, 1))]
     state, _ = arena([*OPEN_FIELD, "." * 40], members, forced_rolls=[20, 1, 1, 15])
     state.creatures["wolf"].position = (30, 0)
-    state.creatures["sleeper"].conditions.append(ActiveCondition(condition="unconscious", source="t", expires="never"))
+    state.creatures["sleeper"].conditions.append(ActiveCondition(condition="unconscious", source="t"))
     _, events = apply(state, AttackChoice(attack="longbow", target="wolf"))
     assert _only(events, AttackRolled).d20.mode == "normal"
 
@@ -150,7 +150,7 @@ def test_wolf_bite_knocks_prone_on_failed_save(arena: Arena, save_d20: int, pron
 
 def test_bite_on_prone_target_adds_no_second_condition(arena: Arena) -> None:
     state, _ = arena(ROWS, MELEE, forced_rolls=[*WOLF_FIRST, 15, 1, 1, 1])
-    state.creatures["hero"].conditions.append(ActiveCondition(condition="prone", source="t", expires="never"))
+    state.creatures["hero"].conditions.append(ActiveCondition(condition="prone", source="t"))
     state, events = apply(state, AttackChoice(attack="bite", target="hero"))
     assert [c.source for c in state.creatures["hero"].conditions] == ["t"]
     assert not any(isinstance(event, ConditionAdded) for event in events)
@@ -176,7 +176,7 @@ def test_character_at_zero_hp_is_not_dead(arena: Arena) -> None:
 def test_auto_fail_save_still_rolls(arena: Arena) -> None:
     state, _ = arena(ROWS, MELEE, forced_rolls=[*HERO_FIRST, 20])
     hero = state.creatures["hero"]
-    hero.conditions.append(ActiveCondition(condition="unconscious", source="t", expires="never"))
+    hero.conditions.append(ActiveCondition(condition="unconscious", source="t"))
     counter = state.dice.counter
     events: list[Event] = []
     assert not saving_throw(state, hero, "str", 1, events)

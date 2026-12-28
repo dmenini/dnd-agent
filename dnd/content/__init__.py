@@ -4,6 +4,7 @@ from dnd.content.schema.common import (
     Ability,
     AreaShape,
     AttackKind,
+    Boundary,
     Cell,
     DamageType,
     Expr,
@@ -20,7 +21,16 @@ from dnd.content.schema.creatures import (
     Spellcasting,
     SubclassDef,
 )
-from dnd.content.schema.effects import ActionCost, ActionDef, AttackDef, Effect
+from dnd.content.schema.effects import (
+    ActionCost,
+    ActionDef,
+    AttackDef,
+    Effect,
+    NeverUntil,
+    RoundsUntil,
+    TurnUntil,
+    Until,
+)
 from dnd.content.schema.encounters import EncounterDef, MapDef, MemberDef, PartyDef
 from dnd.content.schema.items import ArmorDef, ConsumableDef, WeaponDef
 from dnd.content.schema.predicates import Predicate
@@ -47,6 +57,7 @@ __all__ = [
     "ArmorDef",
     "AttackDef",
     "AttackKind",
+    "Boundary",
     "Cell",
     "CellTarget",
     "CharacterDef",
@@ -65,10 +76,12 @@ __all__ = [
     "MapDef",
     "MemberDef",
     "MonsterDef",
+    "NeverUntil",
     "PartyDef",
     "Predicate",
     "QueryKind",
     "ResourceDef",
+    "RoundsUntil",
     "Rule",
     "SelfTarget",
     "SpellDamage",
@@ -79,6 +92,8 @@ __all__ = [
     "SpellTargetKind",
     "Spellcasting",
     "SubclassDef",
+    "TurnUntil",
+    "Until",
     "Upcast",
     "WeaponDef",
     "default_content",

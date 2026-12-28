@@ -14,7 +14,7 @@ ROWS = ["........", "........", "........"]
 
 
 def _condition(condition: str) -> ActiveCondition:
-    return ActiveCondition(condition=condition, source="test", expires="never")
+    return ActiveCondition(condition=condition, source="test")
 
 
 def _duel(arena: Arena, attacker_at: Cell = (2, 1)) -> GameState:

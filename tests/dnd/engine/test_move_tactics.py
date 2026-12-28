@@ -145,7 +145,7 @@ def _attack_options(state: GameState, actor_id: str) -> list[AttackOption]:
 
 def test_attack_option_has_advantage_on_prone_target(arena: Arena) -> None:
     state, _ = arena(OPEN_ROWS, MELEE_PAIR, forced_rolls=HERO_FIRST)
-    state.creatures["wolf"].conditions.append(ActiveCondition(condition="prone", source="t", expires="never"))
+    state.creatures["wolf"].conditions.append(ActiveCondition(condition="prone", source="t"))
     (option,) = _attack_options(state, "hero")
     assert option.modes == {"wolf": "advantage"}
 
@@ -164,7 +164,7 @@ def test_attack_option_normal_mode_is_omitted(arena: Arena) -> None:
 
 def test_attack_option_mode_matches_tactics_at_current_cell(arena: Arena) -> None:
     state, _ = arena(OPEN_ROWS, ARCHER_PAIR, forced_rolls=HERO_FIRST)
-    state.creatures["wolf"].conditions.append(ActiveCondition(condition="prone", source="t", expires="never"))
+    state.creatures["wolf"].conditions.append(ActiveCondition(condition="prone", source="t"))
     options = _attack_options(state, "archer")
     own_cell = state.creatures["archer"].position
     tactics = _move_option(state, "archer").tactics[f"{own_cell[0]},{own_cell[1]}"]

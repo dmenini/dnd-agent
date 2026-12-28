@@ -4,7 +4,7 @@ from typing import Annotated, Literal, Self
 
 from pydantic import Field, model_validator
 
-from dnd.content.schema.common import Ability, AttackKind, ContentModel, DamageType, Expr
+from dnd.content.schema.common import Ability, AttackKind, Boundary, ContentModel, DamageType, Expr
 
 ActionCost = Literal["action", "bonus_action", "reaction", "free"]
 
@@ -20,10 +20,28 @@ class HealEffect(ContentModel):
     amount: Expr = Field(description="Healing expression")
 
 
+class TurnUntil(ContentModel):
+    type: Literal["turn"] = Field(description="Ends at a turn boundary")
+    boundary: Boundary = Field(description="Start or end of the turn")
+    of: Literal["caster", "target"] = Field(description="Whose next turn it is")
+
+
+class RoundsUntil(ContentModel):
+    type: Literal["rounds"] = Field(description="Ends after a number of rounds, at the caster's turn start")
+    rounds: int = Field(ge=1, description="Number of rounds")
+
+
+class NeverUntil(ContentModel):
+    type: Literal["never"] = Field(description="Never ends on its own")
+
+
+Until = Annotated[TurnUntil | RoundsUntil | NeverUntil, Field(discriminator="type")]
+
+
 class ApplyConditionEffect(ContentModel):
     type: Literal["apply_condition"] = Field(description="Applies a condition")
     condition: str = Field(description="Condition id")
-    expires: Literal["start_of_turn", "never"] = Field(default="never", description="When the condition ends")
+    until: Until = Field(default=NeverUntil(type="never"), description="When the condition ends")
 
 
 class GrantActionEffect(ContentModel):

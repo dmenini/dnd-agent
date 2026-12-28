@@ -9,6 +9,7 @@ from dnd.content import (
     ActionDef,
     ArmorDef,
     AttackDef,
+    Boundary,
     Cell,
     ConditionDef,
     ConsumableDef,
@@ -27,10 +28,23 @@ class _Model(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-class ActiveCondition(_Model):
+class ActiveCondition(BaseModel):
+    """A condition on a creature. Frozen: a change is a replacement in the creature's list."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
     condition: str
     source: str
-    expires: Literal["start_of_turn", "never"]
+    caster: str | None = None
+    ends_of: str | None = None
+    ends_at: Boundary | None = None
+    ends_round: int | None = None
+    concentration: bool = False
+    save_ability: Ability | None = None
+    save_dc: int | None = None
+
+    def __deepcopy__(self, memo: dict[int, object] | None = None) -> Self:
+        return self
 
 
 class TurnBudget(_Model):

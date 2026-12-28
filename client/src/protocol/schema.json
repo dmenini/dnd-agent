@@ -551,27 +551,43 @@
           "title": "Condition",
           "type": "string"
         },
-        "expires": {
-          "default": "never",
-          "description": "When the condition ends",
-          "enum": [
-            "start_of_turn",
-            "never"
-          ],
-          "title": "Expires",
-          "type": "string"
-        },
         "type": {
           "const": "apply_condition",
           "description": "Applies a condition",
           "title": "Type",
           "type": "string"
+        },
+        "until": {
+          "default": {
+            "type": "never"
+          },
+          "description": "When the condition ends",
+          "discriminator": {
+            "mapping": {
+              "never": "#/$defs/NeverUntil",
+              "rounds": "#/$defs/RoundsUntil",
+              "turn": "#/$defs/TurnUntil"
+            },
+            "propertyName": "type"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/TurnUntil"
+            },
+            {
+              "$ref": "#/$defs/RoundsUntil"
+            },
+            {
+              "$ref": "#/$defs/NeverUntil"
+            }
+          ],
+          "title": "Until"
         }
       },
       "required": [
         "type",
         "condition",
-        "expires"
+        "until"
       ],
       "title": "ApplyConditionEffect",
       "type": "object"
@@ -2767,6 +2783,22 @@
       "title": "NarrationEntry",
       "type": "object"
     },
+    "NeverUntil": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "never",
+          "description": "Never ends on its own",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "NeverUntil",
+      "type": "object"
+    },
     "NewGame": {
       "additionalProperties": false,
       "properties": {
@@ -3516,6 +3548,29 @@
         "remaining"
       ],
       "title": "ResourceSpent",
+      "type": "object"
+    },
+    "RoundsUntil": {
+      "additionalProperties": false,
+      "properties": {
+        "rounds": {
+          "description": "Number of rounds",
+          "minimum": 1,
+          "title": "Rounds",
+          "type": "integer"
+        },
+        "type": {
+          "const": "rounds",
+          "description": "Ends after a number of rounds, at the caster's turn start",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "rounds"
+      ],
+      "title": "RoundsUntil",
       "type": "object"
     },
     "Rule": {
@@ -4662,6 +4717,42 @@
         "round"
       ],
       "title": "TurnStarted",
+      "type": "object"
+    },
+    "TurnUntil": {
+      "additionalProperties": false,
+      "properties": {
+        "boundary": {
+          "description": "Start or end of the turn",
+          "enum": [
+            "start",
+            "end"
+          ],
+          "title": "Boundary",
+          "type": "string"
+        },
+        "of": {
+          "description": "Whose next turn it is",
+          "enum": [
+            "caster",
+            "target"
+          ],
+          "title": "Of",
+          "type": "string"
+        },
+        "type": {
+          "const": "turn",
+          "description": "Ends at a turn boundary",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "boundary",
+        "of"
+      ],
+      "title": "TurnUntil",
       "type": "object"
     },
     "UseChoice": {

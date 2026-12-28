@@ -24,6 +24,7 @@ DamageType = Literal[
 ]
 
 AttackKind = Literal["melee", "ranged"]
+Boundary = Literal["start", "end"]
 AreaShape = Literal["cone", "cube", "sphere", "line"]
 SpellTargetKind = Literal["self", "creature", "creatures", "area", "cell"]
 

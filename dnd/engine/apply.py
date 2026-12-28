@@ -20,6 +20,7 @@ from dnd.engine.choices import (
     UseOption,
 )
 from dnd.engine.combat import apply_effects, resolve_attack
+from dnd.engine.durations import end_point
 from dnd.engine.events import ActionTaken, ConditionAdded, ConditionRemoved, Event, ResourceSpent
 from dnd.engine.movement import continue_move, preview_move, walk
 from dnd.engine.options import turn_options
@@ -234,7 +235,15 @@ def _simple_action(state: GameState, actor: Creature, choice: SimpleChoice, even
             budget.disengaged = True
         case "dodge":
             budget.actions -= 1
-            actor.conditions.append(ActiveCondition(condition="dodging", source=actor.id, expires="start_of_turn"))
+            actor.conditions.append(
+                ActiveCondition(
+                    condition="dodging",
+                    source=actor.id,
+                    ends_of=actor.id,
+                    ends_at="start",
+                    ends_round=end_point(state, actor.id, "start"),
+                )
+            )
         case "stand_up":
             budget.movement_left_ft -= speed_ft(state, actor) // 2
             actor.conditions = [c for c in actor.conditions if c.condition != "prone"]

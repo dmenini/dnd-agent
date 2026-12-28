@@ -4,8 +4,8 @@ from typing import Literal
 
 from dnd.engine.choices import PendingChoice
 from dnd.engine.combat import DEATH_SAVES_NEEDED, remove_unconscious
+from dnd.engine.durations import turn_boundary
 from dnd.engine.events import (
-    ConditionRemoved,
     CreatureDowned,
     DeathSaveRolled,
     EncounterEnded,
@@ -89,9 +89,7 @@ def _begin_turn(state: GameState, events: list[Event]) -> bool:
     skipped = _skips_turn(actor)
     if not skipped:
         events.append(TurnStarted(actor=actor.id, round=state.round))
-    for active in [c for c in actor.conditions if c.expires == "start_of_turn"]:
-        actor.conditions.remove(active)
-        events.append(ConditionRemoved(target=actor.id, condition=active.condition))
+    turn_boundary(state, actor, "start", events)
     choosing = not skipped and (actor.hp > 0 or _death_save(state, actor, events))
     actor.budget = TurnBudget(movement_left_ft=speed_ft(state, actor))
     if choosing:
@@ -115,11 +113,13 @@ def start_turn(state: GameState, events: list[Event]) -> None:
             return
         if not skipped:
             events.append(TurnEnded(actor=state.current_actor.id))
+        turn_boundary(state, state.current_actor, "end", events)
         _advance(state)
     state.pending = None
 
 
 def end_turn(state: GameState, events: list[Event]) -> None:
+    turn_boundary(state, state.current_actor, "end", events)
     events.append(TurnEnded(actor=state.current_actor.id))
     _advance(state)
     start_turn(state, events)
