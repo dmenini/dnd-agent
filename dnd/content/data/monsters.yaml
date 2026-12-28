@@ -107,14 +107,14 @@
       name: Regeneration
       description: The troll regains 3 hit points at the start of its turn.
       triggers:
-        - "on": turn_start
+        - on: turn_start
           effects:
             - {type: heal, amount: "3"}
     - id: thorns
       name: Thorns
       description: A creature that hits the troll with a melee attack takes 2 piercing damage.
       triggers:
-        - "on": took_damage
+        - on: took_damage
           when: {type: attack_is_melee}
           target: other
           effects:

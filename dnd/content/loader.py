@@ -1,5 +1,6 @@
 """Loads content YAML files into a validated `ContentDB`."""
 
+import re
 from functools import cache
 from pathlib import Path
 from typing import Any
@@ -29,9 +30,26 @@ FILE_MODELS: dict[str, type[BaseModel]] = {
 }
 
 
+class _ContentLoader(yaml.SafeLoader):
+    """A safe loader with YAML 1.2 booleans: `on`, `off`, `yes` and `no` stay strings."""
+
+
+_ContentLoader.yaml_implicit_resolvers = {
+    first: [(tag, pattern) for tag, pattern in resolvers if tag != "tag:yaml.org,2002:bool"]
+    for first, resolvers in yaml.SafeLoader.yaml_implicit_resolvers.items()
+}
+_ContentLoader.add_implicit_resolver(
+    "tag:yaml.org,2002:bool", re.compile(r"^(?:true|false)$", re.IGNORECASE), list("tTfF")
+)
+
+
+def _load_yaml_text(text: str) -> Any:
+    return yaml.load(text, Loader=_ContentLoader)  # noqa: S506  (safe subclass)
+
+
 def _read_yaml(path: Path) -> Any:
     try:
-        return yaml.safe_load(path.read_text(encoding="utf-8"))
+        return _load_yaml_text(path.read_text(encoding="utf-8"))
     except yaml.YAMLError as error:
         msg = f"{path.name}: invalid YAML: {error}"
         raise ContentError(msg) from error

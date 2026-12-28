@@ -109,3 +109,31 @@ def test_marked_reads_the_actor(arena: Arena) -> None:
     assert not evaluate_predicate(state, predicate, aria, None, None)
     aria.add_mark("took_damage")
     assert evaluate_predicate(state, predicate, aria, None, None)
+
+
+def test_a_skipped_turn_still_clears_marks(arena: Arena) -> None:
+    members = [*MEMBERS, ("b", "wolf_2", "monster", "wolf", (5, 1))]
+    state, _ = arena(ROWS, members, forced_rolls=[20, 10, 5, 1])
+    assert state.turn_order == ["aria", "bram", "wolf", "wolf_2"]
+    sleeper = state.creatures["wolf"]
+    sleeper.hp = 0
+    sleeper.death_saves.stable = True
+    sleeper.add_mark("took_damage")
+    state, _ = apply(state, SimpleChoice(type="end_turn"))
+    state, _ = apply(state, SimpleChoice(type="end_turn"))
+    assert state.current_actor.id == "wolf_2"
+    assert state.creatures["wolf"].marks == []
+
+
+def test_source_visible_needs_the_savers_own_line_of_sight(arena: Arena) -> None:
+    rows = ["#########", "#.......#", "#.#######", "#.......#", "#########"]
+    members = [
+        ("a", "aria", "character", "aria", (1, 3)),
+        ("a", "bram", "character", "aria", (6, 1)),
+        ("b", "wolf", "monster", "wolf", (7, 1)),
+    ]
+    state, _ = arena(rows, members, forced_rolls=ARIA_FIRST)
+    wolf, aria, bram = state.creatures["wolf"], state.creatures["aria"], state.creatures["bram"]
+    predicate = _predicate(type="source_visible")
+    assert evaluate_predicate(state, predicate, bram, None, None, source=wolf)
+    assert not evaluate_predicate(state, predicate, aria, None, None, source=wolf)

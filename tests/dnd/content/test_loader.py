@@ -13,6 +13,7 @@ from dnd.content import (
     default_content,
     load_content,
 )
+from dnd.content.loader import _read_yaml
 
 CLUB = WeaponDef(id="club", name="Club", category="simple", kind="melee", damage="1d4", damage_type="bludgeoning")
 WEAPON_PREFIX = "- id: x\n  name: X\n  category: simple\n  kind: melee\n  damage: 1d4\n"
@@ -112,3 +113,9 @@ def test_unknown_condition_in_a_trigger_is_rejected(content: ContentDB) -> None:
     condition = ConditionDef(id="odd", name="Odd", description="Test", triggers=[trigger])
     with pytest.raises(ContentError, match="no_such_condition"):
         content.extend(conditions={"odd": condition})
+
+
+def test_yaml_booleans_follow_yaml_1_2(tmp_path: Path) -> None:
+    path = tmp_path / "snippet.yaml"
+    path.write_text("on: yes\noff: no\nflag: true\nother: False\n")
+    assert _read_yaml(path) == {"on": "yes", "off": "no", "flag": True, "other": False}

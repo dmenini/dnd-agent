@@ -184,6 +184,7 @@ def resolve_attack(
     )
     take_damage(state, target, amount, crit, events, source=attacker, attack=profile)
     if target.is_alive and not attacker.dead:
+        # rider damage carries no attack profile, so melee-filtered hooks such as Thorns skip it
         apply_effects(state, attacker, target, profile.on_hit, profile.id, events, spell=spell, spell_level=spell_level)
 
 
@@ -446,6 +447,7 @@ def apply_effects(  # noqa: C901, PLR0913
                     effect.amount,
                     effect.damage_type,
                     events,
+                    spell_level=spell_level,
                     extra_variables=extra,
                     from_trigger=from_trigger,
                 )

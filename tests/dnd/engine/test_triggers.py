@@ -3,6 +3,7 @@ from collections.abc import Callable, Sequence
 import pytest
 
 from dnd.content import ConditionDef, ContentDB, DamageType, FeatureDef, Hook, MonsterDef, TriggerDef
+from dnd.content.schema.effects import DamageEffect
 from dnd.engine import apply, new_game
 from dnd.engine.choices import AimChoice, AttackChoice, CastChoice, MoveChoice, OpportunityAttackChoice, SimpleChoice
 from dnd.engine.combat import resolve_attack
@@ -373,3 +374,39 @@ def test_trigger_that_removes_its_own_condition_does_not_stop_the_next(game: Gam
     fire(state, "turn_start", wolf, None, HookContext(), events)
     assert ConditionRemoved(target="wolf", condition="fading") in events
     assert len(_healed(events, "wolf")) == 1
+
+
+def test_thorns_fires_once_per_hit_when_the_attack_has_a_damage_rider(arena: Arena) -> None:
+    barbed_claw = (
+        _monster("barbed", [])
+        .attacks[0]
+        .model_copy(update={"on_hit": [DamageEffect(type="damage", amount="4", damage_type="fire")]})
+    )
+    barbed = _monster("barbed", []).model_copy(update={"attacks": [barbed_claw]})
+    members = [("a", "barbed", "monster", "barbed", (1, 1)), ("b", "thorny", "monster", "thorny", (2, 1))]
+    state, _ = arena(DUEL_ROWS, members, forced_rolls=[20, 1], monsters={"thorny": THORNY, "barbed": barbed})
+    events = _attack(state, "barbed", "thorny", "claw", [HIT])
+    assert _damage(events) == [("thorny", "barbed", 10), ("barbed", "thorny", 2), ("thorny", "barbed", 4)]
+
+
+def test_turn_start_trigger_keeps_its_budget_change(game: Game) -> None:
+    extra_action = TriggerDef.model_validate({"on": "turn_start", "effects": [{"type": "grant_action"}]})
+    state = game([extra_action])
+    state, _ = apply(state, SimpleChoice(type="end_turn"))
+    assert state.current_actor.id == "wolf"
+    assert state.creatures["wolf"].budget.actions == 2
+
+
+def test_unconscious_creature_that_must_not_choose_reaches_turn_end_without_firing(arena: Arena) -> None:
+    healing = TriggerDef.model_validate({"on": "turn_end", "effects": [{"type": "heal", "amount": 3}]})
+    wolf_def = _monster("wolf_2", [healing])
+    members = [*MEMBERS, ("b", "wolf_2", "monster", "wolf_2", (5, 1))]
+    state, _ = arena(ROWS, members, forced_rolls=[20, 1, 5], monsters={"wolf_2": wolf_def})
+    assert state.turn_order[1] == "wolf_2"
+    wolf = state.creatures["wolf_2"]
+    wolf.hp = 0
+    state.dice.forced.append(FAIL)
+    state, events = apply(state, SimpleChoice(type="end_turn"))
+    assert TurnEnded(actor="wolf_2") in events
+    assert _healed(events, "wolf_2") == []
+    assert state.creatures["wolf_2"].hp == 0

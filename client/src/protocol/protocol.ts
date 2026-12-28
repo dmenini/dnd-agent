@@ -691,7 +691,7 @@ export type Type69 = "attack_uses_ability";
  */
 export type Type70 = "actor_turn";
 /**
- * The query has a source the actor's party can see
+ * The query has a source the conscious actor itself has a line of sight to
  */
 export type Type71 = "source_visible";
 /**

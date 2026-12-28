@@ -5077,7 +5077,7 @@
       "properties": {
         "type": {
           "const": "source_visible",
-          "description": "The query has a source the actor's party can see",
+          "description": "The query has a source the conscious actor itself has a line of sight to",
           "title": "Type",
           "type": "string"
         }

@@ -27,10 +27,9 @@ from dnd.content.schema.predicates import (
     WieldingShield,
 )
 from dnd.content.schema.spells import AreaTarget
-from dnd.engine.geometry import distance_ft
+from dnd.engine.geometry import distance_ft, line_of_sight
 from dnd.engine.profiles import AttackProfile
 from dnd.engine.state import Creature, GameState
-from dnd.engine.visibility import knows
 
 ADJACENT_FT = 5
 
@@ -137,7 +136,9 @@ def evaluate_predicate(  # noqa: C901, PLR0911, PLR0912
         case ActorTurn():
             return state.current_actor.id == actor.id
         case SourceVisible():
-            return source is not None and knows(state, actor.party, source)
+            return (
+                source is not None and actor.is_conscious and line_of_sight(state.grid, actor.position, source.position)
+            )
         case SelfIncapacitated():
             return is_incapacitated(state, actor)
         case AllOf(of=parts):

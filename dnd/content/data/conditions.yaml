@@ -77,7 +77,7 @@
     - {affects: saving_throw, scope: self, ability: str, advantage: true}
     - {affects: damage_taken, scope: self, resist: [bludgeoning, piercing, slashing]}
   triggers:
-    - "on": turn_end
+    - on: turn_end
       when:
         type: not
         of:
@@ -101,7 +101,7 @@
   description: May make one melee weapon attack as a bonus action each turn. When the rage ends, this ends and one level of exhaustion is gained.
   bonus_attack: melee_weapon
   triggers:
-    - "on": condition_ended
+    - on: condition_ended
       condition: raging
       effects:
         - {type: remove_condition, conditions: [frenzied]}

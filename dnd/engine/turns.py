@@ -93,9 +93,12 @@ def _begin_turn(state: GameState, events: list[Event]) -> bool:
         events.append(TurnStarted(actor=actor.id, round=state.round))
     turn_boundary(state, actor, "start", events)
     dying = actor.hp <= 0
+    actor.budget = TurnBudget(movement_left_ft=speed_ft(state, actor))  # before the triggers, which may change it
     fire(state, "turn_start", actor, None, HookContext(), events)
-    choosing = not skipped and (actor.hp > 0 or (dying and _death_save(state, actor, events)))
-    actor.budget = TurnBudget(movement_left_ft=speed_ft(state, actor))
+    revived = not skipped and actor.hp <= 0 and dying and _death_save(state, actor, events)
+    if revived:
+        actor.budget.movement_left_ft = speed_ft(state, actor)  # the unconscious speed was 0 when the budget reset
+    choosing = not skipped and (actor.hp > 0 or revived)
     if choosing:
         state.pending = PendingChoice(actor=actor.id, kind="turn", options=turn_options(state, actor))
     return choosing
@@ -120,7 +123,7 @@ def start_turn(state: GameState, events: list[Event]) -> None:
             return  # turn start triggers dropped the actor and ended the encounter
         if not skipped:
             fire(state, "turn_end", actor, None, HookContext(), events)
-            actor.marks.clear()
+        actor.marks.clear()
         turn_boundary(state, actor, "end", events)
         if not skipped:
             events.append(TurnEnded(actor=actor.id))

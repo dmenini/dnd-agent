@@ -89,7 +89,9 @@ class ActorTurn(ContentModel):
 
 
 class SourceVisible(ContentModel):
-    type: Literal["source_visible"] = Field(description="The query has a source the actor's party can see")
+    type: Literal["source_visible"] = Field(
+        description="The query has a source the conscious actor itself has a line of sight to"
+    )
 
 
 class SelfIncapacitated(ContentModel):

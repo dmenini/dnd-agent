@@ -74,7 +74,7 @@ def query(state: GameState, request: Query) -> QueryResult:
         owners.append((target, "incoming"))
 
     contributions: list[Contribution] = []
-    matched: list[tuple[Creature, str, Rule]] = []
+    matched: list[Rule] = []
     for owner, scope in owners:
         rules = _rules_of(state, owner)
         if scope == "self" and request.attack is not None:
@@ -88,13 +88,12 @@ def query(state: GameState, request: Query) -> QueryResult:
                 state, rule.when, actor, target, request.attack, request.spell, save_source
             ):
                 continue
-            matched.append((owner, source, rule))
+            matched.append(rule)
             contributions.extend(
                 _contributions(state, owner, source, rule, request.spell_level, modes_only=request.modes_only)
             )
 
-    matching = [rule for _, _, rule in matched]
-    set_values = [item.value for item in contributions if item.kind == "set" and item.value is not None]
+        set_values = [item.value for item in contributions if item.kind == "set" and item.value is not None]
     return QueryResult(
         contributions=contributions,
         add=sum(item.value or 0 for item in contributions if item.kind == "add"),
@@ -102,9 +101,9 @@ def query(state: GameState, request: Query) -> QueryResult:
         set_value=max(set_values) if set_values else None,
         auto_fail=any(item.kind == "auto_fail" for item in contributions),
         auto_crit=any(item.kind == "auto_crit" for item in contributions),
-        resist=_union(rule.resist for rule in matching),
-        immune=_union(rule.immune for rule in matching),
-        vulnerable=_union(rule.vulnerable for rule in matching),
+        resist=_union(rule.resist for rule in matched),
+        immune=_union(rule.immune for rule in matched),
+        vulnerable=_union(rule.vulnerable for rule in matched),
     )
 
 
