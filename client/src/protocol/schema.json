@@ -2880,6 +2880,7 @@
                 "resource_spent": "#/$defs/ResourceSpent",
                 "saving_throw_rolled": "#/$defs/SavingThrowRolled",
                 "spell_cast": "#/$defs/SpellCast",
+                "summon_appeared": "#/$defs/SummonAppeared",
                 "teleported": "#/$defs/Teleported",
                 "turn_ended": "#/$defs/TurnEnded",
                 "turn_started": "#/$defs/TurnStarted"
@@ -2901,6 +2902,9 @@
               },
               {
                 "$ref": "#/$defs/Teleported"
+              },
+              {
+                "$ref": "#/$defs/SummonAppeared"
               },
               {
                 "$ref": "#/$defs/ActionTaken"
@@ -2994,6 +2998,7 @@
                 "resource_spent": "#/$defs/ResourceSpent",
                 "saving_throw_rolled": "#/$defs/SavingThrowRolled",
                 "spell_cast": "#/$defs/SpellCast",
+                "summon_appeared": "#/$defs/SummonAppeared",
                 "teleported": "#/$defs/Teleported",
                 "turn_ended": "#/$defs/TurnEnded",
                 "turn_started": "#/$defs/TurnStarted"
@@ -3015,6 +3020,9 @@
               },
               {
                 "$ref": "#/$defs/Teleported"
+              },
+              {
+                "$ref": "#/$defs/SummonAppeared"
               },
               {
                 "$ref": "#/$defs/ActionTaken"
@@ -5660,6 +5668,52 @@
         "cap_fraction"
       ],
       "title": "SplitHealEffect",
+      "type": "object"
+    },
+    "SummonAppeared": {
+      "additionalProperties": false,
+      "properties": {
+        "cell": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "title": "Cell",
+          "type": "array"
+        },
+        "owner": {
+          "title": "Owner",
+          "type": "string"
+        },
+        "spell": {
+          "title": "Spell",
+          "type": "string"
+        },
+        "summon": {
+          "title": "Summon",
+          "type": "string"
+        },
+        "type": {
+          "const": "summon_appeared",
+          "default": "summon_appeared",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "owner",
+        "summon",
+        "spell",
+        "cell"
+      ],
+      "title": "SummonAppeared",
       "type": "object"
     },
     "SummonEffect": {

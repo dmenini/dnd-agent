@@ -13,9 +13,10 @@ from dnd.content.schema.effects import (
     RemoveConditionEffect,
     SaveEffect,
     SplitHealEffect,
+    SummonEffect,
     TeleportEffect,
 )
-from dnd.engine import triggers  # a cycle with triggers: use module attributes only
+from dnd.engine import summons, triggers  # a cycle with triggers: use module attributes only
 from dnd.engine.abilities import variables_for
 from dnd.engine.durations import (
     add_condition,
@@ -524,6 +525,11 @@ def apply_effects(  # noqa: C901, PLR0913
                 push(state, source, target, effect.distance_ft, events)
             case TeleportEffect():
                 _teleport(source, at, origin, events)
+            case SummonEffect():
+                if spell is None:
+                    msg = f"{origin} summons but has no spell"
+                    raise ValueError(msg)
+                summons.summon_creatures(state, source, spell, effect, at or source.position, events)
 
 
 def _split_heal(state: GameState, user: Creature, effect: SplitHealEffect, events: list[Event]) -> None:

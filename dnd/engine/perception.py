@@ -26,6 +26,7 @@ from dnd.engine.events import (
     ResourceSpent,
     SavingThrowRolled,
     SpellCast,
+    SummonAppeared,
     Teleported,
     TurnEnded,
     TurnStarted,
@@ -115,6 +116,8 @@ def _perceive(perceiver: _Perceiver, event: Event) -> Event | None:  # noqa: C90
             return _perceive_push(perceiver, event)
         case Teleported():
             return _perceive_teleport(perceiver, event)
+        case SummonAppeared():
+            return _perceive_summon(perceiver, event)
         case AttackRolled():
             return _perceive_attack(perceiver, event)
         case DamageDealt():
@@ -166,6 +169,12 @@ def _perceive_teleport(perceiver: _Perceiver, event: Teleported) -> Teleported |
     if from_cell is None and to is None:
         return None
     return event.model_copy(update={"actor": perceiver.name(event.actor), "from_cell": from_cell, "to": to})
+
+
+def _perceive_summon(perceiver: _Perceiver, event: SummonAppeared) -> SummonAppeared | None:
+    if not (perceiver.owns(event.owner) or perceiver.sees(event.cell)):
+        return None
+    return event.model_copy(update={"owner": perceiver.name(event.owner), "summon": perceiver.name(event.summon)})
 
 
 def _perceive_attack(perceiver: _Perceiver, event: AttackRolled) -> AttackRolled | None:

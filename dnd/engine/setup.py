@@ -19,6 +19,7 @@ from dnd.engine.dice import Dice
 from dnd.engine.events import Event, InitiativeEntry, InitiativeRolled
 from dnd.engine.expressions import evaluate
 from dnd.engine.geometry import GridMap
+from dnd.engine.monsters import build_monster
 from dnd.engine.state import Creature, GameState, SourcedRule, SourcedTrigger
 from dnd.engine.turns import start_turn
 
@@ -93,7 +94,7 @@ def _summon_defs(content: ContentDB, creatures: Iterable[Creature]) -> dict[str,
 def _build_creature(content: ContentDB, member: MemberDef, party_id: str) -> Creature:
     if member.kind == "character":
         return _build_character(content, member, party_id)
-    return _build_monster(content.monsters[member.ref], member, party_id)
+    return build_monster(content.monsters[member.ref], member, party_id)
 
 
 def _selected_features(features: list[FeatureDef], level: int, choices: dict[str, str]) -> list[tuple[str, FeatureDef]]:
@@ -193,44 +194,4 @@ def _build_character(content: ContentDB, member: MemberDef, party_id: str) -> Cr
         vulnerabilities=[],
         reckless_condition=reckless_condition,
         bonus_simple_actions=bonus_simple_actions,
-    )
-
-
-def _build_monster(definition: MonsterDef, member: MemberDef, party_id: str) -> Creature:
-    return Creature(
-        id=member.id,
-        name=definition.name,
-        party=party_id,
-        kind="monster",
-        creature_type=definition.creature_type,
-        ref=definition.id,
-        level=0,
-        abilities=definition.abilities,
-        proficiency_bonus=definition.proficiency_bonus,
-        saves=list(definition.saves),
-        skills=list(definition.skills),
-        expertise=[],
-        max_hp=definition.hp,
-        hp=definition.hp,
-        speed_ft=definition.speed_ft,
-        position=member.at,
-        base_ac=definition.ac,
-        armor=None,
-        shield=None,
-        weapons=[],
-        weapon_proficiencies=[],
-        armor_proficiencies=[],
-        attacks=list(definition.attacks),
-        rules=[SourcedRule(source=trait.id, rule=rule) for trait in definition.traits for rule in trait.rules],
-        triggers=[
-            SourcedTrigger(source=trait.id, trigger=trigger)
-            for trait in definition.traits
-            for trigger in trait.triggers
-        ],
-        actions=[],
-        resources={},
-        items={},
-        resistances=list(definition.resistances),
-        immunities=list(definition.immunities),
-        vulnerabilities=list(definition.vulnerabilities),
     )

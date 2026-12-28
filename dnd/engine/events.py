@@ -60,6 +60,14 @@ class Teleported(_Model):
     to: Cell | None = Field(description="None when filtered for a party that did not see the end")
 
 
+class SummonAppeared(_Model):
+    type: Literal["summon_appeared"] = "summon_appeared"
+    owner: str
+    summon: str
+    spell: str
+    cell: Cell
+
+
 class ActionTaken(_Model):
     type: Literal["action_taken"] = "action_taken"
     actor: str
@@ -216,6 +224,7 @@ Event = Annotated[
     | Moved
     | Pushed
     | Teleported
+    | SummonAppeared
     | ActionTaken
     | SpellCast
     | AttackRolled

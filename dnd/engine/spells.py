@@ -537,11 +537,15 @@ def resolve_aim(
     Each creature in the area saves on its own: full damage and the spell's effects on a failure, half damage (if the
     spell allows it) on a success. Sculpted creatures are left out, dead ones skipped.
     """
+    if spell.concentration:
+        _begin_concentration(state, actor, spell, events)
     _announce(actor, spell, slot, events)
     if isinstance(spell.target, CellTarget):
         apply_effects(
             state, actor, actor, spell.effects, spell.id, events, at=choice.at, spell=spell, spell_level=slot or 0
         )
+        if spell.concentration and not has_linked_instance(state, actor):
+            end_concentration(state, actor, "no_targets", events)
         return
     cells = hit_cells(state, actor, spell, choice.at)
     level = slot or 0
