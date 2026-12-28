@@ -4,6 +4,7 @@ import pytest
 
 from dnd.content import ConditionDef, ContentDB, DamageType, FeatureDef, Hook, MonsterDef, TriggerDef
 from dnd.content.schema.effects import DamageEffect
+from dnd.content.schema.rules import Rule
 from dnd.engine import apply, new_game
 from dnd.engine.choices import AimChoice, AttackChoice, CastChoice, MoveChoice, OpportunityAttackChoice, SimpleChoice
 from dnd.engine.combat import resolve_attack
@@ -410,3 +411,19 @@ def test_unconscious_creature_that_must_not_choose_reaches_turn_end_without_firi
     assert TurnEnded(actor="wolf_2") in events
     assert _healed(events, "wolf_2") == []
     assert state.creatures["wolf_2"].hp == 0
+
+
+def test_turn_start_trigger_that_changes_speed_changes_the_movement(game: Game) -> None:
+    sluggish = ConditionDef(
+        id="sluggish",
+        name="Sluggish",
+        description="Speed down by 10",
+        rules=[Rule(affects="speed", scope="self", add=-10)],
+    )
+    slow_down = TriggerDef.model_validate(
+        {"on": "turn_start", "effects": [{"type": "apply_condition", "condition": "sluggish"}]}
+    )
+    state = game([slow_down], conditions=[sluggish])
+    wolf_speed = state.creatures["wolf"].speed_ft
+    state, _ = apply(state, SimpleChoice(type="end_turn"))
+    assert state.creatures["wolf"].budget.movement_left_ft == wolf_speed - 10

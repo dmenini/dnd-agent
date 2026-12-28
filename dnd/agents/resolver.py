@@ -171,19 +171,25 @@ def _option_pairs(option: Option) -> list[tuple[str, Choice]]:
 
 
 def target_answers(
-    options: list[Option], names: dict[str, str], limit: int, only: set[str] | None = None
+    options: list[Option],
+    names: dict[str, str],
+    limit: int,
+    only: set[str] | None = None,
+    tokens: set[str] | None = None,
 ) -> list[Answer]:
-    """One answer per target of the given options, in option order; only targets in `only` when given."""
+    """One answer per target of the given options, in option order; only targets in `only` when given.
+
+    `tokens` are the words of the typed text: they choose between action and bonus attacks and can set `reckless`.
+    """
     answers: list[Answer] = []
     seen: set[str] = set()
-    for option in options:
-        for target, choice in _option_pairs(option):
-            if only is not None and target not in only:
-                continue
-            label = f"{option.label}: {names.get(target, target)}"
-            if label not in seen and len(answers) < limit:
-                seen.add(label)
-                answers.append(Answer(label=label, choice=choice))
+    for option, target, choice in _text_triples(options, tokens or set()):
+        if only is not None and target not in only:
+            continue
+        label = f"{option.label}: {names.get(target, target)}"
+        if label not in seen and len(answers) < limit:
+            seen.add(label)
+            answers.append(Answer(label=label, choice=choice))
     return answers
 
 
@@ -381,16 +387,16 @@ class KeywordTextResolver:
         if len({target for target, _ in pool}) == 1:
             best = next((pair for pair in pool if _weapon_named(pair[1], tokens)), pool[0])
             return Matched(choice=best[1])
-        answers = target_answers(usable, _names(view), MAX_ANSWERS, mentioned_ids if named else None)
+        answers = target_answers(usable, _names(view), MAX_ANSWERS, mentioned_ids if named else None, tokens)
         if not answers:
             return None
         return Ask(question=Question(text="Which target do you mean?", answers=answers))
 
 
-def _text_pairs(options: list[Option], tokens: set[str]) -> list[tuple[str, Choice]]:
-    """The pairs of the options, with the text deciding two things.
+def _text_triples(options: list[Option], tokens: set[str]) -> list[tuple[Option, str, Choice]]:
+    """The (option, target, choice) triples of the options, with the text deciding two things.
 
-    When an action option and a bonus option offer the same (target, attack), only one pair stays: the action one,
+    When an action option and a bonus option offer the same (target, attack), only one triple stays: the action one,
     unless the text says "bonus". The word "reckless" sets `reckless` on an attack that allows it.
     """
     attacks = [option for option in options if isinstance(option, AttackOption)]
@@ -404,17 +410,20 @@ def _text_pairs(options: list[Option], tokens: set[str]) -> list[tuple[str, Choi
         if target in other.targets
     }
     wants_bonus = "bonus" in tokens
-    pairs: list[tuple[str, Choice]] = []
+    triples: list[tuple[Option, str, Choice]] = []
     for option in options:
         for target, choice in _option_pairs(option):
             if isinstance(option, AttackOption) and isinstance(choice, AttackChoice):
                 if (target, option.attack) in both and (option.cost == "bonus_action") != wants_bonus:
                     continue
                 if option.reckless and "reckless" in tokens:
-                    pairs.append((target, choice.model_copy(update={"reckless": True})))
-                    continue
-            pairs.append((target, choice))
-    return pairs
+                    choice = choice.model_copy(update={"reckless": True})  # noqa: PLW2901
+            triples.append((option, target, choice))
+    return triples
+
+
+def _text_pairs(options: list[Option], tokens: set[str]) -> list[tuple[str, Choice]]:
+    return [(target, choice) for _, target, choice in _text_triples(options, tokens)]
 
 
 def _weapon_named(choice: Choice, tokens: set[str]) -> bool:

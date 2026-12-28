@@ -93,11 +93,12 @@ def _begin_turn(state: GameState, events: list[Event]) -> bool:
         events.append(TurnStarted(actor=actor.id, round=state.round))
     turn_boundary(state, actor, "start", events)
     dying = actor.hp <= 0
-    actor.budget = TurnBudget(movement_left_ft=speed_ft(state, actor))  # before the triggers, which may change it
+    speed_at_reset = speed_ft(state, actor)
+    actor.budget = TurnBudget(movement_left_ft=speed_at_reset)  # before the triggers, which may change it
     fire(state, "turn_start", actor, None, HookContext(), events)
     revived = not skipped and actor.hp <= 0 and dying and _death_save(state, actor, events)
-    if revived:
-        actor.budget.movement_left_ft = speed_ft(state, actor)  # the unconscious speed was 0 when the budget reset
+    # a trigger or a revival can change the speed after the reset: carry the difference into the movement
+    actor.budget.movement_left_ft = max(0, actor.budget.movement_left_ft + speed_ft(state, actor) - speed_at_reset)
     choosing = not skipped and (actor.hp > 0 or revived)
     if choosing:
         state.pending = PendingChoice(actor=actor.id, kind="turn", options=turn_options(state, actor))

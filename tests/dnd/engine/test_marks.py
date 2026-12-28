@@ -50,8 +50,10 @@ def test_marks_set_and_cleared(arena: Arena, mark: Mark) -> None:
         state, _ = apply(state, SimpleChoice(type="end_turn"))
         assert state.current_actor.id == "aria"
     assert state.creatures["aria"].marks == [mark]
+    take_damage(state, state.creatures["wolf"], 1, False, [])
     state, _ = apply(state, SimpleChoice(type="end_turn"))
     assert state.creatures["aria"].marks == []
+    assert state.creatures["wolf"].marks == ["took_damage"]  # a turn end clears only its own creature's marks
 
 
 def test_marks_have_no_duplicates(arena: Arena) -> None:

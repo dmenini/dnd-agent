@@ -442,3 +442,30 @@ async def test_keyword_resolver_picks_action_or_bonus_and_reckless(
     view, _ = _setup(arena, DUEL)
     result = await KeywordTextResolver().resolve(view, GREATAXE_TURN, text)
     assert result == Matched(choice=AttackChoice(attack="greataxe", target="wolf", bonus=bonus, reckless=reckless))
+
+
+TWO_WOLF_TURN = PendingChoice(
+    actor="hero",
+    kind="turn",
+    options=[
+        AttackOption(label="Greataxe", attack="greataxe", targets=["wolf_1", "wolf_2"], reckless=True),
+        AttackOption(label="Greataxe", cost="bonus_action", attack="greataxe", targets=["wolf_1", "wolf_2"]),
+    ],
+)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("text", "bonus", "reckless"),
+    [("attack", False, False), ("bonus attack", True, False), ("reckless attack", False, True)],
+)
+async def test_ambiguous_target_question_keeps_bonus_and_reckless(
+    arena: Arena, text: str, bonus: bool, reckless: bool
+) -> None:
+    view, _ = _setup(arena, ADJACENT_PACK)
+    result = await KeywordTextResolver().resolve(view, TWO_WOLF_TURN, text)
+    assert isinstance(result, Ask)
+    assert [answer.choice for answer in result.question.answers] == [
+        AttackChoice(attack="greataxe", target=target, bonus=bonus, reckless=reckless)
+        for target in ["wolf_1", "wolf_2"]
+    ]

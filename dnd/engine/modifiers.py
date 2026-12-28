@@ -93,7 +93,7 @@ def query(state: GameState, request: Query) -> QueryResult:
                 _contributions(state, owner, source, rule, request.spell_level, modes_only=request.modes_only)
             )
 
-        set_values = [item.value for item in contributions if item.kind == "set" and item.value is not None]
+    set_values = [item.value for item in contributions if item.kind == "set" and item.value is not None]
     return QueryResult(
         contributions=contributions,
         add=sum(item.value or 0 for item in contributions if item.kind == "add"),
