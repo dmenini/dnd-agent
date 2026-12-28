@@ -18,7 +18,6 @@ import {
   confirmText,
   currentStep,
   legalTargetIds,
-  isDistinct,
   needsSlot,
   pickCondition as pickIntentCondition,
   pickSlot as pickIntentSlot,
