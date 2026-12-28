@@ -7,7 +7,7 @@ import type {
   PartyView,
   PendingChoice
 } from '../../../src/protocol/protocol';
-import { buildChips } from '../../../src/screen/chips';
+import { foeChoiceChips } from '../../../src/screen/chips';
 import { nameLookup } from '../../../src/screen/creatures';
 import { useBoardInteraction } from '../../../src/screen/useBoardInteraction';
 import { STRINGS } from '../../../src/strings';
@@ -77,7 +77,7 @@ function setup(
   const pending = ref<PendingChoice | null>(turnPending(options.kind));
   const promptId = ref<number | null>(options.promptId ?? 1);
   const nameOf = ref((id: string) => nameLookup(view.value!)(id));
-  const chips = ref(buildChips(pending.value, nameOf.value, false));
+  const foeChips = ref(foeChoiceChips(pending.value, nameOf.value));
   const store = reactive({
     movePreview: null as MovePreviewMessage | null,
     previewFailures: 0,
@@ -89,7 +89,7 @@ function setup(
     view,
     pending,
     promptId,
-    chips,
+    foeChips,
     nameOf,
     store,
     choose: (choice) => chosen.push(choice)
@@ -113,7 +113,7 @@ function setup(
     view,
     pending,
     promptId,
-    chips,
+    foeChips,
     store,
     chosen,
     rest,
@@ -173,8 +173,8 @@ it('a click on a foe selects it and sends nothing', () => {
   expect(chosen).toEqual([]);
   expect(board.popover.value?.foeName).toBe('Wolf 1');
   expect(board.popover.value?.chips.map((chip) => chip.label)).toEqual([
-    'Longbow · Wolf 1',
-    'Shortsword · Wolf 1'
+    'Longbow',
+    'Shortsword'
   ]);
   expect(board.overlay.value.reticles[0]?.state).toBe('selected');
 });
@@ -182,7 +182,7 @@ it('a click on a foe selects it and sends nothing', () => {
 it('a popover entry sends the attack choice and closes the popover', () => {
   const { board, chosen } = setup();
   board.onCellClick({ cell: [3, 1], shift: false });
-  board.onPick(board.popover.value!.chips[1]!.choice);
+  board.onPick(board.popover.value!.chips[1]!.choice!);
   expect(chosen).toEqual([
     { type: 'attack', attack: 'shortsword', target: 'wolf_1' }
   ]);
@@ -299,7 +299,7 @@ it('a finished fight makes the board inert', () => {
 });
 
 it('the popover closes when the selected foe stops being a target', async () => {
-  const { board, view, chips } = setup();
+  const { board, view, foeChips } = setup();
   board.onCellClick({ cell: [3, 1], shift: false });
   expect(board.popover.value).not.toBeNull();
   view.value = makeBoardView({
@@ -308,7 +308,7 @@ it('the popover closes when the selected foe stops being a target', async () => 
       makeFoe({ id: 'wolf_1', position: [3, 1], dead: true })
     ]
   });
-  chips.value = [];
+  foeChips.value = new Map();
   await nextTick();
   expect(board.popover.value).toBeNull();
 });

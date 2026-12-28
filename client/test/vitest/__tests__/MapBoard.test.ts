@@ -163,10 +163,13 @@ it('MapBoard_shows_the_popover_and_forwards_its_events', async () => {
   const chips: Chip[] = [
     {
       key: 1,
-      label: 'Longbow · Wolf 1',
+      label: 'Longbow',
       cost: 'action',
       mode: null,
-      choice: { type: 'attack', attack: 'longbow', target: 'wolf_1' }
+      group: 'action',
+      tag: null,
+      choice: { type: 'attack', attack: 'longbow', target: 'wolf_1' },
+      intent: null
     }
   ];
   await wrapper.setProps({
@@ -185,10 +188,13 @@ it('MapBoard_ignores_keys_pressed_inside_the_popover', async () => {
   const chips: Chip[] = [
     {
       key: 1,
-      label: 'Longbow · Wolf 1',
+      label: 'Longbow',
       cost: 'action',
       mode: null,
-      choice: { type: 'attack', attack: 'longbow', target: 'wolf_1' }
+      group: 'action',
+      tag: null,
+      choice: { type: 'attack', attack: 'longbow', target: 'wolf_1' },
+      intent: null
     }
   ];
   await wrapper.setProps({
@@ -225,10 +231,13 @@ it('MapBoard_takes_focus_back_when_the_popover_closes', async () => {
   const chips: Chip[] = [
     {
       key: 1,
-      label: 'Longbow · Wolf 1',
+      label: 'Longbow',
       cost: 'action',
       mode: null,
-      choice: { type: 'attack', attack: 'longbow', target: 'wolf_1' }
+      group: 'action',
+      tag: null,
+      choice: { type: 'attack', attack: 'longbow', target: 'wolf_1' },
+      intent: null
     }
   ];
   await wrapper.setProps({

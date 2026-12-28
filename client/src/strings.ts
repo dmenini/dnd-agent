@@ -60,7 +60,9 @@ export const STRINGS = {
     down: 'down'
   },
   chips: {
-    withTarget: (label: string, target: string) => `${label} · ${target}`
+    actions: 'Actions',
+    spells: 'Spells',
+    other: 'Other'
   },
   board: {
     lastSeen: (round: number) => `last seen · round ${round}`,

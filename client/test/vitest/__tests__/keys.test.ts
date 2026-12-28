@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import type { Chip } from '../../../src/screen/chips';
+import type { Chip, Intent } from '../../../src/screen/chips';
 import { keyAction } from '../../../src/screen/keys';
 
 const CHIPS: Chip[] = [
@@ -8,14 +8,20 @@ const CHIPS: Chip[] = [
     label: 'Dodge',
     cost: 'action',
     mode: null,
-    choice: { type: 'dodge' }
+    group: 'action',
+    tag: null,
+    choice: { type: 'dodge' },
+    intent: null
   },
   {
     key: 2,
     label: 'Dash',
     cost: 'action',
     mode: null,
-    choice: { type: 'dash' }
+    group: 'action',
+    tag: null,
+    choice: { type: 'dash' },
+    intent: null
   }
 ];
 const END_TURN = { type: 'end_turn' } as const;
@@ -52,4 +58,34 @@ it.each([
 
 it('keyAction_ignores_a_number_with_no_chip', () => {
   expect(keyAction({ key: '7', ...PLAIN }, CHIPS, END_TURN)).toBeNull();
+});
+
+it('keyAction_begins_an_intent_for_an_intent_chip', () => {
+  const intent: Intent = {
+    kind: 'attack',
+    option: {
+      type: 'attack',
+      cost: 'action',
+      label: 'Longsword',
+      attack: 'longsword',
+      targets: ['wolf_1'],
+      modes: {}
+    }
+  };
+  const chips: Chip[] = [
+    {
+      key: 1,
+      label: 'Longsword',
+      cost: '',
+      mode: null,
+      group: 'action',
+      tag: null,
+      choice: null,
+      intent
+    }
+  ];
+  expect(keyAction({ key: '1', ...PLAIN }, chips, END_TURN)).toEqual({
+    type: 'begin',
+    intent
+  });
 });

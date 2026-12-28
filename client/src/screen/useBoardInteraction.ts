@@ -57,12 +57,12 @@ export function useBoardInteraction(input: {
   view: Ref<PartyView | null>;
   pending: Ref<PendingChoice | null>;
   promptId: Ref<number | null>;
-  chips: Ref<Chip[]>;
+  foeChips: Ref<Map<string, Chip[]>>;
   nameOf: Ref<(creatureId: string) => string>;
   store: BoardStore;
   choose: (choice: Choice) => void;
 }) {
-  const { view, pending, promptId, chips, nameOf, store } = input;
+  const { view, pending, promptId, foeChips, nameOf, store } = input;
   const state = ref<InteractionState>(emptyState(null));
   const boardFocused = ref(false);
   const record = ref<PreviewRecord | null>(null);
@@ -78,7 +78,7 @@ export function useBoardInteraction(input: {
     active.value ? moveContext(pending.value) : null
   );
   const targets = computed(() =>
-    active.value && view.value ? foeTargets(view.value, chips.value) : []
+    active.value && view.value ? foeTargets(view.value, foeChips.value) : []
   );
   const heroCell = computed<Cell | null>(
     () =>

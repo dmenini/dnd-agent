@@ -1,7 +1,8 @@
 import type { Choice } from '../protocol/protocol';
-import type { Chip } from './chips';
+import type { Chip, Intent } from './chips';
 
-export type KeyAction = { type: 'choose'; choice: Choice } | null;
+export type KeyAction =
+  { type: 'choose'; choice: Choice } | { type: 'begin'; intent: Intent } | null;
 
 export interface KeyInput {
   key: string;
@@ -11,7 +12,7 @@ export interface KeyInput {
   typing: boolean;
 }
 
-/** Maps a key press to a choice: 1 to 9 pick a chip, E ends the turn. */
+/** Maps a key press to a choice or an intent: 1 to 9 pick a chip, E ends the turn. */
 export function keyAction(
   event: KeyInput,
   chips: Chip[],
@@ -24,5 +25,11 @@ export function keyAction(
     return endTurn === null ? null : { type: 'choose', choice: endTurn };
   }
   const chip = chips.find((candidate) => String(candidate.key) === event.key);
-  return chip ? { type: 'choose', choice: chip.choice } : null;
+  if (!chip) {
+    return null;
+  }
+  if (chip.intent !== null) {
+    return { type: 'begin', intent: chip.intent };
+  }
+  return chip.choice === null ? null : { type: 'choose', choice: chip.choice };
 }

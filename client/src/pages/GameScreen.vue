@@ -12,7 +12,12 @@ import TurnBanner from '../components/TurnBanner.vue';
 import type { Choice } from '../protocol/protocol';
 import { nextStartAction } from '../screen/autostart';
 import { buildBanner } from '../screen/banner';
-import { buildChips, endTurnChoice } from '../screen/chips';
+import {
+  buildChips,
+  endTurnChoice,
+  foeChoiceChips,
+  type Chip
+} from '../screen/chips';
 import { buildChronicle } from '../screen/chronicle';
 import { nameLookup } from '../screen/creatures';
 import { buildInitiative } from '../screen/initiative';
@@ -41,6 +46,11 @@ const openPending = computed(() => {
 const chips = computed(() =>
   buildChips(openPending.value, nameOf.value, view.value?.outcome != null)
 );
+const foeChips = computed(() =>
+  view.value?.outcome != null
+    ? new Map<string, Chip[]>()
+    : foeChoiceChips(openPending.value, nameOf.value)
+);
 const aiming = computed(
   () => !view.value?.outcome && openPending.value?.kind === 'aim'
 );
@@ -51,7 +61,7 @@ const board = useBoardInteraction({
   view,
   pending: openPending,
   promptId: computed(() => store.prompt?.promptId ?? null),
-  chips,
+  foeChips,
   nameOf,
   store,
   choose: (choice) => store.choose(choice)
@@ -129,6 +139,12 @@ function focusBoard(): void {
   boardElement()?.focus();
 }
 
+function pickChip(chip: Chip): void {
+  if (chip.choice !== null) {
+    choose(chip.choice);
+  }
+}
+
 function onKeydown(event: KeyboardEvent): void {
   // "/" jumps from the board to the chat input, unless the foe popover holds the keys.
   if (
@@ -160,7 +176,9 @@ function onKeydown(event: KeyboardEvent): void {
   );
   if (action) {
     event.preventDefault();
-    choose(action.choice);
+    if (action.type === 'choose') {
+      choose(action.choice);
+    }
   }
 }
 
@@ -233,7 +251,7 @@ onBeforeUnmount(() => {
           <p v-if="aiming" class="notice" data-test="aim-notice">
             {{ STRINGS.aimUnsupported }}
           </p>
-          <ActionChips :chips="chips" @pick="choose" />
+          <ActionChips :chips="chips" @pick="pickChip" />
           <ChatInput
             ref="chatInput"
             :busy="store.chatBusy"
