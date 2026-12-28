@@ -341,3 +341,15 @@ it.each([
   const flow = reasonSetup(ATTACK_OPTION, [attackProfile(profile)]);
   expect(flow.reasonFor([3, 0])).toBe(reason);
 });
+
+it.each([
+  ['area', 'Shatter'],
+  ['cell', 'Misty Step']
+])('reasonFor_is_silent_at_the_slot_step_of_a_%s_spell', (target, name) => {
+  const flow = reasonSetup(
+    castOption({ target, name, targets: [], slots: [2, 3], level: 2 }),
+    []
+  );
+  expect(flow.state.value?.slot).toBeNull();
+  expect(flow.reasonFor([2, 0])).toBeNull();
+});

@@ -412,7 +412,10 @@ export function useCastFlow(input: {
         Math.abs(actor.position[1] - foe.position[1])
       );
     if (current.intent.kind === 'cast') {
-      const { range_ft: range } = current.intent.option;
+      const { range_ft: range, target } = current.intent.option;
+      if (target !== 'creature' && target !== 'creatures') {
+        return null;
+      }
       // The server limits a spell target to range and line of sight only.
       return feet > range
         ? STRINGS.board.outOfRange(feet, range)
