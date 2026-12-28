@@ -11,7 +11,7 @@ from dnd.engine.geometry import FEET_PER_SQUARE, NEIGHBOR_ORDER, distance_ft, li
 from dnd.engine.modifiers import Query, query
 from dnd.engine.profiles import AttackProfile
 from dnd.engine.state import Creature, GameState
-from dnd.engine.visibility import knows, sees
+from dnd.engine.visibility import knows
 
 _MELEE_REACH_FT = 5
 _SINGLE_TARGET_KINDS = ("self", "creature", "creatures")
@@ -246,7 +246,7 @@ def _cells_in_range(state: GameState, actor: Creature, range_ft: int) -> list[Ce
 
 
 def _teleport_cells(state: GameState, actor: Creature, spell: SpellDef) -> list[Cell]:
-    """Seen floor cells within range that no creature the party knows of stands on."""
+    """Floor cells within range that the caster sees and no creature the party knows of stands on."""
     occupied = {
         creature.position
         for creature in state.creatures.values()
@@ -255,7 +255,7 @@ def _teleport_cells(state: GameState, actor: Creature, spell: SpellDef) -> list[
     return [
         cell
         for cell in _cells_in_range(state, actor, spell.range_ft)
-        if cell not in occupied and sees(state, actor.party, cell)
+        if cell not in occupied and line_of_sight(state.grid, actor.position, cell)
     ]
 
 
@@ -301,7 +301,7 @@ def aim_option(state: GameState, actor: Creature, spell: SpellDef, slot: int | N
 
 
 def check_aim(state: GameState, option: AimOption, caster: Creature, choice: AimChoice) -> None:
-    """Raise `IllegalChoice` unless the aim is offered and the sculpted creatures are distinct, known and few enough."""
+    """Raise `IllegalChoice` unless the aim is offered and the sculpted creatures are distinct, seen by the caster and few enough."""
     key = _key(choice.at)
     if key not in option.aims and key not in option.cells:
         msg = f"{option.spell} cannot be aimed at {choice.at}"
@@ -312,7 +312,11 @@ def check_aim(state: GameState, option: AimOption, caster: Creature, choice: Aim
         raise IllegalChoice(msg)
     for creature_id in sculpt:
         creature = state.creatures.get(creature_id)
-        if creature is None or not knows(state, caster.party, creature):
+        if (
+            creature is None
+            or not knows(state, caster.party, creature)
+            or not line_of_sight(state.grid, caster.position, creature.position)
+        ):
             msg = f"cannot sculpt {creature_id}"
             raise IllegalChoice(msg)
 

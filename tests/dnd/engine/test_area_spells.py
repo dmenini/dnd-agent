@@ -289,3 +289,31 @@ def test_teleported_redacted_for_other_party(arena: Arena) -> None:
     behind_wall = Teleported(actor="wolf_1", from_cell=(10, 3), to=(11, 3))
     assert party_events(hidden, hidden, "a", [behind_wall]) == []
     assert party_events(hidden, hidden, "b", [behind_wall]) == [behind_wall]
+
+
+# A wall at x = 3 hides the right side from a caster at (1, 1); an ally at (6, 3) sees both sides.
+SHADOW_ROWS = [
+    "##########",
+    "#..#.....#",
+    "#..#.....#",
+    "#........#",
+    "##########",
+]
+SHADOW_CASTER = ("a", "wren", "character", "wren", (1, 1))
+SHADOW_ALLY = ("a", "aria", "character", "aria", (6, 3))
+
+
+def test_misty_step_needs_the_casters_own_sight(arena: Arena) -> None:
+    state, _ = arena(SHADOW_ROWS, [SHADOW_CASTER, SHADOW_ALLY, _wolf("wolf_1", (8, 3))], forced_rolls=_first(3))
+    state, _ = apply(state, CastChoice(spell="misty_step", slot=2))
+    aims = _aim(state).aims
+    assert "5,1" not in aims  # the ally sees it, the caster does not
+    assert "2,2" in aims
+
+
+def test_sculpt_needs_the_casters_own_sight(arena: Arena) -> None:
+    members = [SHADOW_CASTER, SHADOW_ALLY, _wolf("wolf_1", (5, 1))]
+    state, _ = arena(SHADOW_ROWS, members, forced_rolls=_first(3))
+    state, _ = apply(state, CastChoice(spell="shatter", slot=2))
+    with pytest.raises(IllegalChoice):
+        apply(state, AimChoice(at=(2, 2), sculpt=["wolf_1"]))
