@@ -1,17 +1,21 @@
-"""Spells: attack profiles, cast options and the resolution of single-target spells."""
+"""Spells: attack profiles, cast options, aims, and the resolution of single-target, area and cell spells."""
 
-from dnd.content import SpellDef
-from dnd.engine.abilities import ability_mod
-from dnd.engine.choices import CastChoice, CastOption, Option
-from dnd.engine.combat import apply_effects, deal_damage, resolve_attack
+from dnd.content import Cell, SpellDef
+from dnd.content.schema.spells import AreaTarget
+from dnd.engine.abilities import ability_mod, variables_for
+from dnd.engine.areas import DIRECTIONS, Direction, area_cells, blocked_indexes, line_cells, template
+from dnd.engine.choices import AimChoice, AimOption, CastChoice, CastOption, IllegalChoice, Option
+from dnd.engine.combat import apply_damage, apply_effects, deal_damage, resolve_attack, roll_damage, saving_throw
 from dnd.engine.events import Contribution, Event, ResourceSpent, SpellCast
-from dnd.engine.geometry import distance_ft, line_of_sight
+from dnd.engine.geometry import FEET_PER_SQUARE, NEIGHBOR_ORDER, distance_ft, line_of_sight
+from dnd.engine.modifiers import Query, query
 from dnd.engine.profiles import AttackProfile
 from dnd.engine.state import Creature, GameState
-from dnd.engine.visibility import knows
+from dnd.engine.visibility import knows, sees
 
 _MELEE_REACH_FT = 5
 _SINGLE_TARGET_KINDS = ("self", "creature", "creatures")
+_DIRECTION_BY_STEP: dict[Cell, Direction] = dict(zip(NEIGHBOR_ORDER, DIRECTIONS, strict=True))
 
 
 def _slot_resource(slot: int) -> str:
@@ -109,27 +113,31 @@ def _target_counts(spell: SpellDef, slots: list[int]) -> dict[int, int]:
 
 
 def cast_options(state: GameState, actor: Creature) -> list[CastOption]:
-    """One option per single-target spell the actor can afford and aim at something."""
+    """One option per spell the actor can afford: single-target spells need a target, area and cell spells do not."""
     options = []
     for spell in actor.spells:
-        if spell.target.type not in _SINGLE_TARGET_KINDS:
-            continue
         slots = can_cast(actor, spell)
         if not slots:
             continue
-        targets = _targets_of(state, actor, spell)
-        if not targets:
-            continue
+        leveled_slots = [slot for slot in slots if slot > 0]
+        targets: list[str] = []
+        if spell.target.type in _SINGLE_TARGET_KINDS:
+            targets = _targets_of(state, actor, spell)
+            if not targets:
+                continue
+        area = spell.target if isinstance(spell.target, AreaTarget) else None
         options.append(
             CastOption(
                 label=f"Cast {spell.name}",
                 cost=spell.cost,
                 spell=spell.id,
                 level=spell.level,
-                slots=[slot for slot in slots if slot > 0],
+                slots=leveled_slots,
                 target=spell.target.type,
                 targets=targets,
-                count=_target_counts(spell, [slot for slot in slots if slot > 0]),
+                count=_target_counts(spell, leveled_slots),
+                shape=area.shape if area is not None else None,
+                size_ft=area.size_ft if area is not None else None,
                 range_ft=spell.range_ft,
             )
         )
@@ -151,19 +159,24 @@ def is_offered(options: list[Option], actor_id: str, choice: CastChoice) -> bool
             targets_fit = len(choice.targets) == option.count.get(choice.slot or 0) and all(
                 target in option.targets for target in choice.targets
             )
-        case _:
-            targets_fit = False
+        case "area" | "cell":
+            targets_fit = choice.targets == []
     return slot_fits and targets_fit
+
+
+def _announce(actor: Creature, spell: SpellDef, slot: int | None, events: list[Event]) -> None:
+    """Report the cast and spend its slot."""
+    events.append(SpellCast(actor=actor.id, spell=spell.id, slot=slot))
+    if slot is not None:
+        resource = _slot_resource(slot)
+        actor.resources[resource] -= 1
+        events.append(ResourceSpent(actor=actor.id, resource=resource, remaining=actor.resources[resource]))
 
 
 def resolve_cast(state: GameState, actor: Creature, choice: CastChoice, events: list[Event]) -> None:
     """Spend the slot, then resolve the spell on each target in order. A dead target is skipped."""
     spell = next(spell for spell in actor.spells if spell.id == choice.spell)
-    events.append(SpellCast(actor=actor.id, spell=spell.id, slot=choice.slot))
-    if choice.slot is not None:
-        resource = _slot_resource(choice.slot)
-        actor.resources[resource] -= 1
-        events.append(ResourceSpent(actor=actor.id, resource=resource, remaining=actor.resources[resource]))
+    _announce(actor, spell, choice.slot, events)
     level = choice.slot or 0
     target_ids = [actor.id] if spell.target.type == "self" else choice.targets
     profile = spell_profile(actor, spell, choice.slot) if spell.attack is not None else None
@@ -179,3 +192,158 @@ def resolve_cast(state: GameState, actor: Creature, choice: CastChoice, events: 
             deal_damage(state, actor, target, expression, spell.damage.damage_type, events, spell_level=level)
         if target.is_alive:
             apply_effects(state, actor, target, spell.effects, spell.id, events)
+
+
+def needs_aim(spell: SpellDef) -> bool:
+    """Area and cell spells are cast in two steps: the cast, then the aim."""
+    return spell.target.type in ("area", "cell")
+
+
+def _key(cell: Cell) -> str:
+    return f"{cell[0]},{cell[1]}"
+
+
+def _area(spell: SpellDef) -> AreaTarget:
+    if not isinstance(spell.target, AreaTarget):
+        msg = f"spell {spell.id} has no area"
+        raise TypeError(msg)
+    return spell.target
+
+
+def _direction_to(origin: Cell, neighbor: Cell) -> Direction:
+    direction = _DIRECTION_BY_STEP.get((neighbor[0] - origin[0], neighbor[1] - origin[1]))
+    if direction is None:
+        msg = f"{neighbor} is not next to {origin}"
+        raise ValueError(msg)
+    return direction
+
+
+def hit_cells(state: GameState, actor: Creature, spell: SpellDef, at: Cell) -> frozenset[Cell]:
+    """The cells a spell aimed at `at` affects: the area's cells, or the destination of a cell spell."""
+    if spell.target.type == "cell":
+        return frozenset({at})
+    area = _area(spell)
+    if area.shape == "line":
+        return frozenset(line_cells(state.grid, actor.position, at, area.size_ft))
+    if area.shape == "sphere":
+        origin = at if area.origin == "point" else actor.position
+        return area_cells(state.grid, "sphere", area.size_ft, origin, None)
+    direction = _direction_to(actor.position, at)
+    return area_cells(state.grid, area.shape, area.size_ft, actor.position, direction)
+
+
+def _cells_in_range(state: GameState, actor: Creature, range_ft: int) -> list[Cell]:
+    """Floor cells within range of the actor, row by row."""
+    steps = range_ft // FEET_PER_SQUARE
+    x, y = actor.position
+    grid = state.grid
+    return [
+        (cell_x, cell_y)
+        for cell_y in range(max(0, y - steps), min(grid.height, y + steps + 1))
+        for cell_x in range(max(0, x - steps), min(grid.width, x + steps + 1))
+        if grid.is_floor((cell_x, cell_y))
+    ]
+
+
+def _teleport_cells(state: GameState, actor: Creature, spell: SpellDef) -> list[Cell]:
+    """Seen floor cells within range that no creature the party knows of stands on."""
+    occupied = {
+        creature.position
+        for creature in state.creatures.values()
+        if creature.is_alive and knows(state, actor.party, creature)
+    }
+    return [
+        cell
+        for cell in _cells_in_range(state, actor, spell.range_ft)
+        if cell not in occupied and sees(state, actor.party, cell)
+    ]
+
+
+def sculpt_max(state: GameState, caster: Creature, spell: SpellDef, slot: int | None) -> int:
+    """How many creatures the caster may protect from the spell (Sculpt Spells); 0 without the rule."""
+    request = Query(kind="sculpt_count", actor=caster.id, spell=spell, spell_level=slot or 0)
+    return max(0, query(state, request).add)
+
+
+def aim_option(state: GameState, actor: Creature, spell: SpellDef, slot: int | None) -> AimOption:
+    """The aims of an area or cell spell. Built from walls, the caster and the range only, never from foes."""
+    option = AimOption(
+        label=f"Aim {spell.name}",
+        cost=spell.cost,
+        spell=spell.id,
+        slot=slot,
+        sculpt_max=sculpt_max(state, actor, spell, slot),
+    )
+    if spell.target.type == "cell":
+        option.aims = {_key(cell): [] for cell in _teleport_cells(state, actor, spell)}
+        return option
+    area = _area(spell)
+    if area.shape == "sphere" and area.origin == "point":
+        option.template = list(template("sphere", area.size_ft, None))
+        option.aims = {
+            _key(cell): blocked_indexes(state.grid, "sphere", area.size_ft, cell, None)
+            for cell in _cells_in_range(state, actor, spell.range_ft)
+            if line_of_sight(state.grid, actor.position, cell)
+        }
+        return option
+    if area.shape == "line":
+        aimed = [cell for cell in _cells_in_range(state, actor, area.size_ft) if cell != actor.position]
+    elif area.shape == "sphere":
+        aimed = [actor.position]
+    else:
+        x, y = actor.position
+        aimed = [(x + step_x, y + step_y) for step_x, step_y in NEIGHBOR_ORDER]
+    for cell in aimed:
+        hit = hit_cells(state, actor, spell, cell)
+        if hit:
+            option.cells[_key(cell)] = sorted(hit)
+    return option
+
+
+def check_aim(state: GameState, option: AimOption, caster: Creature, choice: AimChoice) -> None:
+    """Raise `IllegalChoice` unless the aim is offered and the sculpted creatures are distinct, known and few enough."""
+    key = _key(choice.at)
+    if key not in option.aims and key not in option.cells:
+        msg = f"{option.spell} cannot be aimed at {choice.at}"
+        raise IllegalChoice(msg)
+    sculpt = choice.sculpt
+    if len(set(sculpt)) != len(sculpt) or len(sculpt) > option.sculpt_max:
+        msg = f"sculpt at most {option.sculpt_max} distinct creatures"
+        raise IllegalChoice(msg)
+    for creature_id in sculpt:
+        creature = state.creatures.get(creature_id)
+        if creature is None or not knows(state, caster.party, creature):
+            msg = f"cannot sculpt {creature_id}"
+            raise IllegalChoice(msg)
+
+
+def resolve_aim(
+    state: GameState, actor: Creature, spell: SpellDef, slot: int | None, choice: AimChoice, events: list[Event]
+) -> None:
+    """Spend the slot and resolve an aimed spell: teleport the caster, or roll once and hit every creature in the area.
+
+    Each creature in the area saves on its own: full damage and the spell's effects on a failure, half damage (if the
+    spell allows it) on a success. Sculpted creatures are left out, dead ones skipped.
+    """
+    _announce(actor, spell, slot, events)
+    if spell.target.type == "cell":
+        apply_effects(state, actor, actor, spell.effects, spell.id, events, at=choice.at)
+        return
+    cells = hit_cells(state, actor, spell, choice.at)
+    level = slot or 0
+    rolled = (
+        roll_damage(state, actor, damage_expression(actor, spell, slot), spell_level=level)
+        if spell.damage is not None
+        else None
+    )
+    dc = variables_for(actor)["spell_dc"]
+    half_on_success = spell.save is not None and spell.save.half_on_success
+    for creature in sorted(state.creatures.values(), key=lambda c: c.id):
+        if creature.position not in cells or creature.dead or creature.id in choice.sculpt:
+            continue
+        saved = spell.save is not None and saving_throw(state, creature, spell.save.ability, dc, events)
+        if rolled is not None and spell.damage is not None and (not saved or half_on_success):
+            total = rolled.total // 2 if saved else rolled.total
+            apply_damage(actor, creature, total, rolled.dice, spell.damage.damage_type, events)
+        if not saved and creature.is_alive:
+            apply_effects(state, actor, creature, spell.effects, spell.id, events)

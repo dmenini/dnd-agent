@@ -132,6 +132,152 @@
       "title": "ActionTaken",
       "type": "object"
     },
+    "AimChoice": {
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "title": "At",
+          "type": "array"
+        },
+        "sculpt": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Sculpt",
+          "type": "array"
+        },
+        "type": {
+          "const": "aim",
+          "default": "aim",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "at",
+        "sculpt"
+      ],
+      "title": "AimChoice",
+      "type": "object"
+    },
+    "AimOption": {
+      "additionalProperties": false,
+      "description": "Where an area or cell spell can be aimed. Lists cells only, never the creatures in them.",
+      "properties": {
+        "aims": {
+          "additionalProperties": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "title": "Aims",
+          "type": "object"
+        },
+        "cells": {
+          "additionalProperties": {
+            "items": {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "title": "Cells",
+          "type": "object"
+        },
+        "cost": {
+          "enum": [
+            "action",
+            "bonus_action",
+            "reaction",
+            "free",
+            "movement"
+          ],
+          "title": "Cost",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "sculpt_max": {
+          "default": 0,
+          "title": "Sculpt Max",
+          "type": "integer"
+        },
+        "slot": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Slot"
+        },
+        "spell": {
+          "title": "Spell",
+          "type": "string"
+        },
+        "template": {
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "type": "array"
+          },
+          "title": "Template",
+          "type": "array"
+        },
+        "type": {
+          "const": "aim",
+          "default": "aim",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "label",
+        "cost",
+        "spell",
+        "slot",
+        "template",
+        "aims",
+        "cells",
+        "sculpt_max"
+      ],
+      "title": "AimOption",
+      "type": "object"
+    },
     "AllOf": {
       "additionalProperties": false,
       "properties": {
@@ -998,7 +1144,9 @@
         "choice": {
           "discriminator": {
             "mapping": {
+              "aim": "#/$defs/AimChoice",
               "attack": "#/$defs/AttackChoice",
+              "cancel": "#/$defs/SimpleChoice",
               "cast": "#/$defs/CastChoice",
               "dash": "#/$defs/SimpleChoice",
               "decline": "#/$defs/SimpleChoice",
@@ -1024,6 +1172,9 @@
             },
             {
               "$ref": "#/$defs/CastChoice"
+            },
+            {
+              "$ref": "#/$defs/AimChoice"
             },
             {
               "$ref": "#/$defs/SimpleChoice"
@@ -1710,10 +1861,12 @@
                 "healed": "#/$defs/Healed",
                 "initiative_rolled": "#/$defs/InitiativeRolled",
                 "moved": "#/$defs/Moved",
+                "pushed": "#/$defs/Pushed",
                 "reaction_offered": "#/$defs/ReactionOffered",
                 "resource_spent": "#/$defs/ResourceSpent",
                 "saving_throw_rolled": "#/$defs/SavingThrowRolled",
                 "spell_cast": "#/$defs/SpellCast",
+                "teleported": "#/$defs/Teleported",
                 "turn_ended": "#/$defs/TurnEnded",
                 "turn_started": "#/$defs/TurnStarted"
               },
@@ -1728,6 +1881,12 @@
               },
               {
                 "$ref": "#/$defs/Moved"
+              },
+              {
+                "$ref": "#/$defs/Pushed"
+              },
+              {
+                "$ref": "#/$defs/Teleported"
               },
               {
                 "$ref": "#/$defs/ActionTaken"
@@ -1808,10 +1967,12 @@
                 "healed": "#/$defs/Healed",
                 "initiative_rolled": "#/$defs/InitiativeRolled",
                 "moved": "#/$defs/Moved",
+                "pushed": "#/$defs/Pushed",
                 "reaction_offered": "#/$defs/ReactionOffered",
                 "resource_spent": "#/$defs/ResourceSpent",
                 "saving_throw_rolled": "#/$defs/SavingThrowRolled",
                 "spell_cast": "#/$defs/SpellCast",
+                "teleported": "#/$defs/Teleported",
                 "turn_ended": "#/$defs/TurnEnded",
                 "turn_started": "#/$defs/TurnStarted"
               },
@@ -1826,6 +1987,12 @@
               },
               {
                 "$ref": "#/$defs/Moved"
+              },
+              {
+                "$ref": "#/$defs/Pushed"
+              },
+              {
+                "$ref": "#/$defs/Teleported"
               },
               {
                 "$ref": "#/$defs/ActionTaken"
@@ -2838,7 +3005,8 @@
         "kind": {
           "enum": [
             "turn",
-            "reaction"
+            "reaction",
+            "aim"
           ],
           "title": "Kind",
           "type": "string"
@@ -2847,7 +3015,9 @@
           "items": {
             "discriminator": {
               "mapping": {
+                "aim": "#/$defs/AimOption",
                 "attack": "#/$defs/AttackOption",
+                "cancel": "#/$defs/SimpleOption",
                 "cast": "#/$defs/CastOption",
                 "dash": "#/$defs/SimpleOption",
                 "decline": "#/$defs/SimpleOption",
@@ -2873,6 +3043,9 @@
               },
               {
                 "$ref": "#/$defs/CastOption"
+              },
+              {
+                "$ref": "#/$defs/AimOption"
               },
               {
                 "$ref": "#/$defs/SimpleOption"
@@ -2989,6 +3162,50 @@
         "distance_ft"
       ],
       "title": "PushEffect",
+      "type": "object"
+    },
+    "Pushed": {
+      "additionalProperties": false,
+      "properties": {
+        "actor": {
+          "title": "Actor",
+          "type": "string"
+        },
+        "by": {
+          "title": "By",
+          "type": "string"
+        },
+        "path": {
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "type": "array"
+          },
+          "title": "Path",
+          "type": "array"
+        },
+        "type": {
+          "const": "pushed",
+          "default": "pushed",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "actor",
+        "by",
+        "path"
+      ],
+      "title": "Pushed",
       "type": "object"
     },
     "ReactionOffered": {
@@ -3407,7 +3624,9 @@
           "items": {
             "discriminator": {
               "mapping": {
+                "aim": "#/$defs/AimChoice",
                 "attack": "#/$defs/AttackChoice",
+                "cancel": "#/$defs/SimpleChoice",
                 "cast": "#/$defs/CastChoice",
                 "dash": "#/$defs/SimpleChoice",
                 "decline": "#/$defs/SimpleChoice",
@@ -3433,6 +3652,9 @@
               },
               {
                 "$ref": "#/$defs/CastChoice"
+              },
+              {
+                "$ref": "#/$defs/AimChoice"
               },
               {
                 "$ref": "#/$defs/SimpleChoice"
@@ -3697,7 +3919,8 @@
             "dodge",
             "stand_up",
             "end_turn",
-            "decline"
+            "decline",
+            "cancel"
           ],
           "title": "Type",
           "type": "string"
@@ -3734,7 +3957,8 @@
             "dodge",
             "stand_up",
             "end_turn",
-            "decline"
+            "decline",
+            "cancel"
           ],
           "title": "Type",
           "type": "string"
@@ -3957,6 +4181,73 @@
         "type"
       ],
       "title": "TeleportEffect",
+      "type": "object"
+    },
+    "Teleported": {
+      "additionalProperties": false,
+      "properties": {
+        "actor": {
+          "title": "Actor",
+          "type": "string"
+        },
+        "from_cell": {
+          "anyOf": [
+            {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "None when filtered for a party that did not see the start",
+          "title": "From Cell"
+        },
+        "to": {
+          "anyOf": [
+            {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "None when filtered for a party that did not see the end",
+          "title": "To"
+        },
+        "type": {
+          "const": "teleported",
+          "default": "teleported",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "actor",
+        "from_cell",
+        "to"
+      ],
+      "title": "Teleported",
       "type": "object"
     },
     "TurnBudget": {

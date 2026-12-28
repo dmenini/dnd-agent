@@ -1,7 +1,9 @@
 """The engine's single entry point."""
 
-from dnd.content import ActionCost
+from dnd.content import ActionCost, SpellDef
 from dnd.engine.choices import (
+    AimChoice,
+    AimOption,
     AttackChoice,
     AttackOption,
     CastChoice,
@@ -23,8 +25,8 @@ from dnd.engine.movement import continue_move, preview_move, walk
 from dnd.engine.options import turn_options
 from dnd.engine.profiles import AttackProfile, attack_profiles
 from dnd.engine.sightings import update_sightings
-from dnd.engine.spells import is_offered, resolve_cast
-from dnd.engine.state import ActiveCondition, Creature, GameState, TurnBudget
+from dnd.engine.spells import aim_option, check_aim, is_offered, needs_aim, resolve_aim, resolve_cast
+from dnd.engine.state import ActiveCondition, CastInProgress, Creature, GameState, TurnBudget
 from dnd.engine.stats import speed_ft
 from dnd.engine.turns import check_encounter_end, end_turn
 
@@ -68,6 +70,8 @@ def _validate(state: GameState, pending: PendingChoice, choice: Choice) -> None:
             )
         case CastChoice():
             matched = is_offered(pending.options, pending.actor, choice)
+        case AimChoice():
+            matched = _aim_offered(state, pending, choice)
         case OpportunityAttackChoice():
             matched = any(
                 isinstance(o, OpportunityAttackOption) and o.attack == choice.attack and o.target == choice.target
@@ -78,7 +82,16 @@ def _validate(state: GameState, pending: PendingChoice, choice: Choice) -> None:
         raise IllegalChoice(msg)
 
 
-def _dispatch(state: GameState, pending: PendingChoice, choice: Choice, events: list[Event]) -> None:
+def _aim_offered(state: GameState, pending: PendingChoice, choice: AimChoice) -> bool:
+    """False without an aim step; raises `IllegalChoice` for an aim or sculpt the aim step does not allow."""
+    option = next((o for o in pending.options if isinstance(o, AimOption)), None)
+    if option is None:
+        return False
+    check_aim(state, option, state.creatures[pending.actor], choice)
+    return True
+
+
+def _dispatch(state: GameState, pending: PendingChoice, choice: Choice, events: list[Event]) -> None:  # noqa: C901
     actor = state.creatures[pending.actor]
     match choice:
         case MoveChoice():
@@ -91,6 +104,8 @@ def _dispatch(state: GameState, pending: PendingChoice, choice: Choice, events: 
         case SimpleChoice(type="decline"):
             _resume_move(state, events)
             return
+        case SimpleChoice(type="cancel"):
+            state.cast_in_progress = None
         case SimpleChoice():
             _simple_action(state, actor, choice, events)
         case AttackChoice():
@@ -104,7 +119,10 @@ def _dispatch(state: GameState, pending: PendingChoice, choice: Choice, events: 
         case UseChoice():
             _use(state, actor, choice, events)
         case CastChoice():
-            _cast(state, actor, choice, events)
+            if _cast(state, actor, choice, events):
+                return
+        case AimChoice():
+            _aim(state, actor, choice, events)
     _offer_turn(state, events)
 
 
@@ -115,6 +133,7 @@ def _offer_turn(state: GameState, events: list[Event]) -> None:
     actor = state.current_actor
     if not actor.is_conscious:
         state.move_in_progress = None
+        state.cast_in_progress = None
         end_turn(state, events)
         return
     state.pending = PendingChoice(actor=actor.id, kind="turn", options=turn_options(state, actor))
@@ -166,14 +185,42 @@ def spend_cost(budget: TurnBudget, cost: ActionCost) -> None:
             pass
 
 
-def _cast(state: GameState, actor: Creature, choice: CastChoice, events: list[Event]) -> None:
+def _cast(state: GameState, actor: Creature, choice: CastChoice, events: list[Event]) -> bool:
+    """Cast a spell. Return True if it waits for an aim: area and cell spells spend nothing until aimed."""
     spell = next(spell for spell in actor.spells if spell.id == choice.spell)
+    if needs_aim(spell):
+        state.cast_in_progress = CastInProgress(actor=actor.id, spell=spell.id, slot=choice.slot)
+        state.pending = PendingChoice(
+            actor=actor.id,
+            kind="aim",
+            options=[
+                aim_option(state, actor, spell, choice.slot),
+                SimpleOption(type="cancel", label="Cancel", cost="free"),
+            ],
+        )
+        return True
+    _spend_spell_cost(actor, spell)
+    resolve_cast(state, actor, choice, events)
+    return False
+
+
+def _aim(state: GameState, actor: Creature, choice: AimChoice, events: list[Event]) -> None:
+    cast = state.cast_in_progress
+    if cast is None:
+        msg = "No cast in progress"
+        raise IllegalChoice(msg)
+    state.cast_in_progress = None
+    spell = next(spell for spell in actor.spells if spell.id == cast.spell)
+    _spend_spell_cost(actor, spell)
+    resolve_aim(state, actor, spell, cast.slot, choice, events)
+
+
+def _spend_spell_cost(actor: Creature, spell: SpellDef) -> None:
     spend_cost(actor.budget, spell.cost)
     if spell.cost == "bonus_action":
         actor.budget.cast_bonus_action_spell = True
     if spell.cost == "action" and spell.level > 0:
         actor.budget.cast_leveled_action_spell = True
-    resolve_cast(state, actor, choice, events)
 
 
 def _simple_action(state: GameState, actor: Creature, choice: SimpleChoice, events: list[Event]) -> None:

@@ -4,7 +4,7 @@ import functools
 from typing import Literal, get_args
 
 from dnd.content.schema.common import Cell
-from dnd.engine.geometry import FEET_PER_SQUARE, NEIGHBOR_ORDER, GridMap, line_of_sight
+from dnd.engine.geometry import FEET_PER_SQUARE, NEIGHBOR_ORDER, GridMap, line_of_sight, walls_in_box
 
 Direction = Literal["n", "ne", "e", "se", "s", "sw", "w", "nw"]
 DIRECTIONS: tuple[Direction, ...] = get_args(Direction)
@@ -64,6 +64,14 @@ def template(shape: str, size_ft: int, direction: Direction | None) -> tuple[Cel
     raise ValueError(msg)
 
 
+@functools.lru_cache(maxsize=256)
+def _extent(shape: str, size_ft: int, direction: Direction | None) -> tuple[Cell, Cell]:
+    """The corners of the bounding box of a template and its origin, as offsets."""
+    offsets = [(0, 0), *template(shape, size_ft, direction)]
+    xs, ys = [x for x, _ in offsets], [y for _, y in offsets]
+    return (min(xs), min(ys)), (max(xs), max(ys))
+
+
 def line_cells(grid: GridMap, origin: Cell, toward: Cell, length_ft: int) -> tuple[Cell, ...]:
     """Bresenham from origin through `toward` and on, for length/5 cells. Stops before the first wall."""
     delta_x, delta_y = toward[0] - origin[0], toward[1] - origin[1]
@@ -92,7 +100,12 @@ def line_cells(grid: GridMap, origin: Cell, toward: Cell, length_ft: int) -> tup
 @functools.lru_cache(maxsize=1 << 14)
 def area_cells(grid: GridMap, shape: str, size_ft: int, origin: Cell, direction: Direction | None) -> frozenset[Cell]:
     """Template cells that are floor and in clear line of sight from the origin."""
-    cells = ((origin[0] + offset_x, origin[1] + offset_y) for offset_x, offset_y in template(shape, size_ft, direction))
+    cells = [(origin[0] + offset_x, origin[1] + offset_y) for offset_x, offset_y in template(shape, size_ft, direction)]
+    (left, top), (right, bottom) = _extent(shape, size_ft, direction)
+    corners = (origin[0] + left, origin[1] + top), (origin[0] + right, origin[1] + bottom)
+    if walls_in_box(grid, *corners) == 0:  # no wall in the area and the origin: no line from the origin is blocked
+        width, height = grid.width, grid.height
+        return frozenset(cell for cell in cells if 0 <= cell[0] < width and 0 <= cell[1] < height)
     return frozenset(cell for cell in cells if grid.is_floor(cell) and line_of_sight(grid, origin, cell))
 
 

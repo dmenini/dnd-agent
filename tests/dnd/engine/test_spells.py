@@ -151,7 +151,20 @@ def test_no_slot_no_option(arena: Arena) -> None:
 def test_options_list_slots_targets_and_counts(arena: Arena) -> None:
     state, _ = arena(ROWS, [WREN, WOLF_FAR], forced_rolls=WREN_FIRST)
     options = {option.spell: option for option in _wren_options(state)}
-    assert set(options) == {"fire_bolt", "ray_of_frost", "magic_missile", "scorching_ray"}
+    assert set(options) == {
+        *("fire_bolt", "ray_of_frost", "magic_missile", "scorching_ray"),
+        *("burning_hands", "thunderwave", "shatter", "misty_step"),
+    }
+    shatter, misty_step = options["shatter"], options["misty_step"]
+    assert (shatter.targets, shatter.count, shatter.shape, shatter.size_ft, shatter.range_ft) == (
+        [],
+        {},
+        "sphere",
+        10,
+        60,
+    )
+    assert (misty_step.targets, misty_step.count, misty_step.shape, misty_step.size_ft) == ([], {}, None, None)
+    assert misty_step.range_ft == 30
     assert (options["magic_missile"].slots, options["magic_missile"].count) == ([1, 2], {1: 3, 2: 4})
     assert (options["scorching_ray"].slots, options["scorching_ray"].count) == ([2], {2: 3})
     assert options["fire_bolt"].targets == ["wolf"]

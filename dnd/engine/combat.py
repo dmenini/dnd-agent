@@ -3,13 +3,15 @@
 from collections.abc import Collection
 from typing import Literal
 
-from dnd.content import Ability, DamageType, Effect, SpellDef
+from dnd.content import Ability, Cell, DamageType, Effect, SpellDef
 from dnd.content.schema.effects import (
     ApplyConditionEffect,
     DamageEffect,
     GrantActionEffect,
     HealEffect,
+    PushEffect,
     SaveEffect,
+    TeleportEffect,
 )
 from dnd.engine.abilities import ability_mod, variables_for
 from dnd.engine.events import (
@@ -21,10 +23,12 @@ from dnd.engine.events import (
     DamageDealt,
     Event,
     Healed,
+    Pushed,
     SavingThrowRolled,
+    Teleported,
 )
-from dnd.engine.expressions import evaluate
-from dnd.engine.geometry import distance_ft
+from dnd.engine.expressions import Evaluated, evaluate
+from dnd.engine.geometry import FEET_PER_SQUARE, can_step, distance_ft
 from dnd.engine.modifiers import Query, query, roll_mode
 from dnd.engine.predicates import ADJACENT_FT, condition_ids, is_incapacitated
 from dnd.engine.profiles import AttackProfile
@@ -169,8 +173,20 @@ def deal_damage(
     spell_level: int = 0,
 ) -> None:
     """Roll damage with the source's variables, apply resistance, immunity or vulnerability, and take it."""
-    rolled = evaluate(amount, variables_for(source, spell_level=spell_level), state.dice)
-    raw_amount = max(0, rolled.total)
+    rolled = roll_damage(state, source, amount, spell_level=spell_level)
+    apply_damage(source, target, rolled.total, rolled.dice, damage_type, events)
+
+
+def roll_damage(state: GameState, source: Creature, amount: int | str, *, spell_level: int = 0) -> Evaluated:
+    """Roll a damage expression with the source's variables. An area spell rolls once for all its targets."""
+    return evaluate(amount, variables_for(source, spell_level=spell_level), state.dice)
+
+
+def apply_damage(
+    source: Creature, target: Creature, total: int, dice: list[int], damage_type: DamageType, events: list[Event]
+) -> None:
+    """Apply resistance, immunity or vulnerability to rolled damage, report it and take it."""
+    raw_amount = max(0, total)
     adjusted, adjustment = _adjust(target, damage_type, raw_amount)
     events.append(
         DamageDealt(
@@ -179,7 +195,7 @@ def deal_damage(
             amount=adjusted,
             raw_amount=raw_amount,
             damage_type=damage_type,
-            dice=rolled.dice,
+            dice=dice,
             contributions=[],
             adjustment=adjustment,
         )
@@ -277,8 +293,16 @@ def saving_throw(state: GameState, creature: Creature, ability: Ability, dc: int
 
 
 def apply_effects(
-    state: GameState, source: Creature, target: Creature, effects: list[Effect], origin: str, events: list[Event]
+    state: GameState,
+    source: Creature,
+    target: Creature,
+    effects: list[Effect],
+    origin: str,
+    events: list[Event],
+    *,
+    at: Cell | None = None,
 ) -> None:
+    """Apply effects from `source` to `target`. `at` is the chosen cell of a teleport."""
     for effect in effects:
         match effect:
             case DamageEffect():
@@ -299,4 +323,44 @@ def apply_effects(
                 dc = evaluate(effect.dc, variables_for(source), state.dice).total
                 success = saving_throw(state, target, effect.ability, dc, events)
                 branch = effect.on_success if success else effect.on_failure
-                apply_effects(state, source, target, branch, origin, events)
+                apply_effects(state, source, target, branch, origin, events, at=at)
+            case PushEffect():
+                push(state, source, target, effect.distance_ft, events)
+            case TeleportEffect():
+                _teleport(source, at, origin, events)
+
+
+def _teleport(creature: Creature, at: Cell | None, origin: str, events: list[Event]) -> None:
+    """Move the creature to the chosen cell. A teleport provokes no opportunity attacks."""
+    if at is None:
+        msg = f"{origin} teleports but no cell was chosen"
+        raise ValueError(msg)
+    from_cell = creature.position
+    creature.position = at
+    events.append(Teleported(actor=creature.id, from_cell=from_cell, to=at))
+
+
+def _sign(value: int) -> int:
+    return (value > 0) - (value < 0)
+
+
+def push(state: GameState, source: Creature, target: Creature, distance_ft: int, events: list[Event]) -> None:
+    """Move the target straight away from the source, cell by cell, stopping before a wall or any living creature.
+
+    The push provokes no opportunity attacks.
+    """
+    step = (_sign(target.position[0] - source.position[0]), _sign(target.position[1] - source.position[1]))
+    if step == (0, 0):
+        return
+    occupied = {c.position for c in state.creatures.values() if c.is_alive and c.id != target.id}
+    path: list[Cell] = []
+    position = target.position
+    for _ in range(distance_ft // FEET_PER_SQUARE):
+        cell = (position[0] + step[0], position[1] + step[1])
+        if not can_step(state.grid, position, cell) or cell in occupied:
+            break
+        path.append(cell)
+        position = cell
+    if path:
+        target.position = position
+        events.append(Pushed(actor=target.id, by=source.id, path=path))

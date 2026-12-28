@@ -10,6 +10,7 @@ from websockets.asyncio.client import ClientConnection, connect
 from dnd.agents import describe_event
 from dnd.content import Cell
 from dnd.engine.choices import (
+    AimOption,
     AttackChoice,
     AttackOption,
     CastChoice,
@@ -135,6 +136,9 @@ def build_choice(option: Option, answer: str) -> Choice:
             return MoveChoice(to=cells[-1], via=cells[:-1])
         case CastOption():
             return _build_cast(option, answer)
+        case AimOption():
+            msg = "aim is not supported yet"
+            raise ValueError(msg)
         case SimpleOption():
             if answer.strip():
                 msg = "this option needs no answer"
