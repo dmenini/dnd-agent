@@ -6,6 +6,7 @@ import type {
   PartyView
 } from '../protocol/protocol';
 import { STRINGS } from '../strings';
+import { attackName } from './chips';
 import {
   confirmText,
   currentStep,
@@ -127,7 +128,9 @@ export function trayForIntent(
   const title =
     intent.kind === 'cast'
       ? intent.option.name || intent.option.label
-      : intent.option.label;
+      : intent.kind === 'attack'
+        ? attackName(intent.option.label)
+        : intent.option.label;
   return {
     title,
     steps: stepTags(state).map((tag) => ({

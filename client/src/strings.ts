@@ -63,6 +63,7 @@ export const STRINGS = {
     down: 'down'
   },
   chips: {
+    attackPrefix: 'Attack with ',
     actions: 'Actions',
     spells: 'Spells',
     other: 'Other'

@@ -5,6 +5,7 @@ import type {
   PendingChoice,
   UseOption
 } from '../protocol/protocol';
+import { STRINGS } from '../strings';
 
 export type Intent =
   | { kind: 'attack'; option: AttackOption }
@@ -36,6 +37,13 @@ function levelTag(level: number): string {
   return ORDINAL_TAGS[level] ?? `${level}th`;
 }
 
+/** The server labels an attack "Attack with X"; the chip and the tray name the weapon only. */
+export function attackName(label: string): string {
+  return label.startsWith(STRINGS.chips.attackPrefix)
+    ? label.slice(STRINGS.chips.attackPrefix.length)
+    : label;
+}
+
 function costWords(cost: string): string {
   return cost === 'action' ? '' : cost.replace(/_/g, ' ');
 }
@@ -51,7 +59,7 @@ function draftsFromOption(option: Option): ChipDraft[] {
         ? []
         : [
             {
-              label: option.label,
+              label: attackName(option.label),
               cost: costWords(option.cost),
               mode: null,
               group: 'action',
@@ -151,7 +159,7 @@ export function foeChoiceChips(
       for (const target of option.targets) {
         add(target, {
           key: null,
-          label: option.label,
+          label: attackName(option.label),
           cost: costWords(option.cost),
           mode: option.modes[target] ?? null,
           group: 'action',

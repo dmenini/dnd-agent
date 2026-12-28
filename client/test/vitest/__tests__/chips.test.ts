@@ -193,3 +193,10 @@ it('buildChips_keeps_cancel_as_a_chip_in_an_aim_step', () => {
   const chips = buildChips(pendingWith(aim, cancel), nameOf, false);
   expect(chips.map((chip) => chip.choice)).toEqual([{ type: 'cancel' }]);
 });
+
+it('buildChips_names_an_attack_chip_after_the_weapon_not_the_server_label', () => {
+  const attack = { ...ATTACK, label: 'Attack with Longsword' };
+  expect(buildChips(pendingWith(attack), nameOf, false)[0]!.label).toBe(
+    'Longsword'
+  );
+});

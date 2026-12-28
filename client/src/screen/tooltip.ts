@@ -97,7 +97,7 @@ function attackTooltip(
     return null;
   }
   const profile = actor?.details?.attacks.find(
-    (attack) => attack.name === chip.label
+    (attack) => attack.id === chip.intent?.option.attack
   );
   if (!profile) {
     return null;

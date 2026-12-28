@@ -101,7 +101,7 @@ it('trayForIntent_names_the_target_on_an_attack_confirm', () => {
     kind: 'attack',
     option: {
       type: 'attack',
-      label: 'Quarterstaff',
+      label: 'Attack with Quarterstaff',
       cost: 'action',
       attack: 'quarterstaff',
       targets: ['wolf_1'],
@@ -114,6 +114,7 @@ it('trayForIntent_names_the_target_on_an_attack_confirm', () => {
     nameOf
   );
   expect(model.confirm).toEqual({ label: 'Attack Wolf 1', enabled: true });
+  expect(model.title).toBe('Quarterstaff');
 });
 
 const SHATTER: AimOption = {

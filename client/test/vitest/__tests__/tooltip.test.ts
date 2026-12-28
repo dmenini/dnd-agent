@@ -43,6 +43,7 @@ const WREN = makeCreature({
     resources: { spell_slot_1: 4, spell_slot_2: 2 },
     attacks: [
       {
+        id: 'quarterstaff',
         name: 'Quarterstaff',
         to_hit: 2,
         damage: '1d6',
@@ -78,14 +79,14 @@ it('buildTooltip_for_a_spell_reads_school_damage_and_slots_left', () => {
 
 it('buildTooltip_for_an_attack_reads_to_hit_and_damage', () => {
   const chip = chipOf({
-    label: 'Quarterstaff',
+    label: 'Attack with Quarterstaff',
     group: 'action',
     tag: null,
     intent: {
       kind: 'attack',
       option: {
         type: 'attack',
-        label: 'Quarterstaff',
+        label: 'Attack with Quarterstaff',
         cost: 'action',
         attack: 'quarterstaff',
         targets: ['wolf_1'],
