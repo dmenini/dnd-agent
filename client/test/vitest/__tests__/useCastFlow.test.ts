@@ -33,6 +33,8 @@ function castOption(overrides: object = {}): object {
     description: '',
     damage: '1d4 + 1 force',
     cures: {},
+    creature_types: [],
+    cure_conditions: [],
     distinct: false,
     effect: 'damage',
     heal: null,

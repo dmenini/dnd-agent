@@ -272,6 +272,8 @@ const CAST_PENDING = {
       damage: '1d10 fire',
       heal: null,
       cures: {},
+      creature_types: [],
+      cure_conditions: [],
       distinct: false,
       effect: 'damage'
     },

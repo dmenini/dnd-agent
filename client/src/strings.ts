@@ -162,8 +162,10 @@ export const STRINGS = {
     outOfReachBy: (feet: number, reach: number) =>
       `Out of reach: ${feet} ft of ${reach}`,
     addDart: 'Click to add a dart',
+    addPick: 'Click to pick',
     removePick: 'Click to remove',
     nothingToCure: 'Nothing to cure',
+    wrongCreatureType: 'Not a valid target',
     pickTarget: 'Click to select',
     outOfRange: (feet: number, range: number) =>
       `Out of range: ${feet} ft of ${range}`,

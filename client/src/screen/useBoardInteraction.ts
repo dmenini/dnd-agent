@@ -253,6 +253,9 @@ export function useBoardInteraction(input: {
         if ((cast.state.value?.targets.length ?? 0) >= count && count > 1) {
           return null;
         }
+        if (intentState !== null && isDistinct(intentState)) {
+          return STRINGS.board.addPick;
+        }
         return cast.state.value?.intent.kind === 'cast' &&
           cast.state.value.intent.option.target === 'creatures'
           ? STRINGS.board.addDart
@@ -379,6 +382,11 @@ export function useBoardInteraction(input: {
       sameCell(item.cell, cell)
     );
     const count = cast?.targetCount.value;
+    const intentState = cast?.state.value;
+    if (intentState && target && isDistinct(intentState)) {
+      // Picks within 1..count are enough to cast, so Enter on a picked creature casts.
+      return picked.includes(target.id);
+    }
     // With one pick a click on another foe replaces it, so only a second dart needs the confirm.
     return (
       target !== undefined &&

@@ -488,6 +488,8 @@ function castSetup(castOverrides: object = {}) {
         description: '',
         damage: '1d10 fire',
         cures: {},
+        creature_types: [],
+        cure_conditions: [],
         distinct: false,
         effect: 'damage',
         heal: null,
@@ -734,4 +736,78 @@ it('while_casting_enter_on_an_unpicked_foe_confirms_when_all_darts_are_placed', 
   press('ArrowDown');
   press('Enter');
   expect(chosen.length).toBe(1);
+});
+
+const BLESS = {
+  spell: 'bless',
+  name: 'Bless',
+  label: 'Cast Bless',
+  level: 1,
+  slots: [1],
+  target: 'creatures',
+  distinct: true,
+  effect: 'buff',
+  count: { 1: 3 },
+  targets: ['aria', 'wolf_1', 'wolf_2'],
+  range_ft: 60,
+  damage: null
+};
+
+function pressKey(board: ReturnType<typeof castSetup>['board'], key: string) {
+  board.onBoardKey({
+    key,
+    shiftKey: false,
+    preventDefault: () => undefined
+  } as KeyboardEvent);
+}
+
+it('while_casting_a_distinct_spell_enter_on_a_picked_target_casts_with_one_pick', () => {
+  const { board, chosen } = castSetup(BLESS);
+  board.onCellClick({ cell: [3, 1], shift: false });
+  pressKey(board, 'ArrowRight');
+  pressKey(board, 'ArrowRight');
+  pressKey(board, 'Enter');
+  expect(chosen).toEqual([
+    {
+      type: 'cast',
+      spell: 'bless',
+      slot: 1,
+      targets: ['wolf_1'],
+      condition: null
+    }
+  ]);
+});
+
+it('while_casting_a_distinct_spell_enter_on_a_new_target_picks_it', () => {
+  const { board, chosen, cast } = castSetup(BLESS);
+  board.onCellClick({ cell: [3, 1], shift: false });
+  pressKey(board, 'ArrowDown');
+  pressKey(board, 'ArrowDown');
+  pressKey(board, 'ArrowDown');
+  pressKey(board, 'ArrowRight');
+  pressKey(board, 'ArrowRight');
+  pressKey(board, 'ArrowRight');
+  pressKey(board, 'ArrowRight');
+  pressKey(board, 'Enter');
+  expect(chosen).toEqual([]);
+  expect(cast.state.value?.targets).toEqual(['wolf_1', 'wolf_2']);
+});
+
+it('hover_label_on_a_distinct_spell_never_talks_about_darts', () => {
+  const { board } = castSetup(BLESS);
+  board.onHover([3, 1]);
+  expect(board.label.value).toBe('Click to pick');
+  board.onCellClick({ cell: [3, 1], shift: false });
+  expect(board.label.value).toBe('Click to remove');
+});
+
+it('hover_label_keeps_the_dart_text_for_a_repeating_spell', () => {
+  const { board } = castSetup({
+    ...BLESS,
+    spell: 'magic_missile',
+    distinct: false,
+    effect: 'damage'
+  });
+  board.onHover([3, 1]);
+  expect(board.label.value).toBe('Click to add a dart');
 });
