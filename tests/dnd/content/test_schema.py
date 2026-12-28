@@ -142,6 +142,12 @@ def test_map_rows_must_be_rectangular() -> None:
         MapDef(id="m", rows=["##", "#"])
 
 
+def test_map_accepts_concealed_cells() -> None:
+    assert MapDef(id="m", rows=["#.,#"]).rows == ["#.,#"]
+    with pytest.raises(ValidationError, match="','"):
+        MapDef(id="m", rows=["#.x#"])
+
+
 def test_monster_tactics_default_to_empty_and_load_from_yaml(content: ContentDB) -> None:
     assert content.monsters["wolf"].tactics.startswith("Pack hunter")
     assert content.monsters["bandit"].tactics.startswith("Cowardly cutthroat")

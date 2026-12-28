@@ -24,6 +24,7 @@ class GridMap(BaseModel):
     width: int
     height: int
     walls: frozenset[Cell]
+    concealed: frozenset[Cell] = frozenset()
 
     def __deepcopy__(self, memo: dict[int, object] | None = None) -> Self:
         return self
@@ -31,7 +32,12 @@ class GridMap(BaseModel):
     @classmethod
     def from_rows(cls, rows: list[str]) -> Self:
         walls = frozenset((x, y) for y, row in enumerate(rows) for x, char in enumerate(row) if char == "#")
-        return cls(width=max((len(row) for row in rows), default=0), height=len(rows), walls=walls)
+        concealed = frozenset((x, y) for y, row in enumerate(rows) for x, char in enumerate(row) if char == ",")
+        return cls(width=max((len(row) for row in rows), default=0), height=len(rows), walls=walls, concealed=concealed)
+
+    def is_concealed(self, cell: Cell) -> bool:
+        """Concealed floor (`,`) is floor that hides a creature standing in it."""
+        return cell in self.concealed
 
     def is_floor(self, cell: Cell) -> bool:
         x, y = cell
