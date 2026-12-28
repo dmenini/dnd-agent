@@ -301,7 +301,7 @@ def aim_option(state: GameState, actor: Creature, spell: SpellDef, slot: int | N
 
 
 def check_aim(state: GameState, option: AimOption, caster: Creature, choice: AimChoice) -> None:
-    """Raise `IllegalChoice` unless the aim is offered and the sculpted creatures are distinct, seen by the caster and few enough."""
+    """Raise `IllegalChoice` unless the aim is offered and the sculpted creatures are distinct, seen and few enough."""
     key = _key(choice.at)
     if key not in option.aims and key not in option.cells:
         msg = f"{option.spell} cannot be aimed at {choice.at}"
