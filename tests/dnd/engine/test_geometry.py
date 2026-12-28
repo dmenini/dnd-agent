@@ -1,6 +1,8 @@
+import copy
 import itertools
 
 import pytest
+from pydantic import ValidationError
 
 from dnd.content.schema.common import Cell
 from dnd.engine.geometry import GridMap, distance_ft, find_path, line_of_sight, reachable_cells
@@ -106,3 +108,22 @@ def test_reachable_cells_no_corner_cutting_and_forbidden() -> None:
     grid = GridMap.from_rows(["####", "#..#", "#.##", "####"])
     assert reachable_cells(grid, (1, 2), 5, flat_cost) == {(1, 1): 5}
     assert reachable_cells(grid, (1, 2), 10, flat_cost) == {(1, 1): 5, (2, 1): 10}
+
+
+def test_grid_survives_deep_copy_as_same_object() -> None:
+    grid = GridMap.from_rows(["###", "#.#", "###"])
+    assert copy.deepcopy(grid) is grid
+
+
+def test_grid_is_frozen() -> None:
+    grid = GridMap.from_rows(["#.."])
+    with pytest.raises(ValidationError):
+        grid.width = 5
+
+
+def test_line_of_sight_is_cached() -> None:
+    grid = GridMap.from_rows([".....", "..#..", "....."])
+    line_of_sight.cache_clear()
+    assert line_of_sight(grid, (0, 1), (4, 1)) is False
+    assert line_of_sight(grid, (0, 1), (4, 1)) is False
+    assert line_of_sight.cache_info().hits == 1

@@ -6,7 +6,7 @@ import itertools
 from collections.abc import Callable, Iterator
 from typing import Protocol, Self
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 from dnd.content.schema.common import Cell
 
@@ -17,13 +17,20 @@ NEIGHBOR_ORDER = ((0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-
 
 
 class GridMap(BaseModel):
+    """Immutable grid. Deep copies return the same object, so geometry caches keyed on it stay valid."""
+
+    model_config = ConfigDict(frozen=True)
+
     width: int
     height: int
-    walls: set[Cell]
+    walls: frozenset[Cell]
+
+    def __deepcopy__(self, memo: dict[int, object] | None = None) -> Self:
+        return self
 
     @classmethod
     def from_rows(cls, rows: list[str]) -> Self:
-        walls = {(x, y) for y, row in enumerate(rows) for x, char in enumerate(row) if char == "#"}
+        walls = frozenset((x, y) for y, row in enumerate(rows) for x, char in enumerate(row) if char == "#")
         return cls(width=max((len(row) for row in rows), default=0), height=len(rows), walls=walls)
 
     def is_floor(self, cell: Cell) -> bool:
@@ -66,6 +73,7 @@ def _clear(grid: GridMap, a: Cell, b: Cell) -> bool:
     return not any(cell in grid.walls for cell in _interior_cells(a, b))
 
 
+@functools.lru_cache(maxsize=1 << 16)
 def line_of_sight(grid: GridMap, a: Cell, b: Cell) -> bool:
     return _clear(grid, a, b) or _clear(grid, b, a)
 

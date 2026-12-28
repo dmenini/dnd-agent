@@ -97,7 +97,7 @@ def candidate_cells(view: PartyView, pending: PendingChoice, actor_id: str) -> l
     """P0 is the current cell, then attack cells, cells toward sightings and one retreat. Capped at MAX_CANDIDATES."""
     actor = next(creature for creature in view.creatures if creature.id == actor_id)
     move = next((option for option in pending.options if isinstance(option, MoveOption)), None)
-    grid = GridMap(width=view.width, height=view.height, walls=set(view.walls))
+    grid = GridMap(width=view.width, height=view.height, walls=frozenset(view.walls))
     profiles = actor.details.attacks if actor.details is not None else []
     enemies = _visible_enemies(view, actor)
     reachable = {_parse_cell(key): feet for key, feet in move.reachable.items()} if move is not None else {}
