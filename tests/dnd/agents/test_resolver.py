@@ -137,11 +137,56 @@ async def test_unknown_text_asks_with_legal_answers(arena: Arena) -> None:
     assert all(choice_in_options(pending, answer.choice) for answer in result.question.answers)
 
 
-def test_fallback_question_skips_moves() -> None:
-    view = PartyView.model_construct(creatures=[])
-    result = fallback_question(view, SAMPLE)
+def test_fallback_question_prefers_non_moves() -> None:
+    result = fallback_question(PartyView.model_construct(creatures=[]), SAMPLE)
     assert [answer.choice for answer in result.question.answers] == [
         AttackChoice(attack="sword", target="wolf_1"),
         UseChoice(action="potion", target="hero"),
         SimpleChoice(type="dash"),
     ]
+
+
+def test_fallback_question_with_only_moves_offers_a_move() -> None:
+    moves_only = PendingChoice(
+        actor="hero", kind="turn", options=[MoveOption(label="Move", reachable={"2,1": 5, "3,1": 10})]
+    )
+    result = fallback_question(PartyView.model_construct(creatures=[]), moves_only)
+    assert [answer.choice for answer in result.question.answers] == [MoveChoice(to=(2, 1))]
+    assert choice_in_options(moves_only, result.question.answers[0].choice)
+
+
+def test_fallback_question_with_nothing_to_offer_raises() -> None:
+    empty = PendingChoice(actor="hero", kind="turn", options=[MoveOption(label="Move", reachable={})])
+    with pytest.raises(ValueError, match="no option"):
+        fallback_question(PartyView.model_construct(creatures=[]), empty)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("members", "text"),
+    [
+        (
+            [
+                ("a", "hero", "character", "aria", (1, 1)),
+                ("b", "wolf_1", "monster", "wolf", (2, 1)),
+                ("b", "wolf_2", "monster", "wolf", (9, 3)),
+            ],
+            "attack wolf 2",
+        ),
+        (ADJACENT, "attack aria"),
+    ],
+)
+async def test_naming_an_illegal_target_asks(arena: Arena, members: list, text: str) -> None:  # type: ignore[type-arg]
+    view, pending = _setup(arena, members)
+    result = await KeywordTextResolver().resolve(view, pending, text)
+    assert isinstance(result, Ask)
+    assert all(choice_in_options(pending, answer.choice) for answer in result.question.answers)
+
+
+@pytest.mark.asyncio
+async def test_use_option_with_no_keywords_never_matches() -> None:
+    pending = PendingChoice(
+        actor="hero", kind="turn", options=[UseOption(label="The", cost="action", action="x", targets=["hero"])]
+    )
+    result = await KeywordTextResolver().resolve(PartyView.model_construct(creatures=[]), pending, "anything at all")
+    assert isinstance(result, Ask)

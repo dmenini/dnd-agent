@@ -89,19 +89,24 @@ def _names(view: PartyView) -> dict[str, str]:
     return {creature.id: creature.name for creature in view.creatures}
 
 
-def _target_answers(pending: PendingChoice, names: dict[str, str], limit: int) -> list[Answer]:
-    """One answer per target of attack and use options, in option order."""
+def _option_pairs(option: Option) -> list[tuple[str, Choice]]:
+    """The (target id, choice) pairs an attack, use or opportunity attack option offers."""
+    match option:
+        case AttackOption():
+            return [(target, AttackChoice(attack=option.attack, target=target)) for target in option.targets]
+        case UseOption():
+            return [(target, UseChoice(action=option.action, target=target)) for target in option.targets]
+        case OpportunityAttackOption():
+            return [(option.target, OpportunityAttackChoice(attack=option.attack, target=option.target))]
+    return []
+
+
+def _target_answers(options: list[Option], names: dict[str, str], limit: int) -> list[Answer]:
+    """One answer per target of the given options, in option order."""
     answers: list[Answer] = []
     seen: set[str] = set()
-    for option in pending.options:
-        pairs: list[tuple[str, Choice]]
-        if isinstance(option, AttackOption):
-            pairs = [(target, AttackChoice(attack=option.attack, target=target)) for target in option.targets]
-        elif isinstance(option, UseOption):
-            pairs = [(target, UseChoice(action=option.action, target=target)) for target in option.targets]
-        else:
-            continue
-        for target, choice in pairs:
+    for option in options:
+        for target, choice in _option_pairs(option):
             label = f"{option.label}: {names.get(target, target)}"
             if label not in seen and len(answers) < limit:
                 seen.add(label)
@@ -109,25 +114,35 @@ def _target_answers(pending: PendingChoice, names: dict[str, str], limit: int) -
     return answers
 
 
+def _first_move(pending: PendingChoice) -> Answer | None:
+    for option in pending.options:
+        if isinstance(option, MoveOption) and option.reachable:
+            key = min(option.reachable, key=lambda cell: (option.reachable[cell], cell))
+            x, y = (int(part) for part in key.split(","))
+            return Answer(label=f"{option.label}: {x},{y}", choice=MoveChoice(to=(x, y)))
+    return None
+
+
 def fallback_question(view: PartyView, pending: PendingChoice, text: str = _DEFAULT_QUESTION) -> Ask:
-    """Up to three concrete answers from the first options. Move options are skipped."""
+    """Up to three concrete answers from the first options; moves only when nothing else exists.
+
+    Raises ValueError when the pending choice offers nothing to answer with.
+    """
     names = _names(view)
     answers: list[Answer] = []
     for option in pending.options:
-        if len(answers) >= _FALLBACK_ANSWERS:
-            break
         room = _FALLBACK_ANSWERS - len(answers)
-        match option:
-            case AttackOption() | UseOption():
-                single = PendingChoice(actor=pending.actor, kind=pending.kind, options=[option])
-                answers.extend(_target_answers(single, names, room))
-            case SimpleOption():
-                answers.append(Answer(label=option.label, choice=SimpleChoice(type=option.type)))
-            case OpportunityAttackOption():
-                choice = OpportunityAttackChoice(attack=option.attack, target=option.target)
-                answers.append(Answer(label=option.label, choice=choice))
-            case _:
-                continue
+        if room <= 0:
+            break
+        if isinstance(option, SimpleOption):
+            answers.append(Answer(label=option.label, choice=SimpleChoice(type=option.type)))
+        else:
+            answers.extend(_target_answers([option], names, room))
+    if not answers and (move := _first_move(pending)) is not None:
+        answers.append(move)
+    if not answers:
+        msg = "The pending choice has no option to ask about"
+        raise ValueError(msg)
     return Ask(question=Question(text=text, answers=answers))
 
 
@@ -159,6 +174,11 @@ def _keywords(option: SimpleOption | UseOption) -> set[str]:
     return _words(option.label) - _STOP_WORDS
 
 
+def _named_in(option: SimpleOption | UseOption, tokens: set[str]) -> bool:
+    keywords = _keywords(option)
+    return bool(keywords) and keywords <= tokens
+
+
 def _nearest_cell(view: PartyView, pending: PendingChoice, option: MoveOption, target: CreatureView) -> Cell | None:
     tag = f"adjacent to {target.id}"
     adjacent = [
@@ -168,7 +188,9 @@ def _nearest_cell(view: PartyView, pending: PendingChoice, option: MoveOption, t
     ]
     if adjacent:
         return min(adjacent, key=lambda candidate: (candidate.feet, candidate.cell[1], candidate.cell[0])).cell
-    actor = next(creature for creature in view.creatures if creature.id == pending.actor)
+    actor = next((creature for creature in view.creatures if creature.id == pending.actor), None)
+    if actor is None:
+        return None
     cells = {(int(key.split(",")[0]), int(key.split(",")[1])): feet for key, feet in option.reachable.items()}
     cells.pop(actor.position, None)
     if not cells:
@@ -181,14 +203,13 @@ class KeywordTextResolver:
 
     async def resolve(self, view: PartyView, pending: PendingChoice, text: str) -> Resolution:
         tokens = _words(text)
-        names = _names(view)
         mentioned = _mentioned(view, text)
 
         for option in pending.options:
-            if isinstance(option, SimpleOption) and _keywords(option) <= tokens:
+            if isinstance(option, SimpleOption) and _named_in(option, tokens):
                 return Matched(choice=SimpleChoice(type=option.type))
 
-        targeted = self._targeted(pending, tokens, names, mentioned)
+        targeted = self._targeted(view, pending, tokens, mentioned)
         if targeted is not None:
             return targeted
 
@@ -201,35 +222,28 @@ class KeywordTextResolver:
 
     @staticmethod
     def _targeted(
-        pending: PendingChoice, tokens: set[str], names: dict[str, str], mentioned: list[CreatureView]
+        view: PartyView, pending: PendingChoice, tokens: set[str], mentioned: list[CreatureView]
     ) -> Resolution | None:
         usable: list[Option] = [
             option
             for option in pending.options
             if (isinstance(option, AttackOption | OpportunityAttackOption) and tokens & _ATTACK_VERBS)
-            or (isinstance(option, UseOption) and _keywords(option) <= tokens)
+            or (isinstance(option, UseOption) and _named_in(option, tokens))
         ]
         if not usable:
             return None
-        narrowed = PendingChoice(actor=pending.actor, kind=pending.kind, options=usable)
-        pairs: list[tuple[str, Choice]] = []
-        for option in usable:
-            if isinstance(option, OpportunityAttackOption):
-                pairs.append((option.target, OpportunityAttackChoice(attack=option.attack, target=option.target)))
-            elif isinstance(option, AttackOption):
-                pairs.extend((target, AttackChoice(attack=option.attack, target=target)) for target in option.targets)
-            elif isinstance(option, UseOption):
-                pairs.extend((target, UseChoice(action=option.action, target=target)) for target in option.targets)
+        pairs = [pair for option in usable for pair in _option_pairs(option)]
         mentioned_ids = {creature.id for creature in mentioned}
         named = [pair for pair in pairs if pair[0] in mentioned_ids]
+        if mentioned and not named:
+            who = ", ".join(creature.name for creature in mentioned)
+            text = f"You cannot do that to {who} now. What do you want to do?"
+            return fallback_question(view, pending, text[:MAX_QUESTION_CHARS])
         pool = named or pairs
         if len({target for target, _ in pool}) == 1:
-            attack_word = next(
-                (pair for pair in pool if _weapon_named(pair[1], tokens)),
-                pool[0],
-            )
-            return Matched(choice=attack_word[1])
-        answers = _target_answers(narrowed, names, MAX_ANSWERS)
+            best = next((pair for pair in pool if _weapon_named(pair[1], tokens)), pool[0])
+            return Matched(choice=best[1])
+        answers = _target_answers(usable, _names(view), MAX_ANSWERS)
         if named:
             answers = [answer for answer in answers if _target_of(answer.choice) in mentioned_ids]
         if not answers:
