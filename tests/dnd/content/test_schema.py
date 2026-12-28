@@ -144,8 +144,25 @@ def test_map_rows_must_be_rectangular() -> None:
 
 def test_map_accepts_concealed_cells() -> None:
     assert MapDef(id="m", rows=["#.,#"]).rows == ["#.,#"]
+
+
+def test_map_rejects_unknown_cell_character() -> None:
     with pytest.raises(ValidationError, match="','"):
         MapDef(id="m", rows=["#.x#"])
+
+
+def test_encounter_member_may_stand_on_concealed_cell(content: ContentDB) -> None:
+    concealed_map = MapDef(id="hedge", rows=["#####", "#.,.#", "#####"])
+    encounter = EncounterDef(
+        id="hedge_test",
+        map="hedge",
+        parties=[
+            PartyDef(id="a", name="A", members=[MemberDef(id="m", kind="monster", ref="wolf", at=(2, 1))]),
+            PartyDef(id="b", name="B", members=[]),
+        ],
+    )
+    loaded = content.extend(maps={"hedge": concealed_map}, encounters={"hedge_test": encounter})
+    assert "hedge_test" in loaded.encounters
 
 
 def test_monster_tactics_default_to_empty_and_load_from_yaml(content: ContentDB) -> None:

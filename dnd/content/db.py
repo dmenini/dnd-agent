@@ -194,7 +194,7 @@ class ContentDB(ContentModel):
 
 def _is_floor(map_def: MapDef, cell: tuple[int, int]) -> bool:
     x, y = cell
-    return 0 <= y < len(map_def.rows) and 0 <= x < len(map_def.rows[y]) and map_def.rows[y][x] == "."
+    return 0 <= y < len(map_def.rows) and 0 <= x < len(map_def.rows[y]) and map_def.rows[y][x] in {".", ","}
 
 
 def _is_expression(info: FieldInfo) -> bool:
