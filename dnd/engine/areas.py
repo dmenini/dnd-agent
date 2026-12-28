@@ -3,7 +3,7 @@
 import functools
 from typing import Literal, get_args
 
-from dnd.content.schema.common import Cell
+from dnd.content.schema.common import AreaShape, Cell
 from dnd.engine.geometry import FEET_PER_SQUARE, NEIGHBOR_ORDER, GridMap, line_of_sight, walls_in_box
 
 Direction = Literal["n", "ne", "e", "se", "s", "sw", "w", "nw"]
@@ -51,7 +51,7 @@ def _cone(steps: int, direction: Direction | None) -> list[Cell]:
 
 
 @functools.lru_cache(maxsize=256)
-def template(shape: str, size_ft: int, direction: Direction | None) -> tuple[Cell, ...]:
+def template(shape: AreaShape, size_ft: int, direction: Direction | None) -> tuple[Cell, ...]:
     """Offsets from the origin cell. A sphere includes the origin. A cube or cone starts next to the caster."""
     steps = size_ft // FEET_PER_SQUARE
     if shape == "sphere":
@@ -65,7 +65,7 @@ def template(shape: str, size_ft: int, direction: Direction | None) -> tuple[Cel
 
 
 @functools.lru_cache(maxsize=256)
-def _extent(shape: str, size_ft: int, direction: Direction | None) -> tuple[Cell, Cell]:
+def _extent(shape: AreaShape, size_ft: int, direction: Direction | None) -> tuple[Cell, Cell]:
     """The corners of the bounding box of a template and its origin, as offsets."""
     offsets = [(0, 0), *template(shape, size_ft, direction)]
     xs, ys = [x for x, _ in offsets], [y for _, y in offsets]
@@ -98,7 +98,9 @@ def line_cells(grid: GridMap, origin: Cell, toward: Cell, length_ft: int) -> tup
 
 
 @functools.lru_cache(maxsize=1 << 14)
-def area_cells(grid: GridMap, shape: str, size_ft: int, origin: Cell, direction: Direction | None) -> frozenset[Cell]:
+def area_cells(
+    grid: GridMap, shape: AreaShape, size_ft: int, origin: Cell, direction: Direction | None
+) -> frozenset[Cell]:
     """Template cells that are floor and in clear line of sight from the origin."""
     cells = [(origin[0] + offset_x, origin[1] + offset_y) for offset_x, offset_y in template(shape, size_ft, direction)]
     (left, top), (right, bottom) = _extent(shape, size_ft, direction)
@@ -109,7 +111,9 @@ def area_cells(grid: GridMap, shape: str, size_ft: int, origin: Cell, direction:
     return frozenset(cell for cell in cells if grid.is_floor(cell) and line_of_sight(grid, origin, cell))
 
 
-def blocked_indexes(grid: GridMap, shape: str, size_ft: int, origin: Cell, direction: Direction | None) -> list[int]:
+def blocked_indexes(
+    grid: GridMap, shape: AreaShape, size_ft: int, origin: Cell, direction: Direction | None
+) -> list[int]:
     """Indexes into `template(...)` of cells on the map that are not in `area_cells`.
 
     Cells off the map are left out: a client drops them by clipping to the map bounds.

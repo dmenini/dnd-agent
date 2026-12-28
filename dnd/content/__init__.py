@@ -1,6 +1,15 @@
 from dnd.content.db import ContentDB, ContentError
 from dnd.content.loader import default_content, load_content
-from dnd.content.schema.common import Ability, Cell, DamageType, Expr, SpellSchool
+from dnd.content.schema.common import (
+    Ability,
+    AreaShape,
+    AttackKind,
+    Cell,
+    DamageType,
+    Expr,
+    SpellSchool,
+    SpellTargetKind,
+)
 from dnd.content.schema.conditions import ConditionDef
 from dnd.content.schema.creatures import (
     CharacterDef,
@@ -33,9 +42,11 @@ __all__ = [
     "Ability",
     "ActionCost",
     "ActionDef",
+    "AreaShape",
     "AreaTarget",
     "ArmorDef",
     "AttackDef",
+    "AttackKind",
     "Cell",
     "CellTarget",
     "CharacterDef",
@@ -65,6 +76,7 @@ __all__ = [
     "SpellSave",
     "SpellSchool",
     "SpellTarget",
+    "SpellTargetKind",
     "Spellcasting",
     "SubclassDef",
     "Upcast",

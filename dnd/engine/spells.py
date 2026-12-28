@@ -1,7 +1,7 @@
 """Spells: attack profiles, cast options, aims, and the resolution of single-target, area and cell spells."""
 
 from dnd.content import Cell, SpellDef
-from dnd.content.schema.spells import AreaTarget
+from dnd.content.schema.spells import AreaTarget, CellTarget, CreaturesTarget, CreatureTarget, SelfTarget
 from dnd.engine.abilities import ability_mod, variables_for
 from dnd.engine.areas import DIRECTIONS, Direction, area_cells, blocked_indexes, line_cells, template
 from dnd.engine.choices import AimChoice, AimOption, CastChoice, CastOption, IllegalChoice, Option
@@ -14,7 +14,6 @@ from dnd.engine.state import Creature, GameState
 from dnd.engine.visibility import knows
 
 _MELEE_REACH_FT = 5
-_SINGLE_TARGET_KINDS = ("self", "creature", "creatures")
 _DIRECTION_BY_STEP: dict[Cell, Direction] = dict(zip(NEIGHBOR_ORDER, DIRECTIONS, strict=True))
 
 
@@ -93,7 +92,7 @@ def _in_spell_range(state: GameState, actor: Creature, target: Creature, spell: 
 
 
 def _targets_of(state: GameState, actor: Creature, spell: SpellDef) -> list[str]:
-    if spell.target.type == "self":
+    if isinstance(spell.target, SelfTarget):
         return [actor.id]
     return [
         target.id
@@ -101,12 +100,12 @@ def _targets_of(state: GameState, actor: Creature, spell: SpellDef) -> list[str]
         if target.is_alive
         and target.party != actor.party
         and _in_spell_range(state, actor, target, spell)
-        and (spell.target.type == "creature" or knows(state, actor.party, target))
+        and (isinstance(spell.target, CreatureTarget) or knows(state, actor.party, target))
     ]
 
 
 def _target_counts(spell: SpellDef, slots: list[int]) -> dict[int, int]:
-    if spell.target.type != "creatures":
+    if not isinstance(spell.target, CreaturesTarget):
         return {}
     extra_per_level = spell.upcast.count if spell.upcast is not None else 0
     return {slot: spell.target.count + extra_per_level * max(0, slot - spell.level) for slot in slots or [0]}
@@ -121,7 +120,7 @@ def cast_options(state: GameState, actor: Creature) -> list[CastOption]:
             continue
         leveled_slots = [slot for slot in slots if slot > 0]
         targets: list[str] = []
-        if spell.target.type in _SINGLE_TARGET_KINDS:
+        if isinstance(spell.target, SelfTarget | CreatureTarget | CreaturesTarget):
             targets = _targets_of(state, actor, spell)
             if not targets:
                 continue
@@ -178,7 +177,7 @@ def resolve_cast(state: GameState, actor: Creature, choice: CastChoice, events: 
     spell = next(spell for spell in actor.spells if spell.id == choice.spell)
     _announce(actor, spell, choice.slot, events)
     level = choice.slot or 0
-    target_ids = [actor.id] if spell.target.type == "self" else choice.targets
+    target_ids = [actor.id] if isinstance(spell.target, SelfTarget) else choice.targets
     profile = spell_profile(actor, spell, choice.slot) if spell.attack is not None else None
     for target_id in target_ids:
         target = state.creatures[target_id]
@@ -196,7 +195,7 @@ def resolve_cast(state: GameState, actor: Creature, choice: CastChoice, events: 
 
 def needs_aim(spell: SpellDef) -> bool:
     """Area and cell spells are cast in two steps: the cast, then the aim."""
-    return spell.target.type in ("area", "cell")
+    return isinstance(spell.target, AreaTarget | CellTarget)
 
 
 def _key(cell: Cell) -> str:
@@ -220,7 +219,7 @@ def _direction_to(origin: Cell, neighbor: Cell) -> Direction:
 
 def hit_cells(state: GameState, actor: Creature, spell: SpellDef, at: Cell) -> frozenset[Cell]:
     """The cells a spell aimed at `at` affects: the area's cells, or the destination of a cell spell."""
-    if spell.target.type == "cell":
+    if isinstance(spell.target, CellTarget):
         return frozenset({at})
     area = _area(spell)
     if area.shape == "line":
@@ -274,7 +273,7 @@ def aim_option(state: GameState, actor: Creature, spell: SpellDef, slot: int | N
         slot=slot,
         sculpt_max=sculpt_max(state, actor, spell, slot),
     )
-    if spell.target.type == "cell":
+    if isinstance(spell.target, CellTarget):
         option.aims = {_key(cell): [] for cell in _teleport_cells(state, actor, spell)}
         return option
     area = _area(spell)
@@ -330,7 +329,7 @@ def resolve_aim(
     spell allows it) on a success. Sculpted creatures are left out, dead ones skipped.
     """
     _announce(actor, spell, slot, events)
-    if spell.target.type == "cell":
+    if isinstance(spell.target, CellTarget):
         apply_effects(state, actor, actor, spell.effects, spell.id, events, at=choice.at)
         return
     cells = hit_cells(state, actor, spell, choice.at)

@@ -5,7 +5,7 @@ from typing import Annotated, Literal, Self
 
 from pydantic import Field, field_validator, model_validator
 
-from dnd.content.schema.common import Ability, ContentModel, DamageType, Expr, SpellSchool
+from dnd.content.schema.common import Ability, AreaShape, AttackKind, ContentModel, DamageType, Expr, SpellSchool
 from dnd.content.schema.effects import ActionCost, Effect
 from dnd.content.schema.rules import Rule
 
@@ -27,7 +27,7 @@ class CreaturesTarget(ContentModel):
 
 class AreaTarget(ContentModel):
     type: Literal["area"] = Field(description="An area")
-    shape: Literal["cone", "cube", "sphere", "line"] = Field(description="Area shape")
+    shape: AreaShape = Field(description="Area shape")
     size_ft: int = Field(description="Area size in feet")
     origin: Literal["self", "point"] = Field(description="Starts at the caster or at a chosen point")
 
@@ -74,7 +74,7 @@ class SpellDef(ContentModel):
     cost: ActionCost = Field(description="Action economy cost")
     range_ft: int = Field(description="Range in feet")
     target: SpellTarget = Field(description="What the spell targets")
-    attack: Literal["melee", "ranged"] | None = Field(default=None, description="Spell attack roll kind")
+    attack: AttackKind | None = Field(default=None, description="Spell attack roll kind")
     save: SpellSave | None = Field(default=None, description="Saving throw against the spell")
     damage: SpellDamage | None = Field(default=None, description="Damage dealt")
     effects: list[Effect] = Field(
@@ -89,15 +89,15 @@ class SpellDef(ContentModel):
         problems = []
         if self.attack and self.save:
             problems.append("a spell cannot have both attack and save")
-        if self.attack and self.target.type not in ("creature", "creatures"):
+        if self.attack and not isinstance(self.target, CreatureTarget | CreaturesTarget):
             problems.append("attack needs a creature or creatures target")
         if self.cantrip_scaling and self.level != 0:
             problems.append("cantrip_scaling is only for cantrips")
         if self.upcast and self.level < 1:
             problems.append("upcast is only for leveled spells")
-        if self.target.type in ("cell", "self") and (self.attack or self.save):
+        if isinstance(self.target, CellTarget | SelfTarget) and (self.attack or self.save):
             problems.append("cell and self targets have no attack or save")
-        if self.target.type in ("creature", "creatures") and self.save:
+        if isinstance(self.target, CreatureTarget | CreaturesTarget) and self.save:
             problems.append("creature targets cannot have a save (use an area target)")
         if problems:
             raise ValueError("; ".join(problems))

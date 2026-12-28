@@ -1039,6 +1039,12 @@
         "shape": {
           "anyOf": [
             {
+              "enum": [
+                "cone",
+                "cube",
+                "sphere",
+                "line"
+              ],
               "type": "string"
             },
             {

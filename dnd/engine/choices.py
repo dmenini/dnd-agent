@@ -4,7 +4,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from dnd.content import ActionCost, Cell
+from dnd.content import ActionCost, AreaShape, Cell, SpellTargetKind
 
 MAX_WAYPOINTS = 10
 
@@ -59,10 +59,10 @@ class CastOption(_Model):
     spell: str
     level: int
     slots: list[int] = Field(default_factory=list)  # castable slot levels; empty for cantrips
-    target: Literal["self", "creature", "creatures", "area", "cell"]
+    target: SpellTargetKind
     targets: list[str] = Field(default_factory=list)
     count: dict[int, int] = Field(default_factory=dict)  # slot level (0 for cantrips) -> targets to pick
-    shape: str | None = None
+    shape: AreaShape | None = None
     size_ft: int | None = None
     range_ft: int
 

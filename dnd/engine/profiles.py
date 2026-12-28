@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from dnd.content import Ability, DamageType, Effect, Rule, WeaponDef
+from dnd.content import Ability, AttackKind, DamageType, Effect, Rule, WeaponDef
 from dnd.engine.abilities import ability_mod
 from dnd.engine.events import Contribution
 from dnd.engine.state import Creature
@@ -18,7 +18,7 @@ class AttackProfile(BaseModel):
 
     id: str
     name: str
-    kind: Literal["melee", "ranged"]
+    kind: AttackKind
     to_hit: int
     to_hit_parts: list[Contribution]
     reach_ft: int

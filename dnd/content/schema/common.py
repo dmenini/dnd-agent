@@ -23,6 +23,10 @@ DamageType = Literal[
     "thunder",
 ]
 
+AttackKind = Literal["melee", "ranged"]
+AreaShape = Literal["cone", "cube", "sphere", "line"]
+SpellTargetKind = Literal["self", "creature", "creatures", "area", "cell"]
+
 SpellSchool = Literal[
     "abjuration", "conjuration", "divination", "enchantment", "evocation", "illusion", "necromancy", "transmutation"
 ]

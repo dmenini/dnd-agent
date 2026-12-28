@@ -4,7 +4,7 @@ from typing import Annotated, Literal, Self
 
 from pydantic import Field, model_validator
 
-from dnd.content.schema.common import Ability, ContentModel, DamageType, Expr
+from dnd.content.schema.common import Ability, AttackKind, ContentModel, DamageType, Expr
 
 ActionCost = Literal["action", "bonus_action", "reaction", "free"]
 
@@ -68,7 +68,7 @@ class ActionDef(ContentModel):
 class AttackDef(ContentModel):
     id: str = Field(description="Attack id")
     name: str = Field(description="Display name")
-    kind: Literal["melee", "ranged"] = Field(description="Melee or ranged")
+    kind: AttackKind = Field(description="Melee or ranged")
     to_hit: int = Field(description="Attack bonus")
     reach_ft: int = Field(default=5, description="Reach in feet (melee)")
     normal_range_ft: int | None = Field(default=None, description="Normal range in feet (ranged)")

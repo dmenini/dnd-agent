@@ -20,6 +20,7 @@ from dnd.content.schema.predicates import (
     WieldingOneHandedMeleeOnly,
     WieldingShield,
 )
+from dnd.content.schema.spells import AreaTarget
 from dnd.engine.geometry import distance_ft
 from dnd.engine.profiles import AttackProfile
 from dnd.engine.state import Creature, GameState
@@ -89,7 +90,7 @@ def evaluate_predicate(  # noqa: C901, PLR0911, PLR0912
         case SpellSchoolIs(school=school):
             return spell is not None and spell.school == school
         case SpellIsArea():
-            return spell is not None and spell.target.type == "area"
+            return spell is not None and isinstance(spell.target, AreaTarget)
         case WieldingOneHandedMeleeOnly():
             return len(actor.weapons) == 1 and _is_one_handed_melee(actor, actor.weapons[0])
         case SelfHasCondition(condition=condition):
