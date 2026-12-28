@@ -14,6 +14,7 @@ from dnd.engine.choices import (
     OpportunityAttackChoice,
     PendingChoice,
     SimpleChoice,
+    SimpleOption,
     UseChoice,
 )
 from dnd.engine.events import AttackRolled, Event
@@ -336,3 +337,12 @@ async def test_policy_attacks_instead_of_hiding_when_in_reach(arena: Arena) -> N
     members = [("a", "kestrel", "character", "kestrel", (1, 2)), ("b", "wolf", "monster", "wolf", (2, 2))]
     state, _ = arena(REED_ROWS, members, forced_rolls=HERO_FIRST)
     assert isinstance(await _decide(state), AttackChoice)
+
+
+@pytest.mark.asyncio
+async def test_policy_without_cunning_action_moves_instead_of_hiding(arena: Arena) -> None:
+    members = [("a", "wolf", "monster", "wolf", (1, 2)), ("b", "hero", "character", "aria", (9, 2))]
+    state, _ = arena(REED_ROWS, members, forced_rolls=HERO_FIRST)
+    assert state.pending is not None
+    assert any(isinstance(option, SimpleOption) and option.type == "hide" for option in state.pending.options)
+    assert isinstance(await _decide(state), MoveChoice)

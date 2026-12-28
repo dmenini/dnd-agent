@@ -71,14 +71,18 @@ class BasicPolicy:
 
     @staticmethod
     def _hide(pending: PendingChoice, enemies: list[CreatureView], attacks: list[AttackOption]) -> Choice | None:
-        """Hide while no attack can reach an enemy yet. The bonus-action version comes first."""
-        offered = [option for option in pending.options if isinstance(option, SimpleOption) and option.type == "hide"]
+        """Hide with a bonus action (Cunning Action) while no attack can reach an enemy yet. Never spends the action."""
+        offered = [
+            option
+            for option in pending.options
+            if isinstance(option, SimpleOption) and option.type == "hide" and option.cost == "bonus_action"
+        ]
         if not offered or not enemies:
             return None
         enemy_ids = {enemy.id for enemy in enemies}
         if any(enemy_ids & set(option.targets) for option in attacks):
             return None
-        return simple_choice_for(min(offered, key=lambda option: option.cost != "bonus_action"))
+        return simple_choice_for(offered[0])
 
     @staticmethod
     def _healthy(actor: CreatureView) -> bool:
