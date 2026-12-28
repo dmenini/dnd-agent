@@ -135,6 +135,7 @@ export const STRINGS = {
       area: 'Area',
       targets: 'Targets',
       damage: 'Damage',
+      healing: 'Healing',
       toHit: 'To hit',
       reach: 'Reach',
       self: 'Self'

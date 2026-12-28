@@ -46,6 +46,7 @@ function castOption(overrides: Partial<CastOption>): CastOption {
     school: 'evocation',
     description: '',
     damage: null,
+    heal: null,
     ...overrides
   };
 }

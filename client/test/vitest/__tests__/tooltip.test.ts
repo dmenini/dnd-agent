@@ -23,7 +23,8 @@ const BURNING_HANDS: CastOption = {
   effect: 'damage',
   school: 'evocation',
   description: 'A 15 foot cone of flame bursts from your hands.',
-  damage: '3d6 fire'
+  damage: '3d6 fire',
+  heal: null
 };
 
 function chipOf(overrides: Partial<Chip>): Chip {
@@ -128,3 +129,25 @@ it.each([
     expect(tooltipTop(bottom, height, windowHeight)).toBe(top);
   }
 );
+
+it('buildTooltip_for_a_heal_spell_shows_the_healing_dice', () => {
+  const cureWounds: CastOption = {
+    ...BURNING_HANDS,
+    spell: 'cure_wounds',
+    target: 'creature',
+    shape: null,
+    size_ft: null,
+    effect: 'heal',
+    damage: null,
+    heal: '1d8 + wis_mod'
+  };
+  const model = buildTooltip(
+    chipOf({ intent: { kind: 'cast', option: cureWounds } }),
+    WREN
+  )!;
+  expect(model.fields.at(-1)).toEqual({
+    label: 'Healing',
+    value: '1d8 + wis_mod'
+  });
+  expect(model.fields.some((field) => field.label === 'Damage')).toBe(false);
+});

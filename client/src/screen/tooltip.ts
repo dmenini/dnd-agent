@@ -72,6 +72,9 @@ function spellTooltip(
   if (option.damage !== null) {
     list.push({ label: fields.damage, value: option.damage });
   }
+  if (option.heal !== null) {
+    list.push({ label: fields.healing, value: option.heal });
+  }
   return {
     kind: 'Spell',
     name: option.name || option.label,

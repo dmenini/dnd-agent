@@ -28,7 +28,8 @@ const CAST_OPTION: CastOption = {
   effect: 'damage',
   school: 'evocation',
   description: '',
-  damage: '1d4 + 1 force'
+  damage: '1d4 + 1 force',
+  heal: null
 };
 const MAGIC_MISSILE: Intent = { kind: 'cast', option: CAST_OPTION };
 const VIEW = makeView({
