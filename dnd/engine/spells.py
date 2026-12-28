@@ -199,6 +199,7 @@ def cast_options(state: GameState, actor: Creature) -> list[CastOption]:
                 school=spell.school,
                 description=spell.description,
                 damage=f"{spell.damage.amount} {spell.damage.damage_type}" if spell.damage is not None else None,
+                heal=str(spell.heal) if spell.heal is not None else None,
             )
         )
     return options

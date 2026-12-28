@@ -72,6 +72,7 @@ class CastOption(_Model):
     school: str = ""
     description: str = ""
     damage: str | None = None  # for example "3d6 fire"; None when the spell does no damage
+    heal: str | None = None  # for example "1d8 + wis_mod"; None when the spell does not heal
 
 
 class AimOption(_Model):

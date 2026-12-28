@@ -321,3 +321,13 @@ def test_cast_option_carries_spell_details(arena: Arena) -> None:
     assert burning_hands.damage == "3d6 fire"
     assert burning_hands.description.startswith("A 15 foot cone")
     assert options["magic_missile"].damage is not None
+
+
+def test_heal_spell_option_carries_the_heal_expression(
+    make_spell: Callable[..., SpellDef], wren_game: Callable[..., GameState]
+) -> None:
+    spell = make_spell("mend", target={"type": "creature", "side": "ally"}, heal="1d8 + wis_mod")
+    state = wren_game([spell], [WREN, ARIA_ALLY, WOLF_NEAR], ROWS)
+    option = _offered(state, "mend")
+    assert option is not None
+    assert (option.heal, option.damage) == ("1d8 + wis_mod", None)

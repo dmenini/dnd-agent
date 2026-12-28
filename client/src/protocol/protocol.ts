@@ -951,6 +951,7 @@ export type Damage2 = string | null;
 export type Description1 = string;
 export type Distinct = boolean;
 export type Effect = "damage" | "heal" | "buff" | "control" | "cure" | "other";
+export type Heal = string | null;
 export type Label4 = string;
 export type Level1 = number;
 export type Name5 = string;
@@ -1720,6 +1721,7 @@ export interface CastOption {
   description: Description1;
   distinct: Distinct;
   effect: Effect;
+  heal: Heal;
   label: Label4;
   level: Level1;
   name: Name5;

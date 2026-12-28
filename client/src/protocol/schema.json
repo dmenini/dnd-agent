@@ -1199,6 +1199,18 @@
           "title": "Effect",
           "type": "string"
         },
+        "heal": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Heal"
+        },
         "label": {
           "title": "Label",
           "type": "string"
@@ -1306,7 +1318,8 @@
         "name",
         "school",
         "description",
-        "damage"
+        "damage",
+        "heal"
       ],
       "title": "CastOption",
       "type": "object"
