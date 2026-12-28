@@ -1,5 +1,112 @@
 {
   "$defs": {
+    "AbilityCheckRolled": {
+      "additionalProperties": false,
+      "properties": {
+        "ability": {
+          "enum": [
+            "str",
+            "dex",
+            "con",
+            "int",
+            "wis",
+            "cha"
+          ],
+          "title": "Ability",
+          "type": "string"
+        },
+        "actor": {
+          "title": "Actor",
+          "type": "string"
+        },
+        "contributions": {
+          "items": {
+            "$ref": "#/$defs/Contribution"
+          },
+          "title": "Contributions",
+          "type": "array"
+        },
+        "d20": {
+          "$ref": "#/$defs/D20Result"
+        },
+        "dc": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Dc"
+        },
+        "skill": {
+          "anyOf": [
+            {
+              "enum": [
+                "acrobatics",
+                "animal_handling",
+                "arcana",
+                "athletics",
+                "deception",
+                "history",
+                "insight",
+                "intimidation",
+                "investigation",
+                "medicine",
+                "nature",
+                "perception",
+                "performance",
+                "persuasion",
+                "religion",
+                "sleight_of_hand",
+                "stealth",
+                "survival"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Skill"
+        },
+        "success": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Success"
+        },
+        "total": {
+          "title": "Total",
+          "type": "integer"
+        },
+        "type": {
+          "const": "ability_check_rolled",
+          "default": "ability_check_rolled",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "actor",
+        "ability",
+        "skill",
+        "d20",
+        "contributions",
+        "total",
+        "dc",
+        "success"
+      ],
+      "title": "AbilityCheckRolled",
+      "type": "object"
+    },
     "ActionDef": {
       "additionalProperties": false,
       "properties": {
@@ -2666,6 +2773,7 @@
           "items": {
             "discriminator": {
               "mapping": {
+                "ability_check_rolled": "#/$defs/AbilityCheckRolled",
                 "action_taken": "#/$defs/ActionTaken",
                 "attack_rolled": "#/$defs/AttackRolled",
                 "concentration_ended": "#/$defs/ConcentrationEnded",
@@ -2716,6 +2824,9 @@
               },
               {
                 "$ref": "#/$defs/SavingThrowRolled"
+              },
+              {
+                "$ref": "#/$defs/AbilityCheckRolled"
               },
               {
                 "$ref": "#/$defs/DamageDealt"
@@ -2776,6 +2887,7 @@
           "items": {
             "discriminator": {
               "mapping": {
+                "ability_check_rolled": "#/$defs/AbilityCheckRolled",
                 "action_taken": "#/$defs/ActionTaken",
                 "attack_rolled": "#/$defs/AttackRolled",
                 "concentration_ended": "#/$defs/ConcentrationEnded",
@@ -2826,6 +2938,9 @@
               },
               {
                 "$ref": "#/$defs/SavingThrowRolled"
+              },
+              {
+                "$ref": "#/$defs/AbilityCheckRolled"
               },
               {
                 "$ref": "#/$defs/DamageDealt"
@@ -4319,7 +4434,7 @@
             }
           ],
           "default": null,
-          "description": "For saving_throw only: restrict to this ability",
+          "description": "For saving_throw and ability_check: restrict to this ability",
           "title": "Ability"
         },
         "add": {
@@ -4352,6 +4467,7 @@
             "damage_roll",
             "crit_threshold",
             "saving_throw",
+            "ability_check",
             "speed",
             "sculpt_count",
             "healing",
@@ -4448,6 +4564,39 @@
           "default": null,
           "description": "Overrides the result with this value",
           "title": "Set"
+        },
+        "skill": {
+          "anyOf": [
+            {
+              "enum": [
+                "acrobatics",
+                "animal_handling",
+                "arcana",
+                "athletics",
+                "deception",
+                "history",
+                "insight",
+                "intimidation",
+                "investigation",
+                "medicine",
+                "nature",
+                "perception",
+                "performance",
+                "persuasion",
+                "religion",
+                "sleight_of_hand",
+                "stealth",
+                "survival"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "For ability_check only: restrict to this skill",
+          "title": "Skill"
         },
         "vulnerable": {
           "default": [],
@@ -4586,6 +4735,7 @@
         "scope",
         "when",
         "ability",
+        "skill",
         "add",
         "advantage",
         "disadvantage",

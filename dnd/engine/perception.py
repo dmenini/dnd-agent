@@ -7,6 +7,7 @@ from typing import assert_never
 from dnd.content import Cell
 from dnd.engine.events import (
     UNKNOWN,
+    AbilityCheckRolled,
     ActionTaken,
     AttackRolled,
     ConcentrationEnded,
@@ -88,6 +89,8 @@ def _perceive(perceiver: _Perceiver, event: Event) -> Event | None:  # noqa: C90
             return (
                 event if perceiver.owns(event.actor) else event.model_copy(update={"contributions": [], "total": None})
             )
+        case AbilityCheckRolled():
+            return event if perceiver.owns(event.actor) else None
         case CreatureDowned() | ConditionAdded() | ConditionRemoved():
             return event if perceiver.knows(event.target) else None
         case Moved():

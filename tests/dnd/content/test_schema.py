@@ -339,3 +339,11 @@ def test_expertise_needs_proficiency(content: ContentDB) -> None:
     with pytest.raises(ContentError, match="expertise"):
         content.extend(characters={"aria": aria.model_copy(update={"expertise": ["stealth"]})})
     content.extend(characters={"aria": aria.model_copy(update={"skills": ["stealth"], "expertise": ["stealth"]})})
+
+
+def test_expertise_accepts_class_skill(content: ContentDB) -> None:
+    aria = content.characters["aria"]
+    class_def = content.classes[aria.class_id].model_copy(update={"skills": ["stealth"]})
+    content.extend(
+        classes={class_def.id: class_def}, characters={"aria": aria.model_copy(update={"expertise": ["stealth"]})}
+    )

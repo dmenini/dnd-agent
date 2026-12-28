@@ -11,8 +11,10 @@ from dnd.content import (
     FeatureDef,
     MonsterDef,
     SaveEffect,
+    Skill,
 )
 from dnd.engine import apply, new_game
+from dnd.engine.checks import roll_check
 from dnd.engine.choices import (
     AttackChoice,
     AttackOption,
@@ -25,7 +27,15 @@ from dnd.engine.choices import (
 )
 from dnd.engine.combat import apply_damage, take_damage
 from dnd.engine.durations import add_condition
-from dnd.engine.events import AttackRolled, ConditionAdded, ConditionRemoved, DamageDealt, Event, SavingThrowRolled
+from dnd.engine.events import (
+    AbilityCheckRolled,
+    AttackRolled,
+    ConditionAdded,
+    ConditionRemoved,
+    DamageDealt,
+    Event,
+    SavingThrowRolled,
+)
 from dnd.engine.predicates import condition_ids
 from dnd.engine.savingthrows import saving_throw
 from dnd.engine.state import ActiveCondition, GameState
@@ -120,6 +130,23 @@ def test_rage_gives_advantage_on_strength_saves_only(game: GameState, ability: A
     saving_throw(game, game.creatures["torva"], ability, SAVE_DC, events, purpose="effect")
     (rolled,) = [event for event in events if isinstance(event, SavingThrowRolled)]
     assert rolled.d20.mode == mode
+
+
+@pytest.mark.parametrize(
+    ("raging", "ability", "skill", "dice_rolled"),
+    [(True, "str", "athletics", 2), (False, "str", "athletics", 1), (True, "dex", "acrobatics", 1)],
+    ids=["raging_str", "calm_str", "raging_dex"],
+)
+def test_rage_gives_advantage_on_strength_checks(
+    game: GameState, raging: bool, ability: Ability, skill: Skill, dice_rolled: int
+) -> None:
+    if raging:
+        game = _rage(game)
+    game.dice.forced.extend(STRONG_ROLLS)
+    events: list[Event] = []
+    roll_check(game, "torva", ability=ability, skill=skill, events=events)
+    (rolled,) = [event for event in events if isinstance(event, AbilityCheckRolled)]
+    assert len(rolled.d20.rolls) == dice_rolled
 
 
 def test_rage_lasts_with_an_attack(game: GameState) -> None:

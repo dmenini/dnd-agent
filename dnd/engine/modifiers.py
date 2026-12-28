@@ -4,7 +4,7 @@ from collections.abc import Iterable
 
 from pydantic import BaseModel, ConfigDict
 
-from dnd.content import Ability, DamageType, QueryKind, Rule, SpellDef
+from dnd.content import Ability, DamageType, QueryKind, Rule, Skill, SpellDef
 from dnd.engine.abilities import variables_for
 from dnd.engine.dice import RollMode
 from dnd.engine.events import Contribution
@@ -32,6 +32,7 @@ class Query(BaseModel):
     source: str | None = None  # a saving throw's caster, for `source_visible`
     attack: AttackProfile | None = None
     ability: Ability | None = None
+    skill: Skill | None = None
     spell: SpellDef | None = None
     spell_level: int = 0
     modes_only: bool = False  # previews: only advantage and disadvantage matter, so roll no dice
@@ -81,8 +82,11 @@ def query(state: GameState, request: Query) -> QueryResult:
         for source, rule in rules:
             if rule.affects != request.kind or rule.scope != scope:
                 continue
-            if request.kind == "saving_throw" and rule.ability is not None and rule.ability != request.ability:
-                continue
+            if request.kind in ("saving_throw", "ability_check"):
+                if rule.ability is not None and rule.ability != request.ability:
+                    continue
+                if rule.skill is not None and rule.skill != request.skill:
+                    continue
             if rule.when is not None and not evaluate_predicate(
                 state, rule.when, actor, target, request.attack, request.spell, save_source
             ):
