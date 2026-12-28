@@ -25,7 +25,9 @@ vi.mock('pixi.js', () => ({
     destroy = pixi.destroy;
   }
 }));
-vi.mock('../../../src/map/renderBoard', () => ({ renderBoard: vi.fn() }));
+vi.mock('../../../src/map/renderBoard', () => ({
+  renderBoard: vi.fn(() => ({ tokens: new Map(), effects: {} }))
+}));
 vi.mock('../../../src/map/renderOverlay', () => ({ renderOverlay: vi.fn() }));
 
 function makeView(width: number): PartyView {
