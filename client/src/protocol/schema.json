@@ -100,6 +100,113 @@
           "default": null,
           "description": "Resource id spent on use",
           "title": "Uses"
+        },
+        "when": {
+          "anyOf": [
+            {
+              "discriminator": {
+                "mapping": {
+                  "actor_turn": "#/$defs/ActorTurn",
+                  "all": "#/$defs/AllOf",
+                  "ally_adjacent_to_target": "#/$defs/AllyAdjacentToTarget",
+                  "any": "#/$defs/AnyOf",
+                  "attack_is_melee": "#/$defs/AttackIsMelee",
+                  "attack_is_ranged": "#/$defs/AttackIsRanged",
+                  "attack_is_weapon": "#/$defs/AttackIsWeapon",
+                  "attack_uses_ability": "#/$defs/AttackUsesAbility",
+                  "marked": "#/$defs/Marked",
+                  "not": "#/$defs/Not",
+                  "self_has_condition": "#/$defs/SelfHasCondition",
+                  "self_incapacitated": "#/$defs/SelfIncapacitated",
+                  "source_visible": "#/$defs/SourceVisible",
+                  "spell_is_area": "#/$defs/SpellIsArea",
+                  "spell_min_level": "#/$defs/SpellMinLevel",
+                  "spell_school": "#/$defs/SpellSchoolIs",
+                  "target_has_condition": "#/$defs/TargetHasCondition",
+                  "target_wears_metal_armor": "#/$defs/TargetWearsMetalArmor",
+                  "target_within": "#/$defs/TargetWithin",
+                  "wearing_armor": "#/$defs/WearingArmor",
+                  "wielding_one_handed_melee_only": "#/$defs/WieldingOneHandedMeleeOnly",
+                  "wielding_shield": "#/$defs/WieldingShield"
+                },
+                "propertyName": "type"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/WearingArmor"
+                },
+                {
+                  "$ref": "#/$defs/WieldingShield"
+                },
+                {
+                  "$ref": "#/$defs/AttackIsMelee"
+                },
+                {
+                  "$ref": "#/$defs/AttackIsRanged"
+                },
+                {
+                  "$ref": "#/$defs/WieldingOneHandedMeleeOnly"
+                },
+                {
+                  "$ref": "#/$defs/SelfHasCondition"
+                },
+                {
+                  "$ref": "#/$defs/TargetHasCondition"
+                },
+                {
+                  "$ref": "#/$defs/AllyAdjacentToTarget"
+                },
+                {
+                  "$ref": "#/$defs/TargetWithin"
+                },
+                {
+                  "$ref": "#/$defs/AttackIsWeapon"
+                },
+                {
+                  "$ref": "#/$defs/TargetWearsMetalArmor"
+                },
+                {
+                  "$ref": "#/$defs/SpellSchoolIs"
+                },
+                {
+                  "$ref": "#/$defs/SpellIsArea"
+                },
+                {
+                  "$ref": "#/$defs/SpellMinLevel"
+                },
+                {
+                  "$ref": "#/$defs/Marked"
+                },
+                {
+                  "$ref": "#/$defs/AttackUsesAbility"
+                },
+                {
+                  "$ref": "#/$defs/ActorTurn"
+                },
+                {
+                  "$ref": "#/$defs/SourceVisible"
+                },
+                {
+                  "$ref": "#/$defs/SelfIncapacitated"
+                },
+                {
+                  "$ref": "#/$defs/AllOf"
+                },
+                {
+                  "$ref": "#/$defs/AnyOf"
+                },
+                {
+                  "$ref": "#/$defs/Not"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Predicate evaluated with the user as actor; the action is offered only while true",
+          "title": "When"
         }
       },
       "required": [
@@ -109,6 +216,7 @@
         "cost",
         "uses",
         "target",
+        "when",
         "effects"
       ],
       "title": "ActionDef",

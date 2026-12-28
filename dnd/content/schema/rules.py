@@ -54,3 +54,10 @@ class Rule(ContentModel):
             msg = f"resist, immune and vulnerable are allowed only for damage_taken, not {self.affects}"
             raise ValueError(msg)
         return self
+
+    @model_validator(mode="after")
+    def _no_incoming_damage_taken(self) -> Self:
+        if self.scope == "incoming" and self.affects == "damage_taken":
+            msg = "scope incoming is not allowed for damage_taken: use scope self, the owner takes the damage"
+            raise ValueError(msg)
+        return self

@@ -12,6 +12,7 @@ from dnd.engine.choices import (
     OpportunityAttackChoice,
     SimpleChoice,
     UseChoice,
+    UseOption,
 )
 from dnd.engine.combat import _adjust, take_damage
 from dnd.engine.durations import add_condition
@@ -347,3 +348,26 @@ def test_danger_sense_needs_a_seen_source_and_a_clear_head(
     saving_throw(game, torva, "dex", SAVE_DC, events, purpose="effect", source=caster)  # type: ignore[arg-type]
     (rolled,) = [event for event in events if isinstance(event, SavingThrowRolled)]
     assert rolled.d20.mode == mode
+
+
+def test_frenzy_exhaustion_after_full_duration(game: GameState) -> None:
+    game = _rage(game, "frenzied_rage")
+    for _ in range(ROUNDS_OF_RAGE):
+        game, _ = _swing(game, [MISS])
+        game, _ = _end_turn(game)
+        game, _ = _end_turn(game)
+    conditions = _conditions(game)
+    assert "raging" not in conditions
+    assert "exhaustion" in conditions
+    assert "frenzied" not in conditions
+
+
+def test_rage_is_not_offered_while_raging(game: GameState) -> None:
+    def rage_actions(state: GameState) -> list[str]:
+        assert state.pending is not None
+        return [o.action for o in state.pending.options if isinstance(o, UseOption)]
+
+    assert {"rage", "frenzied_rage"} <= set(rage_actions(game))
+    game = _rage(game)
+    assert game.pending is not None
+    assert not {"rage", "frenzied_rage"} & set(rage_actions(game))

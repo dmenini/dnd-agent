@@ -19,6 +19,7 @@ class:
           description: Enter a rage for up to 10 rounds.
           cost: bonus_action
           uses: rage
+          when: {type: not, of: {type: self_has_condition, condition: raging}}
           target: self
           effects:
             - {type: apply_condition, condition: raging, until: {type: rounds, rounds: 10}}
@@ -61,7 +62,8 @@ subclasses:
             description: Enter a rage and a frenzy for up to 10 rounds.
             cost: bonus_action
             uses: rage
+            when: {type: not, of: {type: self_has_condition, condition: raging}}
             target: self
             effects:
               - {type: apply_condition, condition: raging, until: {type: rounds, rounds: 10}}
-              - {type: apply_condition, condition: frenzied, until: {type: rounds, rounds: 10}}
+              - {type: apply_condition, condition: frenzied}

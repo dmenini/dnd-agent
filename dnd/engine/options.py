@@ -7,7 +7,7 @@ from dnd.engine.events import Contribution
 from dnd.engine.geometry import distance_ft, line_of_sight
 from dnd.engine.modifiers import Query, query, roll_mode
 from dnd.engine.movement import provokers_by_cell, reachable_for
-from dnd.engine.predicates import ADJACENT_FT, condition_ids, is_incapacitated
+from dnd.engine.predicates import ADJACENT_FT, condition_ids, evaluate_predicate, is_incapacitated
 from dnd.engine.profiles import AttackProfile, attack_profiles
 from dnd.engine.spells import cast_options
 from dnd.engine.state import Creature, GameState
@@ -195,7 +195,8 @@ def can_use(state: GameState, actor: Creature, action: ActionDef) -> bool:
     }[action.cost]
     has_resource = action.uses is None or actor.resources.get(action.uses, 0) >= 1
     has_item = action.id not in state.consumables or actor.items.get(action.id, 0) >= 1
-    return has_cost and has_resource and has_item
+    allowed = action.when is None or evaluate_predicate(state, action.when, actor, None, None)
+    return has_cost and has_resource and has_item and allowed
 
 
 def _use_targets(state: GameState, actor: Creature, action: ActionDef) -> list[str]:

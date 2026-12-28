@@ -3,7 +3,16 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from dnd.content import ContentDB, ContentError, FeatureDef, WeaponDef, default_content, load_content
+from dnd.content import (
+    ConditionDef,
+    ContentDB,
+    ContentError,
+    FeatureDef,
+    TriggerDef,
+    WeaponDef,
+    default_content,
+    load_content,
+)
 
 CLUB = WeaponDef(id="club", name="Club", category="simple", kind="melee", damage="1d4", damage_type="bludgeoning")
 WEAPON_PREFIX = "- id: x\n  name: X\n  category: simple\n  kind: melee\n  damage: 1d4\n"
@@ -90,3 +99,16 @@ def test_unknown_condition_in_reckless_attack_is_rejected(content: ContentDB) ->
     feature = FeatureDef(id="wild", name="Wild", description="Test", reckless_attack="no_such_condition")
     with pytest.raises(ContentError, match="no_such_condition"):
         content.extend(monsters={"wolf": wolf.model_copy(update={"traits": [feature]})})
+
+
+def test_unknown_condition_in_ends_when_is_rejected(content: ContentDB) -> None:
+    condition = ConditionDef(id="odd", name="Odd", description="Test", ends_when=["no_such_condition"])
+    with pytest.raises(ContentError, match="no_such_condition"):
+        content.extend(conditions={"odd": condition})
+
+
+def test_unknown_condition_in_a_trigger_is_rejected(content: ContentDB) -> None:
+    trigger = TriggerDef.model_validate({"on": "condition_ended", "condition": "no_such_condition", "effects": []})
+    condition = ConditionDef(id="odd", name="Odd", description="Test", triggers=[trigger])
+    with pytest.raises(ContentError, match="no_such_condition"):
+        content.extend(conditions={"odd": condition})

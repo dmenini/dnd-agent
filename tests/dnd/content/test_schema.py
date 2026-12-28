@@ -228,6 +228,11 @@ def test_damage_types_are_rejected_outside_damage_taken() -> None:
         Rule(affects="speed", resist=["slashing"])
 
 
+def test_incoming_scope_is_rejected_for_damage_taken() -> None:
+    with pytest.raises(ValidationError, match="use scope self"):
+        Rule(affects="damage_taken", scope="incoming", resist=["slashing"])
+
+
 @pytest.mark.parametrize(
     ("fields", "message_part"),
     [

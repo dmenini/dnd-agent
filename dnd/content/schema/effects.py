@@ -5,6 +5,7 @@ from typing import Annotated, Literal, Self
 from pydantic import Field, model_validator
 
 from dnd.content.schema.common import Ability, AttackKind, Boundary, ContentModel, DamageType, Expr
+from dnd.content.schema.predicates import Predicate
 
 ActionCost = Literal["action", "bonus_action", "reaction", "free"]
 
@@ -108,6 +109,9 @@ class ActionDef(ContentModel):
     cost: ActionCost = Field(description="Action economy cost")
     uses: str | None = Field(default=None, description="Resource id spent on use")
     target: Literal["self", "self_or_adjacent"] = Field(description="Who can be targeted")
+    when: Predicate | None = Field(
+        default=None, description="Predicate evaluated with the user as actor; the action is offered only while true"
+    )
     effects: list[Effect] = Field(description="Effects applied on use")
 
 

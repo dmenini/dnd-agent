@@ -14,6 +14,7 @@ from dnd.engine import apply, load_game, new_game, party_view, save_game
 from dnd.engine.choices import (
     AimChoice,
     AttackChoice,
+    AttackOption,
     CastChoice,
     Choice,
     MoveChoice,
@@ -458,3 +459,21 @@ def test_npc_passes_the_cure_condition(arena: Arena, condition: str | None, expe
     # With two curable conditions the cast needs the condition id; without it the step is not offered.
     assert (choice.condition if isinstance(choice, CastChoice) else None) == expected
     assert (choice is not None) == (condition is not None)
+
+
+@pytest.mark.parametrize(
+    ("planned", "allowed", "cost", "expected"),
+    [
+        (True, True, "action", AttackChoice(attack="axe", target="wolf", reckless=True)),
+        (True, False, "action", AttackChoice(attack="axe", target="wolf", reckless=False)),
+        (False, True, "action", AttackChoice(attack="axe", target="wolf", reckless=False)),
+        (False, False, "bonus_action", AttackChoice(attack="axe", target="wolf", bonus=True)),
+    ],
+)
+def test_attack_step_sets_reckless_and_bonus_from_the_option(
+    planned: bool, allowed: bool, cost: str, expected: AttackChoice
+) -> None:
+    option = AttackOption(label="Axe", cost=cost, attack="axe", targets=["wolf"], reckless=allowed)  # type: ignore[arg-type]
+    pending = PendingChoice(actor="torva", kind="turn", options=[option])
+    step = AttackStep(attack="axe", target="wolf", reckless=planned)
+    assert _match(step, pending, {}) == expected

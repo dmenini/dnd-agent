@@ -24,7 +24,6 @@ from dnd.engine.view import CreatureView, PartyView
 
 MIN_BLESSED = 2  # allies a buff must reach to be worth a concentration
 RAGE_ACTION = "rage"  # the plain rage; Frenzied Rage costs a level of exhaustion, so the policy never picks it
-RAGING_CONDITION = "raging"  # the engine still offers Rage while raging; the policy would waste a use
 DEFAULT_REACH_FT = 5
 
 
@@ -75,7 +74,7 @@ class BasicPolicy:
         option = next(
             (item for item in pending.options if isinstance(item, UseOption) and item.action == RAGE_ACTION), None
         )
-        if option is None or not option.targets or RAGING_CONDITION in actor.conditions:
+        if option is None or not option.targets:
             return None
         move = next((item for item in pending.options if isinstance(item, MoveOption)), None)
         movement_left = max(move.reachable.values(), default=0) if move is not None else 0

@@ -13,14 +13,13 @@ _UNCONSCIOUS_HOOKS: tuple[Hook, ...] = ("took_damage", "condition_ended")
 
 
 class HookContext(BaseModel):
-    """What a hook knows: the attack, the damage amount, the condition that ended, and whether a trigger caused it."""
+    """What a hook knows: the attack, the damage amount, and the condition that ended."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     attack: AttackProfile | None = None
     damage: int = 0
     condition: str | None = None
-    from_trigger: bool = False
 
 
 def _triggers_of(state: GameState, creature: Creature) -> list[tuple[str, TriggerDef]]:

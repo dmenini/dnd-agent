@@ -559,142 +559,8 @@ export type Target9 = "self" | "self_or_adjacent";
  * Resource id spent on use
  */
 export type Uses = string | null;
-export type Actions = ActionDef[];
-export type Ability3 = "str" | "dex" | "con" | "int" | "wis" | "cha" | null;
-export type Damage = string;
-export type DamageParts = Contribution[];
-export type DamageType2 =
-  | "acid"
-  | "bludgeoning"
-  | "cold"
-  | "fire"
-  | "force"
-  | "lightning"
-  | "necrotic"
-  | "piercing"
-  | "poison"
-  | "psychic"
-  | "radiant"
-  | "slashing"
-  | "thunder";
-export type Id1 = string;
-export type Kind1 = "melee" | "ranged";
-export type LongRangeFt = number | null;
-export type Name1 = string;
-export type NormalRangeFt = number | null;
-export type OnHit = (
-  | DamageEffect
-  | HealEffect
-  | SplitHealEffect
-  | ApplyConditionEffect
-  | RemoveConditionEffect
-  | GrantActionEffect
-  | PushEffect
-  | TeleportEffect
-  | SaveEffect
-)[];
-export type ReachFt = number;
 /**
- * For saving_throw only: restrict to this ability
- */
-export type Ability4 = "str" | "dex" | "con" | "int" | "wis" | "cha" | null;
-/**
- * Value added to the result
- */
-export type Add = number | string | null;
-/**
- * Grants advantage
- */
-export type Advantage = boolean;
-/**
- * Which query this rule modifies
- */
-export type Affects =
-  | "armor_class"
-  | "attack_roll"
-  | "damage_roll"
-  | "crit_threshold"
-  | "saving_throw"
-  | "speed"
-  | "sculpt_count"
-  | "healing"
-  | "damage_taken";
-/**
- * Hits are automatic critical hits
- */
-export type AutoCrit = boolean;
-/**
- * Automatically fails (saving throws)
- */
-export type AutoFail = boolean;
-/**
- * Imposes disadvantage
- */
-export type Disadvantage = boolean;
-/**
- * For damage_taken only: damage types ignored
- */
-export type Immune = (
-  | "acid"
-  | "bludgeoning"
-  | "cold"
-  | "fire"
-  | "force"
-  | "lightning"
-  | "necrotic"
-  | "piercing"
-  | "poison"
-  | "psychic"
-  | "radiant"
-  | "slashing"
-  | "thunder"
-)[];
-/**
- * For damage_taken only: damage types halved
- */
-export type Resist = (
-  | "acid"
-  | "bludgeoning"
-  | "cold"
-  | "fire"
-  | "force"
-  | "lightning"
-  | "necrotic"
-  | "piercing"
-  | "poison"
-  | "psychic"
-  | "radiant"
-  | "slashing"
-  | "thunder"
-)[];
-/**
- * `self`: the owner is the query's actor. `incoming`: the owner is the query's target
- */
-export type Scope = "self" | "incoming";
-/**
- * Overrides the result with this value
- */
-export type Set1 = number | null;
-/**
- * For damage_taken only: damage types doubled
- */
-export type Vulnerable = (
-  | "acid"
-  | "bludgeoning"
-  | "cold"
-  | "fire"
-  | "force"
-  | "lightning"
-  | "necrotic"
-  | "piercing"
-  | "poison"
-  | "psychic"
-  | "radiant"
-  | "slashing"
-  | "thunder"
-)[];
-/**
- * Predicate evaluated against the query's actor and target
+ * Predicate evaluated with the user as actor; the action is offered only while true
  */
 export type When =
   | WearingArmor
@@ -815,7 +681,7 @@ export type Type68 = "marked";
 /**
  * Ability
  */
-export type Ability5 = "str" | "dex" | "con" | "int" | "wis" | "cha";
+export type Ability3 = "str" | "dex" | "con" | "int" | "wis" | "cha";
 /**
  * The attack is rolled with the ability
  */
@@ -924,6 +790,167 @@ export type Of1 = (
  * All sub-predicates hold
  */
 export type Type75 = "all";
+export type Actions = ActionDef[];
+export type Ability4 = "str" | "dex" | "con" | "int" | "wis" | "cha" | null;
+export type Damage = string;
+export type DamageParts = Contribution[];
+export type DamageType2 =
+  | "acid"
+  | "bludgeoning"
+  | "cold"
+  | "fire"
+  | "force"
+  | "lightning"
+  | "necrotic"
+  | "piercing"
+  | "poison"
+  | "psychic"
+  | "radiant"
+  | "slashing"
+  | "thunder";
+export type Id1 = string;
+export type Kind1 = "melee" | "ranged";
+export type LongRangeFt = number | null;
+export type Name1 = string;
+export type NormalRangeFt = number | null;
+export type OnHit = (
+  | DamageEffect
+  | HealEffect
+  | SplitHealEffect
+  | ApplyConditionEffect
+  | RemoveConditionEffect
+  | GrantActionEffect
+  | PushEffect
+  | TeleportEffect
+  | SaveEffect
+)[];
+export type ReachFt = number;
+/**
+ * For saving_throw only: restrict to this ability
+ */
+export type Ability5 = "str" | "dex" | "con" | "int" | "wis" | "cha" | null;
+/**
+ * Value added to the result
+ */
+export type Add = number | string | null;
+/**
+ * Grants advantage
+ */
+export type Advantage = boolean;
+/**
+ * Which query this rule modifies
+ */
+export type Affects =
+  | "armor_class"
+  | "attack_roll"
+  | "damage_roll"
+  | "crit_threshold"
+  | "saving_throw"
+  | "speed"
+  | "sculpt_count"
+  | "healing"
+  | "damage_taken";
+/**
+ * Hits are automatic critical hits
+ */
+export type AutoCrit = boolean;
+/**
+ * Automatically fails (saving throws)
+ */
+export type AutoFail = boolean;
+/**
+ * Imposes disadvantage
+ */
+export type Disadvantage = boolean;
+/**
+ * For damage_taken only: damage types ignored
+ */
+export type Immune = (
+  | "acid"
+  | "bludgeoning"
+  | "cold"
+  | "fire"
+  | "force"
+  | "lightning"
+  | "necrotic"
+  | "piercing"
+  | "poison"
+  | "psychic"
+  | "radiant"
+  | "slashing"
+  | "thunder"
+)[];
+/**
+ * For damage_taken only: damage types halved
+ */
+export type Resist = (
+  | "acid"
+  | "bludgeoning"
+  | "cold"
+  | "fire"
+  | "force"
+  | "lightning"
+  | "necrotic"
+  | "piercing"
+  | "poison"
+  | "psychic"
+  | "radiant"
+  | "slashing"
+  | "thunder"
+)[];
+/**
+ * `self`: the owner is the query's actor. `incoming`: the owner is the query's target
+ */
+export type Scope = "self" | "incoming";
+/**
+ * Overrides the result with this value
+ */
+export type Set1 = number | null;
+/**
+ * For damage_taken only: damage types doubled
+ */
+export type Vulnerable = (
+  | "acid"
+  | "bludgeoning"
+  | "cold"
+  | "fire"
+  | "force"
+  | "lightning"
+  | "necrotic"
+  | "piercing"
+  | "poison"
+  | "psychic"
+  | "radiant"
+  | "slashing"
+  | "thunder"
+)[];
+/**
+ * Predicate evaluated against the query's actor and target
+ */
+export type When1 =
+  | WearingArmor
+  | WieldingShield
+  | AttackIsMelee
+  | AttackIsRanged
+  | WieldingOneHandedMeleeOnly
+  | SelfHasCondition
+  | TargetHasCondition
+  | AllyAdjacentToTarget
+  | TargetWithin
+  | AttackIsWeapon
+  | TargetWearsMetalArmor
+  | SpellSchoolIs
+  | SpellIsArea
+  | SpellMinLevel
+  | Marked
+  | AttackUsesAbility
+  | ActorTurn
+  | SourceVisible
+  | SelfIncapacitated
+  | AllOf
+  | AnyOf
+  | Not
+  | null;
 export type Rules = Rule[];
 export type Source3 = "weapon" | "spell";
 export type ToHit = number;
@@ -1557,6 +1584,7 @@ export interface ActionDef {
   name: Name;
   target: Target9;
   uses: Uses;
+  when: When;
 }
 export interface DamageEffect {
   amount: Amount2;
@@ -1619,39 +1647,6 @@ export interface SaveEffect {
   on_success: OnSuccess;
   type: Type53;
 }
-export interface AttackProfile {
-  ability: Ability3;
-  damage: Damage;
-  damage_parts: DamageParts;
-  damage_type: DamageType2;
-  id: Id1;
-  kind: Kind1;
-  long_range_ft: LongRangeFt;
-  name: Name1;
-  normal_range_ft: NormalRangeFt;
-  on_hit: OnHit;
-  reach_ft: ReachFt;
-  rules: Rules;
-  source: Source3;
-  to_hit: ToHit;
-  to_hit_parts: ToHitParts;
-  weapon: WeaponDef | null;
-}
-export interface Rule {
-  ability: Ability4;
-  add: Add;
-  advantage: Advantage;
-  affects: Affects;
-  auto_crit: AutoCrit;
-  auto_fail: AutoFail;
-  disadvantage: Disadvantage;
-  immune: Immune;
-  resist: Resist;
-  scope: Scope;
-  set: Set1;
-  vulnerable: Vulnerable;
-  when: When;
-}
 export interface WearingArmor {
   type: Type54;
 }
@@ -1704,7 +1699,7 @@ export interface Marked {
   type: Type68;
 }
 export interface AttackUsesAbility {
-  ability: Ability5;
+  ability: Ability3;
   type: Type69;
 }
 export interface ActorTurn {
@@ -1727,6 +1722,39 @@ export interface AnyOf {
 export interface Not {
   of: Of3;
   type: Type73;
+}
+export interface AttackProfile {
+  ability: Ability4;
+  damage: Damage;
+  damage_parts: DamageParts;
+  damage_type: DamageType2;
+  id: Id1;
+  kind: Kind1;
+  long_range_ft: LongRangeFt;
+  name: Name1;
+  normal_range_ft: NormalRangeFt;
+  on_hit: OnHit;
+  reach_ft: ReachFt;
+  rules: Rules;
+  source: Source3;
+  to_hit: ToHit;
+  to_hit_parts: ToHitParts;
+  weapon: WeaponDef | null;
+}
+export interface Rule {
+  ability: Ability5;
+  add: Add;
+  advantage: Advantage;
+  affects: Affects;
+  auto_crit: AutoCrit;
+  auto_fail: AutoFail;
+  disadvantage: Disadvantage;
+  immune: Immune;
+  resist: Resist;
+  scope: Scope;
+  set: Set1;
+  vulnerable: Vulnerable;
+  when: When1;
 }
 export interface WeaponDef {
   category: Category;
