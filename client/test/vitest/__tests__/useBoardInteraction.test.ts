@@ -184,7 +184,13 @@ it('a popover entry sends the attack choice and closes the popover', () => {
   board.onCellClick({ cell: [3, 1], shift: false });
   board.onPick(board.popover.value!.chips[1]!.choice);
   expect(chosen).toEqual([
-    { type: 'attack', attack: 'shortsword', target: 'wolf_1' }
+    {
+      type: 'attack',
+      attack: 'shortsword',
+      target: 'wolf_1',
+      bonus: false,
+      reckless: false
+    }
   ]);
   expect(board.popover.value).toBeNull();
 });

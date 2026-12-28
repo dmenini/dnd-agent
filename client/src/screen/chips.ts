@@ -27,7 +27,13 @@ function draftsFromOption(
         label: STRINGS.chips.withTarget(option.label, nameOf(target)),
         cost: option.cost,
         mode: option.modes[target] ?? null,
-        choice: { type: 'attack', attack: option.attack, target }
+        choice: {
+          type: 'attack',
+          attack: option.attack,
+          target,
+          bonus: option.cost === 'bonus_action',
+          reckless: false
+        }
       }));
     case 'use':
       return option.targets.map((target) => ({

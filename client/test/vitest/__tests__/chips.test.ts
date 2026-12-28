@@ -39,7 +39,9 @@ it('buildChips_makes_one_chip_per_attack_target', () => {
   expect(chips[0]!.choice).toEqual({
     type: 'attack',
     attack: 'longsword',
-    target: 'wolf_1'
+    target: 'wolf_1',
+    bonus: false,
+    reckless: false
   });
   expect(chips[0]!.cost).toBe('action');
 });

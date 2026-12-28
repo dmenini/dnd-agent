@@ -9,14 +9,26 @@ const CHIPS: Chip[] = [
     label: 'Longbow · Wolf 1',
     cost: 'action',
     mode: 'advantage',
-    choice: { type: 'attack', attack: 'longbow', target: 'wolf_1' }
+    choice: {
+      type: 'attack',
+      attack: 'longbow',
+      target: 'wolf_1',
+      bonus: false,
+      reckless: false
+    }
   },
   {
     key: 2,
     label: 'Shortsword · Wolf 1',
     cost: 'action',
     mode: null,
-    choice: { type: 'attack', attack: 'shortsword', target: 'wolf_1' }
+    choice: {
+      type: 'attack',
+      attack: 'shortsword',
+      target: 'wolf_1',
+      bonus: false,
+      reckless: false
+    }
   }
 ];
 

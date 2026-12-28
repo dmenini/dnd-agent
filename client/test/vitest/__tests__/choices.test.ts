@@ -18,7 +18,13 @@ const CASES: [string, Option, Choice | null][] = [
       targets: ['orc_1', 'orc_2'],
       modes: {}
     } as Option,
-    { type: 'attack', attack: 'longsword', target: 'orc_1' } as Choice
+    {
+      type: 'attack',
+      attack: 'longsword',
+      target: 'orc_1',
+      bonus: false,
+      reckless: false
+    } as Choice
   ],
   [
     'use',
@@ -76,7 +82,8 @@ const CASES: [string, Option, Choice | null][] = [
       label: 'Sword',
       attack: 'longsword',
       targets: [],
-      modes: {}
+      modes: {},
+      reckless: false
     } as Option,
     null
   ]

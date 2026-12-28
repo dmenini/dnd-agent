@@ -28,7 +28,13 @@ export function choiceFromOption(option: Option): Choice | null {
       const target = option.targets[0];
       return target === undefined
         ? null
-        : { type: 'attack', attack: option.attack, target };
+        : {
+            type: 'attack',
+            attack: option.attack,
+            target,
+            bonus: option.cost === 'bonus_action',
+            reckless: false
+          };
     }
     case 'use': {
       const target = option.targets[0];
