@@ -1,5 +1,5 @@
-import { computed, ref, watch, type Ref } from 'vue';
-import { isLegalAim } from '../map/aim';
+import { computed, onScopeDispose, ref, watch, type Ref } from 'vue';
+import { hitCells, isLegalAim } from '../map/aim';
 import { resolveAimClick } from '../map/interactionState';
 import type {
   AimOption,
@@ -31,6 +31,9 @@ export interface AimState {
   at: Cell | null;
   sculpt: string[];
 }
+
+/** How long the area of a spell stays outlined after the cast. */
+export const AFTER_CAST_MS = 1500;
 
 export type CastMode = 'idle' | 'intent' | 'aim';
 
@@ -79,6 +82,24 @@ export function useCastFlow(input: {
   const state = ref<IntentState | null>(null);
   const aim = ref<AimState>({ at: null, sculpt: [] });
   const lastCast = ref<CastOption | null>(null);
+  const afterCast = ref<Cell[]>([]);
+  let afterCastTimer: ReturnType<typeof setTimeout> | null = null;
+  onScopeDispose(() => {
+    if (afterCastTimer !== null) {
+      clearTimeout(afterCastTimer);
+    }
+  });
+
+  function outlineArea(cells: Cell[]): void {
+    if (afterCastTimer !== null) {
+      clearTimeout(afterCastTimer);
+    }
+    afterCast.value = cells;
+    afterCastTimer = setTimeout(() => {
+      afterCast.value = [];
+      afterCastTimer = null;
+    }, AFTER_CAST_MS);
+  }
 
   const aimOption = computed<AimOption | null>(() =>
     view.value?.outcome == null && pending.value?.kind === 'aim'
@@ -262,6 +283,7 @@ export function useCastFlow(input: {
       const at = aim.value.at;
       if (at !== null && isLegalAim(option, at)) {
         input.choose({ type: 'aim', at, sculpt: aim.value.sculpt });
+        outlineArea(hitCells(option, at));
         aim.value = { at: null, sculpt: [] };
       }
       return;
@@ -364,6 +386,7 @@ export function useCastFlow(input: {
     aimOption,
     tray,
     casting,
+    afterCast,
     legalTargets,
     reticleTargets,
     begin,

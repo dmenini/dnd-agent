@@ -202,6 +202,16 @@ function drawAim(graphics: Graphics, overlay: Overlay): void {
   }
 }
 
+function drawAfterCast(graphics: Graphics, overlay: Overlay): void {
+  const tone = colorOf(overlay.tone);
+  for (const cell of overlay.afterCast) {
+    graphics
+      .rect(cell[0] * CELL_SIZE, cell[1] * CELL_SIZE, CELL_SIZE, CELL_SIZE)
+      .fill({ color: tone, alpha: 0.08 });
+    drawCellEdge(graphics, cell, tone, false);
+  }
+}
+
 function drawFocus(graphics: Graphics, overlay: Overlay): void {
   if (overlay.focus === null) {
     return;
@@ -231,6 +241,7 @@ export function renderOverlay(stage: Container, overlay: Overlay): void {
   drawRoute(graphics, overlay);
   drawReticles(graphics, overlay);
   drawAim(graphics, overlay);
+  drawAfterCast(graphics, overlay);
   drawFocus(graphics, overlay);
   layer.addChild(graphics);
   drawDarts(layer, graphics, overlay);

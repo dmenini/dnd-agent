@@ -295,6 +295,35 @@ it('GameScreen_shows_the_tray_in_place_of_the_chips_during_an_intent', async () 
   });
 });
 
+it('Escape_steps_back_before_the_aim_step', async () => {
+  const { wrapper } = setup(casting);
+  await wrapper.findAll('[data-test="chip"]')[1]!.trigger('click');
+  expect(wrapper.find('[data-test="cast-tray"]').exists()).toBe(true);
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  await flushPromises();
+  expect(wrapper.find('[data-test="cast-tray"]').exists()).toBe(false);
+  expect(wrapper.find('[data-test="chip"]').exists()).toBe(true);
+});
+
+it('Enter_confirms_an_open_intent', async () => {
+  const { wrapper, choose } = setup(casting);
+  await wrapper.findAll('[data-test="chip"]')[1]!.trigger('click');
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+  expect(choose).toHaveBeenCalledWith({
+    type: 'cast',
+    spell: 'fire_bolt',
+    slot: null,
+    targets: ['wolf_1']
+  });
+});
+
+it('GameScreen_number_keys_do_nothing_while_an_intent_is_open', async () => {
+  const { wrapper, choose } = setup(casting);
+  await wrapper.findAll('[data-test="chip"]')[1]!.trigger('click');
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: '1' }));
+  expect(choose).not.toHaveBeenCalled();
+});
+
 it('GameScreen_no_longer_shows_the_unsupported_notice', async () => {
   const aimPending = {
     actor: 'aria',

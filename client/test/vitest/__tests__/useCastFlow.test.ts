@@ -1,5 +1,6 @@
 import { nextTick, ref } from 'vue';
 import { expect, it, vi } from 'vitest';
+import { AFTER_CAST_MS } from '../../../src/screen/useCastFlow';
 import type {
   Choice,
   PartyView,
@@ -241,4 +242,15 @@ it('the_aim_step_reads_back_as_cancel_in_the_tray', () => {
   expect(flow.mode.value).toBe('aim');
   expect(flow.tray.value?.backLabel).toBe('Cancel');
   expect(flow.casting.value).toMatchObject({ name: 'Shatter', slot: 2 });
+});
+
+it('the_area_stays_outlined_for_a_moment_after_the_aim_is_sent', () => {
+  vi.useFakeTimers();
+  const { flow } = aimSetup();
+  flow.clickAimCell([2, 0]);
+  flow.clickAimCell([2, 0]);
+  expect(flow.afterCast.value).toEqual([[2, 0]]);
+  vi.advanceTimersByTime(AFTER_CAST_MS);
+  expect(flow.afterCast.value).toEqual([]);
+  vi.useRealTimers();
 });

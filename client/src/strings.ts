@@ -50,7 +50,9 @@ export const STRINGS = {
   sheet: {
     armorClass: 'AC',
     hitPoints: 'HP',
-    noConditions: 'No conditions'
+    noConditions: 'No conditions',
+    slotLevel: (level: number) =>
+      ['', '1st', '2nd', '3rd'][level] ?? `${level}th`
   },
   health: {
     unhurt: 'unhurt',

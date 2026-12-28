@@ -25,7 +25,7 @@ import { buildChronicle } from '../screen/chronicle';
 import { nameLookup } from '../screen/creatures';
 import { buildInitiative } from '../screen/initiative';
 import { keyAction } from '../screen/keys';
-import { buildSheet, pickSheetHero } from '../screen/sheet';
+import { buildSheet, pickSheetHero, trackSlotMax } from '../screen/sheet';
 import { useCastFlow } from '../screen/useCastFlow';
 import { useBoardInteraction } from '../screen/useBoardInteraction';
 import { useGameStore } from '../stores/GameStore';
@@ -86,8 +86,18 @@ const sheet = computed(() => {
   if (!view.value || sheetHeroId.value === null) {
     return null;
   }
-  return buildSheet(view.value, sheetHeroId.value);
+  return buildSheet(view.value, sheetHeroId.value, slotMax.value);
 });
+const slotMax = ref<Record<string, number>>({});
+watch(
+  view,
+  (current) => {
+    if (current) {
+      slotMax.value = trackSlotMax(slotMax.value, current);
+    }
+  },
+  { immediate: true }
+);
 
 watch(
   view,
@@ -187,13 +197,25 @@ function onKeydown(event: KeyboardEvent): void {
     board.onEscape();
     return;
   }
+  if (
+    event.key === 'Enter' &&
+    cast.mode.value !== 'idle' &&
+    !isTyping(event.target) &&
+    event.target !== boardElement() &&
+    !(event.target instanceof HTMLButtonElement)
+  ) {
+    event.preventDefault();
+    cast.confirm();
+    return;
+  }
   const action = keyAction(
     {
       key: event.key,
       ctrlKey: event.ctrlKey,
       metaKey: event.metaKey,
       altKey: event.altKey,
-      typing: isTyping(event.target)
+      typing: isTyping(event.target),
+      intentOpen: cast.mode.value !== 'idle'
     },
     chips.value,
     endTurn.value

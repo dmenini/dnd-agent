@@ -190,7 +190,7 @@ export function useBoardInteraction(input: {
     return onTarget || cast.reasonFor(cell) !== null ? cell : null;
   });
 
-  const overlay = computed<Overlay>(() => {
+  const baseOverlay = computed<Overlay>(() => {
     if (casting.value && cast !== undefined && view.value) {
       const option = cast.aimOption.value;
       if (option !== null) {
@@ -220,6 +220,12 @@ export function useBoardInteraction(input: {
         })
       : emptyOverlay;
   });
+
+  const overlay = computed<Overlay>(() =>
+    cast === undefined
+      ? baseOverlay.value
+      : { ...baseOverlay.value, afterCast: cast.afterCast.value }
+  );
 
   const label = computed<string | null>(() => {
     const cell = hoveredCell.value;

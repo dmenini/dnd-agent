@@ -89,3 +89,9 @@ it('keyAction_begins_an_intent_for_an_intent_chip', () => {
     intent
   });
 });
+
+it('keyAction_ignores_number_keys_during_an_intent', () => {
+  expect(
+    keyAction({ key: '1', ...PLAIN, intentOpen: true }, CHIPS, END_TURN)
+  ).toBeNull();
+});

@@ -44,6 +44,8 @@ export interface Overlay {
   /** Darts picked per foe while casting; the board draws a count badge on each. */
   darts: { id: string; count: number }[];
   aim: OverlayAim | null;
+  /** The area of a spell just cast; the board keeps a faint outline on it for a moment. */
+  afterCast: Cell[];
   focus: Cell | null;
 }
 
@@ -57,6 +59,7 @@ export const emptyOverlay: Overlay = {
   reticles: [],
   darts: [],
   aim: null,
+  afterCast: [],
   focus: null
 };
 
@@ -152,6 +155,7 @@ export function buildOverlay(input: {
     })),
     darts: [],
     aim: null,
+    afterCast: [],
     focus: boardFocused ? state.focus : null
   };
 }

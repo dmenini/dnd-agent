@@ -1,6 +1,10 @@
 import { expect, it } from 'vitest';
 import type { CreatureDetails } from '../../../src/protocol/protocol';
-import { buildSheet, pickSheetHero } from '../../../src/screen/sheet';
+import {
+  buildSheet,
+  pickSheetHero,
+  trackSlotMax
+} from '../../../src/screen/sheet';
 import { makeCreature, makeFoe, makeView } from '../factories';
 
 function details(overrides: Partial<CreatureDetails> = {}): CreatureDetails {
@@ -112,4 +116,30 @@ it('buildSheet_words_resource_ids_for_reading', () => {
     expect.arrayContaining(['Second wind 1', 'Action surge 0'])
   );
   expect(sheet.facts.join('')).not.toContain('·');
+});
+
+it('buildSheet_lists_spent_slots', () => {
+  const full = makeCreature({
+    id: 'wren',
+    details: details({ resources: { spell_slot_1: 4, spell_slot_2: 2 } })
+  });
+  const slotMax = trackSlotMax({}, makeView({ creatures: [full] }));
+  const afterCast = makeCreature({
+    id: 'wren',
+    details: details({ resources: { spell_slot_1: 3, spell_slot_2: 0 } })
+  });
+  const sheet = buildSheet(
+    makeView({ creatures: [afterCast] }),
+    'wren',
+    slotMax
+  )!;
+  expect(sheet.slots).toEqual([
+    { level: 1, spent: false },
+    { level: 1, spent: false },
+    { level: 1, spent: false },
+    { level: 1, spent: true },
+    { level: 2, spent: true },
+    { level: 2, spent: true }
+  ]);
+  expect(sheet.facts.join(' ')).not.toContain('Spell slot');
 });

@@ -10,6 +10,8 @@ export interface KeyInput {
   metaKey: boolean;
   altKey: boolean;
   typing: boolean;
+  /** True while an intent or an aim step is open: the tray has replaced the chips. */
+  intentOpen?: boolean;
 }
 
 /** Maps a key press to a choice or an intent: 1 to 9 pick a chip, E ends the turn. */
@@ -23,6 +25,9 @@ export function keyAction(
   }
   if (event.key.toLowerCase() === 'e') {
     return endTurn === null ? null : { type: 'choose', choice: endTurn };
+  }
+  if (event.intentOpen) {
+    return null;
   }
   const chip = chips.find((candidate) => String(candidate.key) === event.key);
   if (!chip) {
