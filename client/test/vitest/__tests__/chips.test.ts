@@ -3,7 +3,8 @@ import type { PendingChoice } from '../../../src/protocol/protocol';
 import {
   buildChips,
   endTurnChoice,
-  foeChoiceChips
+  foeChoiceChips,
+  offersSummonCommands
 } from '../../../src/screen/chips';
 
 const NAMES: Record<string, string> = { wolf_1: 'Wolf 1', wolf_2: 'Wolf 2' };
@@ -204,4 +205,36 @@ it('buildChips_names_an_attack_chip_after_the_weapon_not_the_server_label', () =
   expect(buildChips(pendingWith(attack), nameOf, false)[0]!.label).toBe(
     'Longsword'
   );
+});
+
+const SUMMON_ATTACK = {
+  type: 'summon_attack',
+  cost: 'bonus_action',
+  label: 'Spiritual Weapon: Strike',
+  summon: 'maren.spiritual_weapon.1',
+  attack: 'strike',
+  targets: ['wolf_1'],
+  modes: {}
+};
+const SUMMON_MOVE = {
+  type: 'summon_move',
+  cost: 'free',
+  label: 'Move Spiritual Weapon',
+  summon: 'maren.spiritual_weapon.1',
+  cells: [[2, 2]]
+};
+
+it.each([
+  ['a summon attack', pendingWith(SUMMON_ATTACK, END_TURN), true],
+  ['a summon move', pendingWith(SUMMON_MOVE, END_TURN), true],
+  ['no summon option', pendingWith(MOVE, END_TURN), false],
+  ['no open prompt', null, false]
+])('offersSummonCommands_with_%s', (_name, pending, expected) => {
+  expect(offersSummonCommands(pending)).toBe(expected);
+});
+
+it('summon_options_give_no_chip_and_keep_end_turn', () => {
+  const pending = pendingWith(SUMMON_ATTACK, SUMMON_MOVE, END_TURN);
+  expect(buildChips(pending, nameOf, false)).toEqual([]);
+  expect(endTurnChoice(pending)).toEqual({ type: 'end_turn', bonus: false });
 });

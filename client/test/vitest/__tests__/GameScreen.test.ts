@@ -549,3 +549,33 @@ it('GameScreen_a_snapshot_that_closes_the_prompt_does_not_skip_the_effects', asy
   await flushPromises();
   expect(skipEffects).not.toHaveBeenCalled();
 });
+
+it('GameScreen_shows_the_summon_notice_and_still_ends_the_turn', async () => {
+  const summonPending = {
+    actor: 'aria',
+    kind: 'turn',
+    options: [
+      {
+        type: 'summon_attack',
+        cost: 'bonus_action',
+        label: 'Spiritual Weapon: Strike',
+        summon: 'aria.spiritual_weapon.1',
+        attack: 'strike',
+        targets: ['wolf_1'],
+        modes: {}
+      },
+      { type: 'end_turn', cost: 'free', label: 'End turn' }
+    ]
+  } as unknown as PendingChoice;
+  const { store, wrapper, choose } = setup(playing);
+  await flushPromises();
+  expect(wrapper.find('[data-test="summon-notice"]').exists()).toBe(false);
+  store.view = { ...heroTurnView(), pending: summonPending };
+  store.prompt = { promptId: 5, pending: summonPending };
+  await flushPromises();
+  expect(wrapper.find('[data-test="summon-notice"]').text()).toBe(
+    STRINGS.summonUnsupported
+  );
+  await wrapper.find('[data-test="end-turn"]').trigger('click');
+  expect(choose).toHaveBeenCalledWith({ type: 'end_turn', bonus: false });
+});

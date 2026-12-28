@@ -7,6 +7,8 @@ export const STRINGS = {
   tableTitle: 'Tactical table',
   skipEffects: 'Skip',
   hint: 'Choose an action below, or press its number',
+  summonUnsupported:
+    'Your summon can act, but the browser client cannot command it yet. Use the terminal client, or end your turn.',
   round: (round: number) => `Round ${round}`,
   someone: 'Someone',
   buttons: {
