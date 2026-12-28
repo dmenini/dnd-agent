@@ -161,12 +161,25 @@ def test_options_list_slots_targets_and_counts(arena: Arena) -> None:
 
 
 @pytest.mark.parametrize(
-    ("spell", "slot"), [("fire_bolt", 1), ("magic_missile", None), ("magic_missile", 3), ("scorching_ray", 1)]
+    ("spell", "slot", "targets"),
+    [("fire_bolt", 1, 1), ("magic_missile", None, 3), ("magic_missile", 3, 5), ("scorching_ray", 1, 3)],
 )
-def test_wrong_slot_is_illegal(arena: Arena, spell: str, slot: int | None) -> None:
+def test_wrong_slot_is_illegal(arena: Arena, spell: str, slot: int | None, targets: int) -> None:
     state, _ = arena(ROWS, [WREN, WOLF_FAR], forced_rolls=WREN_FIRST)
     with pytest.raises(IllegalChoice):
-        apply(state, CastChoice(spell=spell, slot=slot, targets=["wolf"] * 3))
+        apply(state, CastChoice(spell=spell, slot=slot, targets=["wolf"] * targets))
+
+
+@pytest.mark.parametrize(("slot", "darts"), [(1, 3), (2, 4)])
+def test_darts_stop_when_a_downed_character_dies(arena: Arena, slot: int, darts: int) -> None:
+    state, _ = arena(
+        ROWS, [WREN, ("b", "aria", "character", "aria", (10, 2))], forced_rolls=[*WREN_FIRST, *[2] * darts]
+    )
+    state.creatures["aria"].hp = 0
+    state, events = apply(state, CastChoice(spell="magic_missile", slot=slot, targets=["aria"] * darts))
+    aria = state.creatures["aria"]
+    assert len([event for event in events if isinstance(event, DamageDealt)]) == 3
+    assert (aria.dead, aria.death_saves.failures) == (True, 3)
 
 
 def test_bonus_action_spell_rule(arena: Arena) -> None:
