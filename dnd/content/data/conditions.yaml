@@ -108,4 +108,4 @@
         - {type: apply_condition, condition: exhaustion}
 - id: exhaustion
   name: Exhaustion
-  description: Level 1 exhaustion. Ability check penalties arrive in a later piece, and rests do not exist yet.
+  description: Level 1 exhaustion. It has no mechanical effect yet.
