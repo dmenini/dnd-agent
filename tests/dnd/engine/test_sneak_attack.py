@@ -1,9 +1,8 @@
 from collections.abc import Callable
-from typing import Any
 
 import pytest
 
-from dnd.content import ContentDB, FeatureDef, RollMode, default_content
+from dnd.content import ContentDB, RollMode, default_content
 from dnd.content.schema.predicates import AttackHit, AttackIsFinesseOrRanged, AttackRollMode, Predicate
 from dnd.engine import apply
 from dnd.engine.choices import AttackChoice, SimpleChoice
@@ -17,6 +16,7 @@ from dnd.engine.state import ActiveCondition, GameState
 Arena = Callable[..., tuple[GameState, list[Event]]]
 
 ROWS = ["############", "#..........#", "#..........#", "############"]
+ROGUE_SUBCLASS_LEVEL = 3
 WEAPONS = ["dagger", "scimitar", "greataxe", "light_crossbow"]
 HIT = 15
 MISS = 1
@@ -31,65 +31,9 @@ INITIATIVE_ALONE = [20, 1]
 INITIATIVE_WITH_ALLY = [20, 1, 1]
 
 
-def _when() -> dict[str, Any]:
-    return {
-        "type": "all",
-        "of": [
-            {"type": "attack_hit"},
-            {"type": "attack_is_finesse_or_ranged"},
-            {"type": "not", "of": {"type": "self_has_condition", "condition": "sneak_attacked"}},
-            {
-                "type": "any",
-                "of": [
-                    {"type": "attack_roll_mode", "mode": "advantage"},
-                    {
-                        "type": "all",
-                        "of": [
-                            {"type": "ally_adjacent_to_target"},
-                            {"type": "not", "of": {"type": "attack_roll_mode", "mode": "disadvantage"}},
-                        ],
-                    },
-                ],
-            },
-        ],
-    }
-
-
-def _sneak_feature(feature_id: str, level: int, dice: str, replaces: str | None = None) -> FeatureDef:
-    # the marker goes on the rogue (target self), the damage on the victim (target other): two triggers share a filter
-    marker = {
-        "type": "apply_condition",
-        "condition": "sneak_attacked",
-        "until": {"type": "turn", "boundary": "start", "of": "caster"},
-    }
-    return FeatureDef.model_validate(
-        {
-            "id": feature_id,
-            "name": feature_id,
-            "description": "Extra damage once per turn.",
-            "level": level,
-            "replaces": replaces,
-            "triggers": [
-                {
-                    "on": "made_attack",
-                    "when": _when(),
-                    "target": "other",
-                    "effects": [{"type": "damage", "amount": dice, "damage_type": "weapon"}],
-                },
-                {"on": "made_attack", "when": _when(), "target": "self", "effects": [marker]},
-            ],
-        }
-    )
-
-
 @pytest.fixture
 def content() -> ContentDB:
     base = default_content()
-    features = [
-        _sneak_feature("sneak_attack", 1, "1d6"),
-        _sneak_feature("sneak_attack_2d6", 3, "2d6", replaces="sneak_attack"),
-    ]
-    sneaky = base.classes["fighter"].model_copy(update={"id": "sneaky", "features": features})
     characters = {}
     for weapon in WEAPONS:
         for level in (1, 3):
@@ -97,8 +41,8 @@ def content() -> ContentDB:
             characters[name] = base.characters["aria"].model_copy(
                 update={
                     "id": name,
-                    "class_id": "sneaky",
-                    "subclass_id": None,
+                    "class_id": "rogue",
+                    "subclass_id": "thief" if level >= ROGUE_SUBCLASS_LEVEL else None,
                     "level": level,
                     "abilities": {"str": 10, "dex": 16, "con": 14, "int": 8, "wis": 12, "cha": 10},
                     "armor": None,
@@ -107,7 +51,7 @@ def content() -> ContentDB:
                     "choices": {},
                 }
             )
-    return base.extend(classes={"sneaky": sneaky}, characters=characters)
+    return base.extend(characters=characters)
 
 
 @pytest.fixture
