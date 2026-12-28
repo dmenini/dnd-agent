@@ -1083,6 +1083,23 @@
           "title": "Count",
           "type": "object"
         },
+        "damage": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Damage"
+        },
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        },
         "label": {
           "title": "Label",
           "type": "string"
@@ -1091,9 +1108,19 @@
           "title": "Level",
           "type": "integer"
         },
+        "name": {
+          "default": "",
+          "title": "Name",
+          "type": "string"
+        },
         "range_ft": {
           "title": "Range Ft",
           "type": "integer"
+        },
+        "school": {
+          "default": "",
+          "title": "School",
+          "type": "string"
         },
         "shape": {
           "anyOf": [
@@ -1173,7 +1200,11 @@
         "count",
         "shape",
         "size_ft",
-        "range_ft"
+        "range_ft",
+        "name",
+        "school",
+        "description",
+        "damage"
       ],
       "title": "CastOption",
       "type": "object"

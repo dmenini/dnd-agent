@@ -211,3 +211,14 @@ def test_spell_cast_hidden_from_other_party(arena: Arena) -> None:
     hidden = SpellCast(actor="wolf", spell="fire_bolt", slot=None)
     seen = SpellCast(actor="wren", spell="fire_bolt", slot=None)
     assert party_events(state, state, "a", [hidden, seen]) == [seen]
+
+
+def test_cast_option_carries_spell_details(arena: Arena) -> None:
+    state, _ = arena(ROWS, [WREN, WOLF_FAR], forced_rolls=WREN_FIRST)
+    options = {option.spell: option for option in _wren_options(state)}
+    burning_hands = options["burning_hands"]
+    assert burning_hands.name == "Burning Hands"
+    assert burning_hands.school == "evocation"
+    assert burning_hands.damage == "3d6 fire"
+    assert burning_hands.description.startswith("A 15 foot cone")
+    assert options["magic_missile"].damage is not None

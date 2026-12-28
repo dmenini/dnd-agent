@@ -825,9 +825,13 @@ export type Label3 = string;
 export type Targets2 = string[];
 export type Type66 = "use";
 export type Cost4 = "action" | "bonus_action" | "reaction" | "free" | "movement";
+export type Damage2 = string | null;
+export type Description1 = string;
 export type Label4 = string;
 export type Level = number;
+export type Name5 = string;
 export type RangeFt = number;
+export type School1 = string;
 export type Shape = "cone" | "cube" | "sphere" | "line" | null;
 export type SizeFt = number | null;
 export type Slots = number[];
@@ -1511,9 +1515,13 @@ export interface UseOption {
 export interface CastOption {
   cost: Cost4;
   count: Count;
+  damage: Damage2;
+  description: Description1;
   label: Label4;
   level: Level;
+  name: Name5;
   range_ft: RangeFt;
+  school: School1;
   shape: Shape;
   size_ft: SizeFt;
   slots: Slots;

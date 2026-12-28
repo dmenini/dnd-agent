@@ -65,6 +65,10 @@ class CastOption(_Model):
     shape: AreaShape | None = None
     size_ft: int | None = None
     range_ft: int
+    name: str = ""
+    school: str = ""
+    description: str = ""
+    damage: str | None = None  # for example "3d6 fire"; None when the spell does no damage
 
 
 class AimOption(_Model):

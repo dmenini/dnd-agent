@@ -138,6 +138,10 @@ def cast_options(state: GameState, actor: Creature) -> list[CastOption]:
                 shape=area.shape if area is not None else None,
                 size_ft=area.size_ft if area is not None else None,
                 range_ft=spell.range_ft,
+                name=spell.name,
+                school=spell.school,
+                description=spell.description,
+                damage=f"{spell.damage.amount} {spell.damage.damage_type}" if spell.damage is not None else None,
             )
         )
     return options
