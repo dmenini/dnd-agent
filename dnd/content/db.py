@@ -12,6 +12,7 @@ from dnd.content.schema.conditions import ConditionDef
 from dnd.content.schema.creatures import CharacterDef, ClassDef, MonsterDef, SubclassDef
 from dnd.content.schema.encounters import EncounterDef, MapDef
 from dnd.content.schema.items import ArmorDef, ConsumableDef, WeaponDef
+from dnd.content.schema.spells import SpellDef
 
 CONDITION_REFERENCE_TYPES = ("self_has_condition", "target_has_condition", "apply_condition")
 
@@ -25,6 +26,7 @@ class ContentDB(ContentModel):
     armor: dict[str, ArmorDef] = Field(default={}, description="Armor and shields by id")
     consumables: dict[str, ConsumableDef] = Field(default={}, description="Consumables by id")
     conditions: dict[str, ConditionDef] = Field(default={}, description="Conditions by id")
+    spells: dict[str, SpellDef] = Field(default={}, description="Spells by id")
     monsters: dict[str, MonsterDef] = Field(default={}, description="Monsters by id")
     classes: dict[str, ClassDef] = Field(default={}, description="Classes by id")
     subclasses: dict[str, SubclassDef] = Field(default={}, description="Subclasses by id")
@@ -68,6 +70,7 @@ class ContentDB(ContentModel):
         yield from self._condition_problems()
         yield from self._character_problems()
         yield from self._subclass_problems()
+        yield from self._class_problems()
         yield from self._encounter_problems()
 
     def _condition_problems(self) -> Iterator[str]:
@@ -101,6 +104,27 @@ class ContentDB(ContentModel):
             if item_id not in self.consumables:
                 yield f"{prefix}: items.{item_id}: unknown consumable '{item_id}'"
         yield from self._choice_problems(character, class_def, subclass)
+        yield from self._spell_problems(character, class_def)
+
+    def _spell_problems(self, character: CharacterDef, class_def: ClassDef | None) -> Iterator[str]:
+        prefix = f"characters.{character.id}"
+        known = [
+            (index, self.spells[spell_id]) for index, spell_id in enumerate(character.spells) if spell_id in self.spells
+        ]
+        for index, spell_id in enumerate(character.spells):
+            if spell_id not in self.spells:
+                yield f"{prefix}: spells.{index}: unknown spell '{spell_id}'"
+        if class_def is None or not character.spells:
+            return
+        if class_def.spellcasting is None:
+            yield f"{prefix}: spells: class '{class_def.id}' has no spellcasting"
+            return
+        slots = class_def.spellcasting.slots.get(character.level, [])
+        highest = max((level for level, count in enumerate(slots, start=1) if count), default=0)
+        for index, spell in known:
+            if spell.level > highest:
+                msg = f"level {spell.level} is above slot level {highest} at character level {character.level}"
+                yield f"{prefix}: spells.{index}: spell '{spell.id}' {msg}"
 
     def _choice_problems(
         self, character: CharacterDef, class_def: ClassDef | None, subclass: SubclassDef | None
@@ -113,6 +137,12 @@ class ContentDB(ContentModel):
                 yield f"{prefix}: choices.{feature_id}: unknown feature '{feature_id}'"
             elif option_id not in options[feature_id]:
                 yield f"{prefix}: choices.{feature_id}: unknown option '{option_id}'"
+
+    def _class_problems(self) -> Iterator[str]:
+        for class_def in self.classes.values():
+            for index, entry in enumerate(class_def.weapon_proficiencies):
+                if entry not in ("simple", "martial") and entry not in self.weapons:
+                    yield f"classes.{class_def.id}: weapon_proficiencies.{index}: unknown weapon '{entry}'"
 
     def _subclass_problems(self) -> Iterator[str]:
         for subclass in self.subclasses.values():

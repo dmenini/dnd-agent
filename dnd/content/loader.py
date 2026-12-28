@@ -12,6 +12,7 @@ from dnd.content.schema.conditions import ConditionDef
 from dnd.content.schema.creatures import CharacterDef, ClassDef, MonsterDef, SubclassDef
 from dnd.content.schema.encounters import EncounterDef, MapDef
 from dnd.content.schema.items import ArmorDef, ConsumableDef, WeaponDef
+from dnd.content.schema.spells import SpellDef
 
 DEFAULT_CONTENT_DIRECTORY = Path(__file__).parent / "data"
 
@@ -20,6 +21,7 @@ FILE_MODELS: dict[str, type[BaseModel]] = {
     "armor": ArmorDef,
     "consumables": ConsumableDef,
     "conditions": ConditionDef,
+    "spells": SpellDef,
     "monsters": MonsterDef,
     "characters": CharacterDef,
     "maps": MapDef,

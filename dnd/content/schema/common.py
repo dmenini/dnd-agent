@@ -23,6 +23,10 @@ DamageType = Literal[
     "thunder",
 ]
 
+SpellSchool = Literal[
+    "abjuration", "conjuration", "divination", "enchantment", "evocation", "illusion", "necromancy", "transmutation"
+]
+
 
 def check_expression[T: (int, str)](expression: T) -> T:
     validate_expression(expression)

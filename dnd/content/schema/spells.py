@@ -1,0 +1,102 @@
+"""Spells."""
+
+import re
+from typing import Annotated, Literal, Self
+
+from pydantic import Field, field_validator, model_validator
+
+from dnd.content.schema.common import Ability, ContentModel, DamageType, Expr, SpellSchool
+from dnd.content.schema.effects import ActionCost, Effect
+from dnd.content.schema.rules import Rule
+
+SINGLE_DICE_TERM = re.compile(r"\d+d\d+")
+
+
+class SelfTarget(ContentModel):
+    type: Literal["self"] = Field(description="The caster")
+
+
+class CreatureTarget(ContentModel):
+    type: Literal["creature"] = Field(description="One creature")
+
+
+class CreaturesTarget(ContentModel):
+    type: Literal["creatures"] = Field(description="Several creatures")
+    count: int = Field(description="Number of creatures")
+
+
+class AreaTarget(ContentModel):
+    type: Literal["area"] = Field(description="An area")
+    shape: Literal["cone", "cube", "sphere", "line"] = Field(description="Area shape")
+    size_ft: int = Field(description="Area size in feet")
+    origin: Literal["self", "point"] = Field(description="Starts at the caster or at a chosen point")
+
+
+class CellTarget(ContentModel):
+    type: Literal["cell"] = Field(description="One grid cell")
+
+
+SpellTarget = Annotated[
+    SelfTarget | CreatureTarget | CreaturesTarget | AreaTarget | CellTarget,
+    Field(discriminator="type"),
+]
+
+
+class SpellSave(ContentModel):
+    ability: Ability = Field(description="Save ability")
+    half_on_success: bool = Field(default=True, description="Damage is halved on a successful save")
+
+
+class SpellDamage(ContentModel):
+    amount: Expr = Field(description="Damage expression")
+    damage_type: DamageType = Field(description="Damage type")
+
+
+class Upcast(ContentModel):
+    damage: str | None = Field(default=None, description="Extra damage dice per slot level above the spell level")
+    count: int = Field(default=0, description="Extra targets per slot level above the spell level")
+
+    @field_validator("damage")
+    @classmethod
+    def _one_dice_term(cls, damage: str | None) -> str | None:
+        if damage is not None and not SINGLE_DICE_TERM.fullmatch(damage):
+            msg = "upcast damage must be one dice term such as 1d6"
+            raise ValueError(msg)
+        return damage
+
+
+class SpellDef(ContentModel):
+    id: str = Field(description="Spell id")
+    name: str = Field(description="Display name")
+    description: str = Field(description="Rules text")
+    level: int = Field(ge=0, le=9, description="Spell level, 0 for a cantrip")
+    school: SpellSchool = Field(description="School of magic")
+    cost: ActionCost = Field(description="Action economy cost")
+    range_ft: int = Field(description="Range in feet")
+    target: SpellTarget = Field(description="What the spell targets")
+    attack: Literal["melee", "ranged"] | None = Field(default=None, description="Spell attack roll kind")
+    save: SpellSave | None = Field(default=None, description="Saving throw against the spell")
+    damage: SpellDamage | None = Field(default=None, description="Damage dealt")
+    effects: list[Effect] = Field(
+        default=[], description="Effects on a hit (attack), on a failed save (save) or always (auto)"
+    )
+    rules: list[Rule] = Field(default=[], description="Rules that apply while the spell is cast")
+    cantrip_scaling: dict[int, Expr] = Field(default={}, description="Caster level to damage expression (cantrips)")
+    upcast: Upcast | None = Field(default=None, description="Gains when cast with a higher slot")
+
+    @model_validator(mode="after")
+    def _consistent(self) -> Self:
+        problems = []
+        if self.attack and self.save:
+            problems.append("a spell cannot have both attack and save")
+        if self.attack and self.target.type not in ("creature", "creatures"):
+            problems.append("attack needs a creature or creatures target")
+        if self.cantrip_scaling and self.level != 0:
+            problems.append("cantrip_scaling is only for cantrips")
+        if self.upcast and self.level < 1:
+            problems.append("upcast is only for leveled spells")
+        if self.target.type in ("cell", "self") and (self.attack or self.save):
+            problems.append("cell and self targets have no attack or save")
+        if problems:
+            raise ValueError("; ".join(problems))
+        return self

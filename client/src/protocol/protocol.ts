@@ -355,6 +355,18 @@ export type Type37 = "apply_condition";
  */
 export type Type38 = "grant_action";
 /**
+ * Push distance in feet
+ */
+export type DistanceFt = number;
+/**
+ * Pushes the target away from the actor
+ */
+export type Type39 = "push";
+/**
+ * Moves the actor to the chosen cell
+ */
+export type Type40 = "teleport";
+/**
  * Save ability
  */
 export type Ability1 = "str" | "dex" | "con" | "int" | "wis" | "cha";
@@ -365,19 +377,25 @@ export type Dc1 = number | string;
 /**
  * Effects on a failed save
  */
-export type OnFailure = (DamageEffect | HealEffect | ApplyConditionEffect | GrantActionEffect | SaveEffect)[];
+export type OnFailure = (
+  DamageEffect | HealEffect | ApplyConditionEffect | GrantActionEffect | PushEffect | TeleportEffect | SaveEffect
+)[];
 /**
  * Effects on a successful save
  */
-export type OnSuccess = (DamageEffect | HealEffect | ApplyConditionEffect | GrantActionEffect | SaveEffect)[];
+export type OnSuccess = (
+  DamageEffect | HealEffect | ApplyConditionEffect | GrantActionEffect | PushEffect | TeleportEffect | SaveEffect
+)[];
 /**
  * Target makes a saving throw
  */
-export type Type39 = "save";
+export type Type41 = "save";
 /**
  * Effects applied on use
  */
-export type Effects = (DamageEffect | HealEffect | ApplyConditionEffect | GrantActionEffect | SaveEffect)[];
+export type Effects = (
+  DamageEffect | HealEffect | ApplyConditionEffect | GrantActionEffect | PushEffect | TeleportEffect | SaveEffect
+)[];
 /**
  * Action id
  */
@@ -416,7 +434,9 @@ export type Kind1 = "melee" | "ranged";
 export type LongRangeFt = number | null;
 export type Name1 = string;
 export type NormalRangeFt = number | null;
-export type OnHit = (DamageEffect | HealEffect | ApplyConditionEffect | GrantActionEffect | SaveEffect)[];
+export type OnHit = (
+  DamageEffect | HealEffect | ApplyConditionEffect | GrantActionEffect | PushEffect | TeleportEffect | SaveEffect
+)[];
 export type ReachFt = number;
 export type ToHit = number;
 export type ToHitParts = Contribution[];
@@ -523,25 +543,25 @@ export type Mode1 = "advantage" | "disadvantage";
 export type Target10 = string;
 export type AttackModes = AttackMode[];
 export type Provokes = string[];
-export type Type40 = "move";
+export type Type42 = "move";
 export type Attack4 = string;
 export type Cost2 = "action" | "bonus_action" | "reaction" | "free" | "movement";
 export type Label1 = string;
 export type Targets = string[];
-export type Type41 = "attack";
+export type Type43 = "attack";
 export type Action2 = string;
 export type Cost3 = "action" | "bonus_action" | "reaction" | "free" | "movement";
 export type Label2 = string;
 export type Targets1 = string[];
-export type Type42 = "use";
+export type Type44 = "use";
 export type Cost4 = "action" | "bonus_action" | "reaction" | "free" | "movement";
 export type Label3 = string;
-export type Type43 = "dash" | "disengage" | "dodge" | "stand_up" | "end_turn" | "decline";
+export type Type45 = "dash" | "disengage" | "dodge" | "stand_up" | "end_turn" | "decline";
 export type Attack5 = string;
 export type Cost5 = "action" | "bonus_action" | "reaction" | "free" | "movement";
 export type Label4 = string;
 export type Target11 = string;
-export type Type44 = "opportunity_attack";
+export type Type46 = "opportunity_attack";
 export type Options = (MoveOption | AttackOption | UseOption | SimpleOption | OpportunityAttackOption)[];
 export type Round4 = number;
 export type TurnOrder = string[];
@@ -566,16 +586,16 @@ export type Events2 = (
   | TurnEnded
   | EncounterEnded
 )[];
-export type Type45 = "events";
+export type Type47 = "events";
 export type PromptId1 = number;
-export type Type46 = "prompt";
+export type Type48 = "prompt";
 export type Feet1 = number;
 export type Path1 = [number, number][];
 export type Provokes1 = string[];
-export type Type47 = "move_preview";
+export type Type49 = "move_preview";
 export type Actor12 = string;
 export type Text3 = string;
-export type Type48 = "narration";
+export type Type50 = "narration";
 export type Actor13 = string;
 export type LatencyS = number;
 /**
@@ -625,7 +645,7 @@ export type Kind8 = "simple";
 /**
  * Which simple action to take
  */
-export type Type49 = "dash" | "disengage" | "dodge" | "stand_up";
+export type Type51 = "dash" | "disengage" | "dodge" | "stand_up";
 /**
  * Step kind: end the turn
  */
@@ -634,8 +654,8 @@ export type Kind9 = "end_turn";
  * Ordered steps to take this turn
  */
 export type Steps = (MoveStep | AttackStep | UseStep | SimpleStep | EndTurnStep)[];
-export type Type50 = "npc_plan";
-export type Type51 = "saved";
+export type Type52 = "npc_plan";
+export type Type53 = "saved";
 export type Code =
   | "bad_message"
   | "no_game"
@@ -646,7 +666,7 @@ export type Code =
   | "game_crashed"
   | "dm_view_disabled";
 export type Message = string;
-export type Type52 = "error";
+export type Type54 = "error";
 
 export interface Protocol {
   client: ClientMessage;
@@ -935,12 +955,19 @@ export interface ApplyConditionEffect {
 export interface GrantActionEffect {
   type: Type38;
 }
+export interface PushEffect {
+  distance_ft: DistanceFt;
+  type: Type39;
+}
+export interface TeleportEffect {
+  type: Type40;
+}
 export interface SaveEffect {
   ability: Ability1;
   dc: Dc1;
   on_failure: OnFailure;
   on_success: OnSuccess;
-  type: Type39;
+  type: Type41;
 }
 export interface AttackProfile {
   damage: Damage;
@@ -1008,7 +1035,7 @@ export interface MoveOption {
   label: Label;
   reachable: Reachable;
   tactics: Tactics;
-  type: Type40;
+  type: Type42;
 }
 export interface Reachable {
   [k: string]: number;
@@ -1031,7 +1058,7 @@ export interface AttackOption {
   label: Label1;
   modes: Modes;
   targets: Targets;
-  type: Type41;
+  type: Type43;
 }
 export interface Modes {
   [k: string]: "advantage" | "disadvantage";
@@ -1041,39 +1068,39 @@ export interface UseOption {
   cost: Cost3;
   label: Label2;
   targets: Targets1;
-  type: Type42;
+  type: Type44;
 }
 export interface SimpleOption {
   cost: Cost4;
   label: Label3;
-  type: Type43;
+  type: Type45;
 }
 export interface OpportunityAttackOption {
   attack: Attack5;
   cost: Cost5;
   label: Label4;
   target: Target11;
-  type: Type44;
+  type: Type46;
 }
 export interface Events1 {
   events: Events2;
-  type: Type45;
+  type: Type47;
 }
 export interface Prompt {
   pending: PendingChoice;
   prompt_id: PromptId1;
-  type: Type46;
+  type: Type48;
 }
 export interface MovePreviewMessage {
   feet: Feet1;
   path: Path1;
   provokes: Provokes1;
-  type: Type47;
+  type: Type49;
 }
 export interface Narration {
   actor: Actor12;
   text: Text3;
-  type: Type48;
+  type: Type50;
 }
 /**
  * The last valid plan of an NPC. DM view only: a plan can name creatures the heroes do not see.
@@ -1082,7 +1109,7 @@ export interface NpcPlan {
   actor: Actor13;
   latency_s: LatencyS;
   plan: TurnPlan;
-  type: Type50;
+  type: Type52;
 }
 export interface TurnPlan {
   intent: Intent;
@@ -1105,17 +1132,17 @@ export interface UseStep {
 }
 export interface SimpleStep {
   kind: Kind8;
-  type: Type49;
+  type: Type51;
 }
 export interface EndTurnStep {
   kind: Kind9;
 }
 export interface Saved {
   save: SaveFile;
-  type: Type51;
+  type: Type53;
 }
 export interface Error {
   code: Code;
   message: Message;
-  type: Type52;
+  type: Type54;
 }

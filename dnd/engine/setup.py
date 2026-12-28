@@ -97,7 +97,13 @@ def _build_character(content: ContentDB, member: MemberDef, party_id: str) -> Cr
     selected = _selected_features(features, definition.level, definition.choices)
 
     bonus = proficiency_bonus(definition.level)
-    variables = {"level": definition.level, "proficiency_bonus": bonus}
+    variables = {
+        "level": definition.level,
+        "proficiency_bonus": bonus,
+        "spell_attack": 0,
+        "spell_dc": 0,
+        "spell_level": 0,
+    }
     variables.update({f"{ability}_mod": ability_mod(score) for ability, score in definition.abilities.items()})
     con_mod = variables["con_mod"]
     max_hp = class_def.hit_die + con_mod + (definition.level - 1) * (class_def.hit_die // 2 + 1 + con_mod)

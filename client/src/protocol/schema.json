@@ -28,7 +28,9 @@
                 "damage": "#/$defs/DamageEffect",
                 "grant_action": "#/$defs/GrantActionEffect",
                 "heal": "#/$defs/HealEffect",
-                "save": "#/$defs/SaveEffect"
+                "push": "#/$defs/PushEffect",
+                "save": "#/$defs/SaveEffect",
+                "teleport": "#/$defs/TeleportEffect"
               },
               "propertyName": "type"
             },
@@ -44,6 +46,12 @@
               },
               {
                 "$ref": "#/$defs/GrantActionEffect"
+              },
+              {
+                "$ref": "#/$defs/PushEffect"
+              },
+              {
+                "$ref": "#/$defs/TeleportEffect"
               },
               {
                 "$ref": "#/$defs/SaveEffect"
@@ -349,7 +357,9 @@
                 "damage": "#/$defs/DamageEffect",
                 "grant_action": "#/$defs/GrantActionEffect",
                 "heal": "#/$defs/HealEffect",
-                "save": "#/$defs/SaveEffect"
+                "push": "#/$defs/PushEffect",
+                "save": "#/$defs/SaveEffect",
+                "teleport": "#/$defs/TeleportEffect"
               },
               "propertyName": "type"
             },
@@ -365,6 +375,12 @@
               },
               {
                 "$ref": "#/$defs/GrantActionEffect"
+              },
+              {
+                "$ref": "#/$defs/PushEffect"
+              },
+              {
+                "$ref": "#/$defs/TeleportEffect"
               },
               {
                 "$ref": "#/$defs/SaveEffect"
@@ -2420,6 +2436,28 @@
       "title": "Prompt",
       "type": "object"
     },
+    "PushEffect": {
+      "additionalProperties": false,
+      "properties": {
+        "distance_ft": {
+          "description": "Push distance in feet",
+          "title": "Distance Ft",
+          "type": "integer"
+        },
+        "type": {
+          "const": "push",
+          "description": "Pushes the target away from the actor",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "distance_ft"
+      ],
+      "title": "PushEffect",
+      "type": "object"
+    },
     "ReactionOffered": {
       "additionalProperties": false,
       "properties": {
@@ -2536,7 +2574,9 @@
                 "damage": "#/$defs/DamageEffect",
                 "grant_action": "#/$defs/GrantActionEffect",
                 "heal": "#/$defs/HealEffect",
-                "save": "#/$defs/SaveEffect"
+                "push": "#/$defs/PushEffect",
+                "save": "#/$defs/SaveEffect",
+                "teleport": "#/$defs/TeleportEffect"
               },
               "propertyName": "type"
             },
@@ -2552,6 +2592,12 @@
               },
               {
                 "$ref": "#/$defs/GrantActionEffect"
+              },
+              {
+                "$ref": "#/$defs/PushEffect"
+              },
+              {
+                "$ref": "#/$defs/TeleportEffect"
               },
               {
                 "$ref": "#/$defs/SaveEffect"
@@ -2571,7 +2617,9 @@
                 "damage": "#/$defs/DamageEffect",
                 "grant_action": "#/$defs/GrantActionEffect",
                 "heal": "#/$defs/HealEffect",
-                "save": "#/$defs/SaveEffect"
+                "push": "#/$defs/PushEffect",
+                "save": "#/$defs/SaveEffect",
+                "teleport": "#/$defs/TeleportEffect"
               },
               "propertyName": "type"
             },
@@ -2587,6 +2635,12 @@
               },
               {
                 "$ref": "#/$defs/GrantActionEffect"
+              },
+              {
+                "$ref": "#/$defs/PushEffect"
+              },
+              {
+                "$ref": "#/$defs/TeleportEffect"
               },
               {
                 "$ref": "#/$defs/SaveEffect"
@@ -2982,6 +3036,22 @@
         "view"
       ],
       "title": "Snapshot",
+      "type": "object"
+    },
+    "TeleportEffect": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "teleport",
+          "description": "Moves the actor to the chosen cell",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "TeleportEffect",
       "type": "object"
     },
     "TurnBudget": {

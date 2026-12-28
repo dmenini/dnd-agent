@@ -37,6 +37,7 @@ class ArmorDef(ContentModel):
     category: Literal["light", "medium", "heavy", "shield"] = Field(description="Armor category")
     base_ac: int = Field(description="Base armor class (bonus for shields)")
     dex_cap: int | None = Field(default=None, description="Max Dexterity bonus; None means no cap")
+    metal: bool = Field(default=False, description="Made of metal")
 
 
 class ConsumableDef(ContentModel):

@@ -37,15 +37,23 @@ class FeatureDef(ContentModel):
 FeatureDef.model_rebuild()
 
 
+class Spellcasting(ContentModel):
+    ability: Ability = Field(description="Spellcasting ability")
+    slots: dict[int, list[int]] = Field(
+        description="Class level to spell slots per spell level (index 0 is spell level 1)"
+    )
+
+
 class ClassDef(ContentModel):
     id: str = Field(description="Class id")
     name: str = Field(description="Display name")
     hit_die: int = Field(description="Hit die sides")
     saves: list[Ability] = Field(description="Saving throw proficiencies")
     armor_proficiencies: list[Literal["light", "medium", "heavy", "shield"]] = Field(description="Armor proficiencies")
-    weapon_proficiencies: list[Literal["simple", "martial"]] = Field(description="Weapon proficiencies")
+    weapon_proficiencies: list[str] = Field(description="Weapon proficiencies: `simple`, `martial` or a weapon id")
     features: list[FeatureDef] = Field(description="Class features")
     subclass_level: int = Field(description="Level at which a subclass is chosen")
+    spellcasting: Spellcasting | None = Field(default=None, description="Spellcasting, if the class casts spells")
 
 
 class SubclassDef(ContentModel):
@@ -68,6 +76,7 @@ class CharacterDef(ContentModel):
     items: dict[str, int] = Field(default={}, description="Consumable id to count")
     choices: dict[str, str] = Field(default={}, description="Feature id to chosen option id")
     speed_ft: int = Field(default=30, description="Walking speed in feet")
+    spells: list[str] = Field(default=[], description="Known spell ids")
 
     @model_validator(mode="after")
     def _all_abilities(self) -> Self:

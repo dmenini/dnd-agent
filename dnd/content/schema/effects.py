@@ -30,6 +30,15 @@ class GrantActionEffect(ContentModel):
     type: Literal["grant_action"] = Field(description="Grants one extra action this turn")
 
 
+class PushEffect(ContentModel):
+    type: Literal["push"] = Field(description="Pushes the target away from the actor")
+    distance_ft: int = Field(description="Push distance in feet")
+
+
+class TeleportEffect(ContentModel):
+    type: Literal["teleport"] = Field(description="Moves the actor to the chosen cell")
+
+
 class SaveEffect(ContentModel):
     type: Literal["save"] = Field(description="Target makes a saving throw")
     ability: Ability = Field(description="Save ability")
@@ -39,7 +48,7 @@ class SaveEffect(ContentModel):
 
 
 Effect = Annotated[
-    DamageEffect | HealEffect | ApplyConditionEffect | GrantActionEffect | SaveEffect,
+    DamageEffect | HealEffect | ApplyConditionEffect | GrantActionEffect | PushEffect | TeleportEffect | SaveEffect,
     Field(discriminator="type"),
 ]
 
