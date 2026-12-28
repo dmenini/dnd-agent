@@ -29,6 +29,7 @@ class Query(BaseModel):
     kind: QueryKind
     actor: str
     target: str | None = None
+    source: str | None = None  # a saving throw's caster, for `source_visible`
     attack: AttackProfile | None = None
     ability: Ability | None = None
     spell: SpellDef | None = None
@@ -67,6 +68,7 @@ def _union(groups: Iterable[list[DamageType]]) -> list[DamageType]:
 def query(state: GameState, request: Query) -> QueryResult:
     actor = state.creatures[request.actor]
     target = state.creatures[request.target] if request.target is not None else None
+    save_source = state.creatures[request.source] if request.source is not None else None
     owners: list[tuple[Creature, str]] = [(actor, "self")]
     if target is not None:
         owners.append((target, "incoming"))
@@ -83,7 +85,7 @@ def query(state: GameState, request: Query) -> QueryResult:
             if request.kind == "saving_throw" and rule.ability is not None and rule.ability != request.ability:
                 continue
             if rule.when is not None and not evaluate_predicate(
-                state, rule.when, actor, target, request.attack, request.spell
+                state, rule.when, actor, target, request.attack, request.spell, save_source
             ):
                 continue
             matched.append((owner, source, rule))

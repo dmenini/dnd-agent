@@ -140,6 +140,22 @@
       "title": "ActionTaken",
       "type": "object"
     },
+    "ActorTurn": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "actor_turn",
+          "description": "It is the actor's own turn",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "ActorTurn",
+      "type": "object"
+    },
     "AimChoice": {
       "additionalProperties": false,
       "properties": {
@@ -294,14 +310,19 @@
           "items": {
             "discriminator": {
               "mapping": {
+                "actor_turn": "#/$defs/ActorTurn",
                 "all": "#/$defs/AllOf",
                 "ally_adjacent_to_target": "#/$defs/AllyAdjacentToTarget",
                 "any": "#/$defs/AnyOf",
                 "attack_is_melee": "#/$defs/AttackIsMelee",
                 "attack_is_ranged": "#/$defs/AttackIsRanged",
                 "attack_is_weapon": "#/$defs/AttackIsWeapon",
+                "attack_uses_ability": "#/$defs/AttackUsesAbility",
+                "marked": "#/$defs/Marked",
                 "not": "#/$defs/Not",
                 "self_has_condition": "#/$defs/SelfHasCondition",
+                "self_incapacitated": "#/$defs/SelfIncapacitated",
+                "source_visible": "#/$defs/SourceVisible",
                 "spell_is_area": "#/$defs/SpellIsArea",
                 "spell_min_level": "#/$defs/SpellMinLevel",
                 "spell_school": "#/$defs/SpellSchoolIs",
@@ -356,6 +377,21 @@
               },
               {
                 "$ref": "#/$defs/SpellMinLevel"
+              },
+              {
+                "$ref": "#/$defs/Marked"
+              },
+              {
+                "$ref": "#/$defs/AttackUsesAbility"
+              },
+              {
+                "$ref": "#/$defs/ActorTurn"
+              },
+              {
+                "$ref": "#/$defs/SourceVisible"
+              },
+              {
+                "$ref": "#/$defs/SelfIncapacitated"
               },
               {
                 "$ref": "#/$defs/AllOf"
@@ -468,14 +504,19 @@
           "items": {
             "discriminator": {
               "mapping": {
+                "actor_turn": "#/$defs/ActorTurn",
                 "all": "#/$defs/AllOf",
                 "ally_adjacent_to_target": "#/$defs/AllyAdjacentToTarget",
                 "any": "#/$defs/AnyOf",
                 "attack_is_melee": "#/$defs/AttackIsMelee",
                 "attack_is_ranged": "#/$defs/AttackIsRanged",
                 "attack_is_weapon": "#/$defs/AttackIsWeapon",
+                "attack_uses_ability": "#/$defs/AttackUsesAbility",
+                "marked": "#/$defs/Marked",
                 "not": "#/$defs/Not",
                 "self_has_condition": "#/$defs/SelfHasCondition",
+                "self_incapacitated": "#/$defs/SelfIncapacitated",
+                "source_visible": "#/$defs/SourceVisible",
                 "spell_is_area": "#/$defs/SpellIsArea",
                 "spell_min_level": "#/$defs/SpellMinLevel",
                 "spell_school": "#/$defs/SpellSchoolIs",
@@ -530,6 +571,21 @@
               },
               {
                 "$ref": "#/$defs/SpellMinLevel"
+              },
+              {
+                "$ref": "#/$defs/Marked"
+              },
+              {
+                "$ref": "#/$defs/AttackUsesAbility"
+              },
+              {
+                "$ref": "#/$defs/ActorTurn"
+              },
+              {
+                "$ref": "#/$defs/SourceVisible"
+              },
+              {
+                "$ref": "#/$defs/SelfIncapacitated"
               },
               {
                 "$ref": "#/$defs/AllOf"
@@ -785,6 +841,26 @@
     "AttackProfile": {
       "additionalProperties": false,
       "properties": {
+        "ability": {
+          "anyOf": [
+            {
+              "enum": [
+                "str",
+                "dex",
+                "con",
+                "int",
+                "wis",
+                "cha"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ability"
+        },
         "damage": {
           "title": "Damage",
           "type": "string"
@@ -959,6 +1035,7 @@
         "damage_type",
         "on_hit",
         "weapon",
+        "ability",
         "source",
         "rules"
       ],
@@ -1071,6 +1148,36 @@
         "target"
       ],
       "title": "AttackStep",
+      "type": "object"
+    },
+    "AttackUsesAbility": {
+      "additionalProperties": false,
+      "properties": {
+        "ability": {
+          "description": "Ability",
+          "enum": [
+            "str",
+            "dex",
+            "con",
+            "int",
+            "wis",
+            "cha"
+          ],
+          "title": "Ability",
+          "type": "string"
+        },
+        "type": {
+          "const": "attack_uses_ability",
+          "description": "The attack is rolled with the ability",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "ability"
+      ],
+      "title": "AttackUsesAbility",
       "type": "object"
     },
     "CastChoice": {
@@ -2765,6 +2872,32 @@
       "title": "Log",
       "type": "object"
     },
+    "Marked": {
+      "additionalProperties": false,
+      "properties": {
+        "mark": {
+          "description": "Mark name",
+          "enum": [
+            "attacked_hostile",
+            "took_damage"
+          ],
+          "title": "Mark",
+          "type": "string"
+        },
+        "type": {
+          "const": "marked",
+          "description": "The actor carries the mark this turn",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "mark"
+      ],
+      "title": "Marked",
+      "type": "object"
+    },
     "MoveChoice": {
       "additionalProperties": false,
       "properties": {
@@ -3096,14 +3229,19 @@
           "description": "Sub-predicate",
           "discriminator": {
             "mapping": {
+              "actor_turn": "#/$defs/ActorTurn",
               "all": "#/$defs/AllOf",
               "ally_adjacent_to_target": "#/$defs/AllyAdjacentToTarget",
               "any": "#/$defs/AnyOf",
               "attack_is_melee": "#/$defs/AttackIsMelee",
               "attack_is_ranged": "#/$defs/AttackIsRanged",
               "attack_is_weapon": "#/$defs/AttackIsWeapon",
+              "attack_uses_ability": "#/$defs/AttackUsesAbility",
+              "marked": "#/$defs/Marked",
               "not": "#/$defs/Not",
               "self_has_condition": "#/$defs/SelfHasCondition",
+              "self_incapacitated": "#/$defs/SelfIncapacitated",
+              "source_visible": "#/$defs/SourceVisible",
               "spell_is_area": "#/$defs/SpellIsArea",
               "spell_min_level": "#/$defs/SpellMinLevel",
               "spell_school": "#/$defs/SpellSchoolIs",
@@ -3158,6 +3296,21 @@
             },
             {
               "$ref": "#/$defs/SpellMinLevel"
+            },
+            {
+              "$ref": "#/$defs/Marked"
+            },
+            {
+              "$ref": "#/$defs/AttackUsesAbility"
+            },
+            {
+              "$ref": "#/$defs/ActorTurn"
+            },
+            {
+              "$ref": "#/$defs/SourceVisible"
+            },
+            {
+              "$ref": "#/$defs/SelfIncapacitated"
             },
             {
               "$ref": "#/$defs/AllOf"
@@ -4064,14 +4217,19 @@
             {
               "discriminator": {
                 "mapping": {
+                  "actor_turn": "#/$defs/ActorTurn",
                   "all": "#/$defs/AllOf",
                   "ally_adjacent_to_target": "#/$defs/AllyAdjacentToTarget",
                   "any": "#/$defs/AnyOf",
                   "attack_is_melee": "#/$defs/AttackIsMelee",
                   "attack_is_ranged": "#/$defs/AttackIsRanged",
                   "attack_is_weapon": "#/$defs/AttackIsWeapon",
+                  "attack_uses_ability": "#/$defs/AttackUsesAbility",
+                  "marked": "#/$defs/Marked",
                   "not": "#/$defs/Not",
                   "self_has_condition": "#/$defs/SelfHasCondition",
+                  "self_incapacitated": "#/$defs/SelfIncapacitated",
+                  "source_visible": "#/$defs/SourceVisible",
                   "spell_is_area": "#/$defs/SpellIsArea",
                   "spell_min_level": "#/$defs/SpellMinLevel",
                   "spell_school": "#/$defs/SpellSchoolIs",
@@ -4126,6 +4284,21 @@
                 },
                 {
                   "$ref": "#/$defs/SpellMinLevel"
+                },
+                {
+                  "$ref": "#/$defs/Marked"
+                },
+                {
+                  "$ref": "#/$defs/AttackUsesAbility"
+                },
+                {
+                  "$ref": "#/$defs/ActorTurn"
+                },
+                {
+                  "$ref": "#/$defs/SourceVisible"
+                },
+                {
+                  "$ref": "#/$defs/SelfIncapacitated"
                 },
                 {
                   "$ref": "#/$defs/AllOf"
@@ -4577,6 +4750,22 @@
       "title": "SelfHasCondition",
       "type": "object"
     },
+    "SelfIncapacitated": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "self_incapacitated",
+          "description": "The actor is incapacitated",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "SelfIncapacitated",
+      "type": "object"
+    },
     "SetView": {
       "additionalProperties": false,
       "description": "Switch the game between the party view and the DM view (exact stats, all creatures, all events).",
@@ -4748,6 +4937,22 @@
         "view"
       ],
       "title": "Snapshot",
+      "type": "object"
+    },
+    "SourceVisible": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "source_visible",
+          "description": "The query has a source the actor's party can see",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "SourceVisible",
       "type": "object"
     },
     "SpellCast": {

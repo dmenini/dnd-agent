@@ -2,15 +2,20 @@
 
 from dnd.content import SpellDef, WeaponDef
 from dnd.content.schema.predicates import (
+    ActorTurn,
     AllOf,
     AllyAdjacentToTarget,
     AnyOf,
     AttackIsMelee,
     AttackIsRanged,
     AttackIsWeapon,
+    AttackUsesAbility,
+    Marked,
     Not,
     Predicate,
     SelfHasCondition,
+    SelfIncapacitated,
+    SourceVisible,
     SpellIsArea,
     SpellMinLevel,
     SpellSchoolIs,
@@ -25,6 +30,7 @@ from dnd.content.schema.spells import AreaTarget
 from dnd.engine.geometry import distance_ft
 from dnd.engine.profiles import AttackProfile
 from dnd.engine.state import Creature, GameState
+from dnd.engine.visibility import knows
 
 ADJACENT_FT = 5
 
@@ -84,9 +90,10 @@ def evaluate_predicate(  # noqa: C901, PLR0911, PLR0912
     target: Creature | None,
     attack: AttackProfile | None,
     spell: SpellDef | None = None,
+    source: Creature | None = None,
 ) -> bool:
     def check(inner: Predicate) -> bool:
-        return evaluate_predicate(state, inner, actor, target, attack, spell)
+        return evaluate_predicate(state, inner, actor, target, attack, spell, source)
 
     match predicate:
         case WearingArmor():
@@ -123,6 +130,16 @@ def evaluate_predicate(  # noqa: C901, PLR0911, PLR0912
             )
         case TargetWithin(feet=feet):
             return target is not None and distance_ft(actor.position, target.position) <= feet
+        case Marked(mark=mark):
+            return mark in actor.marks
+        case AttackUsesAbility(ability=ability):
+            return attack is not None and attack.ability == ability
+        case ActorTurn():
+            return state.current_actor.id == actor.id
+        case SourceVisible():
+            return source is not None and knows(state, actor.party, source)
+        case SelfIncapacitated():
+            return is_incapacitated(state, actor)
         case AllOf(of=parts):
             return all(check(part) for part in parts)
         case AnyOf(of=parts):

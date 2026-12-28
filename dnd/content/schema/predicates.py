@@ -4,7 +4,9 @@ from typing import Annotated, Literal
 
 from pydantic import Field
 
-from dnd.content.schema.common import ContentModel, SpellSchool
+from dnd.content.schema.common import Ability, ContentModel, SpellSchool
+
+Mark = Literal["attacked_hostile", "took_damage"]
 
 
 class WearingArmor(ContentModel):
@@ -72,6 +74,28 @@ class SpellMinLevel(ContentModel):
     level: int = Field(description="Minimum spell level")
 
 
+class Marked(ContentModel):
+    type: Literal["marked"] = Field(description="The actor carries the mark this turn")
+    mark: Mark = Field(description="Mark name")
+
+
+class AttackUsesAbility(ContentModel):
+    type: Literal["attack_uses_ability"] = Field(description="The attack is rolled with the ability")
+    ability: Ability = Field(description="Ability")
+
+
+class ActorTurn(ContentModel):
+    type: Literal["actor_turn"] = Field(description="It is the actor's own turn")
+
+
+class SourceVisible(ContentModel):
+    type: Literal["source_visible"] = Field(description="The query has a source the actor's party can see")
+
+
+class SelfIncapacitated(ContentModel):
+    type: Literal["self_incapacitated"] = Field(description="The actor is incapacitated")
+
+
 class AllOf(ContentModel):
     type: Literal["all"] = Field(description="All sub-predicates hold")
     of: list["Predicate"] = Field(description="Sub-predicates")
@@ -102,6 +126,11 @@ Predicate = Annotated[
     | SpellSchoolIs
     | SpellIsArea
     | SpellMinLevel
+    | Marked
+    | AttackUsesAbility
+    | ActorTurn
+    | SourceVisible
+    | SelfIncapacitated
     | AllOf
     | AnyOf
     | Not,

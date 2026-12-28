@@ -39,7 +39,7 @@ from dnd.content.schema.effects import (
 )
 from dnd.content.schema.encounters import EncounterDef, MapDef, MemberDef, PartyDef
 from dnd.content.schema.items import ArmorDef, ConsumableDef, WeaponDef
-from dnd.content.schema.predicates import Predicate
+from dnd.content.schema.predicates import Mark, Predicate
 from dnd.content.schema.rules import QueryKind, Rule
 from dnd.content.schema.spells import (
     AreaTarget,
@@ -84,6 +84,7 @@ __all__ = [
     "FeatureDef",
     "Hook",
     "MapDef",
+    "Mark",
     "MemberDef",
     "MonsterDef",
     "NeverUntil",

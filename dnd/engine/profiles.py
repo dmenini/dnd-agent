@@ -29,6 +29,7 @@ class AttackProfile(BaseModel):
     damage_type: DamageType
     on_hit: list[Effect]
     weapon: WeaponDef | None
+    ability: Ability | None = None
     source: Literal["weapon", "spell"] = "weapon"
     rules: list[Rule] = []
 
@@ -79,6 +80,7 @@ def _weapon_profile(creature: Creature, weapon: WeaponDef) -> AttackProfile:
         damage_type=weapon.damage_type,
         on_hit=[],
         weapon=weapon,
+        ability=ability,
     )
 
 

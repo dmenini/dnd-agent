@@ -120,6 +120,7 @@ def start_turn(state: GameState, events: list[Event]) -> None:
             return  # turn start triggers dropped the actor and ended the encounter
         if not skipped:
             fire(state, "turn_end", actor, None, HookContext(), events)
+            actor.marks.clear()
         turn_boundary(state, actor, "end", events)
         if not skipped:
             events.append(TurnEnded(actor=actor.id))
@@ -129,6 +130,7 @@ def start_turn(state: GameState, events: list[Event]) -> None:
 
 def end_turn(state: GameState, events: list[Event]) -> None:
     fire(state, "turn_end", state.current_actor, None, HookContext(), events)
+    state.current_actor.marks.clear()
     turn_boundary(state, state.current_actor, "end", events)
     events.append(TurnEnded(actor=state.current_actor.id))
     _advance(state)

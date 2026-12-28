@@ -297,7 +297,7 @@ def _resolve_save(
     events: list[Event],
 ) -> None:
     """One target saves against the spell: full damage and effects on a failure, maybe half damage on a success."""
-    saved = saving_throw(state, target, save.ability, dc, events, purpose="spell")
+    saved = saving_throw(state, target, save.ability, dc, events, purpose="spell", source=actor)
     if spell.damage is not None and (not saved or save.half_on_success):
         rolled = roll_damage(state, actor, damage_expression(actor, spell, slot), spell_level=slot or 0)
         total = rolled.total // 2 if saved else rolled.total
@@ -532,7 +532,7 @@ def resolve_aim(
         if creature.position not in cells or creature.dead or creature.id in choice.sculpt:
             continue
         saved = spell.save is not None and saving_throw(
-            state, creature, spell.save.ability, dc, events, purpose="spell"
+            state, creature, spell.save.ability, dc, events, purpose="spell", source=actor
         )
         if rolled is not None and spell.damage is not None and (not saved or half_on_success):
             total = rolled.total // 2 if saved else rolled.total

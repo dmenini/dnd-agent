@@ -15,6 +15,7 @@ from dnd.content import (
     ConsumableDef,
     CreatureType,
     DamageType,
+    Mark,
     Rule,
     SpellDef,
     TriggerDef,
@@ -150,6 +151,11 @@ class Creature(_Model):
     budget: TurnBudget = Field(default_factory=TurnBudget)
     death_saves: DeathSaves = Field(default_factory=DeathSaves)
     dead: bool = False
+    marks: list[Mark] = Field(default_factory=list)
+
+    def add_mark(self, mark: Mark) -> None:
+        if mark not in self.marks:
+            self.marks.append(mark)
 
     @property
     def is_conscious(self) -> bool:

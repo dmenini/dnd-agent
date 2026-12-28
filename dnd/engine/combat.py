@@ -151,6 +151,8 @@ def resolve_attack(
             crit=crit,
         )
     )
+    if target.party != attacker.party:
+        attacker.add_mark("attacked_hostile")
     triggers.fire(state, "made_attack", attacker, target, triggers.HookContext(attack=profile), events)
     if not hit:
         return
@@ -278,6 +280,7 @@ def take_damage(
     """
     if target.dead or amount <= 0:
         return
+    target.add_mark("took_damage")
     if target.hp == 0:
         _damage_while_down(state, target, amount, crit, events)
     else:
@@ -461,7 +464,7 @@ def apply_effects(  # noqa: C901, PLR0913
                 target.budget.actions += 1
             case SaveEffect():
                 dc = evaluate(effect.dc, variables_for(source, spell_level=spell_level), state.dice).total
-                success = saving_throw(state, target, effect.ability, dc, events, purpose="effect")
+                success = saving_throw(state, target, effect.ability, dc, events, purpose="effect", source=source)
                 branch = effect.on_success if success else effect.on_failure
                 apply_effects(
                     state,
