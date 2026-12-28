@@ -242,7 +242,9 @@ class KeywordTextResolver:
 
         phrase_text = " ".join(re.findall(r"[a-z0-9]+", text.lower()))
         simple = [
-            option for option in pending.options if isinstance(option, SimpleOption) and _simple_matches(option, phrase_text)
+            option
+            for option in pending.options
+            if isinstance(option, SimpleOption) and _simple_matches(option, phrase_text)
         ]
         targeted = self._targeted(view, pending, tokens, mentioned)
         other_verbs = targeted is not None or bool(tokens & _MOVE_VERBS) or bool(tokens & _ATTACK_VERBS)
