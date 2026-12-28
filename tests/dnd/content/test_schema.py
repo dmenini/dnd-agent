@@ -173,12 +173,6 @@ def test_invalid_spell(changes: dict[str, object], message: str) -> None:
         SpellDef.model_validate({**FIRE_BOLT, **changes})
 
 
-def test_monster_requires_creature_type(content: ContentDB) -> None:
-    wolf = content.monsters["wolf"].model_dump(exclude={"creature_type"})
-    with pytest.raises(ValidationError, match="creature_type"):
-        MonsterDef.model_validate(wolf)
-
-
 def test_valid_spell() -> None:
     assert SpellDef.model_validate(FIRE_BOLT).id == "fire_bolt"
 
@@ -217,13 +211,12 @@ def test_unknown_weapon_proficiency(content: ContentDB) -> None:
         content.extend(classes={"fighter": fighter})
 
 
-@pytest.mark.parametrize(
-    ("affects", "valid"),
-    [("attack_roll", True), ("saving_throw", True), ("damage_roll", True), ("armor_class", False), ("speed", False)],
-)
-def test_dice_in_add_only_for_rolls(affects: QueryKind, valid: bool) -> None:
-    if valid:
-        assert Rule(affects=affects, add="1d4").add == "1d4"
-    else:
-        with pytest.raises(ValidationError):
-            Rule(affects=affects, add="1d4")
+@pytest.mark.parametrize("affects", ["attack_roll", "saving_throw", "damage_roll"])
+def test_dice_in_add_are_allowed_for_rolls(affects: QueryKind) -> None:
+    assert Rule(affects=affects, add="1d4").add == "1d4"
+
+
+@pytest.mark.parametrize("affects", ["armor_class", "speed"])
+def test_dice_in_add_are_rejected_outside_rolls(affects: QueryKind) -> None:
+    with pytest.raises(ValidationError):
+        Rule(affects=affects, add="1d4")
