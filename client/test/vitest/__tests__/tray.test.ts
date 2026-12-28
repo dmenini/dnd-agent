@@ -119,7 +119,8 @@ it('trayForIntent_names_the_target_on_an_attack_confirm', () => {
 
 const SHATTER: AimOption = {
   type: 'aim',
-  label: 'Aim Shatter',
+  label: 'Aim the area',
+  name: 'Shatter',
   cost: 'action',
   spell: 'shatter',
   slot: 2,
@@ -153,7 +154,7 @@ it('trayForAim_back_label_is_cancel', () => {
   );
 });
 
-it('trayForAim_names_the_spell_without_the_server_aim_prefix', () => {
+it('trayForAim_names_the_spell_from_the_server_name', () => {
   expect(trayForAim(SHATTER, { at: null, sculpt: [] }, null).title).toBe(
     'Shatter'
   );

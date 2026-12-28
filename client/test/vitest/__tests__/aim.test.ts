@@ -12,6 +12,7 @@ function aimOption(overrides: Partial<AimOption>): AimOption {
   return {
     type: 'aim',
     label: 'Aim',
+    name: 'Spell',
     cost: 'action',
     spell: 'spell',
     slot: 1,

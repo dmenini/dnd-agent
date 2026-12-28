@@ -161,26 +161,13 @@ export function trayForIntent(
   };
 }
 
-/** The spell name at the aim step. After a reconnect the cast option is gone, so the name comes from the server label "Aim <name>". */
-export function aimSpellName(
-  option: AimOption,
-  castOption: CastOption | null
-): string {
-  if (castOption?.name) {
-    return castOption.name;
-  }
-  return option.label.startsWith(STRINGS.tray.aimLabelPrefix)
-    ? option.label.slice(STRINGS.tray.aimLabelPrefix.length)
-    : option.label;
-}
-
 /** What the tray shows at the server's aim step. */
 export function trayForAim(
   option: AimOption,
   aim: { at: Cell | null; sculpt: string[] },
   castOption: CastOption | null
 ): TrayModel {
-  const name = aimSpellName(option, castOption);
+  const name = option.name;
   const legal = aim.at !== null && isLegalAim(option, aim.at);
   const strings = STRINGS.tray.steps;
   const steps: TrayModel['steps'] = [];

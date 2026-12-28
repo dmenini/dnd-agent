@@ -272,6 +272,7 @@ def aim_option(state: GameState, actor: Creature, spell: SpellDef, slot: int | N
     """The aims of an area or cell spell. Built from walls, the caster and the range only, never from foes."""
     option = AimOption(
         label=f"Aim {spell.name}",
+        name=spell.name,
         cost=spell.cost,
         spell=spell.id,
         slot=slot,

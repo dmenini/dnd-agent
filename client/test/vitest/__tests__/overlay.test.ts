@@ -229,6 +229,7 @@ it('overlay_shows_reticles_only_for_legal_targets_with_dart_counts', () => {
 const SHATTER: AimOption = {
   type: 'aim',
   label: 'Shatter',
+  name: 'Shatter',
   cost: 'action',
   spell: 'shatter',
   slot: 2,

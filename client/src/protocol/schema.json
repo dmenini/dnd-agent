@@ -220,6 +220,10 @@
           "title": "Label",
           "type": "string"
         },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
         "sculpt_max": {
           "default": 0,
           "title": "Sculpt Max",
@@ -267,6 +271,7 @@
       "required": [
         "type",
         "label",
+        "name",
         "cost",
         "spell",
         "slot",

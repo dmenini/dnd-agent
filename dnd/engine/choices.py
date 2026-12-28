@@ -76,6 +76,7 @@ class AimOption(_Model):
 
     type: Literal["aim"] = "aim"
     label: str
+    name: str
     cost: OptionCost
     spell: str
     slot: int | None

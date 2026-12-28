@@ -77,7 +77,6 @@ export const STRINGS = {
     pickTarget: 'Pick a target',
     pickMore: (count: number) =>
       count === 1 ? 'Pick 1 more dart' : `Pick ${count} more darts`,
-    aimLabelPrefix: 'Aim ',
     aimHint: 'Click the map to aim',
     whichSlot: 'Which slot do you spend?',
     removePick: (label: string) => `Remove ${label}`,

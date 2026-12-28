@@ -25,12 +25,7 @@ import {
   targetCount,
   type IntentState
 } from './intent';
-import {
-  aimSpellName,
-  trayForAim,
-  trayForIntent,
-  type TrayModel
-} from './tray';
+import { trayForAim, trayForIntent, type TrayModel } from './tray';
 
 export interface AimState {
   at: Cell | null;
@@ -370,10 +365,8 @@ export function useCastFlow(input: {
 
   const casting = computed<CastingInfo | undefined>(() => {
     if (aimOption.value !== null) {
-      const known =
-        lastCast.value?.spell === aimOption.value.spell ? lastCast.value : null;
       return {
-        name: aimSpellName(aimOption.value, known),
+        name: aimOption.value.name,
         slot: aimOption.value.slot,
         cost: aimOption.value.cost
       };

@@ -349,6 +349,7 @@ it('GameScreen_no_longer_shows_the_unsupported_notice', async () => {
         type: 'aim',
         cost: 'action',
         label: 'Shatter',
+        name: 'Shatter',
         spell: 'shatter',
         slot: 2,
         template: [[0, 0]],

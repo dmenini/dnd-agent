@@ -178,6 +178,7 @@ const SHATTER_AIM = {
   type: 'aim',
   cost: 'action',
   label: 'Shatter',
+  name: 'Shatter',
   spell: 'shatter',
   slot: 2,
   template: [[0, 0]],

@@ -841,6 +841,7 @@ export type Targets3 = string[];
 export type Type67 = "cast";
 export type Cost5 = "action" | "bonus_action" | "reaction" | "free" | "movement";
 export type Label5 = string;
+export type Name6 = string;
 export type SculptMax = number;
 export type Slot2 = number | null;
 export type Spell3 = string;
@@ -1545,6 +1546,7 @@ export interface AimOption {
   cells: Cells;
   cost: Cost5;
   label: Label5;
+  name: Name6;
   sculpt_max: SculptMax;
   slot: Slot2;
   spell: Spell3;
