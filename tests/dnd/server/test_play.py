@@ -4,7 +4,14 @@ from dnd.agents.plan import AttackStep, EndTurnStep, MoveStep, PlannerError, Sim
 from dnd.content import ContentDB
 from dnd.engine import new_game
 from dnd.engine.events import EncounterEnded, Event, TurnStarted
-from dnd.server.play import DEFAULT_MAX_ROUNDS, InspectingPlanner, _make_emitter, _RoundCapReached, check_round_cap
+from dnd.server.play import (
+    DEFAULT_MAX_ROUNDS,
+    InspectingPlanner,
+    _make_emitter,
+    _RoundCapReached,
+    check_round_cap,
+    parse_args,
+)
 from dnd.server.session import Step
 
 BRIEF = "BRIEF-TEXT-MARKER"
@@ -80,3 +87,11 @@ async def test_emitter_prints_disengage(content: ContentDB, capsys: pytest.Captu
     ended: list[Event] = [EncounterEnded(result="disengaged", winner=None, round=4)]
     await _make_emitter({}, DEFAULT_MAX_ROUNDS)(Step(state, state, ended))
     assert capsys.readouterr().out == "The parties lost track of each other and regroup.\n"
+
+
+@pytest.mark.parametrize(
+    ("argv", "encounter"),
+    [([], "wolf_ambush"), (["3", "--encounter", "wren_trial"], "wren_trial")],
+)
+def test_parse_args_encounter(argv: list[str], encounter: str) -> None:
+    assert parse_args(argv).encounter == encounter
