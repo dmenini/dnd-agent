@@ -135,9 +135,7 @@ afterEach(() => {
 it('hover over a reachable cell shows the cost label from local data', () => {
   const { board } = setup();
   board.onHover([1, 2]);
-  expect(board.label.value).toBe(
-    '5 ft · provokes Wolf 1 · ends next to Wolf 1'
-  );
+  expect(board.label.value).toBe('5 ft, provokes Wolf 1, ends next to Wolf 1');
 });
 
 it('hover over a far cell shows out of reach and a click sends nothing', () => {
@@ -228,7 +226,7 @@ it('with waypoints the label waits for the preview reply and then uses its cost'
     15,
     ['wolf_1']
   );
-  expect(board.label.value).toBe('15 ft · provokes Wolf 1');
+  expect(board.label.value).toBe('15 ft, provokes Wolf 1');
 });
 
 it('the move choice carries the waypoints', () => {
@@ -554,4 +552,56 @@ it('while_casting_escape_closes_the_intent', () => {
   const { board, cast } = castSetup();
   board.onEscape();
   expect(cast.mode.value).toBe('idle');
+});
+
+it('while_aiming_enter_on_the_board_confirms_when_the_focus_is_not_a_legal_cell', () => {
+  const pending = ref<PendingChoice | null>({
+    actor: 'aria',
+    kind: 'aim',
+    options: [
+      {
+        type: 'aim',
+        cost: 'action',
+        label: 'Shatter',
+        spell: 'shatter',
+        slot: 2,
+        template: [[0, 0]],
+        aims: { '3,1': [] },
+        cells: {},
+        sculpt_max: 0
+      },
+      { type: 'cancel', cost: 'free', label: 'Cancel' }
+    ]
+  } as unknown as PendingChoice);
+  const view = ref<PartyView | null>(makeBoardView());
+  const promptId = ref<number | null>(1);
+  const nameOf = ref((id: string) => id);
+  const chosen: Choice[] = [];
+  const choose = (choice: Choice) => chosen.push(choice);
+  const cast = useCastFlow({ view, pending, promptId, nameOf, choose });
+  const board = useBoardInteraction({
+    view,
+    pending,
+    promptId,
+    foeChips: ref(new Map()),
+    nameOf,
+    store: reactive({
+      movePreview: null,
+      previewFailures: 0,
+      previewEpoch: 0,
+      previewMove: vi.fn(() => true)
+    }),
+    choose,
+    cast
+  });
+  const press = () =>
+    board.onBoardKey({
+      key: 'Enter',
+      shiftKey: false,
+      preventDefault: () => undefined
+    } as KeyboardEvent);
+  board.onCellClick({ cell: [3, 1], shift: false });
+  expect(cast.aim.value.at).toEqual([3, 1]);
+  press();
+  expect(chosen).toEqual([{ type: 'aim', at: [3, 1], sculpt: [] }]);
 });

@@ -118,7 +118,7 @@ it('trayForIntent_names_the_target_on_an_attack_confirm', () => {
 
 const SHATTER: AimOption = {
   type: 'aim',
-  label: 'Shatter',
+  label: 'Aim Shatter',
   cost: 'action',
   spell: 'shatter',
   slot: 2,
@@ -149,5 +149,11 @@ it('trayForAim_enables_confirm_only_with_a_legal_cell', () => {
 it('trayForAim_back_label_is_cancel', () => {
   expect(trayForAim(SHATTER, { at: null, sculpt: [] }, null).backLabel).toBe(
     'Cancel'
+  );
+});
+
+it('trayForAim_names_the_spell_without_the_server_aim_prefix', () => {
+  expect(trayForAim(SHATTER, { at: null, sculpt: [] }, null).title).toBe(
+    'Shatter'
   );
 });

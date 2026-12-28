@@ -184,7 +184,7 @@ it('buildScene_draws_ghosts_from_last_seen', () => {
     side: 'foe',
     ghost: true,
     label: 'W2',
-    pill: 'last seen · round 2'
+    pill: 'last seen in round 2'
   });
 });
 

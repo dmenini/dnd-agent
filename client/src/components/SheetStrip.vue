@@ -82,8 +82,8 @@ const slotGroups = computed(() => {
           ></i>
         </span>
         <span v-else class="state">
-          <template v-if="row.hp !== null"
-            >{{ row.hp }} / {{ row.maxHp }} · </template
+          <span v-if="row.hp !== null" class="row-hp"
+            >{{ row.hp }} / {{ row.maxHp }}</span
           >{{ row.health }}
         </span>
       </li>
@@ -160,6 +160,9 @@ const slotGroups = computed(() => {
 }
 .diamond.spent {
   background: transparent;
+}
+.row-hp {
+  margin-right: 8px;
 }
 .fact {
   margin: 2px 0;

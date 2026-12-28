@@ -10,6 +10,7 @@ import {
   type InteractionState,
   type PreviewStatus
 } from '../map/interactionState';
+import { isLegalAim } from '../map/aim';
 import {
   buildAimOverlay,
   buildCastOverlay,
@@ -206,7 +207,8 @@ export function useBoardInteraction(input: {
         view: view.value,
         targets: cast.reticleTargets.value,
         hover: castHover.value,
-        focus: boardFocused.value ? state.value.focus : null
+        focus: boardFocused.value ? state.value.focus : null,
+        showDarts: (cast.targetCount.value ?? 0) > 1
       });
     }
     return active.value && view.value
@@ -237,6 +239,10 @@ export function useBoardInteraction(input: {
         sameCell(item.cell, cell ?? [-1, -1])
       );
       if (target) {
+        const count = cast.targetCount.value ?? 1;
+        if ((cast.state.value?.targets.length ?? 0) >= count && count > 1) {
+          return null;
+        }
         return cast.state.value?.intent.kind === 'cast' &&
           cast.state.value.intent.option.target === 'creatures'
           ? STRINGS.board.addDart
@@ -409,7 +415,12 @@ export function useBoardInteraction(input: {
       const onTarget =
         focus !== null &&
         cast.reticleTargets.value.some((item) => sameCell(item.cell, focus));
-      if (cast.mode.value === 'aim' && focus !== null) {
+      const aimOption = cast.aimOption.value;
+      if (
+        aimOption !== null &&
+        focus !== null &&
+        isLegalAim(aimOption, focus)
+      ) {
         cast.clickAimCell(focus);
       } else if (onTarget && focus !== null) {
         onCellClick({ cell: focus, shift: false });

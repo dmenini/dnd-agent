@@ -25,7 +25,12 @@ import {
   targetCount,
   type IntentState
 } from './intent';
-import { trayForAim, trayForIntent, type TrayModel } from './tray';
+import {
+  aimSpellName,
+  trayForAim,
+  trayForIntent,
+  type TrayModel
+} from './tray';
 
 export interface AimState {
   at: Cell | null;
@@ -148,6 +153,12 @@ export function useCastFlow(input: {
       state.value = next;
     },
     { flush: 'sync' }
+  );
+
+  const pickCount = computed<number | null>(() =>
+    mode.value === 'intent' && state.value !== null
+      ? targetCount(state.value)
+      : null
   );
 
   const legalTargets = computed<string[]>(() =>
@@ -333,7 +344,7 @@ export function useCastFlow(input: {
       const known =
         lastCast.value?.spell === aimOption.value.spell ? lastCast.value : null;
       return {
-        name: known?.name || aimOption.value.label,
+        name: aimSpellName(aimOption.value, known),
         slot: aimOption.value.slot,
         cost: aimOption.value.cost
       };
@@ -388,6 +399,7 @@ export function useCastFlow(input: {
     casting,
     afterCast,
     legalTargets,
+    targetCount: pickCount,
     reticleTargets,
     begin,
     beginIntent: beginIntentFrom,

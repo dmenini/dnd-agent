@@ -31,7 +31,8 @@ defineEmits<{
         data-test="tray-back"
         @click="$emit('back')"
       >
-        <KeyCap>Esc</KeyCap>{{ model.backLabel }}
+        <KeyCap>{{ STRINGS.keys.escape }}</KeyCap
+        >{{ model.backLabel }}
       </button>
     </header>
     <ol class="steps">
@@ -93,7 +94,9 @@ defineEmits<{
       data-test="tray-confirm"
       @click="$emit('confirm')"
     >
-      <span class="key"><KeyCap>Enter</KeyCap></span>
+      <span class="key"
+        ><KeyCap>{{ STRINGS.keys.enter }}</KeyCap></span
+      >
       {{ model.confirm.label }}
     </ActionButton>
   </section>

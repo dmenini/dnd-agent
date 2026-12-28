@@ -166,8 +166,10 @@ export function buildCastOverlay(input: {
   targets: { id: string; cell: Cell; count: number }[];
   hover: Cell | null;
   focus: Cell | null;
+  /** Show the dart count on each pick; only a spell with several darts needs it. */
+  showDarts?: boolean;
 }): Overlay {
-  const { view, targets, hover, focus } = input;
+  const { view, targets, hover, focus, showDarts = true } = input;
   const hoveredTarget = targets.find((target) => sameCell(target.cell, hover));
   return {
     ...emptyOverlay,
@@ -185,7 +187,7 @@ export function buildCastOverlay(input: {
             : 'idle'
     })),
     darts: targets
-      .filter((target) => target.count > 0)
+      .filter((target) => showDarts && target.count > 0)
       .map((target) => ({ id: target.id, count: target.count })),
     focus
   };
@@ -253,8 +255,8 @@ export function buildAimOverlay(input: {
       pinned: aim.at,
       ghost:
         previewed !== null &&
-        option.template.length === 1 &&
-        Object.keys(option.cells).length === 0
+        option.template.length === 0 &&
+        Object.keys(option.aims).length > 0
           ? previewed
           : null,
       directions: fromSelf

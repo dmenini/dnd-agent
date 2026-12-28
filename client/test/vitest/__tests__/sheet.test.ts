@@ -115,7 +115,7 @@ it('buildSheet_words_resource_ids_for_reading', () => {
   expect(sheet.facts).toEqual(
     expect.arrayContaining(['Second wind 1', 'Action surge 0'])
   );
-  expect(sheet.facts.join('')).not.toContain('·');
+  expect(sheet.facts.join('')).not.toMatch(/[\u00b7\u2022\u2014\u2013]/);
 });
 
 it('buildSheet_lists_spent_slots', () => {

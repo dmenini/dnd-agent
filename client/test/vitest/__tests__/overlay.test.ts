@@ -318,3 +318,20 @@ it('overlay_says_why_a_cell_is_not_a_legal_aim', () => {
   expect(hover([2, 2])).toBe('No line of sight');
   expect(hover([9, 9])).toBe('Out of range: 45 ft of 15');
 });
+
+it('overlay_shows_a_ghost_of_the_caster_for_a_cell_spell', () => {
+  const misty: AimOption = {
+    ...SHATTER,
+    template: [],
+    aims: { '2,1': [], '3,1': [] },
+    sculpt_max: 0
+  };
+  const overlay = buildAimOverlay({
+    view: VIEW,
+    option: misty,
+    aim: { at: null, sculpt: [] },
+    hover: [3, 1],
+    focus: null
+  });
+  expect(overlay.aim).toMatchObject({ ghost: [3, 1], hits: [] });
+});

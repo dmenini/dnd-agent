@@ -157,7 +157,7 @@ function drawAim(graphics: Graphics, overlay: Overlay): void {
   for (const [x, y] of aim.legal) {
     graphics
       .rect(x * CELL_SIZE, y * CELL_SIZE, CELL_SIZE, CELL_SIZE)
-      .fill({ color: tone, alpha: 0.1 });
+      .fill({ color: tone, alpha: 0.16 });
   }
   for (const [x, y] of aim.hits) {
     graphics
@@ -196,9 +196,16 @@ function drawAim(graphics: Graphics, overlay: Overlay): void {
   for (const entry of aim.protect) {
     const [x, y] = center(entry.cell);
     graphics
-      .circle(x + 20, y - 20, 8)
-      .fill({ color: entry.on ? tone : colorOf('ground'), alpha: 1 })
-      .stroke({ width: 2, color: entry.on ? colorOf('bone') : tone });
+      .circle(x + 21, y - 21, 10)
+      .fill({ color: entry.on ? colorOf('bone') : colorOf('ground'), alpha: 1 })
+      .stroke({ width: 3, color: entry.on ? tone : colorOf('bone') });
+    if (entry.on) {
+      graphics
+        .moveTo(x + 17, y - 21)
+        .lineTo(x + 20, y - 17)
+        .lineTo(x + 26, y - 25)
+        .stroke({ width: 2, color: colorOf('table') });
+    }
   }
 }
 

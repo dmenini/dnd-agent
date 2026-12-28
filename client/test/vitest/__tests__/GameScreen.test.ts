@@ -159,7 +159,9 @@ it('GameScreen_new_fight_forgets_the_finished_game_and_starts_another', async ()
 
 it('GameScreen_shows_the_board_hint_when_a_move_is_on_offer', () => {
   const { wrapper } = setup(playing);
-  expect(wrapper.find('.hint').text()).toBe(STRINGS.board.hint);
+  expect(
+    wrapper.findAll('[data-test="hint-item"]').map((item) => item.text())
+  ).toEqual([...STRINGS.board.hints]);
 });
 
 it('GameScreen_passes_the_hover_label_to_the_map', async () => {

@@ -16,7 +16,7 @@ const CHIPS: Chip[] = [
   },
   {
     key: 2,
-    label: 'Shortsword · Wolf 1',
+    label: 'Shortsword',
     cost: 'action',
     mode: null,
     group: 'action',

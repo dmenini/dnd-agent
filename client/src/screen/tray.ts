@@ -64,6 +64,13 @@ function stepLabel(
       return state.slot === null ? strings.slot : strings.level(state.slot);
     case 'targets': {
       const count = targetCount(state);
+      if (
+        count === null &&
+        intent.kind === 'cast' &&
+        intent.option.target === 'creatures'
+      ) {
+        return strings.targets;
+      }
       if (count !== null && count > 1) {
         return strings.targetsOf(state.targets.length, count);
       }
@@ -151,13 +158,26 @@ export function trayForIntent(
   };
 }
 
+/** The spell name at the aim step. After a reconnect the cast option is gone, so the name comes from the server label "Aim <name>". */
+export function aimSpellName(
+  option: AimOption,
+  castOption: CastOption | null
+): string {
+  if (castOption?.name) {
+    return castOption.name;
+  }
+  return option.label.startsWith(STRINGS.tray.aimLabelPrefix)
+    ? option.label.slice(STRINGS.tray.aimLabelPrefix.length)
+    : option.label;
+}
+
 /** What the tray shows at the server's aim step. */
 export function trayForAim(
   option: AimOption,
   aim: { at: Cell | null; sculpt: string[] },
   castOption: CastOption | null
 ): TrayModel {
-  const name = castOption?.name || option.label;
+  const name = aimSpellName(option, castOption);
   const legal = aim.at !== null && isLegalAim(option, aim.at);
   const strings = STRINGS.tray.steps;
   const steps: TrayModel['steps'] = [];

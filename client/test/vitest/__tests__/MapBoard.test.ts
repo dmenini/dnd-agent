@@ -139,11 +139,11 @@ it('MapBoard_shows_the_label_only_when_given_text', async () => {
   const wrapper = await mountBoard(makeView(5));
   expect(wrapper.find('[data-test="board-label"]').exists()).toBe(false);
   await wrapper.setProps({
-    label: '10 ft · click to move',
+    label: '10 ft, click to move',
     overlay: { ...emptyOverlay, hoverCell: [1, 1] }
   });
   expect(wrapper.find('[data-test="board-label"]').text()).toBe(
-    '10 ft · click to move'
+    '10 ft, click to move'
   );
 });
 

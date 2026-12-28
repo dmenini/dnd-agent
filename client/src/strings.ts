@@ -15,7 +15,8 @@ export const STRINGS = {
   },
   keys: {
     endTurn: 'E',
-    enter: 'Enter'
+    enter: 'Enter',
+    escape: 'Esc'
   },
   chat: {
     ignored: 'Not your turn yet'
@@ -75,6 +76,7 @@ export const STRINGS = {
     pickTarget: 'Pick a target',
     pickMore: (count: number) =>
       count === 1 ? 'Pick 1 more dart' : `Pick ${count} more darts`,
+    aimLabelPrefix: 'Aim ',
     aimHint: 'Click the map to aim',
     whichSlot: 'Which slot do you spend?',
     removePick: (label: string) => `Remove ${label}`,
@@ -102,6 +104,21 @@ export const STRINGS = {
       left: (left: number) => `${left} left`,
       none: 'None left'
     },
+    hints: {
+      target: ['Click a foe to switch target', 'Esc goes back'],
+      back: ['Esc goes back'],
+      targets: [
+        'Click a foe to add a dart',
+        'Right-click removes one',
+        'Esc goes back'
+      ],
+      aim: [
+        'Click the map to aim',
+        'Click again or press Enter to cast',
+        'Esc cancels'
+      ],
+      protect: 'Click an ally in the area to protect them'
+    },
     sculpt: (used: number, max: number) => `Sculpt Spells ${used} of ${max}`
   },
   tooltip: {
@@ -127,7 +144,7 @@ export const STRINGS = {
       count === 1 ? '1 target' : `${count} targets`
   },
   board: {
-    lastSeen: (round: number) => `last seen · round ${round}`,
+    lastSeen: (round: number) => `last seen in round ${round}`,
     outOfReach: 'Out of reach',
     addDart: 'Click to add a dart',
     pickTarget: 'Click to select',
@@ -137,8 +154,12 @@ export const STRINGS = {
     clickToMove: 'click to move',
     provokes: (names: string) => `provokes ${names}`,
     endsNextTo: (names: string) => `ends next to ${names}`,
-    selectFoe: (name: string) => `${name} · click to select`,
-    hint: 'Click a square to move • Shift-click adds a waypoint • Esc cancels'
+    selectFoe: (name: string) => `Click to select ${name}`,
+    hints: [
+      'Click a square to move',
+      'Shift-click adds a waypoint',
+      'Esc cancels'
+    ]
   },
   chronicle: {
     moves: (name: string, feet: number) => `${name} moves ${feet} ft`,

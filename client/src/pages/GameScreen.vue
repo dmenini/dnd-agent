@@ -65,6 +65,21 @@ const cast = useCastFlow({
   nameOf,
   choose: (choice) => store.choose(choice)
 });
+const hintItems = computed<readonly string[]>(() => {
+  if (cast.mode.value === 'aim') {
+    return board.overlay.value.aim?.protect.length
+      ? [...STRINGS.tray.hints.aim, STRINGS.tray.hints.protect]
+      : STRINGS.tray.hints.aim;
+  }
+  if (cast.mode.value === 'intent') {
+    const count = cast.targetCount.value;
+    if (count === null) {
+      return STRINGS.tray.hints.back;
+    }
+    return count > 1 ? STRINGS.tray.hints.targets : STRINGS.tray.hints.target;
+  }
+  return board.hasMove.value ? STRINGS.board.hints : [STRINGS.hint];
+});
 const board = useBoardInteraction({
   view,
   pending: openPending,
@@ -285,7 +300,9 @@ onBeforeUnmount(() => {
           />
         </div>
         <p class="hint">
-          {{ board.hasMove.value ? STRINGS.board.hint : STRINGS.hint }}
+          <span v-for="item in hintItems" :key="item" data-test="hint-item">{{
+            item
+          }}</span>
         </p>
       </main>
       <aside class="side">
@@ -381,7 +398,9 @@ onBeforeUnmount(() => {
 }
 .hint {
   margin: 0;
-  text-align: center;
+  display: flex;
+  justify-content: center;
+  gap: 28px;
   font-size: 12px;
   color: var(--color-muted);
 }
