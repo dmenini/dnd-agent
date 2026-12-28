@@ -135,12 +135,14 @@ class FakeResolver:
 
     def __init__(self, result: Resolution | Exception, *, gated: bool = False) -> None:
         self.result = result
+        self.views: list[PartyView] = []
         self.reached = asyncio.Event()
         self.gate = asyncio.Event()
         if not gated:
             self.gate.set()
 
     async def resolve(self, view: PartyView, pending: PendingChoice, text: str) -> Resolution:
+        self.views.append(view)
         self.reached.set()
         await self.gate.wait()
         if isinstance(self.result, Exception):
@@ -951,7 +953,7 @@ async def test_say_ask_logs_question_with_prompt_id(make_registry: RegistryMaker
     game.say("hmm")
     await game._chat_task  # type: ignore[misc]
     entry = QuestionEntry(question=QUESTION, prompt_id=prompt.prompt_id)
-    assert _party_log(game) == [*_party_log(game)[:-1], entry]
+    assert _party_log(game)[-1] == entry
     assert _dm_log(game)[-1] == entry
     assert EntryMessage(entry=entry) in connection.messages
     assert game._open_prompt is prompt
@@ -1054,3 +1056,50 @@ async def test_attach_sends_busy_status(make_registry: RegistryMaker) -> None:
     await game._chat_task  # type: ignore[misc]
     await game.settled()
     assert _statuses(rejoined) == [True, False]
+
+
+@pytest.mark.asyncio
+async def test_resolver_and_fallback_get_the_party_view_in_the_dm_view(
+    make_registry: RegistryMaker, mocker: MockerFixture
+) -> None:
+    resolver = FakeResolver(Ask(question=QUESTION))
+    game = make_registry(resolver=resolver, debug_view=True).create(seed=SEED)
+    await game.attach(FakeConnection())
+    await game.settled()
+    game.say("one")
+    await game._chat_task  # type: ignore[misc]
+    assert [view.debug for view in resolver.views] == [False]
+    resolver.result = RuntimeError("boom")
+    fallback = mocker.patch("dnd.server.games.fallback_question", return_value=Ask(question=QUESTION))
+    game.say("two")
+    await game._chat_task  # type: ignore[misc]
+    assert fallback.call_args.args[0].debug is False
+
+
+@pytest.mark.asyncio
+async def test_stale_ask_is_dropped_without_logging(make_registry: RegistryMaker) -> None:
+    resolver = FakeResolver(Ask(question=QUESTION), gated=True)
+    game, connection = await _say_game(make_registry, resolver)
+    game.say("hmm")
+    await resolver.reached.wait()
+    _choose(game)
+    await game.settled()
+    resolver.gate.set()
+    await game._chat_task  # type: ignore[misc]
+    assert not any(isinstance(entry, QuestionEntry) for entry in _dm_log(game))
+    assert not any(
+        isinstance(message, EntryMessage) and message.entry.type == "question" for message in connection.messages
+    )
+
+
+@pytest.mark.asyncio
+async def test_unexpected_error_after_resolution_is_logged_and_goes_idle(
+    make_registry: RegistryMaker, mocker: MockerFixture, caplog: pytest.LogCaptureFixture
+) -> None:
+    game, connection = await _say_game(make_registry, FakeResolver(RuntimeError("boom")))
+    mocker.patch("dnd.server.games.fallback_question", side_effect=KeyError("boom"))
+    game.say("hmm")
+    await game._chat_task  # type: ignore[misc]
+    assert "chat resolution failed" in caplog.text
+    assert _statuses(connection) == [False, True, False]
+    assert not game._chat_busy

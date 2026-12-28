@@ -285,6 +285,10 @@ class Game:
         self.log.append(LogRecord(party=entry, dm=entry))
         self._send(EntryMessage(entry=entry))
 
+    def _resolver_view(self) -> PartyView:
+        """What the resolver sees, whatever the client's view: its questions land in the party log."""
+        return party_view(self.state, HERO_PARTY)
+
     async def _resolve(self, text: str, prompt: Prompt) -> None:
         """Resolve `text` for `prompt`. The result is dropped when `prompt` is no longer the open prompt."""
         try:
@@ -299,6 +303,8 @@ class Game:
                         logger.debug("dropped a resolved choice", exc_info=True)
                 case Ask(question=question):
                     self._log_entry(QuestionEntry(question=question, prompt_id=prompt.prompt_id))
+        except Exception:
+            logger.exception("chat resolution failed")
         finally:
             self._send(ChatStatus(busy=False))
 
@@ -306,12 +312,12 @@ class Game:
         """The resolver's answer; a question on an unexpected failure; `None` after an `Error` when nothing fits."""
         try:
             try:
-                return await self._resolver.resolve(self._view(), prompt.pending, text)
+                return await self._resolver.resolve(self._resolver_view(), prompt.pending, text)
             except ValueError:
                 raise  # `fallback_question` found no option to offer: do not retry it
             except Exception:
                 logger.exception("the text resolver failed")
-                return fallback_question(self._view(), prompt.pending)
+                return fallback_question(self._resolver_view(), prompt.pending)
         except ValueError:
             logger.warning("no option can be offered for the open prompt", exc_info=True)
             if self._open_prompt is prompt:
