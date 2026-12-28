@@ -5,6 +5,7 @@ import pytest
 from dnd.engine import apply, party_events
 from dnd.engine.choices import AttackChoice, MoveChoice
 from dnd.engine.dice import D20Result
+from dnd.engine.durations import add_condition
 from dnd.engine.events import (
     UNKNOWN,
     AttackRolled,
@@ -20,7 +21,6 @@ from dnd.engine.events import (
     ResourceSpent,
     SavingThrowRolled,
 )
-from dnd.engine.durations import add_condition
 from dnd.engine.state import ActiveCondition, GameState
 
 Arena = Callable[..., tuple[GameState, list[Event]]]
