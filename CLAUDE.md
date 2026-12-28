@@ -81,8 +81,8 @@ describe the old `agent/` package.
 - **Geometry.** 5 ft squares, Chebyshev distance (not Manhattan), no corner cutting.
 - **Spells.** Spells are data in `dnd/content/data/spells.yaml`. A spell shows up as a `CastOption` (a `CastChoice`
   picks slot and targets). Area and cell spells then open a pending step of kind `aim`: its `AimOption` lists compact
-  `aims` (a shared `template` plus, per aim cell, the indexes it does not hit) and `sculpt_max`, and a `cancel` option
-  backs out. The aim answer is an `AimChoice`. Shape geometry is cached on the frozen grid.
+  `aims` (spheres and cells: a shared `template` plus, per aim cell, the indexes it does not hit), or `cells` (cones,
+  cubes and lines: the cells hit per aim) and `sculpt_max`, and a `cancel` option backs out. The aim answer is an `AimChoice`. Shape geometry is cached on the frozen grid.
 - **Controllers.** `async choose(view, pending) -> Choice`. `run_session` in `dnd/server/session.py` drives a game
   with one controller per actor id.
 - **NPC controllers.** `NpcController` plans a turn with one LLM call (Strands, Bedrock Sonnet 5.5) and falls back to
