@@ -4,7 +4,7 @@ import pytest
 
 from dnd.content import Cell, ContentDB, SpellDef
 from dnd.engine import apply, load_game, new_game, party_events, save_game
-from dnd.engine.choices import AimChoice, AimOption, CastChoice, IllegalChoice, SimpleChoice, SimpleOption
+from dnd.engine.choices import AimChoice, AimOption, CastChoice, CastOption, IllegalChoice, SimpleChoice, SimpleOption
 from dnd.engine.events import (
     UNKNOWN,
     DamageDealt,
@@ -317,3 +317,33 @@ def test_sculpt_needs_the_casters_own_sight(arena: Arena) -> None:
     state, _ = apply(state, CastChoice(spell="shatter", slot=2))
     with pytest.raises(IllegalChoice):
         apply(state, AimChoice(at=(2, 2), sculpt=["wolf_1"]))
+
+
+def _offered_spells(state: GameState) -> set[str]:
+    assert state.pending is not None
+    return {option.spell for option in state.pending.options if isinstance(option, CastOption)}
+
+
+@pytest.mark.parametrize(
+    ("first", "flags", "offered", "withheld"),
+    [
+        ("magic_missile", (False, True), set(), "misty_step")(  # the action is spent too,
+            "misty_step", (True, False), {"fire_bolt"}, "magic_missile"
+        ),
+    ],
+)
+def test_real_casts_set_the_budget_flags(
+    arena: Arena, first: str, flags: tuple[bool, bool], offered: set[str], withheld: str
+) -> None:
+    state, _ = arena(ROWS, [WREN, _wolf("wolf_1", (5, 3))], forced_rolls=_first(2))
+    assert {"misty_step", "magic_missile", "fire_bolt"} <= _offered_spells(state)
+    if first == "misty_step":
+        state, _ = apply(state, CastChoice(spell=first, slot=2))
+        state, _ = apply(state, AimChoice(at=(2, 1)))
+    else:
+        state, _ = apply(state, CastChoice(spell=first, slot=1, targets=["wolf_1"] * 3))
+    budget = state.creatures["wren"].budget
+    assert (budget.cast_bonus_action_spell, budget.cast_leveled_action_spell) == flags
+    spells = _offered_spells(state)
+    assert offered <= spells
+    assert withheld not in spells
