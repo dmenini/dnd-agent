@@ -101,6 +101,7 @@ class TurnBudget(_Model):
     cast_bonus_action_spell: bool = False
     cast_leveled_action_spell: bool = False
     attacks_made: int = 0
+    summon_commanded: bool = False  # the owner has spent its bonus action on commanding a summon this turn
 
 
 class DeathSaves(_Model):

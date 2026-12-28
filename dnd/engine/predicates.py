@@ -53,6 +53,19 @@ def is_present(creature: Creature) -> bool:
     return not creature.gone
 
 
+def commanded_summons(state: GameState, owner: Creature) -> list[Creature]:
+    """The owner's present, conscious commanded summons, in creature order."""
+    return [
+        creature
+        for creature in state.creatures.values()
+        if creature.summon is not None
+        and creature.summon.control == "commanded"
+        and creature.summon.owner == owner.id
+        and is_present(creature)
+        and creature.is_conscious
+    ]
+
+
 def provides_vision(creature: Creature) -> bool:
     """Whether the creature adds to its party's sight: conscious, and not a summon that does not see."""
     return creature.is_conscious and (creature.summon is None or creature.summon.sees)

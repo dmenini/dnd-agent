@@ -16,6 +16,10 @@ from dnd.engine.choices import (
     PendingChoice,
     SimpleChoice,
     SimpleOption,
+    SummonAttackChoice,
+    SummonAttackOption,
+    SummonMoveChoice,
+    SummonMoveOption,
     UseChoice,
     UseOption,
 )
@@ -51,7 +55,7 @@ def apply(state: GameState, choice: Choice) -> tuple[GameState, list[Event]]:
     return working, events
 
 
-def _validate(state: GameState, pending: PendingChoice, choice: Choice) -> None:
+def _validate(state: GameState, pending: PendingChoice, choice: Choice) -> None:  # noqa: C901
     match choice:
         case MoveChoice():
             if not any(isinstance(option, MoveOption) for option in pending.options):
@@ -86,9 +90,27 @@ def _validate(state: GameState, pending: PendingChoice, choice: Choice) -> None:
                 isinstance(o, OpportunityAttackOption) and o.attack == choice.attack and o.target == choice.target
                 for o in pending.options
             )
+        case SummonMoveChoice() | SummonAttackChoice():
+            matched = _summon_offered(state, pending, choice)
     if not isinstance(choice, MoveChoice) and not matched:
         msg = f"Choice {choice} is not among the pending options"
         raise IllegalChoice(msg)
+
+
+def _summon_offered(state: GameState, pending: PendingChoice, choice: SummonMoveChoice | SummonAttackChoice) -> bool:
+    """Whether the owner was offered this command; raises `IllegalChoice` for a path the summon cannot walk."""
+    if isinstance(choice, SummonAttackChoice):
+        return any(
+            isinstance(o, SummonAttackOption)
+            and o.summon == choice.summon
+            and o.attack == choice.attack
+            and choice.target in o.targets
+            for o in pending.options
+        )
+    if not any(isinstance(o, SummonMoveOption) and o.summon == choice.summon for o in pending.options):
+        return False
+    preview_move(state, choice.summon, choice.path[-1], choice.path[:-1])
+    return True
 
 
 def _aim_offered(state: GameState, pending: PendingChoice, choice: AimChoice) -> bool:
@@ -100,7 +122,7 @@ def _aim_offered(state: GameState, pending: PendingChoice, choice: AimChoice) ->
     return True
 
 
-def _dispatch(state: GameState, pending: PendingChoice, choice: Choice, events: list[Event]) -> None:  # noqa: C901
+def _dispatch(state: GameState, pending: PendingChoice, choice: Choice, events: list[Event]) -> None:  # noqa: C901, PLR0912
     actor = state.creatures[pending.actor]
     match choice:
         case MoveChoice():
@@ -131,7 +153,28 @@ def _dispatch(state: GameState, pending: PendingChoice, choice: Choice, events: 
                 return
         case AimChoice():
             _aim(state, actor, choice, events)
+        case SummonMoveChoice() | SummonAttackChoice():
+            if _command(state, actor, choice, events):
+                return
     _offer_turn(state, events)
+
+
+def _command(
+    state: GameState, owner: Creature, choice: SummonMoveChoice | SummonAttackChoice, events: list[Event]
+) -> bool:
+    """Move or attack with a commanded summon, as the summon. Return True if the move stopped to offer a reaction.
+
+    The first command of a turn spends the owner's bonus action; later ones are free.
+    """
+    if not owner.budget.summon_commanded:
+        owner.budget.bonus_actions -= 1
+        owner.budget.summon_commanded = True
+    summon = state.creatures[choice.summon]
+    if isinstance(choice, SummonAttackChoice):
+        _attack(state, summon, AttackChoice(attack=choice.attack, target=choice.target), events)
+        return False
+    preview = preview_move(state, summon.id, choice.path[-1], choice.path[:-1])
+    return walk(state, summon.id, preview.path, events)
 
 
 def _attack(state: GameState, actor: Creature, choice: AttackChoice, events: list[Event]) -> None:

@@ -8,7 +8,8 @@ from dnd.engine.durations import SUMMONED, add_condition, instance_for, remove_c
 from dnd.engine.events import Event, SummonAppeared, SummonEnded, SummonEndReason
 from dnd.engine.expressions import evaluate
 from dnd.engine.monsters import build_monster
-from dnd.engine.state import Creature, GameState, SummonInfo
+from dnd.engine.state import Creature, GameState, SummonInfo, TurnBudget
+from dnd.engine.stats import speed_ft
 
 
 def vanish(state: GameState, summon: Creature, reason: SummonEndReason, events: list[Event]) -> None:
@@ -86,6 +87,8 @@ def summon_creatures(
         if effect.control == "own_turn":
             insert_after(state, anchor, summon_id)
             anchor = summon_id
+        else:  # a commanded summon can be commanded at once; its budget resets on its owner's turns
+            creature.budget = TurnBudget(movement_left_ft=speed_ft(state, creature))
         marker = instance_for(state, effect.until, condition=SUMMONED, source=spell.id, caster=caster, target=creature)
         add_condition(state, creature, marker.model_copy(update={"concentration": spell.concentration}), events)
         events.append(SummonAppeared(owner=caster.id, summon=summon_id, spell=spell.id, cell=cell))

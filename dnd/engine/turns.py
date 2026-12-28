@@ -14,6 +14,7 @@ from dnd.engine.events import (
     TurnStarted,
 )
 from dnd.engine.options import turn_options
+from dnd.engine.predicates import commanded_summons
 from dnd.engine.sightings import update_sightings
 from dnd.engine.state import Creature, GameState, Outcome, TurnBudget
 from dnd.engine.stats import speed_ft
@@ -97,6 +98,8 @@ def _begin_turn(state: GameState, events: list[Event]) -> bool:
     dying = actor.hp <= 0
     speed_at_reset = speed_ft(state, actor)
     actor.budget = TurnBudget(movement_left_ft=speed_at_reset)  # before the triggers, which may change it
+    for summon in commanded_summons(state, actor):  # a commanded summon has no turn: it acts on its owner's
+        summon.budget = TurnBudget(movement_left_ft=speed_ft(state, summon))
     fire(state, "turn_start", actor, None, HookContext(), events)
     revived = not skipped and actor.hp <= 0 and dying and _death_save(state, actor, events)
     # a trigger or a revival can change the speed after the reset: carry the difference into the movement

@@ -1,13 +1,31 @@
 """The options available to an actor during its turn."""
 
 from dnd.content import ActionDef, Cell
-from dnd.engine.choices import AttackMode, AttackOption, CellTactics, MoveOption, Option, SimpleOption, UseOption
+from dnd.engine.choices import (
+    AttackMode,
+    AttackOption,
+    CellTactics,
+    MoveOption,
+    Option,
+    OptionCost,
+    SimpleOption,
+    SummonAttackOption,
+    SummonMoveOption,
+    UseOption,
+)
 from dnd.engine.combat import ranged_penalties
 from dnd.engine.events import Contribution
 from dnd.engine.geometry import distance_ft, line_of_sight
 from dnd.engine.modifiers import Query, query, roll_mode
 from dnd.engine.movement import provokers_by_cell, reachable_for
-from dnd.engine.predicates import ADJACENT_FT, condition_ids, evaluate_predicate, is_incapacitated, is_targetable
+from dnd.engine.predicates import (
+    ADJACENT_FT,
+    commanded_summons,
+    condition_ids,
+    evaluate_predicate,
+    is_incapacitated,
+    is_targetable,
+)
 from dnd.engine.profiles import AttackProfile, attack_profiles
 from dnd.engine.spells import cast_options
 from dnd.engine.state import Creature, GameState
@@ -50,10 +68,46 @@ def turn_options(state: GameState, actor: Creature) -> list[Option]:
             options.append(SimpleOption(type=action_id, label=label, cost="bonus_action"))
     options.extend(use_options(state, actor))
     options.extend(cast_options(state, actor))
+    options.extend(summon_options(state, actor))
     stand_up_cost = speed_ft(state, actor) // 2
     if "prone" in condition_ids(state, actor) and actor.budget.movement_left_ft >= stand_up_cost:
         options.append(SimpleOption(type="stand_up", label=f"Stand up ({stand_up_cost} ft)", cost="movement"))
     options.append(END_TURN)
+    return options
+
+
+def summon_options(state: GameState, owner: Creature) -> list[SummonMoveOption | SummonAttackOption]:
+    """Move and attack options of the owner's commanded summons, from each summon's own budget.
+
+    The first command of a turn costs the owner's bonus action; later commands that turn are free.
+    """
+    if state.current_actor.id != owner.id:
+        return []
+    if owner.budget.summon_commanded:
+        cost: OptionCost = "free"
+    elif owner.budget.bonus_actions >= 1:
+        cost = "bonus_action"
+    else:
+        return []
+    options: list[SummonMoveOption | SummonAttackOption] = []
+    for summon in commanded_summons(state, owner):
+        if is_incapacitated(state, summon):
+            continue
+        cells = sorted(reachable_for(state, summon), key=lambda cell: (cell[1], cell[0]))
+        if cells:
+            label = f"Move {summon.name} (up to {summon.budget.movement_left_ft} ft)"
+            options.append(SummonMoveOption(label=label, summon=summon.id, cost=cost, cells=cells))
+        options.extend(
+            SummonAttackOption(
+                label=f"{summon.name}: {option.label}",
+                summon=summon.id,
+                cost=cost,
+                attack=option.attack,
+                targets=option.targets,
+                modes=option.modes,
+            )
+            for option in attack_options(state, summon)
+        )
     return options
 
 

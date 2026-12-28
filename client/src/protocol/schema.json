@@ -680,6 +680,8 @@
               "move": "#/$defs/MoveChoice",
               "opportunity_attack": "#/$defs/OpportunityAttackChoice",
               "stand_up": "#/$defs/SimpleChoice",
+              "summon_attack": "#/$defs/SummonAttackChoice",
+              "summon_move": "#/$defs/SummonMoveChoice",
               "use": "#/$defs/UseChoice"
             },
             "propertyName": "type"
@@ -705,6 +707,12 @@
             },
             {
               "$ref": "#/$defs/OpportunityAttackChoice"
+            },
+            {
+              "$ref": "#/$defs/SummonMoveChoice"
+            },
+            {
+              "$ref": "#/$defs/SummonAttackChoice"
             }
           ],
           "title": "Choice"
@@ -1941,6 +1949,8 @@
               "move": "#/$defs/MoveChoice",
               "opportunity_attack": "#/$defs/OpportunityAttackChoice",
               "stand_up": "#/$defs/SimpleChoice",
+              "summon_attack": "#/$defs/SummonAttackChoice",
+              "summon_move": "#/$defs/SummonMoveChoice",
               "use": "#/$defs/UseChoice"
             },
             "propertyName": "type"
@@ -1966,6 +1976,12 @@
             },
             {
               "$ref": "#/$defs/OpportunityAttackChoice"
+            },
+            {
+              "$ref": "#/$defs/SummonMoveChoice"
+            },
+            {
+              "$ref": "#/$defs/SummonAttackChoice"
             }
           ],
           "title": "Choice"
@@ -4182,6 +4198,8 @@
                 "move": "#/$defs/MoveOption",
                 "opportunity_attack": "#/$defs/OpportunityAttackOption",
                 "stand_up": "#/$defs/SimpleOption",
+                "summon_attack": "#/$defs/SummonAttackOption",
+                "summon_move": "#/$defs/SummonMoveOption",
                 "use": "#/$defs/UseOption"
               },
               "propertyName": "type"
@@ -4207,6 +4225,12 @@
               },
               {
                 "$ref": "#/$defs/OpportunityAttackOption"
+              },
+              {
+                "$ref": "#/$defs/SummonMoveOption"
+              },
+              {
+                "$ref": "#/$defs/SummonAttackOption"
               }
             ]
           },
@@ -5097,6 +5121,8 @@
                 "move": "#/$defs/MoveChoice",
                 "opportunity_attack": "#/$defs/OpportunityAttackChoice",
                 "stand_up": "#/$defs/SimpleChoice",
+                "summon_attack": "#/$defs/SummonAttackChoice",
+                "summon_move": "#/$defs/SummonMoveChoice",
                 "use": "#/$defs/UseChoice"
               },
               "propertyName": "type"
@@ -5122,6 +5148,12 @@
               },
               {
                 "$ref": "#/$defs/OpportunityAttackChoice"
+              },
+              {
+                "$ref": "#/$defs/SummonMoveChoice"
+              },
+              {
+                "$ref": "#/$defs/SummonAttackChoice"
               }
             ]
           },
@@ -5752,6 +5784,102 @@
       "title": "SummonAppeared",
       "type": "object"
     },
+    "SummonAttackChoice": {
+      "additionalProperties": false,
+      "properties": {
+        "attack": {
+          "title": "Attack",
+          "type": "string"
+        },
+        "summon": {
+          "title": "Summon",
+          "type": "string"
+        },
+        "target": {
+          "title": "Target",
+          "type": "string"
+        },
+        "type": {
+          "const": "summon_attack",
+          "default": "summon_attack",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "summon",
+        "target",
+        "attack"
+      ],
+      "title": "SummonAttackChoice",
+      "type": "object"
+    },
+    "SummonAttackOption": {
+      "additionalProperties": false,
+      "description": "Attack with a commanded summon, one option per attack of the summon, as `AttackOption`.",
+      "properties": {
+        "attack": {
+          "title": "Attack",
+          "type": "string"
+        },
+        "cost": {
+          "default": "bonus_action",
+          "enum": [
+            "action",
+            "bonus_action",
+            "reaction",
+            "free",
+            "movement"
+          ],
+          "title": "Cost",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "modes": {
+          "additionalProperties": {
+            "enum": [
+              "advantage",
+              "disadvantage"
+            ],
+            "type": "string"
+          },
+          "title": "Modes",
+          "type": "object"
+        },
+        "summon": {
+          "title": "Summon",
+          "type": "string"
+        },
+        "targets": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Targets",
+          "type": "array"
+        },
+        "type": {
+          "const": "summon_attack",
+          "default": "summon_attack",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "label",
+        "summon",
+        "cost",
+        "attack",
+        "targets",
+        "modes"
+      ],
+      "title": "SummonAttackOption",
+      "type": "object"
+    },
     "SummonEffect": {
       "additionalProperties": false,
       "properties": {
@@ -5908,6 +6036,105 @@
         "reason"
       ],
       "title": "SummonEnded",
+      "type": "object"
+    },
+    "SummonMoveChoice": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "type": "array"
+          },
+          "maxItems": 24,
+          "minItems": 1,
+          "title": "Path",
+          "type": "array"
+        },
+        "summon": {
+          "title": "Summon",
+          "type": "string"
+        },
+        "type": {
+          "const": "summon_move",
+          "default": "summon_move",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "summon",
+        "path"
+      ],
+      "title": "SummonMoveChoice",
+      "type": "object"
+    },
+    "SummonMoveOption": {
+      "additionalProperties": false,
+      "description": "Move a commanded summon with its own movement. The first command of a turn costs the owner's bonus action.",
+      "properties": {
+        "cells": {
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "type": "array"
+          },
+          "title": "Cells",
+          "type": "array"
+        },
+        "cost": {
+          "default": "bonus_action",
+          "enum": [
+            "action",
+            "bonus_action",
+            "reaction",
+            "free",
+            "movement"
+          ],
+          "title": "Cost",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "summon": {
+          "title": "Summon",
+          "type": "string"
+        },
+        "type": {
+          "const": "summon_move",
+          "default": "summon_move",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "label",
+        "summon",
+        "cost",
+        "cells"
+      ],
+      "title": "SummonMoveOption",
       "type": "object"
     },
     "TargetHasCondition": {
@@ -6095,6 +6322,11 @@
           "default": true,
           "title": "Reaction Available",
           "type": "boolean"
+        },
+        "summon_commanded": {
+          "default": false,
+          "title": "Summon Commanded",
+          "type": "boolean"
         }
       },
       "required": [
@@ -6105,7 +6337,8 @@
         "disengaged",
         "cast_bonus_action_spell",
         "cast_leveled_action_spell",
-        "attacks_made"
+        "attacks_made",
+        "summon_commanded"
       ],
       "title": "TurnBudget",
       "type": "object"
