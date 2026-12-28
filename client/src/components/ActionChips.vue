@@ -202,7 +202,7 @@ const others = computed(() =>
   border-radius: 8px;
   font-size: 11px;
   line-height: 15px;
-  color: #d9d0ee;
+  color: var(--ink-mist);
 }
 .cost {
   font-style: normal;

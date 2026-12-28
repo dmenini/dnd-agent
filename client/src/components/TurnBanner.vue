@@ -80,7 +80,7 @@ defineEmits<{ endTurn: []; newFight: [] }>();
 }
 .casting {
   border-color: var(--color-mist);
-  background: #3f3a4a;
+  background: var(--surface-banner-cast);
   color: var(--color-head);
 }
 .wash-mist {

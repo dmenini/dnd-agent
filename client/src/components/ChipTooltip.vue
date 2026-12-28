@@ -111,7 +111,7 @@ const style = computed(() => {
   background: var(--color-mist);
   font-size: 12px;
   line-height: 18px;
-  color: #1e1b18;
+  color: var(--color-table);
 }
 .name {
   font-family: var(--font-display);

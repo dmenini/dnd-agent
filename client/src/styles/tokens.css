@@ -65,6 +65,9 @@
   --surface-chip-hover: #3a342f;
   --surface-input: #1f1c19;
   --ink-narration: #efe4d3;
+  --ink-mist: #d9d0ee;
+  --surface-tray: #302c31;
+  --surface-banner-cast: #3f3a4a;
   --line: rgba(236, 227, 214, 0.1);
   --line-strong: rgba(236, 227, 214, 0.2);
   --shadow-raised: 0 4px 12px rgba(0, 0, 0, 0.28);

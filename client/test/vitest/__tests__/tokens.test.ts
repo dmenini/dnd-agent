@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, it } from 'vitest';
 
@@ -33,4 +33,21 @@ it('tokens_match_design_md', () => {
   const expected = readColorsFromDesignDoc();
   expect(Object.keys(expected).length).toBeGreaterThan(30);
   expect(readColorsFromTokens()).toEqual(expected);
+});
+
+function vueFilesUnder(directory: string): string[] {
+  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const path = resolve(directory, entry.name);
+    if (entry.isDirectory()) {
+      return vueFilesUnder(path);
+    }
+    return entry.name.endsWith('.vue') ? [path] : [];
+  });
+}
+
+it('components_use_tokens_instead_of_raw_hex_colours', () => {
+  const offenders = vueFilesUnder(resolve(__dirname, '../../../src')).filter(
+    (path) => /#[0-9a-fA-F]{6}\b/.test(readFileSync(path, 'utf8'))
+  );
+  expect(offenders).toEqual([]);
 });

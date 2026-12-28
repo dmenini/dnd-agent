@@ -110,7 +110,7 @@ defineEmits<{
   padding: 12px 14px 14px;
   border: 1px solid rgba(169, 156, 200, 0.4);
   border-radius: 10px;
-  background: #302c31;
+  background: var(--surface-tray);
 }
 .head {
   display: flex;
@@ -188,7 +188,7 @@ defineEmits<{
   color: var(--color-head);
 }
 .step.done {
-  color: #d9d0ee;
+  color: var(--ink-mist);
 }
 .check {
   margin-right: 4px;
@@ -259,7 +259,7 @@ defineEmits<{
   height: 20px;
   border-radius: 50%;
   background: var(--color-bone);
-  color: #1e1b18;
+  color: var(--color-table);
   font-size: 12px;
   font-style: normal;
   font-weight: 600;
@@ -282,7 +282,7 @@ defineEmits<{
   border-radius: 10px;
   font-size: 12px;
   line-height: 18px;
-  color: #d9d0ee;
+  color: var(--ink-mist);
   white-space: nowrap;
 }
 .confirm {
