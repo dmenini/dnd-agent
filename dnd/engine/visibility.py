@@ -3,6 +3,7 @@
 from dnd.content import Cell
 from dnd.engine.geometry import line_of_sight
 from dnd.engine.state import Creature, GameState
+from dnd.engine.stealth import is_hidden
 
 
 def sees(state: GameState, party: str, cell: Cell) -> bool:
@@ -15,5 +16,5 @@ def sees(state: GameState, party: str, cell: Cell) -> bool:
 
 
 def knows(state: GameState, party: str, creature: Creature) -> bool:
-    """True if the party knows where the creature is: its own members always, others when seen."""
-    return creature.party == party or sees(state, party, creature.position)
+    """True if the party knows where the creature is: its own members always, others when seen and not hidden."""
+    return creature.party == party or (sees(state, party, creature.position) and not is_hidden(creature))

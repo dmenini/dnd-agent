@@ -12,7 +12,7 @@ from dnd.engine.profiles import AttackProfile, attack_profiles
 from dnd.engine.spells import cast_options
 from dnd.engine.state import Creature, GameState
 from dnd.engine.stats import speed_ft
-from dnd.engine.stealth import can_hide
+from dnd.engine.stealth import can_hide, is_hidden
 from dnd.engine.visibility import knows
 
 END_TURN = SimpleOption(type="end_turn", label="End turn", cost="free")
@@ -134,7 +134,10 @@ def attack_options(state: GameState, actor: Creature) -> list[AttackOption]:
         targets = [
             target.id
             for target in state.creatures.values()
-            if target.is_alive and target.party != actor.party and _in_range(state, actor, target, profile)
+            if target.is_alive
+            and target.party != actor.party
+            and not is_hidden(target)
+            and _in_range(state, actor, target, profile)
         ]
         if not targets:
             continue

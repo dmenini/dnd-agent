@@ -31,6 +31,7 @@ from dnd.engine.events import (
     TurnStarted,
 )
 from dnd.engine.state import GameState
+from dnd.engine.stealth import HIDDEN, is_hidden
 from dnd.engine.visibility import sees
 
 
@@ -55,8 +56,17 @@ class _Perceiver:
     def knows(self, creature_id: str) -> bool:
         if self.owns(creature_id):
             return True
+        if self.hidden_throughout(creature_id):
+            return False
         return any(
             creature_id in state.creatures and sees(state, self.party, state.creatures[creature_id].position)
+            for state in (self.before, self.after)
+        )
+
+    def hidden_throughout(self, creature_id: str) -> bool:
+        """True if the creature is hidden in both states: a creature that hides or is found in this step is known."""
+        return all(
+            creature_id in state.creatures and is_hidden(state.creatures[creature_id])
             for state in (self.before, self.after)
         )
 
@@ -91,6 +101,8 @@ def _perceive(perceiver: _Perceiver, event: Event) -> Event | None:  # noqa: C90
             )
         case AbilityCheckRolled():
             return event if perceiver.owns(event.actor) else None
+        case ConditionAdded() | ConditionRemoved() if event.condition == HIDDEN:
+            return event if perceiver.owns(event.target) else None
         case CreatureDowned() | ConditionAdded() | ConditionRemoved():
             return event if perceiver.knows(event.target) else None
         case Moved():
@@ -120,6 +132,8 @@ def _perceive(perceiver: _Perceiver, event: Event) -> Event | None:  # noqa: C90
 def _perceive_move(perceiver: _Perceiver, event: Moved) -> Moved | None:
     if perceiver.owns(event.actor):
         return event
+    if perceiver.hidden_throughout(event.actor):
+        return None
     seen = [cell for cell in event.path if perceiver.sees(cell)]
     if not seen:
         return None
@@ -129,6 +143,8 @@ def _perceive_move(perceiver: _Perceiver, event: Moved) -> Moved | None:
 def _perceive_push(perceiver: _Perceiver, event: Pushed) -> Pushed | None:
     if perceiver.owns(event.actor):
         return event
+    if perceiver.hidden_throughout(event.actor):
+        return None
     seen = [cell for cell in event.path if perceiver.sees(cell)]
     if not seen:
         return None
@@ -138,6 +154,8 @@ def _perceive_push(perceiver: _Perceiver, event: Pushed) -> Pushed | None:
 def _perceive_teleport(perceiver: _Perceiver, event: Teleported) -> Teleported | None:
     if perceiver.owns(event.actor):
         return event
+    if perceiver.hidden_throughout(event.actor):
+        return None
     from_cell = event.from_cell if event.from_cell is not None and perceiver.sees(event.from_cell) else None
     to = event.to if event.to is not None and perceiver.sees(event.to) else None
     if from_cell is None and to is None:

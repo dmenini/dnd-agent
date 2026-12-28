@@ -12,6 +12,7 @@ from dnd.engine.predicates import can_react, condition_ids
 from dnd.engine.profiles import AttackProfile, attack_profiles
 from dnd.engine.sightings import update_sightings
 from dnd.engine.state import Creature, GameState, MoveInProgress
+from dnd.engine.stealth import is_hidden
 from dnd.engine.visibility import knows
 
 PRONE_STEP_FT = 2 * FEET_PER_SQUARE
@@ -49,7 +50,7 @@ def _threats(state: GameState, mover: Creature, *, known_only: bool = False) -> 
 
     With `known_only`, only creatures the mover's party can see count: planning must not reveal hidden enemies.
     """
-    if mover.budget.disengaged:
+    if mover.budget.disengaged or is_hidden(mover):
         return []
     threats = []
     for creature in sorted(state.creatures.values(), key=lambda c: c.id):

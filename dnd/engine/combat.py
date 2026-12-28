@@ -42,6 +42,7 @@ from dnd.engine.profiles import AttackProfile
 from dnd.engine.savingthrows import saving_throw
 from dnd.engine.state import ActiveCondition, ActiveRepeatSave, Creature, DeathSaves, GameState
 from dnd.engine.stats import armor_class, crit_threshold
+from dnd.engine.stealth import reveal
 
 Adjustment = Literal["none", "resisted", "vulnerable", "immune"]
 
@@ -292,6 +293,7 @@ def take_damage(
     """
     if target.dead or amount <= 0:
         return
+    reveal(state, target, events)
     target.add_mark("took_damage")
     if target.hp == 0:
         _damage_while_down(state, target, amount, crit, events)
