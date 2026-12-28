@@ -6,8 +6,9 @@ from pydantic import BaseModel, ConfigDict
 
 from dnd.content import Hook, TriggerDef
 from dnd.engine import combat  # combat fires hooks through this module: both use module attributes, never names
+from dnd.engine.dice import RollMode
 from dnd.engine.events import Event
-from dnd.engine.predicates import condition_ids, evaluate_predicate
+from dnd.engine.predicates import RollOutcome, condition_ids, evaluate_predicate
 from dnd.engine.profiles import AttackProfile
 from dnd.engine.state import Creature, GameState
 
@@ -22,6 +23,9 @@ class HookContext(BaseModel):
     attack: AttackProfile | None = None
     damage: int = 0
     condition: str | None = None
+    mode: RollMode | None = None
+    hit: bool = False
+    crit: bool = False
 
 
 def _triggers_of(state: GameState, creature: Creature) -> list[tuple[str, TriggerDef]]:
@@ -50,6 +54,7 @@ def fire(
     before each trigger, so an owner that an earlier trigger drops fires no more.
     `extra_triggers` come after the owner's own: the triggers of conditions that just ended.
     """
+    outcome = None if context.mode is None else RollOutcome(mode=context.mode, hit=context.hit, crit=context.crit)
     for source, trigger in [*_triggers_of(state, owner), *extra_triggers]:
         if owner.dead or (not owner.is_conscious and hook not in _UNCONSCIOUS_HOOKS):
             return
@@ -57,7 +62,9 @@ def fire(
             continue
         if trigger.condition is not None and trigger.condition != context.condition:
             continue
-        if trigger.when is not None and not evaluate_predicate(state, trigger.when, owner, other, context.attack):
+        if trigger.when is not None and not evaluate_predicate(
+            state, trigger.when, owner, other, context.attack, outcome=outcome
+        ):
             continue
         target = owner if trigger.target == "self" else other
         if target is None:
@@ -71,4 +78,6 @@ def fire(
             events,
             extra_variables={"damage": context.damage},
             from_trigger=True,
+            crit=context.crit,
+            attack=context.attack,
         )

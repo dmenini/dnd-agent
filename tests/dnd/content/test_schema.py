@@ -1,5 +1,5 @@
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
 from typing import get_args
 
 import pytest
@@ -8,10 +8,12 @@ from pydantic import ValidationError
 from dnd.content import (
     SKILL_ABILITY,
     AttackDef,
+    ClassDef,
     ConditionDef,
     ContentDB,
     ContentError,
     EncounterDef,
+    FeatureDef,
     MapDef,
     MemberDef,
     MonsterDef,
@@ -370,3 +372,47 @@ def test_expertise_accepts_class_skill(content: ContentDB) -> None:
     content.extend(
         classes={class_def.id: class_def}, characters={"aria": aria.model_copy(update={"expertise": ["stealth"]})}
     )
+
+
+def _class_with_features(content: ContentDB, features: Sequence[Mapping[str, object]]) -> ClassDef:
+    return content.classes["fighter"].model_copy(
+        update={"id": "tester", "features": [FeatureDef.model_validate(feature) for feature in features]}
+    )
+
+
+def test_replaces_must_name_existing_feature(content: ContentDB) -> None:
+    features = [{"id": "second", "name": "Second", "description": "x", "level": 3, "replaces": "missing"}]
+    with pytest.raises(ContentError, match=re.escape("classes.tester: features.second: replaces: unknown feature")):
+        content.extend(classes={"tester": _class_with_features(content, features)})
+
+
+def test_replaces_naming_a_feature_of_the_class_is_accepted(content: ContentDB) -> None:
+    features: list[dict[str, object]] = [
+        {"id": "first", "name": "First", "description": "x"},
+        {"id": "second", "name": "Second", "description": "x", "level": 3, "replaces": "first"},
+    ]
+    content.extend(classes={"tester": _class_with_features(content, features)})
+
+
+WEAPON_DAMAGE = {"type": "damage", "amount": "1d6", "damage_type": "weapon"}
+
+
+@pytest.mark.parametrize("hook", ["made_attack", "dealt_damage", "took_damage"])
+def test_weapon_damage_type_is_accepted_in_attack_triggers(content: ContentDB, hook: str) -> None:
+    trigger = {"on": hook, "target": "other", "effects": [WEAPON_DAMAGE]}
+    features = [{"id": "edge", "name": "Edge", "description": "x", "triggers": [trigger]}]
+    content.extend(classes={"tester": _class_with_features(content, features)})
+
+
+@pytest.mark.parametrize("hook", ["turn_start", "turn_end"])
+def test_weapon_damage_type_is_rejected_in_other_triggers(content: ContentDB, hook: str) -> None:
+    trigger = {"on": hook, "effects": [WEAPON_DAMAGE]}
+    features = [{"id": "edge", "name": "Edge", "description": "x", "triggers": [trigger]}]
+    with pytest.raises(ContentError, match="the damage type 'weapon' is allowed only"):
+        content.extend(classes={"tester": _class_with_features(content, features)})
+
+
+def test_weapon_damage_type_is_rejected_in_spells(content: ContentDB, make_spell: Callable[..., SpellDef]) -> None:
+    spell = make_spell("edge", damage={"amount": "1d6", "damage_type": "fire"}, effects=[WEAPON_DAMAGE])
+    with pytest.raises(ContentError, match="the damage type 'weapon' is allowed only"):
+        content.extend(spells={"edge": spell})

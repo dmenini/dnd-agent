@@ -115,3 +115,6 @@
   description: Unseen by its enemies. Advantage on attack rolls. It ends when the creature attacks, casts or is found.
   rules:
     - {affects: attack_roll, scope: self, advantage: true}
+- id: sneak_attacked
+  name: Sneak Attacked
+  description: Marks that the creature used its once-per-turn Sneak Attack. It ends at the start of the creature's next turn.

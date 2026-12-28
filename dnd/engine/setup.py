@@ -79,7 +79,10 @@ def _build_creature(content: ContentDB, member: MemberDef, party_id: str) -> Cre
 
 
 def _selected_features(features: list[FeatureDef], level: int, choices: dict[str, str]) -> list[tuple[str, FeatureDef]]:
-    """Return (source id, feature) pairs; a feature with options also yields its chosen option."""
+    """Return (source id, feature) pairs; a feature with options also yields its chosen option.
+
+    A selected feature drops the feature it `replaces`.
+    """
     selected: list[tuple[str, FeatureDef]] = []
     for feature in features:
         if feature.level > level:
@@ -88,7 +91,8 @@ def _selected_features(features: list[FeatureDef], level: int, choices: dict[str
         if feature.options:
             chosen = choices.get(feature.id)
             selected.extend((option.id, option) for option in feature.options if option.id == chosen)
-    return selected
+    replaced = {feature.replaces for _, feature in selected if feature.replaces is not None}
+    return [(source, feature) for source, feature in selected if feature.id not in replaced]
 
 
 def _build_character(content: ContentDB, member: MemberDef, party_id: str) -> Creature:

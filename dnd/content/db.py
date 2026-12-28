@@ -11,7 +11,8 @@ from pydantic.fields import FieldInfo
 
 from dnd.content.schema.common import ContentModel, Expr
 from dnd.content.schema.conditions import ConditionDef
-from dnd.content.schema.creatures import CharacterDef, ClassDef, MonsterDef, SubclassDef
+from dnd.content.schema.creatures import CharacterDef, ClassDef, FeatureDef, MonsterDef, SubclassDef
+from dnd.content.schema.effects import DamageEffect
 from dnd.content.schema.encounters import EncounterDef, MapDef
 from dnd.content.schema.items import ArmorDef, ConsumableDef, WeaponDef
 from dnd.content.schema.spells import SpellDef
@@ -19,6 +20,7 @@ from dnd.content.schema.triggers import TriggerDef
 
 CONDITION_REFERENCE_TYPES = ("self_has_condition", "target_has_condition", "apply_condition")
 CONDITION_LIST_REFERENCE_TYPES = ("remove_condition",)
+_ATTACK_HOOKS = ("made_attack", "dealt_damage", "took_damage")
 _DAMAGE_VARIABLE = re.compile(r"\bdamage\b")
 
 
@@ -74,6 +76,7 @@ class ContentDB(ContentModel):
     def _problems(self) -> Iterator[str]:
         yield from self._condition_problems()
         yield from self._damage_variable_problems()
+        yield from self._weapon_damage_problems()
         yield from self._character_problems()
         yield from self._subclass_problems()
         yield from self._class_problems()
@@ -92,6 +95,15 @@ class ContentDB(ContentModel):
             for entry_id, entry in getattr(self, name).items():
                 for path in _damage_variable_paths(entry, ""):
                     yield f"{name}.{entry_id}: {path}: the variable 'damage' is allowed only in trigger effects"
+
+    def _weapon_damage_problems(self) -> Iterator[str]:
+        for name in self._collection_names():
+            for entry_id, entry in getattr(self, name).items():
+                for path in _weapon_damage_paths(entry, ""):
+                    msg = (
+                        "the damage type 'weapon' is allowed only in made_attack, dealt_damage and took_damage triggers"
+                    )
+                    yield f"{name}.{entry_id}: {path}: {msg}"
 
     def _character_problems(self) -> Iterator[str]:
         for character in self.characters.values():
@@ -159,6 +171,7 @@ class ContentDB(ContentModel):
 
     def _class_problems(self) -> Iterator[str]:
         for class_def in self.classes.values():
+            yield from _replaces_problems(f"classes.{class_def.id}", class_def.features, class_def.features)
             for index, entry in enumerate(class_def.weapon_proficiencies):
                 if entry not in ("simple", "martial") and entry not in self.weapons:
                     yield f"classes.{class_def.id}: weapon_proficiencies.{index}: unknown weapon '{entry}'"
@@ -167,6 +180,9 @@ class ContentDB(ContentModel):
         for subclass in self.subclasses.values():
             if subclass.class_id not in self.classes:
                 yield f"subclasses.{subclass.id}: class_id: unknown class '{subclass.class_id}'"
+            parent = self.classes.get(subclass.class_id)
+            known = [*subclass.features, *(parent.features if parent else [])]
+            yield from _replaces_problems(f"subclasses.{subclass.id}", subclass.features, known)
 
     def _encounter_problems(self) -> Iterator[str]:
         for encounter in self.encounters.values():
@@ -219,6 +235,31 @@ def _damage_variable_paths(node: object, path: str) -> Iterator[str]:
     elif isinstance(node, dict):
         for key, value in node.items():
             yield from _damage_variable_paths(value, f"{path}.{key}".lstrip("."))
+
+
+def _replaces_problems(prefix: str, features: list[FeatureDef], known: list[FeatureDef]) -> Iterator[str]:
+    known_ids = {feature.id for feature in known}
+    for feature in features:
+        if feature.replaces is not None and (feature.replaces not in known_ids or feature.replaces == feature.id):
+            yield f"{prefix}: features.{feature.id}: replaces: unknown feature '{feature.replaces}'"
+
+
+def _weapon_damage_paths(node: object, path: str) -> Iterator[str]:
+    """Yield the path of every `weapon` damage effect outside a trigger on a hook that carries an attack."""
+    if isinstance(node, TriggerDef) and node.on in _ATTACK_HOOKS:
+        return
+    if isinstance(node, DamageEffect) and node.damage_type == "weapon":
+        yield path
+    elif isinstance(node, BaseModel):
+        for field_name in type(node).model_fields:
+            child = f"{path}.{field_name}".lstrip(".")
+            yield from _weapon_damage_paths(getattr(node, field_name), child)
+    elif isinstance(node, list):
+        for index, value in enumerate(node):
+            yield from _weapon_damage_paths(value, f"{path}.{index}".lstrip("."))
+    elif isinstance(node, dict):
+        for key, value in node.items():
+            yield from _weapon_damage_paths(value, f"{path}.{key}".lstrip("."))
 
 
 def _own_references(node: dict[str, Any], path: str) -> Iterator[tuple[str, str]]:

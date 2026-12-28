@@ -217,9 +217,12 @@
                   "all": "#/$defs/AllOf",
                   "ally_adjacent_to_target": "#/$defs/AllyAdjacentToTarget",
                   "any": "#/$defs/AnyOf",
+                  "attack_hit": "#/$defs/AttackHit",
+                  "attack_is_finesse_or_ranged": "#/$defs/AttackIsFinesseOrRanged",
                   "attack_is_melee": "#/$defs/AttackIsMelee",
                   "attack_is_ranged": "#/$defs/AttackIsRanged",
                   "attack_is_weapon": "#/$defs/AttackIsWeapon",
+                  "attack_roll_mode": "#/$defs/AttackRollMode",
                   "attack_uses_ability": "#/$defs/AttackUsesAbility",
                   "marked": "#/$defs/Marked",
                   "not": "#/$defs/Not",
@@ -295,6 +298,15 @@
                 },
                 {
                   "$ref": "#/$defs/SelfIncapacitated"
+                },
+                {
+                  "$ref": "#/$defs/AttackHit"
+                },
+                {
+                  "$ref": "#/$defs/AttackRollMode"
+                },
+                {
+                  "$ref": "#/$defs/AttackIsFinesseOrRanged"
                 },
                 {
                   "$ref": "#/$defs/AllOf"
@@ -534,9 +546,12 @@
                 "all": "#/$defs/AllOf",
                 "ally_adjacent_to_target": "#/$defs/AllyAdjacentToTarget",
                 "any": "#/$defs/AnyOf",
+                "attack_hit": "#/$defs/AttackHit",
+                "attack_is_finesse_or_ranged": "#/$defs/AttackIsFinesseOrRanged",
                 "attack_is_melee": "#/$defs/AttackIsMelee",
                 "attack_is_ranged": "#/$defs/AttackIsRanged",
                 "attack_is_weapon": "#/$defs/AttackIsWeapon",
+                "attack_roll_mode": "#/$defs/AttackRollMode",
                 "attack_uses_ability": "#/$defs/AttackUsesAbility",
                 "marked": "#/$defs/Marked",
                 "not": "#/$defs/Not",
@@ -612,6 +627,15 @@
               },
               {
                 "$ref": "#/$defs/SelfIncapacitated"
+              },
+              {
+                "$ref": "#/$defs/AttackHit"
+              },
+              {
+                "$ref": "#/$defs/AttackRollMode"
+              },
+              {
+                "$ref": "#/$defs/AttackIsFinesseOrRanged"
               },
               {
                 "$ref": "#/$defs/AllOf"
@@ -729,9 +753,12 @@
                 "all": "#/$defs/AllOf",
                 "ally_adjacent_to_target": "#/$defs/AllyAdjacentToTarget",
                 "any": "#/$defs/AnyOf",
+                "attack_hit": "#/$defs/AttackHit",
+                "attack_is_finesse_or_ranged": "#/$defs/AttackIsFinesseOrRanged",
                 "attack_is_melee": "#/$defs/AttackIsMelee",
                 "attack_is_ranged": "#/$defs/AttackIsRanged",
                 "attack_is_weapon": "#/$defs/AttackIsWeapon",
+                "attack_roll_mode": "#/$defs/AttackRollMode",
                 "attack_uses_ability": "#/$defs/AttackUsesAbility",
                 "marked": "#/$defs/Marked",
                 "not": "#/$defs/Not",
@@ -807,6 +834,15 @@
               },
               {
                 "$ref": "#/$defs/SelfIncapacitated"
+              },
+              {
+                "$ref": "#/$defs/AttackHit"
+              },
+              {
+                "$ref": "#/$defs/AttackRollMode"
+              },
+              {
+                "$ref": "#/$defs/AttackIsFinesseOrRanged"
               },
               {
                 "$ref": "#/$defs/AllOf"
@@ -934,6 +970,38 @@
         "reckless"
       ],
       "title": "AttackChoice",
+      "type": "object"
+    },
+    "AttackHit": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "attack_hit",
+          "description": "Only for made_attack: the attack roll hit",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "AttackHit",
+      "type": "object"
+    },
+    "AttackIsFinesseOrRanged": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "attack_is_finesse_or_ranged",
+          "description": "The attack's weapon has the finesse property, or the attack is ranged",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "AttackIsFinesseOrRanged",
       "type": "object"
     },
     "AttackIsMelee": {
@@ -1279,6 +1347,33 @@
         "rules"
       ],
       "title": "AttackProfile",
+      "type": "object"
+    },
+    "AttackRollMode": {
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "description": "Roll mode after advantage and disadvantage cancel out",
+          "enum": [
+            "normal",
+            "advantage",
+            "disadvantage"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "type": {
+          "const": "attack_roll_mode",
+          "description": "Only for made_attack: the d20 was rolled in this mode",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "mode"
+      ],
+      "title": "AttackRollMode",
       "type": "object"
     },
     "AttackRolled": {
@@ -2519,24 +2614,32 @@
           "title": "Amount"
         },
         "damage_type": {
-          "description": "Damage type",
-          "enum": [
-            "acid",
-            "bludgeoning",
-            "cold",
-            "fire",
-            "force",
-            "lightning",
-            "necrotic",
-            "piercing",
-            "poison",
-            "psychic",
-            "radiant",
-            "slashing",
-            "thunder"
+          "anyOf": [
+            {
+              "enum": [
+                "acid",
+                "bludgeoning",
+                "cold",
+                "fire",
+                "force",
+                "lightning",
+                "necrotic",
+                "piercing",
+                "poison",
+                "psychic",
+                "radiant",
+                "slashing",
+                "thunder"
+              ],
+              "type": "string"
+            },
+            {
+              "const": "weapon",
+              "type": "string"
+            }
           ],
-          "title": "Damage Type",
-          "type": "string"
+          "description": "Damage type; `weapon` takes the type of the hook's attack (attack-hook triggers only)",
+          "title": "Damage Type"
         },
         "type": {
           "const": "damage",
@@ -3611,9 +3714,12 @@
               "all": "#/$defs/AllOf",
               "ally_adjacent_to_target": "#/$defs/AllyAdjacentToTarget",
               "any": "#/$defs/AnyOf",
+              "attack_hit": "#/$defs/AttackHit",
+              "attack_is_finesse_or_ranged": "#/$defs/AttackIsFinesseOrRanged",
               "attack_is_melee": "#/$defs/AttackIsMelee",
               "attack_is_ranged": "#/$defs/AttackIsRanged",
               "attack_is_weapon": "#/$defs/AttackIsWeapon",
+              "attack_roll_mode": "#/$defs/AttackRollMode",
               "attack_uses_ability": "#/$defs/AttackUsesAbility",
               "marked": "#/$defs/Marked",
               "not": "#/$defs/Not",
@@ -3689,6 +3795,15 @@
             },
             {
               "$ref": "#/$defs/SelfIncapacitated"
+            },
+            {
+              "$ref": "#/$defs/AttackHit"
+            },
+            {
+              "$ref": "#/$defs/AttackRollMode"
+            },
+            {
+              "$ref": "#/$defs/AttackIsFinesseOrRanged"
             },
             {
               "$ref": "#/$defs/AllOf"
@@ -4634,9 +4749,12 @@
                   "all": "#/$defs/AllOf",
                   "ally_adjacent_to_target": "#/$defs/AllyAdjacentToTarget",
                   "any": "#/$defs/AnyOf",
+                  "attack_hit": "#/$defs/AttackHit",
+                  "attack_is_finesse_or_ranged": "#/$defs/AttackIsFinesseOrRanged",
                   "attack_is_melee": "#/$defs/AttackIsMelee",
                   "attack_is_ranged": "#/$defs/AttackIsRanged",
                   "attack_is_weapon": "#/$defs/AttackIsWeapon",
+                  "attack_roll_mode": "#/$defs/AttackRollMode",
                   "attack_uses_ability": "#/$defs/AttackUsesAbility",
                   "marked": "#/$defs/Marked",
                   "not": "#/$defs/Not",
@@ -4712,6 +4830,15 @@
                 },
                 {
                   "$ref": "#/$defs/SelfIncapacitated"
+                },
+                {
+                  "$ref": "#/$defs/AttackHit"
+                },
+                {
+                  "$ref": "#/$defs/AttackRollMode"
+                },
+                {
+                  "$ref": "#/$defs/AttackIsFinesseOrRanged"
                 },
                 {
                   "$ref": "#/$defs/AllOf"
