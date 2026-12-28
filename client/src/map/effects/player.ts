@@ -2,10 +2,6 @@ import type { SceneToken } from '../scene';
 import { sampleStep } from './sampler';
 import type { Cell, EffectGroup, EffectStep, Frame, Pose } from './types';
 
-/** Queued time above this many ms makes the player run faster. */
-const CATCH_UP_THRESHOLD_MS = 1500;
-const MAX_SPEED = 4;
-
 interface Pin {
   cell: Cell;
   token?: SceneToken;
@@ -83,19 +79,8 @@ export class EffectPlayer {
     return this.compose();
   }
 
-  private remainingMs(): number {
-    let total = -this.elapsedMs;
-    for (const step of this.queue) total += Math.max(step.durationMs, 0);
-    return Math.max(total, 0);
-  }
-
   private advance(deltaMs: number): void {
-    const remaining = this.remainingMs();
-    const speed =
-      remaining > CATCH_UP_THRESHOLD_MS
-        ? Math.min(MAX_SPEED, remaining / CATCH_UP_THRESHOLD_MS)
-        : 1;
-    let budget = Math.max(deltaMs, 0) * speed;
+    let budget = Math.max(deltaMs, 0);
     while (this.queue.length > 0) {
       if (!this.headStarted) {
         this.headStarted = true;

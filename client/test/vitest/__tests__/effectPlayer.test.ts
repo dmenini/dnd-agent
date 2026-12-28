@@ -218,56 +218,21 @@ it('EffectPlayer_skip_clears_queue_and_pins', () => {
   expect(player.tick(16)).toBeNull();
 });
 
-it('EffectPlayer_speeds_up_when_more_than_1500_ms_is_queued', () => {
-  const player = new EffectPlayer();
-  const steps = [
+it('EffectPlayer_plays_at_normal_speed_however_much_is_queued', () => {
+  const steps = Array.from({ length: 20 }, () =>
     slide(
       'aria',
       [
         [0, 0],
         [1, 0]
       ],
-      6000
+      500
     )
-  ];
+  );
+  const player = new EffectPlayer();
   player.enqueue(group(steps, { aria: { cell: [0, 0] } }));
-  // remaining 6000 -> factor min(4, 4) = 4: 100 ms real = 400 ms played
-  expect(player.tick(100)!.poses.aria.x).toBeCloseTo(400 / 6000);
-  const slow = new EffectPlayer();
-  slow.enqueue(
-    group(
-      [
-        slide(
-          'aria',
-          [
-            [0, 0],
-            [1, 0]
-          ],
-          1000
-        )
-      ],
-      { aria: { cell: [0, 0] } }
-    )
-  );
-  expect(slow.tick(100)!.poses.aria.x).toBeCloseTo(0.1);
-  const mid = new EffectPlayer();
-  mid.enqueue(
-    group(
-      [
-        slide(
-          'aria',
-          [
-            [0, 0],
-            [1, 0]
-          ],
-          3000
-        )
-      ],
-      { aria: { cell: [0, 0] } }
-    )
-  );
-  // factor 3000/1500 = 2
-  expect(mid.tick(100)!.poses.aria.x).toBeCloseTo(200 / 3000);
+  // 10000 ms are queued, and 100 ms of real time still play 100 ms of a 500 ms step.
+  expect(player.tick(100)!.poses.aria.x).toBeCloseTo(0.2);
 });
 
 it('EffectPlayer_crosses_several_steps_and_zero_durations_without_NaN', () => {
@@ -404,29 +369,6 @@ it('EffectPlayer_plays_a_chain_of_planned_groups_like_a_real_npc_turn', () => {
   expect(player.tick(16)).toBeNull();
 });
 
-it('EffectPlayer_runs_at_the_speed_cap_at_first_and_at_normal_speed_when_drained', () => {
-  const steps = Array.from({ length: 20 }, () =>
-    slide(
-      'aria',
-      [
-        [0, 0],
-        [1, 0]
-      ],
-      500
-    )
-  );
-  const player = new EffectPlayer();
-  player.enqueue(group(steps, { aria: { cell: [0, 0] } }));
-  // 10000 ms queued: 4x cap, so 100 ms real plays 400 ms of a 500 ms step.
-  expect(player.tick(100)!.poses.aria.x).toBeCloseTo(0.8);
-
-  const draining = new EffectPlayer();
-  draining.enqueue(group(steps, { aria: { cell: [0, 0] } }));
-  // 2125 ms at 4x plays 8500 ms and leaves 1500 ms, which is the 1x threshold.
-  draining.tick(2125);
-  expect(draining.tick(100)!.poses.aria.x).toBeCloseTo(0.2);
-});
-
 it('EffectPlayer_takes_a_token_from_a_later_start_when_the_pin_has_none', () => {
   const player = new EffectPlayer();
   player.enqueue(
@@ -483,7 +425,7 @@ it('EffectPlayer_reports_each_step_start_once_in_order', () => {
   expect(started).toEqual([first, second]);
 });
 
-it('EffectPlayer_reports_steps_that_start_and_end_in_one_tick', () => {
+it('EffectPlayer_reports_steps_that_start_and_end_in_one_long_tick', () => {
   const started: EffectStep[] = [];
   const player = new EffectPlayer({
     onStepStart: (step) => started.push(step)

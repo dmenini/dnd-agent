@@ -33,9 +33,23 @@ function heroTurnView(): PartyView {
   });
 }
 
+function boardWithSkip() {
+  const skipEffects = vi.fn();
+  const board = defineComponent({
+    name: 'MapBoard',
+    props: ['view', 'liveEvents', 'overlay', 'label', 'popover'],
+    emits: ['effectsChange'],
+    setup(_props, { expose }) {
+      expose({ skipEffects });
+      return () => null;
+    }
+  });
+  return { board, skipEffects };
+}
+
 function setup(
   prepare: (store: ReturnType<typeof useGameStore>) => void = () => undefined,
-  boardStub: Component | true = true
+  boardStub: Component = boardWithSkip().board
 ) {
   setActivePinia(createPinia());
   const store = useGameStore();
@@ -475,26 +489,6 @@ it('GameScreen_marks_a_line_said_out_of_turn_as_ignored', async () => {
   expect(lines[1]!.find('[data-test="say-ignored"]').exists()).toBe(false);
 });
 
-it('GameScreen_skips_effects_when_an_open_prompt_is_answered', async () => {
-  const skipEffects = vi.fn();
-  const boardStub = defineComponent({
-    setup(_, { expose }) {
-      expose({ skipEffects });
-      return () => null;
-    }
-  });
-  const { store, wrapper } = setup(playing, boardStub);
-  await flushPromises();
-  expect(skipEffects).not.toHaveBeenCalled();
-  store.prompt = null;
-  await flushPromises();
-  expect(skipEffects).toHaveBeenCalledTimes(1);
-  store.prompt = null;
-  await flushPromises();
-  expect(skipEffects).toHaveBeenCalledTimes(1);
-  wrapper.unmount();
-});
-
 it('GameScreen_holds_the_outcome_banner_until_the_board_effects_end', async () => {
   const { store, wrapper } = setup(playing);
   const map = wrapper.findComponent({ name: 'MapBoard' });
@@ -515,4 +509,43 @@ it('GameScreen_holds_the_outcome_banner_until_the_board_effects_end', async () =
     STRINGS.banner.defeat
   );
   expect(wrapper.find('[data-test="new-fight"]').exists()).toBe(true);
+});
+
+it('GameScreen_sending_a_choice_skips_the_running_effects_first', async () => {
+  const { board, skipEffects } = boardWithSkip();
+  const { wrapper, choose } = setup(playing, board);
+  skipEffects.mockImplementation(() => {
+    expect(choose).not.toHaveBeenCalled();
+  });
+  await wrapper.find('[data-test="end-turn"]').trigger('click');
+  expect(skipEffects).toHaveBeenCalledTimes(1);
+  expect(choose).toHaveBeenCalledWith({ type: 'end_turn' });
+});
+
+it('GameScreen_a_chat_line_with_an_open_prompt_skips_the_running_effects', async () => {
+  const { board, skipEffects } = boardWithSkip();
+  const { store, wrapper } = setup(playing, board);
+  const say = vi.spyOn(store, 'say').mockImplementation(() => true);
+  wrapper.findComponent({ name: 'ChatInput' }).vm.$emit('send', 'attack');
+  expect(skipEffects).toHaveBeenCalledTimes(1);
+  expect(say).toHaveBeenCalledWith('attack');
+});
+
+it('GameScreen_a_chat_line_with_no_open_prompt_keeps_the_effects_running', async () => {
+  const { board, skipEffects } = boardWithSkip();
+  const { store, wrapper } = setup((store) => {
+    playing(store);
+    store.prompt = null;
+  }, board);
+  vi.spyOn(store, 'say').mockImplementation(() => true);
+  wrapper.findComponent({ name: 'ChatInput' }).vm.$emit('send', 'hello');
+  expect(skipEffects).not.toHaveBeenCalled();
+});
+
+it('GameScreen_a_snapshot_that_closes_the_prompt_does_not_skip_the_effects', async () => {
+  const { board, skipEffects } = boardWithSkip();
+  const { store } = setup(playing, board);
+  store.prompt = null;
+  await flushPromises();
+  expect(skipEffects).not.toHaveBeenCalled();
 });

@@ -39,15 +39,6 @@ const chatInput = ref<InstanceType<typeof ChatInput> | null>(null);
 const view = computed(() => store.view);
 const boardRef = ref<InstanceType<typeof MapBoard> | null>(null);
 
-watch(
-  () => store.prompt,
-  (now, before) => {
-    // Answering an open prompt ends the rest of the effect queue at once.
-    if (before && !now) {
-      boardRef.value?.skipEffects();
-    }
-  }
-);
 const nameOf = computed(() =>
   view.value ? nameLookup(view.value) : (id: string) => id
 );
@@ -75,7 +66,7 @@ const cast = useCastFlow({
   pending: openPending,
   promptId: computed(() => store.prompt?.promptId ?? null),
   nameOf,
-  choose: (choice) => store.choose(choice),
+  choose: sendChoice,
   lastError: computed(() => store.lastError)
 });
 const hintItems = computed<readonly string[]>(() => {
@@ -103,7 +94,7 @@ const board = useBoardInteraction({
   foeChips,
   nameOf,
   store,
-  choose: (choice) => store.choose(choice),
+  choose: sendChoice,
   cast
 });
 // The board still plays the last effects: the outcome banner waits for them.
@@ -164,8 +155,21 @@ watch(
   { immediate: true }
 );
 
+/** Sending an answer ends the rest of the effect queue at once. */
+function sendChoice(choice: Choice): boolean {
+  boardRef.value?.skipEffects();
+  return store.choose(choice);
+}
+
 function choose(choice: Choice): void {
-  store.choose(choice);
+  sendChoice(choice);
+}
+
+function sendText(text: string): void {
+  if (store.prompt) {
+    boardRef.value?.skipEffects();
+  }
+  store.say(text);
 }
 
 function startNewFight(): void {
@@ -361,7 +365,7 @@ onBeforeUnmount(() => {
             ref="chatInput"
             :busy="store.chatBusy"
             :accepted="store.acceptedSay"
-            @send="(text) => store.say(text)"
+            @send="sendText"
             @leave="focusBoard"
           />
         </div>
