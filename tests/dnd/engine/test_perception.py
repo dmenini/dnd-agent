@@ -20,7 +20,8 @@ from dnd.engine.events import (
     ResourceSpent,
     SavingThrowRolled,
 )
-from dnd.engine.state import GameState
+from dnd.engine.durations import add_condition
+from dnd.engine.state import ActiveCondition, GameState
 
 Arena = Callable[..., tuple[GameState, list[Event]]]
 
@@ -219,3 +220,13 @@ def test_debug_keeps_everything(arena: Arena) -> None:
     before, _ = arena(ROWS, [HERO, HIDDEN_BANDIT], forced_rolls=ENEMY_FIRST)
     after, events = apply(before, MoveChoice(to=(3, 3)))
     assert party_events(before, after, "a", events, debug=True) == events
+
+
+def test_found_mover_shows_only_its_final_cell(arena: Arena) -> None:
+    before, _ = arena(ROWS, [HERO, HIDDEN_BANDIT], forced_rolls=ENEMY_FIRST)
+    bandit = before.creatures["bandit"]
+    add_condition(before, bandit, ActiveCondition(condition="hidden", source="bandit", stealth_dc=0), [])
+    after, events = apply(before, MoveChoice(to=(1, 3)))
+    assert not any(active.condition == "hidden" for active in after.creatures["bandit"].conditions)  # found on arrival
+    moved = _only(party_events(before, after, "a", events), Moved)
+    assert moved.path == [(1, 3)]

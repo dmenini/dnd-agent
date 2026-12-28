@@ -70,6 +70,10 @@ class _Perceiver:
             for state in (self.before, self.after)
         )
 
+    def was_hidden(self, creature_id: str) -> bool:
+        creature = self.before.creatures.get(creature_id)
+        return creature is not None and is_hidden(creature)
+
     def name(self, creature_id: str) -> str:
         return creature_id if self.knows(creature_id) else UNKNOWN
 
@@ -134,7 +138,8 @@ def _perceive_move(perceiver: _Perceiver, event: Moved) -> Moved | None:
         return event
     if perceiver.hidden_throughout(event.actor):
         return None
-    seen = [cell for cell in event.path if perceiver.sees(cell)]
+    path = event.path[-1:] if perceiver.was_hidden(event.actor) else event.path  # a found hider just appears
+    seen = [cell for cell in path if perceiver.sees(cell)]
     if not seen:
         return None
     return event.model_copy(update={"actor": perceiver.name(event.actor), "path": seen})
