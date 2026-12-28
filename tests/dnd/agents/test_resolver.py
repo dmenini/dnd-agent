@@ -4,11 +4,15 @@ from collections.abc import Callable
 import pytest
 
 from dnd.agents.resolver import (
+    AIM_QUESTION,
+    SPELL_QUESTION,
+    Answer,
     Ask,
     FallbackResolver,
     KeywordTextResolver,
     Matched,
     NoOptionsError,
+    Question,
     Resolution,
     ResolverError,
     choice_in_options,
@@ -16,8 +20,12 @@ from dnd.agents.resolver import (
 )
 from dnd.engine import party_view
 from dnd.engine.choices import (
+    AimChoice,
+    AimOption,
     AttackChoice,
     AttackOption,
+    CastChoice,
+    CastOption,
     Choice,
     MoveChoice,
     MoveOption,
@@ -82,6 +90,63 @@ def _setup(arena: Arena, members: list) -> tuple[PartyView, PendingChoice]:  # t
 )
 def test_choice_in_options(choice: Choice, expected: bool) -> None:
     assert choice_in_options(SAMPLE, choice) is expected
+
+
+CASTS = PendingChoice(
+    actor="wren",
+    kind="turn",
+    options=[
+        CastOption(
+            label="Cast Fire Bolt",
+            cost="action",
+            spell="fire_bolt",
+            level=0,
+            target="creature",
+            targets=["wolf_1"],
+            range_ft=120,
+        ),
+        CastOption(
+            label="Cast Magic Missile",
+            cost="action",
+            spell="magic_missile",
+            level=1,
+            slots=[1],
+            target="creatures",
+            targets=["wolf_1", "wolf_2"],
+            count={1: 3},
+            range_ft=120,
+        ),
+    ],
+)
+AIM = PendingChoice(
+    actor="wren",
+    kind="aim",
+    options=[
+        AimOption(label="Aim Shatter", cost="action", spell="shatter", slot=2, aims={"3,3": []}, sculpt_max=0),
+        SimpleOption(type="cancel", label="Cancel", cost="free"),
+    ],
+)
+
+
+@pytest.mark.parametrize(
+    ("pending", "choice", "expected"),
+    [
+        (CASTS, CastChoice(spell="fire_bolt", targets=["wolf_1"]), True),
+        (CASTS, CastChoice(spell="fire_bolt", targets=["wolf_2"]), False),
+        (CASTS, CastChoice(spell="fire_bolt", slot=1, targets=["wolf_1"]), False),
+        (CASTS, CastChoice(spell="magic_missile", slot=1, targets=["wolf_1", "wolf_1", "wolf_2"]), True),
+        (CASTS, CastChoice(spell="magic_missile", slot=1, targets=["wolf_1"]), False),
+        (CASTS, CastChoice(spell="shatter", slot=2), False),
+        (CASTS, AimChoice(at=(3, 3)), False),
+        (AIM, AimChoice(at=(3, 3)), True),
+        (AIM, AimChoice(at=(4, 4)), False),
+        (AIM, AimChoice(at=(3, 3), sculpt=["aria"]), False),
+        (AIM, SimpleChoice(type="cancel"), True),
+        (AIM, CastChoice(spell="shatter", slot=2), False),
+    ],
+)
+def test_choice_in_options_with_spells(pending: PendingChoice, choice: Choice, expected: bool) -> None:
+    assert choice_in_options(pending, choice) is expected
 
 
 @pytest.mark.asyncio
@@ -308,3 +373,44 @@ async def test_named_targets_listed_last_are_kept(arena: Arena) -> None:
         AttackChoice(attack="bite", target="wolf_5"),
         AttackChoice(attack="bite", target="wolf_6"),
     ]
+
+
+WREN_PACK = [
+    ("a", "wren", "character", "wren", (1, 2)),
+    ("b", "wolf_1", "monster", "wolf", (6, 2)),
+    ("b", "wolf_2", "monster", "wolf", (6, 3)),
+]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("text", "first"),
+    [
+        ("cast fire bolt at wolf 1", CastChoice(spell="fire_bolt", targets=["wolf_1"])),
+        ("magic missile on wolf 2", CastChoice(spell="magic_missile", slot=1, targets=["wolf_2"] * 3)),
+        ("cast a spell at wolf 2", CastChoice(spell="fire_bolt", targets=["wolf_2"])),
+        ("end turn and cast shatter", None),
+        ("cast burning hands", None),
+    ],
+)
+async def test_spell_text_asks_with_legal_answers(arena: Arena, text: str, first: CastChoice | None) -> None:
+    view, pending = _setup(arena, WREN_PACK)
+    result = await KeywordTextResolver().resolve(view, pending, text)
+    assert isinstance(result, Ask)
+    assert result.question.text == SPELL_QUESTION
+    choices = [answer.choice for answer in result.question.answers]
+    assert choices
+    assert all(choice_in_options(pending, choice) for choice in choices)
+    if first is None:
+        assert not any(isinstance(choice, CastChoice) for choice in choices)
+    else:
+        assert choices[0] == first
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("text", ["cancel", "aim at 3,3", "hello"])
+async def test_aim_step_asks_with_cancel(text: str) -> None:
+    result = await KeywordTextResolver().resolve(PartyView.model_construct(creatures=[]), AIM, text)
+    assert result == Ask(
+        question=Question(text=AIM_QUESTION, answers=[Answer(label="Cancel", choice=SimpleChoice(type="cancel"))])
+    )

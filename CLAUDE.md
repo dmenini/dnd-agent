@@ -90,7 +90,8 @@ describe the old `agent/` package.
   `make play-npc` runs a live headless encounter.
 - **Text resolver.** `dnd/agents/resolver.py` turns typed text into a `Matched` choice, or an `Ask` with a `Question`
   (text plus answer choices). `--npc llm` uses the LLM resolver (Haiku) with the keyword resolver as fallback;
-  `--npc basic` uses the keyword resolver only.
+  `--npc basic` uses the keyword resolver only. The resolvers never build a cast or an aim from text: spell text
+  and aim steps give an `Ask`.
 - **Game server.** `make serve` starts a FastAPI WebSocket server with the defaults (`--npc llm`, which needs AWS
   credentials). For other flags, run `uv run python -m dnd.server.serve --npc basic` (or `--debug-view`, the start
   value of a per-game DM view). Games live in a `GameRegistry` by id and keep running when a client disconnects, so a

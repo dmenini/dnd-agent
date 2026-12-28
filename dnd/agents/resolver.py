@@ -10,8 +10,12 @@ from pydantic import BaseModel, ConfigDict, Field
 from dnd.agents.candidates import candidate_cells
 from dnd.content import Cell
 from dnd.engine.choices import (
+    AimChoice,
+    AimOption,
     AttackChoice,
     AttackOption,
+    CastChoice,
+    CastOption,
     Choice,
     MoveChoice,
     MoveOption,
@@ -25,6 +29,7 @@ from dnd.engine.choices import (
     UseOption,
 )
 from dnd.engine.geometry import distance_ft
+from dnd.engine.spells import is_offered
 from dnd.engine.view import CreatureView, PartyView
 
 _LOG = logging.getLogger(__name__)
@@ -36,6 +41,9 @@ _ATTACK_VERBS: Final = frozenset({"attack", "hit", "strike", "shoot"})
 _MOVE_VERBS: Final = frozenset({"move", "go", "walk", "run", "step", "approach"})
 _COMPOUND_QUESTION: Final = "That is more than one action. What do you want to do first?"
 _STOP_WORDS: Final = frozenset({"with", "the", "a", "an", "of", "against", "up", "to", "on"})
+_CAST_WORDS: Final = frozenset({"cast", "casts", "spell", "spells", "cantrip"})
+SPELL_QUESTION: Final = "Spells cannot be cast from typed text yet. Pick an answer below."
+AIM_QUESTION: Final = "Aiming a spell is not supported from typed text yet. Cancel the cast."
 
 
 class _Model(BaseModel):
@@ -109,8 +117,21 @@ def _allows(option: Option, choice: Choice) -> bool:
     return False
 
 
+def _aim_allows(option: Option, choice: AimChoice) -> bool:
+    # Sculpting needs the game state to check sight; the resolvers never build it, so refuse it here.
+    key = f"{choice.at[0]},{choice.at[1]}"
+    return isinstance(option, AimOption) and not choice.sculpt and (key in option.aims or key in option.cells)
+
+
 def choice_in_options(pending: PendingChoice, choice: Choice) -> bool:
-    """Same rules as the engine's validation; a move is legal when its cell is reachable."""
+    """Same rules as the engine's validation; a move is legal when its cell is reachable.
+
+    An aim with sculpted creatures is never legal here: only the engine can check it.
+    """
+    if isinstance(choice, CastChoice):
+        return is_offered(pending.options, pending.actor, choice)
+    if isinstance(choice, AimChoice):
+        return any(_aim_allows(option, choice) for option in pending.options)
     return any(_allows(option, choice) for option in pending.options)
 
 
@@ -118,9 +139,25 @@ def _names(view: PartyView) -> dict[str, str]:
     return {creature.id: creature.name for creature in view.creatures}
 
 
+def _single_target_cast(option: CastOption, target: str) -> CastChoice | None:
+    """`option` cast at `target` alone with the lowest slot; `None` when the cast needs an aim or no target."""
+    if option.level > 0 and not option.slots:
+        return None
+    slot = min(option.slots) if option.level > 0 else None
+    match option.target:
+        case "creature":
+            return CastChoice(spell=option.spell, slot=slot, targets=[target])
+        case "creatures" if (count := option.count.get(slot or 0, 0)) > 0:
+            return CastChoice(spell=option.spell, slot=slot, targets=[target] * count)
+    return None
+
+
 def _option_pairs(option: Option) -> list[tuple[str, Choice]]:
-    """The (target id, choice) pairs an attack, use or opportunity attack option offers."""
+    """The (target id, choice) pairs an attack, use, opportunity attack or single-target cast option offers."""
     match option:
+        case CastOption():
+            casts = ((target, _single_target_cast(option, target)) for target in option.targets)
+            return [(target, cast) for target, cast in casts if cast is not None]
         case AttackOption():
             return [(target, AttackChoice(attack=option.attack, target=target)) for target in option.targets]
         case UseOption():
@@ -130,7 +167,7 @@ def _option_pairs(option: Option) -> list[tuple[str, Choice]]:
     return []
 
 
-def _target_answers(
+def target_answers(
     options: list[Option], names: dict[str, str], limit: int, only: set[str] | None = None
 ) -> list[Answer]:
     """One answer per target of the given options, in option order; only targets in `only` when given."""
@@ -170,7 +207,7 @@ def fallback_question(view: PartyView, pending: PendingChoice, text: str = _DEFA
         if isinstance(option, SimpleOption):
             answers.append(Answer(label=option.label, choice=SimpleChoice(type=option.type)))
         else:
-            answers.extend(_target_answers([option], names, room))
+            answers.extend(target_answers([option], names, room))
     if not answers and (move := _first_move(pending)) is not None:
         answers.append(move)
     if not answers:
@@ -181,6 +218,44 @@ def fallback_question(view: PartyView, pending: PendingChoice, text: str = _DEFA
 
 def _words(text: str) -> set[str]:
     return set(re.findall(r"[a-z0-9]+", text.lower()))
+
+
+def _normalised(text: str) -> str:
+    return " ".join(re.findall(r"[a-z0-9]+", text.lower()))
+
+
+def _spell_named(option: CastOption, text: str) -> bool:
+    return _contains_phrase(text, option.spell.replace("_", " "))
+
+
+def asks_about_spells(pending: PendingChoice, text: str) -> bool:
+    """True on an aim step, or when the text names a cast word or an offered spell."""
+    phrase_text = _normalised(text)
+    return (
+        pending.kind == "aim"
+        or bool(_words(text) & _CAST_WORDS)
+        or any(isinstance(option, CastOption) and _spell_named(option, phrase_text) for option in pending.options)
+    )
+
+
+def spell_question(view: PartyView, pending: PendingChoice, text: str = "") -> Ask:
+    """A question instead of a cast or an aim: the resolvers do not build spell choices from text yet.
+
+    The answers are single-target casts of the spells the text names (all offered spells when it names none),
+    at the creatures it names, else the fallback answers. On an aim step they include the cancel option.
+    Raises NoOptionsError when there is nothing to offer.
+    """
+    if pending.kind == "aim":
+        return fallback_question(view, pending, AIM_QUESTION)
+    phrase_text = _normalised(text)
+    casts = [option for option in pending.options if isinstance(option, CastOption)]
+    named: list[Option] = [option for option in casts if _spell_named(option, phrase_text)] or list(casts)
+    mentioned = {creature.id for creature in _mentioned(view, text)}
+    targets = {target for option in named for target, _ in _option_pairs(option)}
+    answers = target_answers(named, _names(view), MAX_ANSWERS, mentioned if targets & mentioned else None)
+    if not answers:
+        return fallback_question(view, pending, SPELL_QUESTION)
+    return Ask(question=Question(text=SPELL_QUESTION, answers=answers))
 
 
 def _contains_phrase(text: str, phrase: str) -> bool:
@@ -217,7 +292,7 @@ def _base_name(name: str) -> str:
 
 def _mentioned(view: PartyView, text: str) -> list[CreatureView]:
     """Creatures named in the text: by full name ("wolf 2"), else by name without number ("wolf")."""
-    lowered = " ".join(re.findall(r"[a-z0-9]+", text.lower()))
+    lowered = _normalised(text)
     living = [creature for creature in view.creatures if not creature.dead]
     exact = [creature for creature in living if _contains_phrase(lowered, creature.name.lower())]
     if exact:
@@ -253,10 +328,12 @@ class KeywordTextResolver:
     """Match verbs and creature names by keyword. Anything unclear becomes a question."""
 
     async def resolve(self, view: PartyView, pending: PendingChoice, text: str) -> Resolution:
+        if asks_about_spells(pending, text):
+            return spell_question(view, pending, text)
         tokens = _words(text)
         mentioned = _mentioned(view, text)
 
-        phrase_text = " ".join(re.findall(r"[a-z0-9]+", text.lower()))
+        phrase_text = _normalised(text)
         simple = [
             option
             for option in pending.options
@@ -301,7 +378,7 @@ class KeywordTextResolver:
         if len({target for target, _ in pool}) == 1:
             best = next((pair for pair in pool if _weapon_named(pair[1], tokens)), pool[0])
             return Matched(choice=best[1])
-        answers = _target_answers(usable, _names(view), MAX_ANSWERS, mentioned_ids if named else None)
+        answers = target_answers(usable, _names(view), MAX_ANSWERS, mentioned_ids if named else None)
         if not answers:
             return None
         return Ask(question=Question(text="Which target do you mean?", answers=answers))

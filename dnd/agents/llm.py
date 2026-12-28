@@ -18,12 +18,17 @@ from dnd.agents.resolver import (
     Question,
     Resolution,
     ResolverError,
+    asks_about_spells,
     choice_in_options,
     fallback_question,
+    spell_question,
+    target_answers,
 )
 from dnd.engine.choices import (
+    AimOption,
     AttackChoice,
     AttackOption,
+    CastOption,
     Choice,
     MoveChoice,
     MoveOption,
@@ -130,16 +135,10 @@ def _answers_from_numbers(numbers: list[int], view: PartyView, pending: PendingC
         if not 1 <= number <= len(pending.options):
             continue
         option = pending.options[number - 1]
-        if isinstance(option, MoveOption):
-            continue
         if isinstance(option, SimpleOption):
             answers.append(Answer(label=option.label, choice=SimpleChoice(type=option.type)))
-            continue
-        targets = option.targets if isinstance(option, AttackOption | UseOption) else [option.target]
-        for target in targets:
-            choice = _build_choice(ResolverReply(target=target), option, view, pending)
-            if choice is not None:
-                answers.append(Answer(label=f"{option.label}: {names.get(target, target)}", choice=choice))
+        elif not isinstance(option, MoveOption):
+            answers.extend(target_answers([option], names, MAX_ANSWERS))
     return answers[:MAX_ANSWERS]
 
 
@@ -154,10 +153,15 @@ def _ask(reply: ResolverReply, view: PartyView, pending: PendingChoice) -> Ask:
 
 
 def build_resolution(reply: ResolverReply, view: PartyView, pending: PendingChoice) -> Resolution:
-    """Turn a model reply into a checked choice. A bad reply becomes a fallback question; this raises only
-    ValueError, when the pending choice offers nothing to ask about."""
+    """Turn a model reply into a checked choice. A bad reply becomes a fallback question, a cast or an aim a spell
+    question; this raises only NoOptionsError, when the pending choice offers nothing to ask about."""
+    if pending.kind == "aim":
+        return spell_question(view, pending)
     if reply.option is not None and 1 <= reply.option <= len(pending.options):
-        choice = _build_choice(reply, pending.options[reply.option - 1], view, pending)
+        option = pending.options[reply.option - 1]
+        if isinstance(option, CastOption | AimOption):
+            return spell_question(view, pending)
+        choice = _build_choice(reply, option, view, pending)
         if choice is not None and choice_in_options(pending, choice):
             return Matched(choice=choice)
     return _ask(reply, view, pending)
@@ -216,6 +220,8 @@ class StrandsTextResolver:
 
     async def resolve(self, view: PartyView, pending: PendingChoice, text: str) -> Resolution:
         try:
+            if asks_about_spells(pending, text):
+                return spell_question(view, pending, text)  # no call: the resolvers do not build casts yet
             brief = render_resolver_brief(view, pending, text)
             agent = Agent(model=self._model, system_prompt=self._system_prompt, callback_handler=None)
             result = await agent.invoke_async(brief, structured_output_model=ResolverReply)
