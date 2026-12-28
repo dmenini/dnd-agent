@@ -1,6 +1,7 @@
 """Headless dev runner: heroes on BasicPolicy against raiders planned by a live LLM on Bedrock.
 
 Run `uv run python -m dnd.server.play 7 --brief` to play seed 7 and print each brief sent to the LLM.
+Use `--encounter wolf_pack` to play with the wizard.
 """
 
 import argparse

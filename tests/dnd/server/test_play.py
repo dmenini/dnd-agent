@@ -91,7 +91,7 @@ async def test_emitter_prints_disengage(content: ContentDB, capsys: pytest.Captu
 
 @pytest.mark.parametrize(
     ("argv", "encounter"),
-    [([], "wolf_ambush"), (["3", "--encounter", "wren_trial"], "wren_trial")],
+    [([], "wolf_ambush"), (["3", "--encounter", "wolf_pack"], "wolf_pack")],
 )
 def test_parse_args_encounter(argv: list[str], encounter: str) -> None:
     assert parse_args(argv).encounter == encounter
