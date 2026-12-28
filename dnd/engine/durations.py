@@ -3,8 +3,8 @@
 from collections.abc import Callable
 
 from dnd.content import Boundary, NeverUntil, RoundsUntil, TurnUntil, Until
-from dnd.engine.events import ConditionAdded, ConditionRemoved, Event
-from dnd.engine.predicates import condition_ids
+from dnd.engine.events import ConcentrationEnded, ConcentrationReason, ConditionAdded, ConditionRemoved, Event
+from dnd.engine.predicates import condition_ids, is_incapacitated
 from dnd.engine.savingthrows import saving_throw
 from dnd.engine.state import ActiveCondition, Creature, GameState
 
@@ -60,14 +60,44 @@ def add_condition(state: GameState, target: Creature, instance: ActiveCondition,
     target.conditions.append(instance)
     if is_new:
         events.append(ConditionAdded(target=target.id, condition=instance.condition))
+    if target.concentration is not None and is_incapacitated(state, target):
+        end_concentration(state, target, "incapacitated", events)
+
+
+def has_linked_instance(state: GameState, caster: Creature) -> bool:
+    """Whether any creature bears an instance that depends on the concentration of `caster`."""
+    return any(
+        active.caster == caster.id and active.concentration
+        for holder in state.creatures.values()
+        for active in holder.conditions
+    )
+
+
+def end_concentration(state: GameState, caster: Creature, reason: ConcentrationReason, events: list[Event]) -> None:
+    """End the concentration of `caster`, if any, and remove every instance linked to it."""
+    if caster.concentration is None:
+        return
+    spell = caster.concentration.spell
+    caster.concentration = None
+    events.append(ConcentrationEnded(actor=caster.id, spell=spell, reason=reason))
+    for holder in state.creatures.values():
+        remove_conditions(
+            state, holder, lambda active: not (active.caster == caster.id and active.concentration), events
+        )
 
 
 def remove_conditions(
-    state: GameState, target: Creature, keep: Callable[[ActiveCondition], bool], events: list[Event]
+    state: GameState,
+    target: Creature,
+    keep: Callable[[ActiveCondition], bool],
+    events: list[Event],
+    *,
+    reason: ConcentrationReason = "no_targets",
 ) -> None:
     """Remove the instances `keep` rejects. `keep` must be pure: it may be called more than once per instance.
 
     `ConditionRemoved` fires once per id that is no longer in effect, also through another condition's `also_apply`.
+    A caster whose last linked instance goes loses concentration, for `reason`.
     """
     removed = [active for active in target.conditions if not keep(active)]
     if not removed:
@@ -76,13 +106,24 @@ def remove_conditions(
     still_in_effect = set(condition_ids(state, target))
     announced = dict.fromkeys(active.condition for active in removed if active.condition not in still_in_effect)
     events.extend(ConditionRemoved(target=target.id, condition=condition) for condition in announced)
+    for caster_id in dict.fromkeys(active.caster for active in removed if active.concentration and active.caster):
+        caster = state.creatures[caster_id]
+        if not has_linked_instance(state, caster):
+            end_concentration(state, caster, reason, events)
 
 
 def _remove_instances(
-    state: GameState, target: Creature, instances: list[ActiveCondition], events: list[Event]
+    state: GameState,
+    target: Creature,
+    instances: list[ActiveCondition],
+    events: list[Event],
+    *,
+    reason: ConcentrationReason = "no_targets",
 ) -> None:
     """Remove exactly these instances, matched by identity, so an equal twin stays."""
-    remove_conditions(state, target, lambda active: not any(active is gone for gone in instances), events)
+    remove_conditions(
+        state, target, lambda active: not any(active is gone for gone in instances), events, reason=reason
+    )
 
 
 def turn_boundary(state: GameState, creature: Creature, boundary: Boundary, events: list[Event]) -> None:
@@ -96,7 +137,7 @@ def turn_boundary(state: GameState, creature: Creature, boundary: Boundary, even
             and active.ends_round is not None
             and active.ends_round <= state.round
         ]
-        _remove_instances(state, holder, expired, events)
+        _remove_instances(state, holder, expired, events, reason="expired")
     if creature.dead:
         return
     for active in list(creature.conditions):

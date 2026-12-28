@@ -18,7 +18,6 @@ ROWS = ["############", "#..........#", "#..........#", "#..........#", "#######
 WREN = ("a", "wren", "character", "wren", (1, 2))
 ARIA = ("a", "aria", "character", "aria", (2, 3))
 ARIA_FAR = ("a", "aria", "character", "aria", (8, 3))
-ARIA_FAR = ("a", "aria", "character", "aria", (8, 3))
 BRAM = ("a", "bram", "character", "bram", (3, 2))
 WOLF_FAR = ("b", "wolf", "monster", "wolf", (10, 2))
 INITIATIVE = [20, 1, 1, 1]
@@ -122,9 +121,14 @@ def test_split_heal_skips_allies_out_of_range(arena_content: Callable[..., Conte
 
 @pytest.mark.parametrize(
     "changes",
-    [{"target": {"type": "creature"}}, {"target": {"type": "self"}}, {"attack": "ranged"}],
-    ids=["enemy_target", "self_target", "attack"],
+    [
+        {"target": {"type": "creature"}},
+        {"target": {"type": "self"}},
+        {"attack": "ranged"},
+        {"save": {"ability": "wis"}},
+    ],
+    ids=["enemy_target", "self_target", "attack", "save"],
 )
-def test_heal_needs_an_ally_target_and_no_attack(changes: dict[str, object]) -> None:
+def test_heal_needs_an_ally_target_and_no_attack_or_save(changes: dict[str, object]) -> None:
     with pytest.raises(ValidationError):
         _heal_spell(**changes)

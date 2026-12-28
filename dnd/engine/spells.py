@@ -1,17 +1,18 @@
 """Spells: attack profiles, cast options, aims, and the resolution of single-target, area and cell spells."""
 
-from dnd.content import Cell, SpellDef, TargetSide
+from dnd.content import ApplyConditionEffect, Cell, Effect, RoundsUntil, SaveEffect, SpellDef, TargetSide
 from dnd.content.schema.spells import AreaTarget, CellTarget, CreaturesTarget, CreatureTarget, SelfTarget, SpellSave
 from dnd.engine.abilities import ability_mod, variables_for
 from dnd.engine.areas import DIRECTIONS, Direction, area_cells, blocked_indexes, line_cells, template
 from dnd.engine.choices import AimChoice, AimOption, CastChoice, CastOption, IllegalChoice, Option
 from dnd.engine.combat import apply_damage, apply_effects, deal_damage, heal, resolve_attack, roll_damage, saving_throw
+from dnd.engine.durations import end_concentration, has_linked_instance
 from dnd.engine.events import Contribution, Event, ResourceSpent, SpellCast
 from dnd.engine.expressions import evaluate
 from dnd.engine.geometry import FEET_PER_SQUARE, NEIGHBOR_ORDER, distance_ft, line_of_sight
 from dnd.engine.modifiers import Query, query
 from dnd.engine.profiles import AttackProfile
-from dnd.engine.state import Creature, GameState
+from dnd.engine.state import Concentration, Creature, GameState
 from dnd.engine.visibility import knows
 
 _MELEE_REACH_FT = 5
@@ -235,9 +236,31 @@ def _resolve_heal(
     heal(state, target, rolled.total + bonus.add, events, source=caster.id, dice=rolled.dice)
 
 
+def _rounds_until(effects: list[Effect]) -> int | None:
+    """The duration in rounds of the first timed condition among the effects, also inside saves."""
+    for effect in effects:
+        if isinstance(effect, ApplyConditionEffect) and isinstance(effect.until, RoundsUntil):
+            return effect.until.rounds
+        if isinstance(effect, SaveEffect) and (found := _rounds_until([*effect.on_success, *effect.on_failure])):
+            return found
+    return None
+
+
+def _begin_concentration(state: GameState, caster: Creature, spell: SpellDef, events: list[Event]) -> None:
+    """End the previous concentration of the caster and start this spell's."""
+    end_concentration(state, caster, "new_spell", events)
+    rounds = _rounds_until(spell.effects)
+    caster.concentration = Concentration(spell=spell.id, ends_round=None if rounds is None else state.round + rounds)
+
+
 def resolve_cast(state: GameState, actor: Creature, choice: CastChoice, events: list[Event]) -> None:
-    """Spend the slot, then resolve the spell on each target in order. A dead target is skipped."""
+    """Spend the slot, then resolve the spell on each target in order. A dead target is skipped.
+
+    A concentration spell first ends the caster's previous one. If no target ends up bearing it, it ends again.
+    """
     spell = next(spell for spell in actor.spells if spell.id == choice.spell)
+    if spell.concentration:
+        _begin_concentration(state, actor, spell, events)
     _announce(actor, spell, choice.slot, events)
     level = choice.slot or 0
     target_ids = [actor.id] if isinstance(spell.target, SelfTarget) else choice.targets
@@ -260,6 +283,8 @@ def resolve_cast(state: GameState, actor: Creature, choice: CastChoice, events: 
             _resolve_heal(state, actor, target, spell, choice.slot, events)
         if target.is_alive:
             apply_effects(state, actor, target, spell.effects, spell.id, events, spell=spell, spell_level=level)
+    if spell.concentration and not has_linked_instance(state, actor):
+        end_concentration(state, actor, "no_targets", events)
 
 
 def needs_aim(spell: SpellDef) -> bool:

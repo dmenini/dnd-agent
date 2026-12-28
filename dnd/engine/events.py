@@ -134,6 +134,16 @@ class ConditionRemoved(_Model):
     condition: str
 
 
+ConcentrationReason = Literal["damage", "incapacitated", "new_spell", "expired", "dead", "no_targets"]
+
+
+class ConcentrationEnded(_Model):
+    type: Literal["concentration_ended"] = "concentration_ended"
+    actor: str
+    spell: str
+    reason: ConcentrationReason
+
+
 class ResourceSpent(_Model):
     type: Literal["resource_spent"] = "resource_spent"
     actor: str
@@ -204,6 +214,7 @@ Event = Annotated[
     | Healed
     | ConditionAdded
     | ConditionRemoved
+    | ConcentrationEnded
     | ResourceSpent
     | ReactionOffered
     | CreatureDowned

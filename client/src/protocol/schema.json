@@ -1410,6 +1410,45 @@
       "title": "Choose",
       "type": "object"
     },
+    "ConcentrationEnded": {
+      "additionalProperties": false,
+      "properties": {
+        "actor": {
+          "title": "Actor",
+          "type": "string"
+        },
+        "reason": {
+          "enum": [
+            "damage",
+            "incapacitated",
+            "new_spell",
+            "expired",
+            "dead",
+            "no_targets"
+          ],
+          "title": "Reason",
+          "type": "string"
+        },
+        "spell": {
+          "title": "Spell",
+          "type": "string"
+        },
+        "type": {
+          "const": "concentration_ended",
+          "default": "concentration_ended",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "actor",
+        "spell",
+        "reason"
+      ],
+      "title": "ConcentrationEnded",
+      "type": "object"
+    },
     "ConditionAdded": {
       "additionalProperties": false,
       "properties": {
@@ -2103,6 +2142,7 @@
               "mapping": {
                 "action_taken": "#/$defs/ActionTaken",
                 "attack_rolled": "#/$defs/AttackRolled",
+                "concentration_ended": "#/$defs/ConcentrationEnded",
                 "condition_added": "#/$defs/ConditionAdded",
                 "condition_removed": "#/$defs/ConditionRemoved",
                 "creature_downed": "#/$defs/CreatureDowned",
@@ -2162,6 +2202,9 @@
               },
               {
                 "$ref": "#/$defs/ConditionRemoved"
+              },
+              {
+                "$ref": "#/$defs/ConcentrationEnded"
               },
               {
                 "$ref": "#/$defs/ResourceSpent"
@@ -2209,6 +2252,7 @@
               "mapping": {
                 "action_taken": "#/$defs/ActionTaken",
                 "attack_rolled": "#/$defs/AttackRolled",
+                "concentration_ended": "#/$defs/ConcentrationEnded",
                 "condition_added": "#/$defs/ConditionAdded",
                 "condition_removed": "#/$defs/ConditionRemoved",
                 "creature_downed": "#/$defs/CreatureDowned",
@@ -2268,6 +2312,9 @@
               },
               {
                 "$ref": "#/$defs/ConditionRemoved"
+              },
+              {
+                "$ref": "#/$defs/ConcentrationEnded"
               },
               {
                 "$ref": "#/$defs/ResourceSpent"

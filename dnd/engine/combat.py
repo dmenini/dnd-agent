@@ -16,7 +16,7 @@ from dnd.content.schema.effects import (
     TeleportEffect,
 )
 from dnd.engine.abilities import variables_for
-from dnd.engine.durations import add_condition, instance_for, remove_conditions
+from dnd.engine.durations import add_condition, end_concentration, instance_for, remove_conditions
 from dnd.engine.events import (
     AttackRolled,
     Contribution,
@@ -220,14 +220,24 @@ def take_damage(state: GameState, target: Creature, amount: int, crit: bool, eve
     previous_hp = target.hp
     target.hp = max(0, target.hp - amount)
     if target.hp > 0:
+        _concentration_check(state, target, amount, events)
         return
     if target.kind == "monster" or amount - previous_hp >= target.max_hp:
         target.dead = True
+        end_concentration(state, target, "dead", events)
     else:
         _add_dying_condition(state, target, "unconscious", events)
         _add_dying_condition(state, target, "prone", events)
         target.death_saves = DeathSaves()
     events.append(CreatureDowned(target=target.id, dead=target.dead))
+
+
+def _concentration_check(state: GameState, target: Creature, amount: int, events: list[Event]) -> None:
+    """A concentrating creature that took damage rolls a Constitution save, DC 10 or half the damage."""
+    if target.concentration is None:
+        return
+    if not saving_throw(state, target, "con", max(10, amount // 2), events, purpose="concentration"):
+        end_concentration(state, target, "damage", events)
 
 
 def _damage_while_down(target: Creature, amount: int, crit: bool, events: list[Event]) -> None:  # noqa: FBT001
@@ -283,11 +293,14 @@ def _apply_condition(
     effect: ApplyConditionEffect,
     origin: str,
     save_dc: int | None,
+    spell: SpellDef | None,
     events: list[Event],
 ) -> None:
     instance = instance_for(
         state, effect.until, condition=effect.condition, source=origin, caster=source, target=target
     )
+    if spell is not None and spell.concentration:
+        instance = instance.model_copy(update={"concentration": True})
     if effect.repeat_save is not None:
         instance = instance.model_copy(
             update={
@@ -328,7 +341,7 @@ def apply_effects(  # noqa: C901
             case SplitHealEffect():
                 _split_heal(state, source, effect, events)
             case ApplyConditionEffect():
-                _apply_condition(state, source, target, effect, origin, save_dc, events)
+                _apply_condition(state, source, target, effect, origin, save_dc, spell, events)
             case RemoveConditionEffect():
                 _remove_listed(state, target, effect, events)
             case GrantActionEffect():

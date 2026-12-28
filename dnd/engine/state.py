@@ -49,6 +49,21 @@ class ActiveCondition(BaseModel):
         return self
 
 
+class Concentration(BaseModel):
+    """The spell a creature concentrates on. Frozen: a change is a replacement of the creature's field.
+
+    `ends_round` is informational; the linked condition instances carry the real end points.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    spell: str
+    ends_round: int | None = None
+
+    def __deepcopy__(self, memo: dict[int, object] | None = None) -> Self:
+        return self
+
+
 class TurnBudget(_Model):
     actions: int = 1
     bonus_actions: int = 1
@@ -102,6 +117,7 @@ class Creature(_Model):
     immunities: list[DamageType]
     vulnerabilities: list[DamageType]
     conditions: list[ActiveCondition] = Field(default_factory=list)
+    concentration: Concentration | None = None
     budget: TurnBudget = Field(default_factory=TurnBudget)
     death_saves: DeathSaves = Field(default_factory=DeathSaves)
     dead: bool = False

@@ -98,6 +98,7 @@ class SpellDef(ContentModel):
         default=[], description="Effects on a hit (attack), on a failed save (save) or always (auto)"
     )
     rules: list[Rule] = Field(default=[], description="Rules that apply while the spell is cast")
+    concentration: bool = Field(default=False, description="The caster must concentrate; one spell at a time")
     cantrip_scaling: dict[int, Expr] = Field(default={}, description="Caster level to damage expression (cantrips)")
     upcast: Upcast | None = Field(default=None, description="Gains when cast with a higher slot")
 
@@ -115,9 +116,12 @@ class SpellDef(ContentModel):
         if isinstance(self.target, CellTarget | SelfTarget) and (self.attack or self.save):
             problems.append("cell and self targets have no attack or save")
         if self.heal is not None and (
-            self.attack or not isinstance(self.target, CreatureTarget | CreaturesTarget) or self.target.side == "enemy"
+            self.attack
+            or self.save
+            or not isinstance(self.target, CreatureTarget | CreaturesTarget)
+            or self.target.side == "enemy"
         ):
-            problems.append("heal needs an ally or any creature target and no attack")
+            problems.append("heal needs an ally or any creature target and no attack or save")
         if problems:
             raise ValueError("; ".join(problems))
         return self

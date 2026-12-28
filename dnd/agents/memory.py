@@ -4,6 +4,7 @@ from dnd.engine.events import (
     UNKNOWN,
     ActionTaken,
     AttackRolled,
+    ConcentrationEnded,
     ConditionAdded,
     ConditionRemoved,
     CreatureDowned,
@@ -56,6 +57,8 @@ def describe_event(names: dict[str, str], event: Event) -> str | None:  # noqa: 
             return f"{who(event.target)} became {event.condition}"
         case ConditionRemoved():
             return f"{who(event.target)} is no longer {event.condition}"
+        case ConcentrationEnded():
+            return f"{who(event.actor)} lost concentration on {event.spell}"
         case CreatureDowned():
             return f"{who(event.target)} {'died' if event.dead else 'went down'}"
         case EncounterEnded(result="disengaged"):
