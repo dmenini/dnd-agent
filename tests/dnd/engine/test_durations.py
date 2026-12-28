@@ -7,7 +7,7 @@ from dnd.engine import apply
 from dnd.engine.abilities import variables_for
 from dnd.engine.choices import AimChoice, AttackChoice, CastChoice, SimpleChoice
 from dnd.engine.combat import apply_effects
-from dnd.engine.durations import add_condition, end_point, instance_for, turn_boundary
+from dnd.engine.durations import _remove_instances, add_condition, end_point, instance_for, turn_boundary
 from dnd.engine.events import ConditionAdded, ConditionRemoved, Event, SavingThrowRolled, TurnEnded
 from dnd.engine.state import ActiveCondition, GameState
 
@@ -110,13 +110,17 @@ def test_end_boundary_runs_before_turn_ended_when_the_actor_does_not_choose(stat
     assert removed < ended
 
 
-def test_turn_boundary_removes_equal_instances_one_at_a_time(state: GameState) -> None:
+def test_removing_one_of_two_equal_instances_keeps_the_twin(state: GameState) -> None:
     holder = state.creatures["b"]
-    twin = ActiveCondition(condition="x", source="s", ends_of="a", ends_at="start", ends_round=1)
-    later = ActiveCondition(condition="x", source="s", ends_of="a", ends_at="start", ends_round=5)
-    holder.conditions = [twin, later, twin.model_copy()]
-    turn_boundary(state, state.creatures["a"], "start", [])
-    assert holder.conditions == [later]
+    first = ActiveCondition(condition="x", source="s", ends_of="a", ends_at="start", ends_round=1)
+    twin = first.model_copy()
+    assert first == twin
+    holder.conditions = [first, twin]
+    events: list[Event] = []
+    _remove_instances(state, holder, [first], events)
+    assert len(holder.conditions) == 1
+    assert holder.conditions[0] is twin
+    assert events == []  # the id is still in effect through the twin
 
 
 def _paralysis(caster: str, source: str, *, ends_round: int | None = None) -> ActiveCondition:
@@ -228,3 +232,28 @@ def test_saving_throw_reports_its_purpose(arena: Arena, purpose: str) -> None:
         _, events = apply(state, AttackChoice(attack="bite", target="hero"))
     (save,) = [event for event in events if isinstance(event, SavingThrowRolled)]
     assert save.purpose == purpose
+
+
+def test_dead_bearer_skips_its_repeated_save(arena: Arena) -> None:
+    state, _ = arena(ROWS, TRIO, forced_rolls=[*A_B_C, 20])
+    target = state.creatures["c"]
+    target.dead = True
+    target.conditions = [_paralysis("a", "hold")]
+    counter = state.dice.counter
+    events: list[Event] = []
+    turn_boundary(state, target, "end", events)
+    assert (events, state.dice.counter, len(target.conditions)) == ([], counter, 1)
+
+
+def test_condition_already_in_effect_through_another_is_not_announced(state: GameState) -> None:
+    target = state.creatures["b"]
+    target.conditions = [ActiveCondition(condition="unconscious", source="dying")]
+    assert "prone" in state.conditions["unconscious"].also_apply
+    events: list[Event] = []
+    effect = ApplyConditionEffect(type="apply_condition", condition="prone")
+    apply_effects(state, state.creatures["c"], target, [effect], "bite", events)
+    assert events == []
+    assert [c.condition for c in target.conditions] == ["unconscious", "prone"]
+    remove = RemoveConditionEffect(type="remove_condition", conditions=["prone"])
+    apply_effects(state, state.creatures["c"], target, [remove], "stand", events)
+    assert events == []  # unconscious still implies prone

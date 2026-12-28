@@ -68,8 +68,7 @@ def test_character_at_zero_falls_unconscious_and_prone(arena: Arena) -> None:
     assert {active.source for active in aria.conditions} == {"dying"}
     assert aria.death_saves.failures == 0
     assert events == [
-        ConditionAdded(target="aria", condition="unconscious"),
-        ConditionAdded(target="aria", condition="prone"),
+        ConditionAdded(target="aria", condition="unconscious"),  # prone is already implied by it
         CreatureDowned(target="aria", dead=False),
     ]
 

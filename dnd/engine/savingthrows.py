@@ -10,6 +10,7 @@ from dnd.engine.state import Creature, GameState
 def saving_throw(
     state: GameState, creature: Creature, ability: Ability, dc: int, events: list[Event], *, purpose: SavePurpose
 ) -> bool:
+    """Roll a saving throw of `creature`, report it with its `purpose`, and return whether it succeeded."""
     parts = [Contribution(source=f"{ability}_mod", kind="add", value=ability_mod(creature.abilities[ability]))]
     if ability in creature.saves:
         parts.append(Contribution(source="proficiency", kind="add", value=creature.proficiency_bonus))

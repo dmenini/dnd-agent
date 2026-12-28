@@ -4,6 +4,7 @@ from collections.abc import Callable
 
 from dnd.content import Boundary, NeverUntil, RoundsUntil, TurnUntil, Until
 from dnd.engine.events import ConditionAdded, ConditionRemoved, Event
+from dnd.engine.predicates import condition_ids
 from dnd.engine.savingthrows import saving_throw
 from dnd.engine.state import ActiveCondition, Creature, GameState
 
@@ -43,8 +44,11 @@ def instance_for(
             return ActiveCondition(condition=condition, source=source, caster=caster.id)
 
 
-def add_condition(state: GameState, target: Creature, instance: ActiveCondition, events: list[Event]) -> None:  # noqa: ARG001
-    """Add an instance. The same source refreshes its instance; another source stacks. Only a new id is announced."""
+def add_condition(state: GameState, target: Creature, instance: ActiveCondition, events: list[Event]) -> None:
+    """Add an instance. The same source refreshes its instance; another source stacks.
+
+    `ConditionAdded` fires only when the id was not already in effect, also through another condition's `also_apply`.
+    """
     for index, existing in enumerate(target.conditions):
         if existing.condition == instance.condition and (existing.caster, existing.source) == (
             instance.caster,
@@ -52,25 +56,25 @@ def add_condition(state: GameState, target: Creature, instance: ActiveCondition,
         ):
             target.conditions[index] = instance
             return
-    is_new = all(existing.condition != instance.condition for existing in target.conditions)
+    is_new = instance.condition not in condition_ids(state, target)
     target.conditions.append(instance)
     if is_new:
         events.append(ConditionAdded(target=target.id, condition=instance.condition))
 
 
 def remove_conditions(
-    state: GameState,  # noqa: ARG001
-    target: Creature,
-    keep: Callable[[ActiveCondition], bool],
-    events: list[Event],
+    state: GameState, target: Creature, keep: Callable[[ActiveCondition], bool], events: list[Event]
 ) -> None:
-    """Remove the instances `keep` rejects. A condition id is announced once its last instance is gone."""
+    """Remove the instances `keep` rejects. `keep` must be pure: it may be called more than once per instance.
+
+    `ConditionRemoved` fires once per id that is no longer in effect, also through another condition's `also_apply`.
+    """
     removed = [active for active in target.conditions if not keep(active)]
     if not removed:
         return
     target.conditions = [active for active in target.conditions if keep(active)]
-    remaining = {active.condition for active in target.conditions}
-    announced = dict.fromkeys(active.condition for active in removed if active.condition not in remaining)
+    still_in_effect = set(condition_ids(state, target))
+    announced = dict.fromkeys(active.condition for active in removed if active.condition not in still_in_effect)
     events.extend(ConditionRemoved(target=target.id, condition=condition) for condition in announced)
 
 
