@@ -37,7 +37,7 @@ from dnd.engine.events import (
 from dnd.engine.expressions import Evaluated, evaluate
 from dnd.engine.geometry import FEET_PER_SQUARE, can_step, distance_ft
 from dnd.engine.modifiers import Query, query, roll_mode
-from dnd.engine.predicates import ADJACENT_FT, is_incapacitated
+from dnd.engine.predicates import ADJACENT_FT, RollOutcome, is_incapacitated
 from dnd.engine.profiles import AttackProfile
 from dnd.engine.savingthrows import saving_throw
 from dnd.engine.state import ActiveCondition, ActiveRepeatSave, Creature, DeathSaves, GameState
@@ -163,7 +163,7 @@ def resolve_attack(
     )
     if target.party != attacker.party:
         attacker.add_mark("attacked_hostile")
-    context = triggers.HookContext(attack=profile, mode=d20.mode, hit=hit, crit=crit)
+    context = triggers.HookContext(attack=profile, outcome=RollOutcome(mode=d20.mode, hit=hit, crit=crit))
     triggers.fire(state, "made_attack", attacker, target, context, events)
     reveal(state, attacker, events)
     if not hit or target.dead:

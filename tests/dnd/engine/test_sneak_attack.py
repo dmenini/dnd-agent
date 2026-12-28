@@ -3,12 +3,11 @@ from typing import Any
 
 import pytest
 
-from dnd.content import ContentDB, FeatureDef, default_content
+from dnd.content import ContentDB, FeatureDef, RollMode, default_content
 from dnd.content.schema.predicates import AttackHit, AttackIsFinesseOrRanged, AttackRollMode, Predicate
 from dnd.engine import apply
 from dnd.engine.choices import AttackChoice, SimpleChoice
 from dnd.engine.combat import resolve_attack
-from dnd.engine.dice import RollMode
 from dnd.engine.durations import add_condition
 from dnd.engine.events import ConditionRemoved, DamageDealt, Event
 from dnd.engine.predicates import RollOutcome, condition_ids, evaluate_predicate

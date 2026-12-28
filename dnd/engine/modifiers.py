@@ -4,9 +4,8 @@ from collections.abc import Iterable
 
 from pydantic import BaseModel, ConfigDict
 
-from dnd.content import Ability, DamageType, QueryKind, Rule, Skill, SpellDef
+from dnd.content import Ability, DamageType, QueryKind, RollMode, Rule, Skill, SpellDef
 from dnd.engine.abilities import variables_for
-from dnd.engine.dice import RollMode
 from dnd.engine.events import Contribution
 from dnd.engine.expressions import evaluate
 from dnd.engine.predicates import condition_ids, evaluate_predicate

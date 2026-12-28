@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from dnd.content import SpellDef, WeaponDef
+from dnd.content import RollMode, SpellDef, WeaponDef
 from dnd.content.schema.predicates import (
     ActorTurn,
     AllOf,
@@ -32,7 +32,6 @@ from dnd.content.schema.predicates import (
     WieldingShield,
 )
 from dnd.content.schema.spells import AreaTarget
-from dnd.engine.dice import RollMode
 from dnd.engine.geometry import distance_ft, line_of_sight
 from dnd.engine.profiles import AttackProfile
 from dnd.engine.state import Creature, GameState
