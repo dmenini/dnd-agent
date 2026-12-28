@@ -110,8 +110,9 @@ describe the old `agent/` package.
   `QuestionCard` shows a resolver question as chips; only the question of the open prompt can be answered.
   A chip carries an intent, and the target is a follow-up step (tray and map reticles). Area and cell spells open the
   server's `aim` step, answered with an `AimChoice`: a click pins, a second click or Enter casts, and right-click
-  toggles Sculpt Spells. The chip tooltip shows on hover and on focus. Ally spells (heal, buff, cure) put reticles on party members and the caster
-  in the hero tone; `distinct` spells pick up to `count` targets, and a cure spell asks for a condition when the target bears several.
+  toggles Sculpt Spells. The chip tooltip shows on hover and on focus. Ally spells (heal, buff, cure) put reticles on party members and the
+  caster in the hero tone; `distinct` spells pick up to `count` targets, and a cure spell asks for a condition when the
+  target bears several.
 
 ## Architecture
 

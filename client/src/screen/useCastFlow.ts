@@ -375,7 +375,12 @@ export function useCastFlow(input: {
     }
     state.value =
       needsSlot(current) && current.slot !== null
-        ? { ...current, slot: null, targets: current.preselected }
+        ? {
+            ...current,
+            slot: null,
+            targets: current.preselected,
+            condition: null
+          }
         : null;
   }
 
@@ -453,13 +458,22 @@ export function useCastFlow(input: {
       if (target !== 'creature' && target !== 'creatures') {
         return null;
       }
-      // The server limits a spell target to range and line of sight only.
+      // The server limits a spell target to range, line of sight, creature type and, for a cure, a condition to remove.
       if (feet > range) {
         return STRINGS.board.outOfRange(feet, range);
       }
-      return Object.keys(current.intent.option.cures).length > 0
-        ? STRINGS.board.nothingToCure
-        : STRINGS.board.noLineOfSight;
+      const { creature_types: types, cure_conditions: curable } =
+        current.intent.option;
+      if (types.length > 0 && !types.includes(sided.creature_type)) {
+        return STRINGS.board.wrongCreatureType;
+      }
+      if (
+        curable.length > 0 &&
+        !sided.conditions.some((condition) => curable.includes(condition))
+      ) {
+        return STRINGS.board.nothingToCure;
+      }
+      return STRINGS.board.noLineOfSight;
     }
     if (current.intent.kind === 'attack') {
       const attackId = current.intent.option.attack;

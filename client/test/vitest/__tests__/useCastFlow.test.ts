@@ -458,13 +458,21 @@ const PARTY_VIEW = makeView({
   ]
 });
 
-function partySetup(option: object) {
+function partySetup(
+  option: object,
+  creatures: PartyView['creatures'] = PARTY_VIEW.creatures
+) {
   const pendingValue = turn(option);
-  const view = ref<PartyView | null>({ ...PARTY_VIEW, pending: pendingValue });
+  const pending = ref<PendingChoice | null>(pendingValue);
+  const view = ref<PartyView | null>({
+    ...PARTY_VIEW,
+    creatures,
+    pending: pendingValue
+  });
   const chosen: Choice[] = [];
   const flow = useCastFlow({
     view,
-    pending: ref<PendingChoice | null>(pendingValue),
+    pending,
     promptId: ref<number | null>(1),
     nameOf: ref((id: string) => id),
     choose: vi.fn((choice: Choice) => {
@@ -473,7 +481,7 @@ function partySetup(option: object) {
     })
   });
   flow.begin(buildChips(pendingValue, (id) => id, false)[0]);
-  return { flow, chosen };
+  return { flow, chosen, pending };
 }
 
 const CURE_WOUNDS = castOption({
@@ -533,4 +541,76 @@ it('a_cure_spell_waits_for_a_condition_when_the_target_bears_several', () => {
       condition: 'poisoned'
     }
   ]);
+});
+
+const HOLD_PERSON = castOption({
+  spell: 'hold_person',
+  name: 'Hold Person',
+  level: 2,
+  slots: [2],
+  effect: 'control',
+  distinct: true,
+  creature_types: ['humanoid'],
+  count: { 2: 1 },
+  targets: ['bandit'],
+  range_ft: 60
+});
+const LESSER_RESTORATION = castOption({
+  spell: 'lesser_restoration',
+  name: 'Lesser Restoration',
+  target: 'creature',
+  effect: 'cure',
+  level: 2,
+  slots: [2],
+  count: {},
+  range_ft: 5,
+  targets: ['wren'],
+  cures: { wren: ['poisoned'] },
+  cure_conditions: ['poisoned', 'paralyzed']
+});
+
+it('reasonFor_names_the_creature_type_for_a_foe_in_range_that_is_not_humanoid', () => {
+  const { flow } = partySetup(HOLD_PERSON);
+  expect(flow.reasonFor([3, 0])).toBe('Not a valid target');
+});
+
+it.each([
+  [['poisoned'], 'No line of sight'],
+  [['prone'], 'Nothing to cure']
+])(
+  'reasonFor_a_cure_target_in_range_bearing_%j_says_%s',
+  (conditions, reason) => {
+    const { flow } = partySetup(LESSER_RESTORATION, [
+      PARTY_VIEW.creatures[0]!,
+      makeCreature({ id: 'aria', position: [1, 0], conditions })
+    ]);
+    expect(flow.reasonFor([1, 0])).toBe(reason);
+  }
+);
+
+it('a_new_prompt_does_not_preselect_a_target_for_a_creatures_spell_with_one_target', () => {
+  const { flow, pending } = partySetup(HOLD_PERSON);
+  expect(flow.state.value?.targets).toEqual([]);
+  pending.value = turn(HOLD_PERSON);
+  expect(flow.state.value?.targets).toEqual([]);
+});
+
+it('back_drops_the_picked_condition_with_the_slot', () => {
+  const { flow } = partySetup(
+    castOption({
+      spell: 'lesser_restoration',
+      target: 'creature',
+      effect: 'cure',
+      level: 2,
+      slots: [2, 3],
+      count: {},
+      targets: ['aria'],
+      cures: { aria: ['blinded', 'poisoned'] }
+    })
+  );
+  flow.pickSlot(2);
+  flow.pickCondition('blinded');
+  flow.back();
+  expect(flow.state.value?.condition).toBeNull();
+  expect(flow.state.value?.slot).toBeNull();
 });
