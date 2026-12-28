@@ -318,14 +318,7 @@ export function useBoardInteraction(input: {
     const { cell, shift } = payload;
     if (casting.value && cast !== undefined) {
       if (cast.mode.value === 'aim') {
-        const protectable = overlay.value.aim?.protect.find((entry) =>
-          sameCell(entry.cell, cell)
-        );
-        if (protectable && cast.aim.value.at !== null) {
-          cast.toggleSculpt(protectable.id);
-        } else {
-          cast.clickAimCell(cell);
-        }
+        cast.clickAimCell(cell);
       } else {
         const target = cast.reticleTargets.value.find((item) =>
           sameCell(item.cell, cell)

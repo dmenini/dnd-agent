@@ -335,3 +335,35 @@ it('overlay_shows_a_ghost_of_the_caster_for_a_cell_spell', () => {
   });
   expect(overlay.aim).toMatchObject({ ghost: [3, 1], hits: [] });
 });
+
+it('overlay_offers_protect_switches_only_for_the_pinned_area', () => {
+  const view = makeView({
+    active_actor: 'bram',
+    pending: {
+      actor: 'bram',
+      kind: 'aim',
+      options: []
+    } as unknown as PendingChoice,
+    creatures: [
+      makeCreature({ id: 'bram', name: 'Bram', position: [0, 0] }),
+      makeCreature({ id: 'aria', position: [2, 1] }),
+      makeFoe({ id: 'wolf_1', position: [3, 1] })
+    ]
+  });
+  const hoverOnly = buildAimOverlay({
+    view,
+    option: SHATTER,
+    aim: { at: null, sculpt: [] },
+    hover: [2, 1],
+    focus: null
+  });
+  expect(hoverOnly.aim!.protect).toEqual([]);
+  const pinnedElsewhere = buildAimOverlay({
+    view,
+    option: SHATTER,
+    aim: { at: [3, 1], sculpt: [] },
+    hover: [2, 1],
+    focus: null
+  });
+  expect(pinnedElsewhere.aim!.protect).toEqual([]);
+});

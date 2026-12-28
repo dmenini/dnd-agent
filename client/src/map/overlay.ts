@@ -244,6 +244,9 @@ export function buildAimOverlay(input: {
   const creaturesInArea = view.creatures.filter(
     (creature) => !creature.dead && inArea(creature.position)
   );
+  const pinnedHits = aim.at === null ? [] : hitCells(option, aim.at);
+  const inPinnedArea = (cell: Cell) =>
+    pinnedHits.some((hit) => sameCell(hit, cell));
   return {
     ...emptyOverlay,
     tone: caster ? heroTone(view, caster.id) : 'ember',
@@ -271,10 +274,13 @@ export function buildAimOverlay(input: {
       })),
       protect:
         option.sculpt_max > 0
-          ? creaturesInArea
+          ? view.creatures
               .filter(
                 (creature) =>
-                  isFriendly(view, creature) && creature.id !== casterId
+                  !creature.dead &&
+                  inPinnedArea(creature.position) &&
+                  isFriendly(view, creature) &&
+                  creature.id !== casterId
               )
               .map((creature) => ({
                 id: creature.id,

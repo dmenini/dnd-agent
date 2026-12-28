@@ -268,10 +268,27 @@ export function useCastFlow(input: {
       pinned: aim.value.at
     });
     if (outcome.type === 'pin') {
-      aim.value = { ...aim.value, at: outcome.cell };
+      aim.value = {
+        at: outcome.cell,
+        sculpt: sculptInside(option, outcome.cell, aim.value.sculpt)
+      };
     } else if (outcome.type === 'confirm') {
       confirm();
     }
+  }
+
+  /** Keeps the sculpt picks whose creature stands inside the area of this aim. */
+  function sculptInside(option: AimOption, at: Cell, ids: string[]): string[] {
+    const area = hitCells(option, at);
+    return ids.filter((id) => {
+      const position = view.value?.creatures.find(
+        (creature) => creature.id === id
+      )?.position;
+      return (
+        position !== undefined &&
+        area.some((cell) => cell[0] === position[0] && cell[1] === position[1])
+      );
+    });
   }
 
   function toggleSculpt(id: string): void {
@@ -294,7 +311,11 @@ export function useCastFlow(input: {
     if (option !== null) {
       const at = aim.value.at;
       if (at !== null && isLegalAim(option, at)) {
-        input.choose({ type: 'aim', at, sculpt: aim.value.sculpt });
+        input.choose({
+          type: 'aim',
+          at,
+          sculpt: sculptInside(option, at, aim.value.sculpt)
+        });
         outlineArea(hitCells(option, at));
         aim.value = { at: null, sculpt: [] };
       }

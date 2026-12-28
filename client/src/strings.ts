@@ -118,7 +118,7 @@ export const STRINGS = {
         'Click again or press Enter to cast',
         'Esc cancels'
       ],
-      protect: 'Click an ally in the area to protect them'
+      protect: 'Right-click an ally in the area to protect them'
     },
     sculpt: (used: number, max: number) => `Sculpt Spells ${used} of ${max}`
   },

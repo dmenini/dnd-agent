@@ -216,9 +216,9 @@ it('confirm_sends_an_aim_choice_with_the_sculpt_list', () => {
   flow.confirm();
   expect(chosen).toEqual([]);
   flow.clickAimCell([3, 0]);
-  flow.toggleSculpt('bram');
+  flow.toggleSculpt('wolf_2');
   flow.confirm();
-  expect(chosen).toEqual([{ type: 'aim', at: [3, 0], sculpt: ['bram'] }]);
+  expect(chosen).toEqual([{ type: 'aim', at: [3, 0], sculpt: ['wolf_2'] }]);
 });
 
 it('toggleSculpt_stops_at_sculpt_max', () => {
@@ -253,4 +253,21 @@ it('the_area_stays_outlined_for_a_moment_after_the_aim_is_sent', () => {
   vi.advanceTimersByTime(AFTER_CAST_MS);
   expect(flow.afterCast.value).toEqual([]);
   vi.useRealTimers();
+});
+
+it('moving_the_pin_drops_sculpt_picks_outside_the_new_area', () => {
+  const { flow } = aimSetup();
+  flow.clickAimCell([3, 0]);
+  flow.toggleSculpt('wolf_2');
+  expect(flow.aim.value.sculpt).toEqual(['wolf_2']);
+  flow.clickAimCell([2, 0]);
+  expect(flow.aim.value.sculpt).toEqual([]);
+});
+
+it('confirm_sends_only_sculpt_picks_inside_the_pinned_area', () => {
+  const { flow, chosen } = aimSetup();
+  flow.clickAimCell([3, 0]);
+  flow.aim.value = { at: [3, 0], sculpt: ['wolf_2', 'wolf_1'] };
+  flow.confirm();
+  expect(chosen).toEqual([{ type: 'aim', at: [3, 0], sculpt: ['wolf_2'] }]);
 });
