@@ -101,3 +101,96 @@
   range_ft: 30
   target: {type: cell}
   effects: [{type: teleport}]
+- id: sacred_flame
+  name: Sacred Flame
+  description: Radiance descends on a creature within 60 feet. It makes a Dexterity save or takes 1d8 radiant damage.
+  level: 0
+  school: evocation
+  cost: action
+  range_ft: 60
+  target: {type: creature, side: enemy}
+  save: {ability: dex, half_on_success: false}
+  damage: {amount: 1d8, damage_type: radiant}
+  cantrip_scaling: {5: 2d8, 11: 3d8, 17: 4d8}
+- id: bless
+  name: Bless
+  description: Up to three creatures within 30 feet add 1d4 to attack rolls and saving throws for up to 10 rounds. Needs concentration.
+  level: 1
+  school: enchantment
+  cost: action
+  range_ft: 30
+  target: {type: creatures, count: 3, side: ally, repeat: false}
+  concentration: true
+  effects:
+    - {type: apply_condition, condition: blessed, until: {type: rounds, rounds: 10}}
+  upcast: {count: 1}
+- id: cure_wounds
+  name: Cure Wounds
+  description: A creature you touch regains 1d8 + your spellcasting modifier hit points.
+  level: 1
+  school: evocation
+  cost: action
+  range_ft: 5
+  target: {type: creature, side: ally}
+  heal: "1d8 + wis_mod"
+  upcast: {heal: 1d8}
+- id: healing_word
+  name: Healing Word
+  description: A creature within 60 feet regains 1d4 + your spellcasting modifier hit points.
+  level: 1
+  school: evocation
+  cost: bonus_action
+  range_ft: 60
+  target: {type: creature, side: ally}
+  heal: "1d4 + wis_mod"
+  upcast: {heal: 1d4}
+- id: guiding_bolt
+  name: Guiding Bolt
+  description: A flash of light streaks toward a creature within 120 feet. A hit deals 4d6 radiant damage, and the next attack roll against it before the end of your next turn has advantage.
+  level: 1
+  school: evocation
+  cost: action
+  range_ft: 120
+  target: {type: creature, side: enemy}
+  attack: ranged
+  damage: {amount: 4d6, damage_type: radiant}
+  effects:
+    - {type: apply_condition, condition: guided, until: {type: turn, boundary: end, of: caster}}
+  upcast: {damage: 1d6}
+- id: shield_of_faith
+  name: Shield of Faith
+  description: A shimmering field gives a creature within 60 feet +2 AC for up to 10 minutes. Needs concentration.
+  level: 1
+  school: abjuration
+  cost: bonus_action
+  range_ft: 60
+  target: {type: creature, side: ally}
+  concentration: true
+  effects:
+    - {type: apply_condition, condition: shield_of_faith, until: {type: rounds, rounds: 100}}
+- id: hold_person
+  name: Hold Person
+  description: A humanoid within 60 feet makes a Wisdom save or is paralyzed for up to 10 rounds. It repeats the save at the end of each of its turns. Needs concentration.
+  level: 2
+  school: enchantment
+  cost: action
+  range_ft: 60
+  target: {type: creatures, count: 1, side: enemy, repeat: false, creature_types: [humanoid]}
+  save: {ability: wis, half_on_success: false}
+  concentration: true
+  effects:
+    - type: apply_condition
+      condition: paralyzed
+      until: {type: rounds, rounds: 10}
+      repeat_save: {ability: wis}
+  upcast: {count: 1}
+- id: lesser_restoration
+  name: Lesser Restoration
+  description: End the paralyzed or poisoned condition on a creature you touch.
+  level: 2
+  school: abjuration
+  cost: action
+  range_ft: 5
+  target: {type: creature, side: ally}
+  effects:
+    - {type: remove_condition, conditions: [paralyzed, poisoned]}

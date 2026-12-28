@@ -1,0 +1,47 @@
+class:
+  id: cleric
+  name: Cleric
+  hit_die: 8
+  saves: [wis, cha]
+  armor_proficiencies: [light, medium, shield]
+  weapon_proficiencies: [simple]
+  subclass_level: 1
+  spellcasting:
+    ability: wis
+    slots:
+      1: [2]
+      2: [3]
+      3: [4, 2]
+  features:
+    - id: channel_divinity
+      name: Channel Divinity
+      description: Channel divine energy once per short rest to fuel a magical effect.
+      level: 2
+      resources:
+        - {id: channel_divinity, max: 1, recharge: short_rest}
+subclasses:
+  - id: life
+    class_id: cleric
+    name: Life Domain
+    features:
+      - id: disciple_of_life
+        name: Disciple of Life
+        description: Your healing spells restore an extra 2 + the spell's level hit points.
+        level: 1
+        rules:
+          - affects: healing
+            add: "2 + spell_level"
+            when: {type: spell_min_level, level: 1}
+      - id: preserve_life
+        name: "Channel Divinity: Preserve Life"
+        description: Spend a Channel Divinity use to restore 5 x your cleric level hit points, split among creatures within 30 feet. No creature goes above half its maximum.
+        level: 2
+        actions:
+          - id: preserve_life
+            name: Preserve Life
+            description: Restore hit points to creatures within 30 feet, split as you choose, up to half their maximum.
+            cost: action
+            uses: channel_divinity
+            target: self
+            effects:
+              - {type: split_heal, amount: "5 * level", range_ft: 30}

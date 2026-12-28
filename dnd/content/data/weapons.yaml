@@ -5,3 +5,4 @@
 - {id: light_crossbow, name: Light Crossbow, category: simple, kind: ranged, damage: 1d8, damage_type: piercing, normal_range_ft: 80, long_range_ft: 320, properties: [ammunition, loading, two_handed]}
 - {id: dagger, name: Dagger, category: simple, kind: melee, damage: 1d4, damage_type: piercing, properties: [finesse, light]}
 - {id: quarterstaff, name: Quarterstaff, category: simple, kind: melee, damage: 1d6, damage_type: bludgeoning, versatile_damage: 1d8, properties: [versatile]}
+- {id: mace, name: Mace, category: simple, kind: melee, damage: 1d6, damage_type: bludgeoning}

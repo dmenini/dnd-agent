@@ -31,3 +31,19 @@
         - {id: wolf_3, kind: monster, ref: wolf, at: [12, 6]}
         - {id: wolf_4, kind: monster, ref: wolf, at: [13, 6]}
         - {id: bandit_2, kind: monster, ref: bandit, at: [13, 5]}
+- id: grave_robbers
+  map: crossroads
+  parties:
+    - id: heroes
+      name: Heroes
+      members:
+        - {id: aria, kind: character, ref: aria, at: [2, 4]}
+        - {id: wren, kind: character, ref: wren, at: [2, 6]}
+        - {id: ione, kind: character, ref: ione, at: [1, 5]}
+    - id: raiders
+      name: Raiders
+      members:
+        - {id: ghoul_1, kind: monster, ref: ghoul, at: [12, 4]}
+        - {id: ghoul_2, kind: monster, ref: ghoul, at: [12, 6]}
+        - {id: cutthroat_1, kind: monster, ref: cutthroat, at: [13, 5]}
+        - {id: bandit_1, kind: monster, ref: bandit, at: [13, 3]}

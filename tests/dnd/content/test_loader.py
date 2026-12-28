@@ -17,7 +17,7 @@ def test_default_content_loads_slice(content: ContentDB) -> None:
     assert len(content.version) == 12
 
 
-def test_default_content_has_the_wizard_spells(content: ContentDB) -> None:
+def test_default_content_has_the_wizard_and_cleric_spells(content: ContentDB) -> None:
     assert set(content.spells) == {
         "fire_bolt",
         "ray_of_frost",
@@ -28,6 +28,14 @@ def test_default_content_has_the_wizard_spells(content: ContentDB) -> None:
         "scorching_ray",
         "shatter",
         "misty_step",
+        "sacred_flame",
+        "bless",
+        "cure_wounds",
+        "healing_word",
+        "guiding_bolt",
+        "shield_of_faith",
+        "hold_person",
+        "lesser_restoration",
     }
 
 
