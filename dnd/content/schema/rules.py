@@ -1,8 +1,9 @@
 """Rules modify engine queries (armor class, rolls, speed)."""
 
-from typing import Literal
+import re
+from typing import Literal, Self
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from dnd.content.schema.common import Ability, ContentModel, Expr
 from dnd.content.schema.predicates import Predicate
@@ -17,6 +18,9 @@ QueryKind = Literal[
     "sculpt_count",
     "healing",
 ]
+
+ROLL_KINDS: frozenset[str] = frozenset({"attack_roll", "damage_roll", "saving_throw"})
+DICE_TERM = re.compile(r"\d+d\d+")
 
 
 class Rule(ContentModel):
@@ -33,3 +37,10 @@ class Rule(ContentModel):
     set: int | None = Field(default=None, description="Overrides the result with this value")
     auto_fail: bool = Field(default=False, description="Automatically fails (saving throws)")
     auto_crit: bool = Field(default=False, description="Hits are automatic critical hits")
+
+    @model_validator(mode="after")
+    def _dice_only_in_rolls(self) -> Self:
+        if self.add is not None and DICE_TERM.search(str(self.add)) and self.affects not in ROLL_KINDS:
+            msg = f"a dice term in `add` is allowed only for rolls and saves, not {self.affects}"
+            raise ValueError(msg)
+        return self

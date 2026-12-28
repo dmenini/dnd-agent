@@ -4,11 +4,11 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from dnd.content import Ability, ActionDef, Cell
+from dnd.content import Ability, ActionDef, Boundary, Cell
 from dnd.engine.choices import PendingChoice
 from dnd.engine.predicates import condition_ids
 from dnd.engine.profiles import AttackProfile, attack_profiles
-from dnd.engine.state import Creature, DeathSaves, GameState, Outcome, TurnBudget
+from dnd.engine.state import Concentration, Creature, DeathSaves, GameState, Outcome, TurnBudget
 from dnd.engine.stats import armor_class, speed_ft
 from dnd.engine.visibility import sees
 
@@ -17,6 +17,14 @@ HealthState = Literal["unhurt", "hurt", "bloodied", "near_death", "down"]
 
 class _Model(BaseModel):
     model_config = ConfigDict(extra="forbid")
+
+
+class ConditionEnd(_Model):
+    condition: str
+    ends_of: str | None
+    ends_at: Boundary | None
+    ends_round: int | None
+    concentration: bool
 
 
 class CreatureDetails(_Model):
@@ -31,6 +39,8 @@ class CreatureDetails(_Model):
     attacks: list[AttackProfile]
     actions: list[ActionDef]
     budget: TurnBudget
+    condition_ends: list[ConditionEnd]
+    concentration: Concentration | None
 
 
 class CreatureView(_Model):
@@ -85,59 +95,69 @@ def _row_major(cell: Cell) -> tuple[int, int]:
     return cell[1], cell[0]
 
 
-def _details(scratch: GameState, creature_id: str) -> CreatureDetails:
-    creature = scratch.creatures[creature_id]
+def _details(state: GameState, creature_id: str) -> CreatureDetails:
+    creature = state.creatures[creature_id]
     return CreatureDetails(
         hp=creature.hp,
         max_hp=creature.max_hp,
-        ac=armor_class(scratch, creature)[0],
+        ac=armor_class(state, creature)[0],
         abilities=dict(creature.abilities),
-        speed_ft=speed_ft(scratch, creature),
+        speed_ft=speed_ft(state, creature),
         resources=dict(creature.resources),
         items=dict(creature.items),
         death_saves=creature.death_saves.model_copy(),
         attacks=attack_profiles(creature),
         actions=list(creature.actions),
         budget=creature.budget.model_copy(),
+        condition_ends=[
+            ConditionEnd(
+                condition=active.condition,
+                ends_of=active.ends_of,
+                ends_at=active.ends_at,
+                ends_round=active.ends_round,
+                concentration=active.concentration,
+            )
+            for active in creature.conditions
+        ],
+        concentration=creature.concentration,
     )
 
 
-def _creature_view(scratch: GameState, creature: Creature, *, with_details: bool) -> CreatureView:
+def _creature_view(state: GameState, creature: Creature, *, with_details: bool) -> CreatureView:
     return CreatureView(
         id=creature.id,
         name=creature.name,
         party=creature.party,
         kind=creature.kind,
         position=creature.position,
-        conditions=condition_ids(scratch, creature),
+        conditions=condition_ids(state, creature),
         health=health_state(creature.hp, creature.max_hp, dead=creature.dead),
         dead=creature.dead,
-        details=_details(scratch, creature.id) if with_details else None,
+        details=_details(state, creature.id) if with_details else None,
     )
 
 
 def party_view(state: GameState, party: str, *, debug: bool = False) -> PartyView:
-    """Build the view for one party. The state is never mutated: derived stats run on a deep copy."""
-    scratch = state.model_copy(deep=True)
-    grid = scratch.grid
+    """Build the view for one party. The state is never mutated: derived stats roll no dice."""
+    grid = state.grid
     floor = [(x, y) for y in range(grid.height) for x in range(grid.width) if grid.is_floor((x, y))]
-    visible = floor if debug else [cell for cell in floor if sees(scratch, party, cell)]
+    visible = floor if debug else [cell for cell in floor if sees(state, party, cell)]
     visible_set = set(visible)
 
     creatures = [
-        _creature_view(scratch, creature, with_details=debug or creature.party == party)
-        for creature in scratch.creatures.values()
+        _creature_view(state, creature, with_details=debug or creature.party == party)
+        for creature in state.creatures.values()
         if debug or creature.party == party or creature.position in visible_set
     ]
-    pending = scratch.pending
-    actor = scratch.creatures[pending.actor] if pending is not None else None
+    pending = state.pending
+    actor = state.creatures[pending.actor] if pending is not None else None
     actor_known = actor is not None and (debug or actor.party == party or actor.position in visible_set)
-    own_pending = pending if pending is not None and scratch.creatures[pending.actor].party == party else None
+    own_pending = pending if pending is not None and state.creatures[pending.actor].party == party else None
     shown_ids = {creature.id for creature in creatures}
     return PartyView(
         party=party,
-        round=scratch.round,
-        turn_order=[creature_id for creature_id in scratch.turn_order if creature_id in shown_ids],
+        round=state.round,
+        turn_order=[creature_id for creature_id in state.turn_order if creature_id in shown_ids],
         debug=debug,
         active_actor=actor.id if actor is not None and actor_known else None,
         width=grid.width,
@@ -145,19 +165,19 @@ def party_view(state: GameState, party: str, *, debug: bool = False) -> PartyVie
         walls=sorted(grid.walls, key=_row_major),
         visible_cells=sorted(visible, key=_row_major),
         party_visible_cells=(
-            sorted((cell for cell in floor if sees(scratch, party, cell)), key=_row_major) if debug else None
+            sorted((cell for cell in floor if sees(state, party, cell)), key=_row_major) if debug else None
         ),
         creatures=creatures,
         pending=own_pending,
-        outcome=scratch.outcome,
+        outcome=state.outcome,
         last_seen=[
             SightingView(
                 creature=sighting.creature,
-                name=scratch.creatures[sighting.creature].name,
+                name=state.creatures[sighting.creature].name,
                 cell=sighting.cell,
                 round=sighting.round,
             )
-            for sighting in scratch.sightings.get(party, [])
+            for sighting in state.sightings.get(party, [])
             if sighting.creature not in shown_ids
         ],
     )

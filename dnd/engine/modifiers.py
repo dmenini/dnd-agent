@@ -31,6 +31,7 @@ class Query(BaseModel):
     ability: Ability | None = None
     spell: SpellDef | None = None
     spell_level: int = 0
+    modes_only: bool = False  # previews: only advantage and disadvantage matter, so roll no dice
 
 
 class QueryResult(BaseModel):
@@ -74,7 +75,9 @@ def query(state: GameState, request: Query) -> QueryResult:
                 state, rule.when, actor, target, request.attack, request.spell
             ):
                 continue
-            contributions.extend(_contributions(state, owner, source, rule, request.spell_level))
+            contributions.extend(
+                _contributions(state, owner, source, rule, request.spell_level, modes_only=request.modes_only)
+            )
 
     set_values = [item.value for item in contributions if item.kind == "set" and item.value is not None]
     return QueryResult(
@@ -87,9 +90,11 @@ def query(state: GameState, request: Query) -> QueryResult:
     )
 
 
-def _contributions(state: GameState, owner: Creature, source: str, rule: Rule, spell_level: int) -> list[Contribution]:
+def _contributions(
+    state: GameState, owner: Creature, source: str, rule: Rule, spell_level: int, *, modes_only: bool = False
+) -> list[Contribution]:
     found: list[Contribution] = []
-    if rule.add is not None:
+    if rule.add is not None and not modes_only:
         evaluated = evaluate(rule.add, variables_for(owner, spell_level=spell_level), state.dice)
         found.append(Contribution(source=source, kind="add", value=evaluated.total, dice=evaluated.dice))
     if rule.advantage:

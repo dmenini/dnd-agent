@@ -1,11 +1,12 @@
 import json
 from collections.abc import Callable
+from typing import Any
 
 import pytest
 
 from dnd.engine.choices import PendingChoice, SimpleOption
-from dnd.engine.state import ActiveCondition, GameState, Sighting
-from dnd.engine.view import HealthState, SightingView, health_state, party_view
+from dnd.engine.state import ActiveCondition, Concentration, GameState, Sighting
+from dnd.engine.view import ConditionEnd, HealthState, SightingView, health_state, party_view
 
 Arena = Callable[..., tuple[GameState, list]]
 
@@ -159,3 +160,35 @@ def test_debug_view_has_party_sight(arena: Arena) -> None:
     assert debug.debug is True
     assert debug.visible_cells == _floor(state)
     assert debug.party_visible_cells == plain.visible_cells
+
+
+def _bless(state: GameState, creature_id: str, **ends: Any) -> None:
+    creature = state.creatures[creature_id]
+    creature.conditions.append(ActiveCondition(condition="blessed", source="bless", caster="aria", **ends))
+
+
+def test_party_view_leaves_state_alone(arena: Arena) -> None:
+    state, _ = arena(ROWS, [ARIA, BRAM, WOLF])
+    _bless(state, "aria")
+    _bless(state, "wolf")
+    before = state.model_dump()
+    party_view(state, "hero")
+    party_view(state, "hero", debug=True)
+    assert state.model_dump() == before
+
+
+def test_own_condition_ends_are_shown_enemy_ids_only(arena: Arena) -> None:
+    state, _ = arena(ROWS, [ARIA, BRAM, WOLF])
+    _bless(state, "aria", ends_of="aria", ends_at="end", ends_round=3, concentration=True)
+    state.creatures["aria"].concentration = Concentration(spell="bless", ends_round=3)
+    _bless(state, "wolf", ends_of="aria", ends_at="end", ends_round=3, concentration=True)
+    state.creatures["wolf"].concentration = Concentration(spell="bless", ends_round=3)
+    creatures = {creature.id: creature for creature in party_view(state, "hero").creatures}
+    own = creatures["aria"].details
+    assert own is not None
+    assert own.condition_ends == [
+        ConditionEnd(condition="blessed", ends_of="aria", ends_at="end", ends_round=3, concentration=True)
+    ]
+    assert own.concentration == Concentration(spell="bless", ends_round=3)
+    assert creatures["wolf"].conditions == ["blessed"]
+    assert creatures["wolf"].details is None

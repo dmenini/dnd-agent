@@ -1434,6 +1434,34 @@
       "title": "Choose",
       "type": "object"
     },
+    "Concentration": {
+      "additionalProperties": false,
+      "description": "The spell a creature concentrates on. Frozen: a change is a replacement of the creature's field.\n\n`ends_round` is informational; the linked condition instances carry the real end points.",
+      "properties": {
+        "ends_round": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ends Round"
+        },
+        "spell": {
+          "title": "Spell",
+          "type": "string"
+        }
+      },
+      "required": [
+        "spell",
+        "ends_round"
+      ],
+      "title": "Concentration",
+      "type": "object"
+    },
     "ConcentrationEnded": {
       "additionalProperties": false,
       "properties": {
@@ -1497,6 +1525,65 @@
         "condition"
       ],
       "title": "ConditionAdded",
+      "type": "object"
+    },
+    "ConditionEnd": {
+      "additionalProperties": false,
+      "properties": {
+        "concentration": {
+          "title": "Concentration",
+          "type": "boolean"
+        },
+        "condition": {
+          "title": "Condition",
+          "type": "string"
+        },
+        "ends_at": {
+          "anyOf": [
+            {
+              "enum": [
+                "start",
+                "end"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Ends At"
+        },
+        "ends_of": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Ends Of"
+        },
+        "ends_round": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Ends Round"
+        }
+      },
+      "required": [
+        "condition",
+        "ends_of",
+        "ends_at",
+        "ends_round",
+        "concentration"
+      ],
+      "title": "ConditionEnd",
       "type": "object"
     },
     "ConditionRemoved": {
@@ -1614,6 +1701,23 @@
         "budget": {
           "$ref": "#/$defs/TurnBudget"
         },
+        "concentration": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Concentration"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "condition_ends": {
+          "items": {
+            "$ref": "#/$defs/ConditionEnd"
+          },
+          "title": "Condition Ends",
+          "type": "array"
+        },
         "death_saves": {
           "$ref": "#/$defs/DeathSaves"
         },
@@ -1655,7 +1759,9 @@
         "death_saves",
         "attacks",
         "actions",
-        "budget"
+        "budget",
+        "condition_ends",
+        "concentration"
       ],
       "title": "CreatureDetails",
       "type": "object"

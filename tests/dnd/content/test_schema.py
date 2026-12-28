@@ -17,7 +17,7 @@ from dnd.content import (
     WeaponDef,
 )
 from dnd.content.schema.effects import HealEffect
-from dnd.content.schema.rules import Rule
+from dnd.content.schema.rules import QueryKind, Rule
 
 
 def test_unknown_references_are_reported_with_paths(content: ContentDB) -> None:
@@ -215,3 +215,15 @@ def test_unknown_weapon_proficiency(content: ContentDB) -> None:
         ContentError, match=re.escape("classes.fighter: weapon_proficiencies.1: unknown weapon 'laser'")
     ):
         content.extend(classes={"fighter": fighter})
+
+
+@pytest.mark.parametrize(
+    ("affects", "valid"),
+    [("attack_roll", True), ("saving_throw", True), ("damage_roll", True), ("armor_class", False), ("speed", False)],
+)
+def test_dice_in_add_only_for_rolls(affects: QueryKind, valid: bool) -> None:
+    if valid:
+        assert Rule(affects=affects, add="1d4").add == "1d4"
+    else:
+        with pytest.raises(ValidationError):
+            Rule(affects=affects, add="1d4")

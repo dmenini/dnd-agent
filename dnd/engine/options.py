@@ -88,7 +88,10 @@ def _attack_modes(
                 if not _in_range(scratch, actor, scratch.creatures[target_id], profile):
                     continue
                 target = scratch.creatures[target_id]
-                result = query(scratch, Query(kind="attack_roll", actor=actor_id, target=target_id, attack=profile))
+                result = query(
+                    scratch,
+                    Query(kind="attack_roll", actor=actor_id, target=target_id, attack=profile, modes_only=True),
+                )
                 penalties = [
                     Contribution(source=source, kind="disadvantage")
                     for source in ranged_penalties(scratch, actor, target, profile, hostile_ids=target_ids)

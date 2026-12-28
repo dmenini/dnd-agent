@@ -885,6 +885,14 @@ export type CastLeveledActionSpell = boolean;
 export type Disengaged = boolean;
 export type MovementLeftFt = number;
 export type ReactionAvailable = boolean;
+export type EndsRound = number | null;
+export type Spell3 = string;
+export type Concentration1 = boolean;
+export type Condition6 = string;
+export type EndsAt = "start" | "end" | null;
+export type EndsOf = string | null;
+export type EndsRound1 = number | null;
+export type ConditionEnds = ConditionEnd[];
 export type Failures1 = number;
 export type Stable = boolean;
 export type Successes1 = number;
@@ -946,7 +954,7 @@ export type RangeFt1 = number;
 export type Shape = "cone" | "cube" | "sphere" | "line" | null;
 export type SizeFt = number | null;
 export type Slots = number[];
-export type Spell3 = string;
+export type Spell4 = string;
 export type Target11 = "self" | "creature" | "creatures" | "area" | "cell";
 export type Targets3 = string[];
 export type Type74 = "cast";
@@ -954,7 +962,7 @@ export type Cost5 = "action" | "bonus_action" | "reaction" | "free" | "movement"
 export type Label5 = string;
 export type SculptMax = number;
 export type Slot2 = number | null;
-export type Spell4 = string;
+export type Spell5 = string;
 export type Template = [number, number][];
 export type Type75 = "aim";
 export type Cost6 = "action" | "bonus_action" | "reaction" | "free" | "movement";
@@ -1062,7 +1070,7 @@ export type Slot3 = number | null;
 /**
  * Spell id offered in the brief
  */
-export type Spell5 = string;
+export type Spell6 = string;
 /**
  * Creature ids to target; empty for area, cell and self spells
  */
@@ -1410,6 +1418,8 @@ export interface CreatureDetails {
   actions: Actions;
   attacks: Attacks;
   budget: TurnBudget;
+  concentration: Concentration | null;
+  condition_ends: ConditionEnds;
   death_saves: DeathSaves;
   hp: Hp;
   items: Items;
@@ -1599,6 +1609,22 @@ export interface TurnBudget {
   movement_left_ft: MovementLeftFt;
   reaction_available: ReactionAvailable;
 }
+/**
+ * The spell a creature concentrates on. Frozen: a change is a replacement of the creature's field.
+ *
+ * `ends_round` is informational; the linked condition instances carry the real end points.
+ */
+export interface Concentration {
+  ends_round: EndsRound;
+  spell: Spell3;
+}
+export interface ConditionEnd {
+  concentration: Concentration1;
+  condition: Condition6;
+  ends_at: EndsAt;
+  ends_of: EndsOf;
+  ends_round: EndsRound1;
+}
 export interface DeathSaves {
   failures: Failures1;
   stable: Stable;
@@ -1677,7 +1703,7 @@ export interface CastOption {
   shape: Shape;
   size_ft: SizeFt;
   slots: Slots;
-  spell: Spell3;
+  spell: Spell4;
   target: Target11;
   targets: Targets3;
   type: Type74;
@@ -1698,7 +1724,7 @@ export interface AimOption {
   label: Label5;
   sculpt_max: SculptMax;
   slot: Slot2;
-  spell: Spell4;
+  spell: Spell5;
   template: Template;
   type: Type75;
 }
@@ -1772,7 +1798,7 @@ export interface CastStep {
   focus: Focus;
   kind: Kind8;
   slot: Slot3;
-  spell: Spell5;
+  spell: Spell6;
   targets: Targets4;
 }
 export interface SimpleStep {

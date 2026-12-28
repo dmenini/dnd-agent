@@ -1,10 +1,13 @@
 from collections.abc import Callable
 
 import pytest
+from pytest_mock import MockerFixture
 
 from dnd.content import Cell, Rule
+from dnd.engine.dice import Dice
 from dnd.engine.events import Event
 from dnd.engine.modifiers import Query, query
+from dnd.engine.options import turn_options
 from dnd.engine.profiles import attack_profiles
 from dnd.engine.state import ActiveCondition, GameState, SourcedRule
 
@@ -116,8 +119,34 @@ def test_dodging_gives_dex_save_advantage_only(arena: Arena) -> None:
 
 def test_add_dice_are_rolled_and_recorded(arena: Arena) -> None:
     state = _duel(arena)
-    state.creatures["aria"].rules.append(SourcedRule(source="bless", rule=Rule(affects="speed", add="1d4")))
+    state.creatures["aria"].rules.append(SourcedRule(source="bless", rule=Rule(affects="attack_roll", add="1d4")))
     state.dice.forced.append(3)
-    result = query(state, Query(kind="speed", actor="aria"))
+    (profile, *_) = attack_profiles(state.creatures["aria"])
+    result = query(state, Query(kind="attack_roll", actor="aria", target="wolf_1", attack=profile))
     assert result.add == 3
     assert result.contributions[0].dice == [3]
+
+
+def test_listing_options_rolls_no_dice(arena: Arena, mocker: MockerFixture) -> None:
+    state, _ = arena(
+        ROWS,
+        [
+            ("heroes", "aria", "character", "aria", (1, 1)),
+            ("bad", "wolf_1", "monster", "wolf", (2, 1)),
+            ("bad", "wolf_2", "monster", "wolf", (1, 2)),
+        ],
+    )
+    state.creatures["aria"].conditions.append(_condition("blessed"))
+    die = mocker.spy(Dice, "die")
+    turn_options(state, state.creatures["aria"])
+    assert die.call_count == 0
+
+
+def test_modes_only_query_skips_added_dice(arena: Arena) -> None:
+    state = _duel(arena)
+    state.creatures["aria"].conditions.append(_condition("blessed"))
+    (profile, *_) = attack_profiles(state.creatures["aria"])
+    request = Query(kind="attack_roll", actor="aria", target="wolf_1", attack=profile, modes_only=True)
+    counter_before = state.dice.counter
+    result = query(state, request)
+    assert (result.add, result.contributions, state.dice.counter) == (0, [], counter_before)
