@@ -17,6 +17,10 @@ from dnd.engine.choices import (
     PendingChoice,
     SimpleChoice,
     SimpleOption,
+    SummonAttackChoice,
+    SummonAttackOption,
+    SummonMoveChoice,
+    SummonMoveOption,
     UseChoice,
     UseOption,
     simple_choice_for,
@@ -74,14 +78,67 @@ class BasicPolicy:
                 bonus=option.cost == "bonus_action",
                 reckless=option.reckless and self._healthy(actor),
             )
+        if (command := self._command_attack(pending, view, enemies)) is not None:
+            return command
 
+        return (
+            self._close_in(pending, view, actor, enemies)
+            or self._command_move(pending, view, enemies)
+            or SimpleChoice(type="end_turn")
+        )
+
+    def _close_in(
+        self, pending: PendingChoice, view: PartyView, actor: CreatureView, enemies: list[CreatureView]
+    ) -> Choice | None:
         move = next((option for option in pending.options if isinstance(option, MoveOption)), None)
         goal = self._goal(actor, enemies, view)
-        if move is not None and goal is not None:
-            destination = self._closing_cell(actor.position, goal, move)
+        if move is None or goal is None:
+            return None
+        destination = self._closing_cell(actor.position, goal, self._reachable_cells(move))
+        return None if destination is None else MoveChoice(to=destination)
+
+    @staticmethod
+    def _command_attack(pending: PendingChoice, view: PartyView, enemies: list[CreatureView]) -> Choice | None:
+        """Command a summon to attack the known foe nearest to it, if any attack option can reach one."""
+        positions = {creature.id: creature.position for creature in view.creatures}
+        candidates = [
+            (option, enemy)
+            for option in pending.options
+            if isinstance(option, SummonAttackOption) and option.summon in positions
+            for enemy in enemies
+            if enemy.id in option.targets
+        ]
+        if not candidates:
+            return None
+        option, target = min(
+            candidates,
+            key=lambda pair: (
+                pair[1].health == "down",
+                distance_ft(positions[pair[0].summon], pair[1].position),
+                pair[1].id,
+                pair[0].attack,
+            ),
+        )
+        return SummonAttackChoice(summon=option.summon, target=target.id, attack=option.attack)
+
+    def _command_move(self, pending: PendingChoice, view: PartyView, enemies: list[CreatureView]) -> Choice | None:
+        """Command a summon to the offered cell nearest to the foe nearest to it. Stops when no cell is nearer."""
+        positions = {creature.id: creature for creature in view.creatures}
+        for option in pending.options:
+            if not isinstance(option, SummonMoveOption) or option.summon not in positions:
+                continue
+            summon = positions[option.summon]
+            goal = self._goal(summon, enemies, view)
+            if goal is None:
+                continue
+            destination = self._closing_cell(summon.position, goal, [(cell, 0) for cell in option.cells])
             if destination is not None:
-                return MoveChoice(to=destination)
-        return SimpleChoice(type="end_turn")
+                return SummonMoveChoice(summon=option.summon, path=[destination])
+        return None
+
+    @staticmethod
+    def _reachable_cells(move: MoveOption) -> list[tuple[Cell, int]]:
+        return [((int(key.split(",")[0]), int(key.split(",")[1])), feet) for key, feet in move.reachable.items()]
 
     @staticmethod
     def _hide(pending: PendingChoice, enemies: list[CreatureView], attacks: list[AttackOption]) -> Choice | None:
@@ -214,12 +271,11 @@ class BasicPolicy:
         return SimpleChoice(type="decline")
 
     @staticmethod
-    def _closing_cell(origin: Cell, goal: Cell, move: MoveOption) -> Cell | None:
-        """The reachable cell nearest to `goal` (ties: feet, y, x), if it is nearer than `origin`."""
+    def _closing_cell(origin: Cell, goal: Cell, cells: list[tuple[Cell, int]]) -> Cell | None:
+        """The cell nearest to `goal` (ties: feet, y, x), if it is nearer than `origin`."""
         current = distance_ft(origin, goal)
         best: tuple[int, int, int, int] | None = None
-        for key, feet in move.reachable.items():
-            x, y = (int(part) for part in key.split(","))
+        for (x, y), feet in cells:
             rank = (distance_ft((x, y), goal), feet, y, x)
             if rank[0] < current and (best is None or rank < best):
                 best = rank

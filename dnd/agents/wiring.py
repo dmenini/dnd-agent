@@ -11,7 +11,11 @@ from dnd.content import ContentDB
 from dnd.engine.state import Creature, GameState
 
 
-def _persona(creature: Creature, content: ContentDB) -> Persona:
+def _persona(creature: Creature, content: ContentDB, state: GameState) -> Persona:
+    """A summon speaks with its own name and the tactics of its owner."""
+    if creature.summon is not None:
+        owner = _persona(state.creatures[creature.summon.owner], content, state)
+        return Persona(name=creature.name, tactics=owner.tactics)
     if creature.kind == "monster":
         monster = content.monsters[creature.ref]
         return Persona(name=creature.name, tactics=monster.tactics)
@@ -33,7 +37,18 @@ def npc_controllers(
 ) -> dict[str, NpcController]:
     """One controller per creature of `party`. `state` is read here only and never reaches a controller."""
     return {
-        creature.id: NpcController(creature.id, _persona(creature, content), planner, **controller_options)
+        creature.id: NpcController(creature.id, _persona(creature, content, state), planner, **controller_options)
         for creature in state.creatures.values()
         if creature.party == party
     }
+
+
+def summon_controller_factory(
+    *, human: Controller, hero_party: str, npc_for: Callable[[Creature], Controller]
+) -> Callable[[Creature], Controller]:
+    """The `controller_for` of a session: a summon of the hero party uses `human`, any other gets `npc_for`'s."""
+
+    def factory(creature: Creature) -> Controller:
+        return human if creature.party == hero_party else npc_for(creature)
+
+    return factory

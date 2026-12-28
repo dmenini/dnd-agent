@@ -18,11 +18,12 @@ from dnd.agents.resolver import (
     Question,
     Resolution,
     ResolverError,
-    asks_about_spells,
     choice_in_options,
     fallback_question,
     spell_question,
+    summon_question,
     target_answers,
+    unsupported_question,
 )
 from dnd.engine.choices import (
     AimOption,
@@ -37,6 +38,8 @@ from dnd.engine.choices import (
     Option,
     PendingChoice,
     SimpleOption,
+    SummonAttackOption,
+    SummonMoveOption,
     UseChoice,
     UseOption,
     simple_choice_for,
@@ -167,6 +170,8 @@ def build_resolution(reply: ResolverReply, view: PartyView, pending: PendingChoi
         option = pending.options[reply.option - 1]
         if isinstance(option, CastOption | AimOption):
             return spell_question(view, pending)
+        if isinstance(option, SummonAttackOption | SummonMoveOption):
+            return summon_question(view, pending)
         choice = _build_choice(reply, option, view, pending)
         if choice is not None and choice_in_options(pending, choice):
             return Matched(choice=choice)
@@ -187,6 +192,11 @@ def render_resolver_brief(view: PartyView, pending: PendingChoice, text: str) ->
                     line += ", reckless allowed"
             case OpportunityAttackOption():
                 line += f" target: {option.target} ({names.get(option.target, option.target)})"
+            case SummonAttackOption():
+                targets = ", ".join(f"{target} ({names.get(target, target)})" for target in option.targets)
+                line += f" summon {option.summon} attacks {option.attack}, targets: {targets} (never chosen from text)"
+            case SummonMoveOption():
+                line += f" summon {option.summon} moves (never chosen from text)"
             case MoveOption():
                 line += " cell: choose a candidate cell label"
         lines.append(line)
@@ -228,8 +238,8 @@ class StrandsTextResolver:
 
     async def resolve(self, view: PartyView, pending: PendingChoice, text: str) -> Resolution:
         try:
-            if asks_about_spells(pending, text):
-                return spell_question(view, pending, text)  # no call: the resolvers do not build casts yet
+            if (question := unsupported_question(view, pending, text)) is not None:
+                return question  # no call: the resolvers build no casts and no summon commands
             brief = render_resolver_brief(view, pending, text)
             agent = Agent(model=self._model, system_prompt=self._system_prompt, callback_handler=None)
             result = await agent.invoke_async(brief, structured_output_model=ResolverReply)

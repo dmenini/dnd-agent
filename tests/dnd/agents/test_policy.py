@@ -8,6 +8,7 @@ from dnd.engine.choices import (
     AimChoice,
     AimOption,
     AttackChoice,
+    AttackOption,
     CastChoice,
     Choice,
     MoveChoice,
@@ -15,12 +16,16 @@ from dnd.engine.choices import (
     PendingChoice,
     SimpleChoice,
     SimpleOption,
+    SummonAttackChoice,
+    SummonMoveChoice,
     UseChoice,
 )
 from dnd.engine.events import AttackRolled, Event
+from dnd.engine.geometry import distance_ft
 from dnd.engine.state import Concentration, GameState, Sighting
 from dnd.engine.view import PartyView
 from dnd.server.session import Step, run_session
+from tests.dnd.conftest import SPELL_ID, Summoner
 
 Arena = Callable[..., tuple[GameState, list[Event]]]
 
@@ -32,7 +37,7 @@ def _duel(hero_at: tuple[int, int], wolf_at: tuple[int, int]) -> list[tuple[str,
     return [("a", "hero", "character", "aria", hero_at), ("b", "wolf", "monster", "wolf", wolf_at)]
 
 
-async def _decide(state: GameState) -> object:
+async def _decide(state: GameState) -> Choice:
     assert state.pending is not None
     actor = state.creatures[state.pending.actor]
     return await BasicPolicy().choose(party_view(state, actor.party), state.pending)
@@ -387,3 +392,60 @@ async def test_policy_without_cunning_action_moves_instead_of_hiding(arena: Aren
     assert state.pending is not None
     assert any(isinstance(option, SimpleOption) and option.type == "hide" for option in state.pending.options)
     assert isinstance(await _decide(state), MoveChoice)
+
+
+def _after_cast(state: GameState) -> GameState:
+    state, _ = apply(state, CastChoice(spell=SPELL_ID, slot=1))
+    return state
+
+
+@pytest.mark.asyncio
+async def test_basic_policy_attacks_with_commanded_summon(summoner: Summoner) -> None:
+    state, _, _, _ = summoner(control="commanded", targetable=False)
+    state.creatures["wolf"].position = (3, 1)  # next to the summon, out of reach of Wren
+    choice = await _decide(_after_cast(state))
+    assert isinstance(choice, SummonAttackChoice)
+    assert (choice.summon, choice.target) == (f"wren.{SPELL_ID}.1", "wolf")
+
+
+@pytest.mark.asyncio
+async def test_basic_policy_moves_commanded_summon_toward_foes(summoner: Summoner) -> None:
+    state, _, _, _ = summoner(control="commanded", targetable=False)
+    state = _after_cast(state)
+    wolf_at = state.creatures["wolf"].position
+    start = state.creatures[f"wren.{SPELL_ID}.1"].position
+    choice = await _decide(state)
+    if isinstance(choice, MoveChoice):  # Wren walks first; then the summon is commanded
+        state, _ = apply(state, choice)
+        choice = await _decide(state)
+    assert isinstance(choice, SummonMoveChoice)
+    assert distance_ft(choice.path[-1], wolf_at) < distance_ft(start, wolf_at)
+
+
+@pytest.mark.asyncio
+async def test_commanded_summon_commands_end_with_the_turn(summoner: Summoner) -> None:
+    state, _, _, _ = summoner(control="commanded", targetable=False)
+    state = _after_cast(state)
+    for _ in range(12):  # the summon closes in by its speed; no endless commands
+        assert state.pending is not None
+        choice = await _decide(state)
+        if isinstance(choice, SimpleChoice):
+            assert choice.type == "end_turn"
+            return
+        state, _ = apply(state, choice)
+    pytest.fail("the policy kept commanding the summon")
+
+
+@pytest.mark.asyncio
+async def test_familiar_policy_moves_or_ends_turn_when_it_cannot_attack(summoner: Summoner) -> None:
+    state, _, _, _ = summoner(control="own_turn", can_attack=False)
+    summon_id = f"wren.{SPELL_ID}.1"
+    state = _after_cast(state)
+    state, _ = apply(state, SimpleChoice(type="end_turn"))  # Wren ends; the wolf may come before the familiar
+    while state.pending is not None and state.pending.actor != summon_id:
+        state, _ = apply(state, SimpleChoice(type="end_turn"))
+    assert state.pending is not None
+    assert not any(isinstance(option, AttackOption) for option in state.pending.options)
+    choice = await _decide(state)
+    assert isinstance(choice, MoveChoice | SimpleChoice)
+    assert not isinstance(choice, AttackChoice)

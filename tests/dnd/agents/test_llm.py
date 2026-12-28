@@ -21,7 +21,15 @@ from dnd.agents.llm import (
     render_resolver_brief,
 )
 from dnd.agents.plan import MAX_PLAN_STEPS, EndTurnStep
-from dnd.agents.resolver import AIM_QUESTION, SPELL_QUESTION, Ask, Matched, ResolverError, choice_in_options
+from dnd.agents.resolver import (
+    AIM_QUESTION,
+    SPELL_QUESTION,
+    SUMMON_QUESTION,
+    Ask,
+    Matched,
+    ResolverError,
+    choice_in_options,
+)
 from dnd.content import ContentDB
 from dnd.engine import apply, new_game, party_view
 from dnd.engine.choices import (
@@ -35,10 +43,13 @@ from dnd.engine.choices import (
     PendingChoice,
     SimpleChoice,
     SimpleOption,
+    SummonAttackOption,
+    SummonMoveOption,
 )
 from dnd.engine.events import Event
 from dnd.engine.state import GameState
 from dnd.engine.view import PartyView
+from tests.dnd.conftest import SPELL_ID, Summoner
 
 BRIEF = "Plan your turn."
 RAIDERS = "raiders"
@@ -418,3 +429,18 @@ async def test_strands_resolver_asks_about_spells_without_a_call(
     assert result.question.text == SPELL_QUESTION
     assert result.question.answers[0].choice == CastChoice(spell="fire_bolt", targets=["wolf_1"])
     agent_class.assert_not_called()
+
+
+def test_build_resolution_never_matches_a_summon_command(summoner: Summoner) -> None:
+    state, _, _, _ = summoner(control="commanded", targetable=False)
+    state.creatures["wolf"].position = (3, 1)
+    state, _ = apply(state, CastChoice(spell=SPELL_ID, slot=1))
+    assert state.pending is not None
+    pending = state.pending
+    view = party_view(state, "heroes")
+    for kind in (SummonAttackOption, SummonMoveOption):
+        result = build_resolution(ResolverReply(option=_number(pending, kind), target="wolf"), view, pending)
+        assert isinstance(result, Ask)
+        assert result.question.text == SUMMON_QUESTION
+        assert all(choice_in_options(pending, answer.choice) for answer in result.question.answers)
+    assert "summon" in render_resolver_brief(view, pending, "bite").lower()

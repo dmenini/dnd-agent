@@ -1,10 +1,15 @@
 from collections.abc import Callable
 
+from pytest_mock import MockerFixture
+
 from dnd.agents import NpcController, Persona, TurnPlan
-from dnd.agents.wiring import npc_controllers
+from dnd.agents.wiring import npc_controllers, summon_controller_factory
 from dnd.content import ContentDB
+from dnd.engine import apply
+from dnd.engine.choices import CastChoice
 from dnd.engine.events import Event
 from dnd.engine.state import GameState
+from tests.dnd.conftest import SPELL_ID, Summoner
 
 ROWS = ["############", "#..........#", "#..........#", "#..........#", "############"]
 MEMBERS = [
@@ -55,3 +60,26 @@ def test_npc_controllers_forward_options(
 
     controllers = npc_controllers(state, content, "b", _NullPlanner(), on_narration=narrate)
     assert all(controller._on_narration is narrate for controller in controllers.values())
+
+
+def test_summon_controller_uses_the_owner_tactics(summoner: Summoner, content: ContentDB) -> None:
+    state, _, _, _ = summoner(control="own_turn")
+    state, _ = apply(state, CastChoice(spell=SPELL_ID, slot=1))
+    summon = state.creatures[f"wren.{SPELL_ID}.1"]
+    assert summon.summon is not None
+    summon.party, summon.summon.owner = "foes", "wolf"  # a summon of the wolf
+    controllers = npc_controllers(state, content, "foes", _NullPlanner())
+    assert _persona(controllers[summon.id]) == Persona(name=summon.name, tactics=content.monsters["wolf"].tactics)
+
+
+def test_summon_controller_factory_routes_by_party(summoner: Summoner, mocker: MockerFixture) -> None:
+    state, _, _, _ = summoner(control="own_turn")
+    state, _ = apply(state, CastChoice(spell=SPELL_ID, slot=1))
+    summon = state.creatures[f"wren.{SPELL_ID}.1"]
+    human, npc = mocker.Mock(), mocker.Mock()
+    npc_for = mocker.Mock(return_value=npc)
+    factory = summon_controller_factory(human=human, hero_party="heroes", npc_for=npc_for)
+    assert factory(summon) is human
+    foe_summon = summon.model_copy(update={"party": "foes"})
+    assert factory(foe_summon) is npc
+    npc_for.assert_called_once_with(foe_summon)
