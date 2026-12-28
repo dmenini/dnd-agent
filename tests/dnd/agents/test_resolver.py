@@ -241,3 +241,29 @@ async def test_fallback_errors_propagate(arena: Arena) -> None:
     resolver = FallbackResolver(_FailingResolver(ResolverError("a")), _FailingResolver(ValueError("b")))
     with pytest.raises(ValueError, match="b"):
         await resolver.resolve(view, pending, "dash")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "text",
+    [
+        "attack the wolf, then end turn",
+        "don't end my turn",
+        "do not end the turn",
+        "turn around and run to the end",
+        "dash and end turn",
+    ],
+)
+async def test_compound_or_negated_end_turn_asks(arena: Arena, text: str) -> None:
+    view, pending = _setup(arena, DUEL)
+    result = await KeywordTextResolver().resolve(view, pending, text)
+    assert isinstance(result, Ask)
+    assert all(choice_in_options(pending, answer.choice) for answer in result.question.answers)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("text", "expected"), [("end my turn", "end_turn"), ("let's dash!", "dash")])
+async def test_simple_phrase_with_filler_matches(arena: Arena, text: str, expected: str) -> None:
+    view, pending = _setup(arena, DUEL)
+    result = await KeywordTextResolver().resolve(view, pending, text)
+    assert result == Matched(choice=SimpleChoice(type=expected))  # type: ignore[arg-type]

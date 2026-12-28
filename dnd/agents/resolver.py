@@ -34,6 +34,7 @@ _FALLBACK_ANSWERS: Final = 3
 _DEFAULT_QUESTION: Final = "I did not understand that. What do you want to do?"
 _ATTACK_VERBS: Final = frozenset({"attack", "hit", "strike", "shoot"})
 _MOVE_VERBS: Final = frozenset({"move", "go", "walk", "run", "step", "approach"})
+_COMPOUND_QUESTION: Final = "That is more than one action. What do you want to do first?"
 _STOP_WORDS: Final = frozenset({"with", "the", "a", "an", "of", "against", "up", "to", "on"})
 
 
@@ -178,6 +179,22 @@ def _contains_phrase(text: str, phrase: str) -> bool:
     return re.search(rf"(?<![a-z0-9]){re.escape(phrase)}(?![a-z0-9])", text) is not None
 
 
+_FILLER: Final = r"(?:\s+(?:my|the|a|our|this))*"
+_NEGATION: Final = r"(?:don t|dont|do not|never|not|no)\s+(?:just\s+|to\s+)?"
+
+
+def _phrase_matches(text: str, phrase: str) -> bool:
+    """True when `phrase` is in the normalised `text`, with filler words allowed and no negation before it."""
+    body = rf"{_FILLER}\s+".join(re.escape(word) for word in phrase.split())
+    pattern = rf"(?<![a-z0-9])(?P<negation>{_NEGATION})?{body}(?![a-z0-9])"
+    return any(match.group("negation") is None for match in re.finditer(pattern, text))
+
+
+def _simple_matches(option: SimpleOption, text: str) -> bool:
+    phrases = {option.label.lower(), option.type.replace("_", " ")}
+    return any(_phrase_matches(text, phrase) for phrase in phrases)
+
+
 def _base_name(name: str) -> str:
     return re.sub(r"\s+\d+$", "", name.lower())
 
@@ -192,14 +209,8 @@ def _mentioned(view: PartyView, text: str) -> list[CreatureView]:
     return [creature for creature in living if _contains_phrase(lowered, _base_name(creature.name))]
 
 
-def _keywords(option: SimpleOption | UseOption) -> set[str]:
-    if isinstance(option, SimpleOption):
-        return set(option.type.split("_"))
-    return _words(option.label) - _STOP_WORDS
-
-
-def _named_in(option: SimpleOption | UseOption, tokens: set[str]) -> bool:
-    keywords = _keywords(option)
+def _named_in(option: UseOption, tokens: set[str]) -> bool:
+    keywords = _words(option.label) - _STOP_WORDS
     return bool(keywords) and keywords <= tokens
 
 
@@ -229,11 +240,16 @@ class KeywordTextResolver:
         tokens = _words(text)
         mentioned = _mentioned(view, text)
 
-        for option in pending.options:
-            if isinstance(option, SimpleOption) and _named_in(option, tokens):
-                return Matched(choice=SimpleChoice(type=option.type))
-
+        phrase_text = " ".join(re.findall(r"[a-z0-9]+", text.lower()))
+        simple = [
+            option for option in pending.options if isinstance(option, SimpleOption) and _simple_matches(option, phrase_text)
+        ]
         targeted = self._targeted(view, pending, tokens, mentioned)
+        other_verbs = targeted is not None or bool(tokens & _MOVE_VERBS) or bool(tokens & _ATTACK_VERBS)
+        if len(simple) == 1 and not other_verbs:
+            return Matched(choice=SimpleChoice(type=simple[0].type))
+        if simple:
+            return fallback_question(view, pending, _COMPOUND_QUESTION)
         if targeted is not None:
             return targeted
 
