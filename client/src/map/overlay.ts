@@ -201,16 +201,25 @@ function illegalReasonFor(
   option: AimOption,
   caster: Cell,
   hover: Cell,
-  legal: Cell[]
+  legal: Cell[],
+  rangeFeet: number | null,
+  occupied: boolean
 ): string | null {
   if (Object.keys(option.aims).length === 0 || isLegalAim(option, hover)) {
     return null;
   }
-  const reach = Math.max(...legal.map((cell) => distanceFeet(caster, cell)));
+  const reach =
+    rangeFeet !== null && rangeFeet > 0
+      ? rangeFeet
+      : Math.max(...legal.map((cell) => distanceFeet(caster, cell)));
   const feet = distanceFeet(caster, hover);
-  return feet > reach
-    ? STRINGS.board.outOfRange(feet, reach)
-    : STRINGS.board.noLineOfSight;
+  if (feet > reach) {
+    return STRINGS.board.outOfRange(feet, reach);
+  }
+  if (occupied && option.template.length === 0) {
+    return STRINGS.board.occupied;
+  }
+  return STRINGS.board.noLineOfSight;
 }
 
 /** The overlay at the aim step: legal cells, the area under the pointer or the pinned cell, and who it hits. */
@@ -220,8 +229,11 @@ export function buildAimOverlay(input: {
   aim: { at: Cell | null; sculpt: string[] };
   hover: Cell | null;
   focus: Cell | null;
+  /** The range of the cast option in feet, when known. */
+  rangeFeet?: number | null;
 }): Overlay {
   const { view, option, aim, hover, focus } = input;
+  const rangeFeet = input.rangeFeet ?? null;
   const casterId = view.pending?.actor ?? view.active_actor;
   const caster = view.creatures.find((creature) => creature.id === casterId);
   const legal = legalAimCells(option);
@@ -292,7 +304,17 @@ export function buildAimOverlay(input: {
           : [],
       illegalReason:
         hover !== null && casterCell !== null
-          ? illegalReasonFor(option, casterCell, hover, legal)
+          ? illegalReasonFor(
+              option,
+              casterCell,
+              hover,
+              legal,
+              rangeFeet,
+              view.creatures.some(
+                (creature) =>
+                  !creature.dead && sameCell(creature.position, hover)
+              )
+            )
           : null
     },
     focus

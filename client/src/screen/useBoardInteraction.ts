@@ -200,7 +200,8 @@ export function useBoardInteraction(input: {
           option,
           aim: cast.aim.value,
           hover: hoveredCell.value,
-          focus: boardFocused.value ? state.value.focus : null
+          focus: boardFocused.value ? state.value.focus : null,
+          rangeFeet: cast.castRangeFeet.value
         });
       }
       return buildCastOverlay({

@@ -340,6 +340,35 @@ it('overlay_says_why_a_cell_is_not_a_legal_aim', () => {
   expect(hover([9, 9])).toBe('Out of range: 45 ft of 15');
 });
 
+it('overlay_takes_the_range_from_the_spell_and_names_occupied_cells', () => {
+  const misty: AimOption = {
+    ...SHATTER,
+    template: [],
+    aims: { '2,1': [] },
+    sculpt_max: 0
+  };
+  const view = makeView({
+    active_actor: 'bram',
+    creatures: [
+      makeCreature({ id: 'bram', name: 'Bram', position: [0, 0] }),
+      makeCreature({ id: 'aria', position: [3, 1] })
+    ]
+  });
+  const reason = (hover: [number, number], rangeFeet: number | null) =>
+    buildAimOverlay({
+      view,
+      option: misty,
+      aim: { at: null, sculpt: [] },
+      hover,
+      focus: null,
+      rangeFeet
+    }).aim!.illegalReason;
+  expect(reason([8, 0], 30)).toBe('Out of range: 40 ft of 30');
+  expect(reason([2, 2], 30)).toBe('No line of sight');
+  expect(reason([3, 1], 30)).toBe('Occupied');
+  expect(reason([5, 0], 30)).toBe('No line of sight');
+});
+
 it('overlay_shows_a_ghost_of_the_caster_for_a_cell_spell', () => {
   const misty: AimOption = {
     ...SHATTER,

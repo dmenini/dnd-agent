@@ -152,6 +152,7 @@ export const STRINGS = {
     outOfRange: (feet: number, range: number) =>
       `Out of range: ${feet} ft of ${range}`,
     noLineOfSight: 'No line of sight',
+    occupied: 'Occupied',
     clickToMove: 'click to move',
     provokes: (names: string) => `provokes ${names}`,
     endsNextTo: (names: string) => `ends next to ${names}`,

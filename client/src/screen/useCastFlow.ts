@@ -361,6 +361,13 @@ export function useCastFlow(input: {
       : trayForIntent(state.value, view.value, nameOf.value);
   });
 
+  /** The range of the spell at the aim step, when its cast option is still known. */
+  const castRangeFeet = computed<number | null>(() =>
+    aimOption.value !== null && lastCast.value?.spell === aimOption.value.spell
+      ? lastCast.value.range_ft
+      : null
+  );
+
   const casting = computed<CastingInfo | undefined>(() => {
     if (aimOption.value !== null) {
       const known =
@@ -417,6 +424,7 @@ export function useCastFlow(input: {
     mode,
     aim,
     aimOption,
+    castRangeFeet,
     tray,
     casting,
     afterCast,
