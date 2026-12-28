@@ -106,8 +106,17 @@ const board = useBoardInteraction({
   choose: (choice) => store.choose(choice),
   cast
 });
+// The board still plays the last effects: the outcome banner waits for them.
+const boardBusy = ref(false);
 const banner = computed(() =>
-  view.value ? buildBanner(view.value, cast.casting.value) : null
+  view.value
+    ? buildBanner(
+        boardBusy.value && view.value.outcome
+          ? { ...view.value, outcome: null }
+          : view.value,
+        cast.casting.value
+      )
+    : null
 );
 const initiative = computed(() =>
   view.value ? buildInitiative(view.value) : []
@@ -314,6 +323,7 @@ onBeforeUnmount(() => {
             @board-focus="board.onBoardFocus"
             @pick="board.onPick"
             @close-popover="board.onClosePopover"
+            @effects-change="boardBusy = $event"
           />
         </div>
         <p class="hint">

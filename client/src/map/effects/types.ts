@@ -56,6 +56,8 @@ export type EffectStep = { durationMs: number } & (
   | { kind: 'fade'; target: string; at: Cell; voice: Voice }
   /** A sound with no motion. Its duration is 0. */
   | { kind: 'cue'; cue: Cue }
+  /** A silent pause, for example before the outcome banner. */
+  | { kind: 'beat' }
 );
 
 export interface EffectGroup {

@@ -329,3 +329,8 @@ it('sampleStep_cue_samples_to_an_empty_frame', () => {
   const step: EffectStep = { kind: 'cue', cue: 'win', durationMs: 0 };
   expect(sampleStep(step, 0.5)).toEqual({ poses: {}, marks: [] });
 });
+
+it('sampleStep_beat_samples_to_an_empty_frame', () => {
+  const step: EffectStep = { kind: 'beat', durationMs: 600 };
+  expect(sampleStep(step, 0.5)).toEqual({ poses: {}, marks: [] });
+});

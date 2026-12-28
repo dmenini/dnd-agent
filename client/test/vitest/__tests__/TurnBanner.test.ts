@@ -17,6 +17,7 @@ function model(overrides: Partial<BannerModel> = {}): BannerModel {
     showDots: false,
     canEndTurn: true,
     canStartNewFight: false,
+    reveal: false,
     ...overrides
   };
 }
@@ -67,4 +68,13 @@ it('TurnBanner_emits_new_fight_when_the_button_is_clicked', async () => {
 it('TurnBanner_hides_the_new_fight_button_during_play', () => {
   const wrapper = mount(TurnBanner, { props: { model: model() } });
   expect(wrapper.find('[data-test="new-fight"]').exists()).toBe(false);
+});
+
+it('TurnBanner_plays_the_reveal_only_for_an_outcome_banner', () => {
+  const plain = mount(TurnBanner, { props: { model: model() } });
+  expect(plain.classes()).not.toContain('reveal');
+  const outcome = mount(TurnBanner, {
+    props: { model: model({ reveal: true }) }
+  });
+  expect(outcome.classes()).toContain('reveal');
 });

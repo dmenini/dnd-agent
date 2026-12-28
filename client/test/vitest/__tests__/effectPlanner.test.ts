@@ -414,12 +414,18 @@ it('planGroup_adds_no_death_cue_when_a_hero_is_only_downed', () => {
 
 it('planGroup_adds_a_win_cue_when_the_hero_party_wins', () => {
   const group = planGroup([ended('heroes')], view(), NORMAL)!;
-  expect(group.steps).toEqual([{ kind: 'cue', cue: 'win', durationMs: 0 }]);
+  expect(group.steps).toEqual([
+    { kind: 'beat', durationMs: 600 },
+    { kind: 'cue', cue: 'win', durationMs: 0 }
+  ]);
 });
 
 it('planGroup_adds_a_lose_cue_when_the_foes_win', () => {
   const group = planGroup([ended('wolves')], view(), NORMAL)!;
-  expect(group.steps).toEqual([{ kind: 'cue', cue: 'lose', durationMs: 0 }]);
+  expect(group.steps).toEqual([
+    { kind: 'beat', durationMs: 600 },
+    { kind: 'cue', cue: 'lose', durationMs: 0 }
+  ]);
 });
 
 it('planGroup_adds_no_cue_when_the_fight_ends_without_a_winner', () => {
@@ -496,4 +502,9 @@ it('planGroup_keeps_the_teleport_sound_under_reduced_motion', () => {
   expect(group.steps).toEqual([
     { kind: 'cue', cue: 'teleport', durationMs: 0 }
   ]);
+});
+
+it('planGroup_skips_the_pause_before_the_outcome_under_reduced_motion', () => {
+  const group = planGroup([ended('wolves')], view(), REDUCED)!;
+  expect(group.steps).toEqual([{ kind: 'cue', cue: 'lose', durationMs: 0 }]);
 });

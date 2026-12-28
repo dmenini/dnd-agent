@@ -25,6 +25,7 @@ export function cueFor(step: EffectStep): Cue | null {
     case 'cue':
       return step.cue;
     case 'slide':
+    case 'beat':
       return null;
   }
 }

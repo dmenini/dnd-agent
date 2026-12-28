@@ -24,6 +24,7 @@ const DODGE_MS = 160;
 const BLINK_MS = 300;
 const SPELL_MS = 260;
 const FADE_MS = 300;
+const OUTCOME_BEAT_MS = 600;
 
 function voiceOf(before: PartyView, id: string): Voice {
   const creature = before.creatures.find((candidate) => candidate.id === id);
@@ -269,6 +270,9 @@ export function planGroup(
       }
       case 'encounter_ended': {
         if (event.winner !== null) {
+          if (!options.reducedMotion) {
+            steps.push({ kind: 'beat', durationMs: OUTCOME_BEAT_MS });
+          }
           steps.push({
             kind: 'cue',
             cue: event.winner === before.party ? 'win' : 'lose',

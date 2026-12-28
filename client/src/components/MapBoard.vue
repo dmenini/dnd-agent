@@ -61,6 +61,7 @@ const emit = defineEmits<{
   boardFocus: [focused: boolean];
   pick: [choice: Choice];
   closePopover: [];
+  effectsChange: [busy: boolean];
 }>();
 
 const root = ref<HTMLDivElement | null>(null);
@@ -81,6 +82,7 @@ const player = new EffectPlayer({
 });
 // The player's `busy` getter is not reactive, so the template reads this mirror.
 const effectsBusy = ref(false);
+watch(effectsBusy, (busy) => emit('effectsChange', busy));
 let handles: BoardHandles | null = null;
 let lastFrame: Frame | null = null;
 let handledSeq = props.liveEvents.at(-1)?.seq ?? 0;

@@ -494,3 +494,25 @@ it('GameScreen_skips_effects_when_an_open_prompt_is_answered', async () => {
   expect(skipEffects).toHaveBeenCalledTimes(1);
   wrapper.unmount();
 });
+
+it('GameScreen_holds_the_outcome_banner_until_the_board_effects_end', async () => {
+  const { store, wrapper } = setup(playing);
+  const map = wrapper.findComponent({ name: 'MapBoard' });
+  map.vm.$emit('effectsChange', true);
+  store.view = {
+    ...heroTurnView(),
+    pending: null,
+    outcome: { result: 'victory', winner: 'wolves', round: 3 }
+  };
+  await flushPromises();
+  expect(wrapper.find('[data-test="new-fight"]').exists()).toBe(false);
+  expect(wrapper.find('[data-test="title"]').text()).not.toBe(
+    STRINGS.banner.defeat
+  );
+  map.vm.$emit('effectsChange', false);
+  await flushPromises();
+  expect(wrapper.find('[data-test="title"]').text()).toBe(
+    STRINGS.banner.defeat
+  );
+  expect(wrapper.find('[data-test="new-fight"]').exists()).toBe(true);
+});

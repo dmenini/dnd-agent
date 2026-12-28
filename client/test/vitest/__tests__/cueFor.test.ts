@@ -104,6 +104,7 @@ const CASES: [string, EffectStep, Cue | null][] = [
     },
     null
   ],
+  ['beat', { kind: 'beat', durationMs: 600 }, null],
   ['cue', { kind: 'cue', cue: 'win', durationMs: 0 }, 'win'],
   ['slide', { kind: 'slide', actor: 'a', path: [AT, AT], durationMs: MS }, null]
 ];

@@ -440,3 +440,20 @@ it('MapBoard_skip_stops_the_running_sounds', async () => {
   expect(sfx.stopAll).toHaveBeenCalledTimes(1);
   wrapper.unmount();
 });
+
+it('MapBoard_reports_when_the_effects_start_and_stop', async () => {
+  vi.mocked(planGroup).mockReset();
+  vi.mocked(planGroup).mockReturnValue(blinkGroup('wolf_1'));
+  const wrapper = await mountBoard(makeView(5));
+  await wrapper.setProps({ liveEvents: [liveEntry(1, makeView(5))] });
+  tickOnce();
+  await flushPromises();
+  expect(wrapper.emitted('effectsChange')).toEqual([[true]]);
+  const callback = pixi.tickerAdd.mock.calls.at(-1)![0] as (ticker: {
+    deltaMS: number;
+  }) => void;
+  callback({ deltaMS: BLINK_MS * 2 });
+  await flushPromises();
+  expect(wrapper.emitted('effectsChange')).toEqual([[true], [false]]);
+  wrapper.unmount();
+});
