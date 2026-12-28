@@ -1,4 +1,4 @@
-import { Container, Graphics } from 'pixi.js';
+import { Container, Graphics, Text } from 'pixi.js';
 import type { Cell } from '../protocol/protocol';
 import { BOARD_PADDING } from './fitScale';
 import type { Overlay } from './overlay';
@@ -86,9 +86,139 @@ function drawReticles(graphics: Graphics, overlay: Overlay): void {
     const [x, y] = center(reticle.cell);
     graphics.circle(x, y, RETICLE_RADIUS).stroke({
       width: RETICLE_WIDTH[reticle.state],
-      color: colorOf('bone'),
+      color: colorOf(reticle.friendly ? overlay.tone : 'bone'),
       alpha: RETICLE_ALPHA[reticle.state]
     });
+  }
+}
+
+function drawDarts(
+  layer: Container,
+  graphics: Graphics,
+  overlay: Overlay
+): void {
+  for (const dart of overlay.darts) {
+    const reticle = overlay.reticles.find((item) => item.id === dart.id);
+    if (!reticle) {
+      continue;
+    }
+    const x = reticle.cell[0] * CELL_SIZE + 12;
+    const y = reticle.cell[1] * CELL_SIZE + 12;
+    graphics
+      .circle(x, y, 10)
+      .fill(colorOf('bone'))
+      .stroke({ width: 2, color: colorOf('table') });
+    const badge = new Text({
+      text: String(dart.count),
+      style: {
+        fontFamily: 'Source Serif 4',
+        fontSize: 13,
+        fontWeight: '600',
+        fill: colorOf('table')
+      }
+    });
+    badge.anchor.set(0.5);
+    badge.position.set(x, y);
+    layer.addChild(badge);
+  }
+}
+
+function drawCellEdge(
+  graphics: Graphics,
+  cell: Cell,
+  color: number,
+  dashed: boolean
+): void {
+  const left = cell[0] * CELL_SIZE + 1;
+  const top = cell[1] * CELL_SIZE + 1;
+  const side = CELL_SIZE - 2;
+  if (!dashed) {
+    graphics.rect(left, top, side, side).stroke({ width: 2, color });
+    return;
+  }
+  const corners: [number, number][] = [
+    [left, top],
+    [left + side, top],
+    [left + side, top + side],
+    [left, top + side],
+    [left, top]
+  ];
+  for (let index = 0; index < 4; index += 1) {
+    dashedLine(graphics, corners[index]!, corners[index + 1]!, color);
+  }
+}
+
+function drawAim(graphics: Graphics, overlay: Overlay): void {
+  const aim = overlay.aim;
+  if (aim === null) {
+    return;
+  }
+  const tone = colorOf(overlay.tone);
+  for (const [x, y] of aim.legal) {
+    graphics
+      .rect(x * CELL_SIZE, y * CELL_SIZE, CELL_SIZE, CELL_SIZE)
+      .fill({ color: tone, alpha: 0.16 });
+  }
+  for (const [x, y] of aim.hits) {
+    graphics
+      .rect(x * CELL_SIZE, y * CELL_SIZE, CELL_SIZE, CELL_SIZE)
+      .fill({ color: tone, alpha: 0.3 });
+  }
+  for (const cell of aim.hits) {
+    drawCellEdge(graphics, cell, tone, false);
+  }
+  for (const cell of aim.blocked) {
+    drawCellEdge(graphics, cell, tone, true);
+  }
+  if (aim.ghost !== null) {
+    const [x, y] = center(aim.ghost);
+    graphics
+      .circle(x, y, 24)
+      .fill({ color: tone, alpha: 0.3 })
+      .stroke({ width: 3, color: tone, alpha: 0.7 });
+  }
+  for (const direction of aim.directions) {
+    const [x, y] = center(direction.cell);
+    graphics
+      .circle(x, y, direction.active ? 8 : 5)
+      .fill({ color: direction.active ? colorOf('bone') : tone, alpha: 0.9 });
+  }
+  for (const creature of aim.hitCreatures) {
+    const [x, y] = center(creature.cell);
+    graphics
+      .circle(x, y, RETICLE_RADIUS)
+      .stroke({ width: 3, color: colorOf('danger') });
+  }
+  if (aim.pinned !== null) {
+    const [x, y] = center(aim.pinned);
+    graphics.circle(x, y, 17).stroke({ width: 3, color: colorOf('bone') });
+  }
+  for (const entry of aim.protect) {
+    const [x, y] = center(entry.cell);
+    graphics
+      .circle(x + 21, y - 21, 10)
+      .fill({ color: entry.on ? colorOf('bone') : colorOf('ground'), alpha: 1 })
+      .stroke({ width: 3, color: entry.on ? tone : colorOf('bone') });
+    if (entry.on) {
+      graphics
+        .circle(x, y, RETICLE_RADIUS)
+        .stroke({ width: 3, color: colorOf('mist') });
+      graphics
+        .moveTo(x + 17, y - 21)
+        .lineTo(x + 20, y - 17)
+        .lineTo(x + 26, y - 25)
+        .stroke({ width: 2, color: colorOf('table') });
+    }
+  }
+}
+
+function drawAfterCast(graphics: Graphics, overlay: Overlay): void {
+  const tone = colorOf(overlay.tone);
+  for (const cell of overlay.afterCast) {
+    graphics
+      .rect(cell[0] * CELL_SIZE, cell[1] * CELL_SIZE, CELL_SIZE, CELL_SIZE)
+      .fill({ color: tone, alpha: 0.08 });
+    drawCellEdge(graphics, cell, tone, false);
   }
 }
 
@@ -120,7 +250,10 @@ export function renderOverlay(stage: Container, overlay: Overlay): void {
   drawHover(graphics, overlay);
   drawRoute(graphics, overlay);
   drawReticles(graphics, overlay);
+  drawAim(graphics, overlay);
+  drawAfterCast(graphics, overlay);
   drawFocus(graphics, overlay);
   layer.addChild(graphics);
+  drawDarts(layer, graphics, overlay);
   stage.addChild(layer);
 }

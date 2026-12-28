@@ -352,6 +352,10 @@
           "title": "Label",
           "type": "string"
         },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
         "sculpt_max": {
           "default": 0,
           "title": "Sculpt Max",
@@ -399,6 +403,7 @@
       "required": [
         "type",
         "label",
+        "name",
         "cost",
         "spell",
         "slot",
@@ -1389,6 +1394,36 @@
           "title": "Count",
           "type": "object"
         },
+        "creature_types": {
+          "items": {
+            "enum": [
+              "aberration",
+              "beast",
+              "celestial",
+              "construct",
+              "dragon",
+              "elemental",
+              "fey",
+              "fiend",
+              "giant",
+              "humanoid",
+              "monstrosity",
+              "ooze",
+              "plant",
+              "undead"
+            ],
+            "type": "string"
+          },
+          "title": "Creature Types",
+          "type": "array"
+        },
+        "cure_conditions": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Cure Conditions",
+          "type": "array"
+        },
         "cures": {
           "additionalProperties": {
             "items": {
@@ -1398,6 +1433,23 @@
           },
           "title": "Cures",
           "type": "object"
+        },
+        "damage": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Damage"
+        },
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
         },
         "distinct": {
           "default": false,
@@ -1417,6 +1469,18 @@
           "title": "Effect",
           "type": "string"
         },
+        "heal": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Heal"
+        },
         "label": {
           "title": "Label",
           "type": "string"
@@ -1425,9 +1489,19 @@
           "title": "Level",
           "type": "integer"
         },
+        "name": {
+          "default": "",
+          "title": "Name",
+          "type": "string"
+        },
         "range_ft": {
           "title": "Range Ft",
           "type": "integer"
+        },
+        "school": {
+          "default": "",
+          "title": "School",
+          "type": "string"
         },
         "shape": {
           "anyOf": [
@@ -1446,6 +1520,23 @@
           ],
           "default": null,
           "title": "Shape"
+        },
+        "side": {
+          "anyOf": [
+            {
+              "enum": [
+                "enemy",
+                "ally",
+                "any"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Side"
         },
         "size_ft": {
           "anyOf": [
@@ -1510,7 +1601,15 @@
         "size_ft",
         "range_ft",
         "cures",
-        "effect"
+        "creature_types",
+        "side",
+        "cure_conditions",
+        "effect",
+        "name",
+        "school",
+        "description",
+        "damage",
+        "heal"
       ],
       "title": "CastOption",
       "type": "object"
@@ -2011,6 +2110,13 @@
           "title": "Resources",
           "type": "object"
         },
+        "resources_max": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "title": "Resources Max",
+          "type": "object"
+        },
         "speed_ft": {
           "title": "Speed Ft",
           "type": "integer"
@@ -2023,6 +2129,7 @@
         "abilities",
         "speed_ft",
         "resources",
+        "resources_max",
         "items",
         "death_saves",
         "attacks",
@@ -2069,6 +2176,26 @@
           },
           "title": "Conditions",
           "type": "array"
+        },
+        "creature_type": {
+          "enum": [
+            "aberration",
+            "beast",
+            "celestial",
+            "construct",
+            "dragon",
+            "elemental",
+            "fey",
+            "fiend",
+            "giant",
+            "humanoid",
+            "monstrosity",
+            "ooze",
+            "plant",
+            "undead"
+          ],
+          "title": "Creature Type",
+          "type": "string"
         },
         "dead": {
           "title": "Dead",
@@ -2135,6 +2262,7 @@
         "name",
         "party",
         "kind",
+        "creature_type",
         "position",
         "conditions",
         "health",

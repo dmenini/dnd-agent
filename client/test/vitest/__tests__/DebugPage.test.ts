@@ -18,9 +18,7 @@ function setup() {
   setActivePinia(createPinia());
   const store = useGameStore();
   store.prompt = { promptId: 7, pending: PENDING };
-  const chooseSpy = vi
-    .spyOn(store, 'choose')
-    .mockImplementation(() => undefined);
+  const chooseSpy = vi.spyOn(store, 'choose').mockImplementation(() => true);
   vi.spyOn(store, 'connect').mockImplementation(() => undefined);
   const wrapper = mount(DebugPage);
   return { wrapper, chooseSpy };

@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from dnd.content import Ability, ActionDef, Cell
+from dnd.content import Ability, ActionDef, Cell, CreatureType
 from dnd.engine.choices import PendingChoice
 from dnd.engine.predicates import condition_ids
 from dnd.engine.profiles import AttackProfile, attack_profiles
@@ -41,6 +41,7 @@ class CreatureDetails(_Model):
     abilities: dict[Ability, int]
     speed_ft: int
     resources: dict[str, int]
+    resources_max: dict[str, int]
     items: dict[str, int]
     death_saves: DeathSaves
     attacks: list[AttackProfile]
@@ -55,6 +56,7 @@ class CreatureView(_Model):
     name: str
     party: str
     kind: Literal["character", "monster"]
+    creature_type: CreatureType
     position: Cell
     conditions: list[str]
     health: HealthState
@@ -122,6 +124,7 @@ def _details(state: GameState, creature_id: str, party: str, *, debug: bool) -> 
         abilities=dict(creature.abilities),
         speed_ft=speed_ft(state, creature),
         resources=dict(creature.resources),
+        resources_max=dict(creature.max_resources),
         items=dict(creature.items),
         death_saves=creature.death_saves.model_copy(),
         attacks=attack_profiles(creature),
@@ -140,6 +143,7 @@ def _creature_view(
         name=creature.name,
         party=creature.party,
         kind=creature.kind,
+        creature_type=creature.creature_type,
         position=creature.position,
         conditions=condition_ids(state, creature),
         health=health_state(creature.hp, creature.max_hp, dead=creature.dead),

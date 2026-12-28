@@ -42,6 +42,7 @@ const props = withDefaults(
 const emit = defineEmits<{
   hover: [cell: Cell | null];
   cellClick: [payload: { cell: Cell; shift: boolean }];
+  cellContext: [cell: Cell];
   boardKey: [event: KeyboardEvent];
   boardFocus: [focused: boolean];
   pick: [choice: Choice];
@@ -123,6 +124,14 @@ function onClick(event: MouseEvent): void {
   const cell = cellUnderPointer(event);
   if (cell !== null) {
     emit('cellClick', { cell, shift: event.shiftKey });
+  }
+}
+
+function onContextMenu(event: MouseEvent): void {
+  event.preventDefault();
+  const cell = cellUnderPointer(event);
+  if (cell !== null) {
+    emit('cellContext', cell);
   }
 }
 
@@ -218,6 +227,7 @@ onBeforeUnmount(() => {
     @pointermove="onPointerMove"
     @pointerleave="emit('hover', null)"
     @click="onClick"
+    @contextmenu="onContextMenu"
     @keydown.self="emit('boardKey', $event)"
     @focus="onFocus"
     @blur="emit('boardFocus', false)"

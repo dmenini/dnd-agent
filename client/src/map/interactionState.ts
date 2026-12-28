@@ -108,3 +108,22 @@ export function resolveClick(input: ClickInput): ClickOutcome {
     ? { type: 'waypoint', cell }
     : { type: 'none' };
 }
+
+export type AimClickOutcome =
+  { type: 'pin'; cell: Cell } | { type: 'confirm' } | { type: 'none' };
+
+/** A click on a legal cell pins the aim; a click on the pinned cell confirms it; an illegal cell does nothing. */
+export function resolveAimClick(input: {
+  cell: Cell;
+  legal: boolean;
+  pinned: Cell | null;
+}): AimClickOutcome {
+  const { cell, legal, pinned } = input;
+  if (!legal) {
+    return { type: 'none' };
+  }
+  if (pinned !== null && pinned[0] === cell[0] && pinned[1] === cell[1]) {
+    return { type: 'confirm' };
+  }
+  return { type: 'pin', cell };
+}

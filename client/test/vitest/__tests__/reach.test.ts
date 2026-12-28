@@ -122,22 +122,22 @@ const TEXT_CASES: [string, CellVerdict, string | null][] = [
   [
     'feet only',
     { kind: 'reach', feet: 10, provokes: [], endsNextTo: [] },
-    `10 ft · ${STRINGS.board.clickToMove}`
+    `10 ft, ${STRINGS.board.clickToMove}`
   ],
   [
     'provokes',
     { kind: 'reach', feet: 20, provokes: ['wolf_1'], endsNextTo: [] },
-    '20 ft · provokes Wolf 1'
+    '20 ft, provokes Wolf 1'
   ],
   [
     'ends next to',
     { kind: 'reach', feet: 5, provokes: [], endsNextTo: ['bandit_1'] },
-    '5 ft · ends next to Bandit 1'
+    '5 ft, ends next to Bandit 1'
   ],
   [
     'both',
     { kind: 'reach', feet: 20, provokes: ['wolf_1'], endsNextTo: ['bandit_1'] },
-    '20 ft · provokes Wolf 1 · ends next to Bandit 1'
+    '20 ft, provokes Wolf 1, ends next to Bandit 1'
   ],
   ['out', { kind: 'out' }, STRINGS.board.outOfReach],
   ['none', { kind: 'none' }, null]

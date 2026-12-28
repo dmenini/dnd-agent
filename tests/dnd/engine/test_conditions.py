@@ -152,6 +152,7 @@ def test_cure_offers_only_targets_with_a_listed_condition(content: ContentDB, ar
     (option,) = cast_options(state, state.creatures["wren"])
     assert option.targets == ["aria"]
     assert option.cures == {"aria": ["poisoned", "paralyzed"]}
+    assert option.cure_conditions == ["poisoned", "paralyzed"]
 
 
 def test_cure_is_not_offered_without_a_condition_to_cure(content: ContentDB, arena_content: Callable) -> None:

@@ -236,10 +236,11 @@ export function createGameStore(
       transmit({ type: 'join', game_id: id });
     }
 
-    function choose(choice: Choice): void {
+    /** Answers the open prompt; false when nothing was sent. */
+    function choose(choice: Choice): boolean {
       if (!prompt.value) {
         fail('no_prompt', 'There is no choice to answer right now');
-        return;
+        return false;
       }
       const sent = transmit({
         type: 'choose',
@@ -249,6 +250,7 @@ export function createGameStore(
       if (sent) {
         prompt.value = null;
       }
+      return sent;
     }
 
     /** Sends a line; false when nothing was sent. The input keeps the text until `acceptedSay` echoes it. */

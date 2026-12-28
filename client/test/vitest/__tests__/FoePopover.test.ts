@@ -6,29 +6,35 @@ import type { Chip } from '../../../src/screen/chips';
 const CHIPS: Chip[] = [
   {
     key: 1,
-    label: 'Longbow · Wolf 1',
+    label: 'Longbow',
     cost: 'action',
     mode: 'advantage',
+    group: 'action',
+    tag: null,
     choice: {
       type: 'attack',
       attack: 'longbow',
       target: 'wolf_1',
       bonus: false,
       reckless: false
-    }
+    },
+    intent: null
   },
   {
     key: 2,
-    label: 'Shortsword · Wolf 1',
+    label: 'Shortsword',
     cost: 'action',
     mode: null,
+    group: 'action',
+    tag: null,
     choice: {
       type: 'attack',
       attack: 'shortsword',
       target: 'wolf_1',
       bonus: false,
       reckless: false
-    }
+    },
+    intent: null
   }
 ];
 
@@ -44,7 +50,7 @@ it('FoePopover lists a button per chip with its key, cost and mode', () => {
   const entries = wrapper.findAll('[data-test="popover-entry"]');
   expect(entries).toHaveLength(2);
   expect(entries[0]!.text()).toContain('1');
-  expect(entries[0]!.text()).toContain('Longbow · Wolf 1');
+  expect(entries[0]!.text()).toContain('Longbow');
   expect(entries[0]!.text()).toContain('action');
   expect(entries[0]!.text()).toContain('advantage');
   expect(entries[1]!.text()).not.toContain('advantage');

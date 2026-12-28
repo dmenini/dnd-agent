@@ -130,6 +130,7 @@ CAST_SELF = CastOption(
 )
 AIM = AimOption(
     label="Aim Shatter",
+    name="Shatter",
     cost="action",
     spell="shatter",
     slot=2,

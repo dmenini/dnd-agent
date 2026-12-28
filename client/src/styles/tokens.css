@@ -16,6 +16,9 @@
   --color-verd: #86b5a9;
   --color-verd-deep: #3e5f58;
   --color-verd-fill: #7fa99e;
+  --color-mist: #a99cc8;
+  --color-mist-deep: #4b4463;
+  --color-mist-fill: #9a8dbb;
   --color-foe: #c2564a;
   --color-foe-deep: #4a2622;
   --color-foe-ink: #f6dcd6;
@@ -48,6 +51,9 @@
   --wash-verd:
     linear-gradient(rgba(134, 181, 169, 0.16), rgba(134, 181, 169, 0.16)),
     #262826;
+  --wash-mist:
+    linear-gradient(rgba(169, 156, 200, 0.16), rgba(169, 156, 200, 0.16)),
+    #28262b;
   --wash-foe:
     linear-gradient(rgba(194, 86, 74, 0.13), rgba(194, 86, 74, 0.13)), #2a2321;
   --wash-plain: #2a2622;
@@ -59,6 +65,9 @@
   --surface-chip-hover: #3a342f;
   --surface-input: #1f1c19;
   --ink-narration: #efe4d3;
+  --ink-mist: #d9d0ee;
+  --surface-tray: #302c31;
+  --surface-banner-cast: #3f3a4a;
   --line: rgba(236, 227, 214, 0.1);
   --line-strong: rgba(236, 227, 214, 0.2);
   --shadow-raised: 0 4px 12px rgba(0, 0, 0, 0.28);

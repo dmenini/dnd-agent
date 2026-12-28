@@ -7,9 +7,11 @@ import type {
   PartyView,
   PendingChoice
 } from '../../../src/protocol/protocol';
-import { buildChips } from '../../../src/screen/chips';
+import { foeChoiceChips } from '../../../src/screen/chips';
 import { nameLookup } from '../../../src/screen/creatures';
+import { buildChips } from '../../../src/screen/chips';
 import { useBoardInteraction } from '../../../src/screen/useBoardInteraction';
+import { useCastFlow } from '../../../src/screen/useCastFlow';
 import { STRINGS } from '../../../src/strings';
 import { makeCreature, makeFoe, makeView } from '../factories';
 
@@ -77,7 +79,7 @@ function setup(
   const pending = ref<PendingChoice | null>(turnPending(options.kind));
   const promptId = ref<number | null>(options.promptId ?? 1);
   const nameOf = ref((id: string) => nameLookup(view.value!)(id));
-  const chips = ref(buildChips(pending.value, nameOf.value, false));
+  const foeChips = ref(foeChoiceChips(pending.value));
   const store = reactive({
     movePreview: null as MovePreviewMessage | null,
     previewFailures: 0,
@@ -89,7 +91,7 @@ function setup(
     view,
     pending,
     promptId,
-    chips,
+    foeChips,
     nameOf,
     store,
     choose: (choice) => chosen.push(choice)
@@ -113,7 +115,7 @@ function setup(
     view,
     pending,
     promptId,
-    chips,
+    foeChips,
     store,
     chosen,
     rest,
@@ -133,9 +135,7 @@ afterEach(() => {
 it('hover over a reachable cell shows the cost label from local data', () => {
   const { board } = setup();
   board.onHover([1, 2]);
-  expect(board.label.value).toBe(
-    '5 ft · provokes Wolf 1 · ends next to Wolf 1'
-  );
+  expect(board.label.value).toBe('5 ft, provokes Wolf 1, ends next to Wolf 1');
 });
 
 it('hover over a far cell shows out of reach and a click sends nothing', () => {
@@ -173,8 +173,8 @@ it('a click on a foe selects it and sends nothing', () => {
   expect(chosen).toEqual([]);
   expect(board.popover.value?.foeName).toBe('Wolf 1');
   expect(board.popover.value?.chips.map((chip) => chip.label)).toEqual([
-    'Longbow · Wolf 1',
-    'Shortsword · Wolf 1'
+    'Longbow',
+    'Shortsword'
   ]);
   expect(board.overlay.value.reticles[0]?.state).toBe('selected');
 });
@@ -182,7 +182,7 @@ it('a click on a foe selects it and sends nothing', () => {
 it('a popover entry sends the attack choice and closes the popover', () => {
   const { board, chosen } = setup();
   board.onCellClick({ cell: [3, 1], shift: false });
-  board.onPick(board.popover.value!.chips[1]!.choice);
+  board.onPick(board.popover.value!.chips[1]!.choice!);
   expect(chosen).toEqual([
     {
       type: 'attack',
@@ -232,7 +232,7 @@ it('with waypoints the label waits for the preview reply and then uses its cost'
     15,
     ['wolf_1']
   );
-  expect(board.label.value).toBe('15 ft · provokes Wolf 1');
+  expect(board.label.value).toBe('15 ft, provokes Wolf 1');
 });
 
 it('the move choice carries the waypoints', () => {
@@ -305,7 +305,7 @@ it('a finished fight makes the board inert', () => {
 });
 
 it('the popover closes when the selected foe stops being a target', async () => {
-  const { board, view, chips } = setup();
+  const { board, view, foeChips } = setup();
   board.onCellClick({ cell: [3, 1], shift: false });
   expect(board.popover.value).not.toBeNull();
   view.value = makeBoardView({
@@ -314,7 +314,7 @@ it('the popover closes when the selected foe stops being a target', async () => 
       makeFoe({ id: 'wolf_1', position: [3, 1], dead: true })
     ]
   });
-  chips.value = [];
+  foeChips.value = new Map();
   await nextTick();
   expect(board.popover.value).toBeNull();
 });
@@ -462,4 +462,360 @@ it('a pointer resting inside one square does not restart the rest delay', () => 
   board.onHover([1, 2]);
   vi.advanceTimersByTime(REST_MS * 0.6);
   expect(store.previewMove).toHaveBeenCalledTimes(1);
+});
+
+function castSetup(castOverrides: object = {}) {
+  const pending = ref<PendingChoice | null>({
+    actor: 'aria',
+    kind: 'turn',
+    options: [
+      {
+        type: 'move',
+        label: 'Move',
+        cost: 'movement',
+        reachable: { '1,1': 0, '1,2': 5 },
+        tactics: {}
+      },
+      {
+        type: 'cast',
+        cost: 'action',
+        label: 'Cast Fire Bolt',
+        name: 'Fire Bolt',
+        spell: 'fire_bolt',
+        level: 0,
+        slots: [],
+        target: 'creature',
+        targets: ['wolf_1'],
+        count: {},
+        shape: null,
+        size_ft: null,
+        range_ft: 15,
+        school: 'evocation',
+        description: '',
+        damage: '1d10 fire',
+        cures: {},
+        creature_types: [],
+        cure_conditions: [],
+        side: 'enemy',
+        distinct: false,
+        effect: 'damage',
+        heal: null,
+        ...castOverrides
+      }
+    ]
+  } as unknown as PendingChoice);
+  const view = ref<PartyView | null>(
+    makeBoardView({
+      creatures: [
+        makeCreature({ id: 'aria', position: [1, 1] }),
+        makeFoe({ id: 'wolf_1', position: [3, 1] }),
+        makeFoe({ id: 'wolf_2', name: 'Wolf 2', position: [5, 3] })
+      ]
+    })
+  );
+  const promptId = ref<number | null>(1);
+  const nameOf = ref((id: string) => nameLookup(view.value!)(id));
+  const chosen: Choice[] = [];
+  const choose = (choice: Choice) => {
+    chosen.push(choice);
+    return true;
+  };
+  const cast = useCastFlow({ view, pending, promptId, nameOf, choose });
+  const board = useBoardInteraction({
+    view,
+    pending,
+    promptId,
+    foeChips: ref(foeChoiceChips(pending.value)),
+    nameOf,
+    store: reactive({
+      movePreview: null,
+      previewFailures: 0,
+      previewEpoch: 0,
+      previewMove: vi.fn(() => true)
+    }),
+    choose,
+    cast
+  });
+  cast.begin(buildChips(pending.value, nameOf.value, false)[0]!);
+  return { board, cast, chosen };
+}
+
+it('while_casting_a_click_on_a_square_does_not_move', () => {
+  const { board, chosen } = castSetup();
+  board.onCellClick({ cell: [1, 2], shift: false });
+  expect(chosen).toEqual([]);
+});
+
+it('while_casting_a_click_picks_a_legal_foe_and_a_right_click_drops_it', () => {
+  const { board, cast } = castSetup();
+  board.onCellClick({ cell: [3, 1], shift: false });
+  expect(cast.state.value?.targets).toEqual(['wolf_1']);
+  board.onCellContext([3, 1]);
+  expect(cast.state.value?.targets).toEqual([]);
+  board.onCellClick({ cell: [5, 3], shift: false });
+  expect(cast.state.value?.targets).toEqual([]);
+});
+
+it('while_casting_only_legal_foes_get_a_reticle_and_far_foes_say_why', () => {
+  const { board } = castSetup();
+  expect(board.overlay.value.reticles.map((reticle) => reticle.id)).toEqual([
+    'wolf_1'
+  ]);
+  board.onHover([5, 3]);
+  expect(board.label.value).toBe('Out of range: 20 ft of 15');
+});
+
+it('while_casting_escape_closes_the_intent', () => {
+  const { board, cast } = castSetup();
+  board.onEscape();
+  expect(cast.mode.value).toBe('idle');
+});
+
+it('while_aiming_enter_on_the_board_confirms_when_the_focus_is_not_a_legal_cell', () => {
+  const pending = ref<PendingChoice | null>({
+    actor: 'aria',
+    kind: 'aim',
+    options: [
+      {
+        type: 'aim',
+        cost: 'action',
+        label: 'Shatter',
+        spell: 'shatter',
+        slot: 2,
+        template: [[0, 0]],
+        aims: { '3,1': [] },
+        cells: {},
+        sculpt_max: 0
+      },
+      { type: 'cancel', cost: 'free', label: 'Cancel' }
+    ]
+  } as unknown as PendingChoice);
+  const view = ref<PartyView | null>(makeBoardView());
+  const promptId = ref<number | null>(1);
+  const nameOf = ref((id: string) => id);
+  const chosen: Choice[] = [];
+  const choose = (choice: Choice) => {
+    chosen.push(choice);
+    return true;
+  };
+  const cast = useCastFlow({ view, pending, promptId, nameOf, choose });
+  const board = useBoardInteraction({
+    view,
+    pending,
+    promptId,
+    foeChips: ref(new Map()),
+    nameOf,
+    store: reactive({
+      movePreview: null,
+      previewFailures: 0,
+      previewEpoch: 0,
+      previewMove: vi.fn(() => true)
+    }),
+    choose,
+    cast
+  });
+  const press = () =>
+    board.onBoardKey({
+      key: 'Enter',
+      shiftKey: false,
+      preventDefault: () => undefined
+    } as KeyboardEvent);
+  board.onCellClick({ cell: [3, 1], shift: false });
+  expect(cast.aim.value.at).toEqual([3, 1]);
+  press();
+  expect(chosen).toEqual([{ type: 'aim', at: [3, 1], sculpt: [] }]);
+});
+
+it('while_casting_enter_on_a_picked_foe_confirms_when_the_count_is_exact', () => {
+  const { board, chosen } = castSetup();
+  const press = (key: string) =>
+    board.onBoardKey({
+      key,
+      shiftKey: false,
+      preventDefault: () => undefined
+    } as KeyboardEvent);
+  press('ArrowRight');
+  press('ArrowRight');
+  press('Enter');
+  expect(chosen).toEqual([
+    {
+      type: 'cast',
+      spell: 'fire_bolt',
+      slot: null,
+      targets: ['wolf_1'],
+      condition: null
+    }
+  ]);
+});
+
+function aimBoardSetup(sculptMax: number) {
+  const pending = ref<PendingChoice | null>({
+    actor: 'aria',
+    kind: 'aim',
+    options: [
+      {
+        type: 'aim',
+        cost: 'action',
+        label: 'Shatter',
+        spell: 'shatter',
+        slot: 2,
+        template: [[0, 0]],
+        aims: { '3,1': [] },
+        cells: {},
+        sculpt_max: sculptMax
+      },
+      { type: 'cancel', cost: 'free', label: 'Cancel' }
+    ]
+  } as unknown as PendingChoice);
+  const view = ref<PartyView | null>(
+    makeBoardView({
+      creatures: [
+        makeCreature({ id: 'aria', position: [1, 1] }),
+        makeCreature({ id: 'bram', name: 'Bram', position: [3, 1] })
+      ]
+    })
+  );
+  const promptId = ref<number | null>(1);
+  const nameOf = ref((id: string) => id);
+  const chosen: Choice[] = [];
+  const choose = (choice: Choice) => {
+    chosen.push(choice);
+    return true;
+  };
+  const cast = useCastFlow({ view, pending, promptId, nameOf, choose });
+  const board = useBoardInteraction({
+    view,
+    pending,
+    promptId,
+    foeChips: ref(new Map()),
+    nameOf,
+    store: reactive({
+      movePreview: null,
+      previewFailures: 0,
+      previewEpoch: 0,
+      previewMove: vi.fn(() => true)
+    }),
+    choose,
+    cast
+  });
+  return { board, cast, chosen };
+}
+
+it('right_click_on_an_ally_in_the_pinned_area_toggles_protect', () => {
+  const { board, cast } = aimBoardSetup(1);
+  board.onCellClick({ cell: [3, 1], shift: false });
+  board.onCellContext([3, 1]);
+  expect(cast.aim.value.sculpt).toEqual(['bram']);
+  board.onCellContext([3, 1]);
+  expect(cast.aim.value.sculpt).toEqual([]);
+});
+
+it('a_plain_click_on_a_pinned_cell_with_an_ally_confirms_the_aim', () => {
+  const { board, chosen } = aimBoardSetup(1);
+  board.onCellClick({ cell: [3, 1], shift: false });
+  board.onCellClick({ cell: [3, 1], shift: false });
+  expect(chosen).toEqual([{ type: 'aim', at: [3, 1], sculpt: [] }]);
+});
+
+it('while_casting_enter_on_an_unpicked_foe_confirms_when_all_darts_are_placed', () => {
+  const { board, cast, chosen } = castSetup({
+    spell: 'magic_missile',
+    level: 1,
+    slots: [1],
+    target: 'creatures',
+    targets: ['wolf_1', 'wolf_2'],
+    count: { 1: 2 }
+  });
+  const press = (key: string) =>
+    board.onBoardKey({
+      key,
+      shiftKey: false,
+      preventDefault: () => undefined
+    } as KeyboardEvent);
+  board.onCellClick({ cell: [3, 1], shift: false });
+  expect(cast.state.value?.slot).toBe(1);
+  board.onCellClick({ cell: [3, 1], shift: false });
+  expect(cast.state.value?.targets).toEqual(['wolf_1', 'wolf_1']);
+  for (const key of ['ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowRight']) {
+    press(key);
+  }
+  press('ArrowDown');
+  press('ArrowDown');
+  press('Enter');
+  expect(chosen.length).toBe(1);
+});
+
+const BLESS = {
+  spell: 'bless',
+  name: 'Bless',
+  label: 'Cast Bless',
+  level: 1,
+  slots: [1],
+  target: 'creatures',
+  distinct: true,
+  side: 'ally',
+  effect: 'buff',
+  count: { 1: 3 },
+  targets: ['aria', 'wolf_1', 'wolf_2'],
+  range_ft: 60,
+  damage: null
+};
+
+function pressKey(board: ReturnType<typeof castSetup>['board'], key: string) {
+  board.onBoardKey({
+    key,
+    shiftKey: false,
+    preventDefault: () => undefined
+  } as KeyboardEvent);
+}
+
+it('while_casting_a_distinct_spell_enter_on_a_picked_target_casts_with_one_pick', () => {
+  const { board, chosen } = castSetup(BLESS);
+  board.onCellClick({ cell: [3, 1], shift: false });
+  pressKey(board, 'ArrowRight');
+  pressKey(board, 'ArrowRight');
+  pressKey(board, 'Enter');
+  expect(chosen).toEqual([
+    {
+      type: 'cast',
+      spell: 'bless',
+      slot: 1,
+      targets: ['wolf_1'],
+      condition: null
+    }
+  ]);
+});
+
+it('while_casting_a_distinct_spell_enter_on_a_new_target_picks_it', () => {
+  const { board, chosen, cast } = castSetup(BLESS);
+  board.onCellClick({ cell: [3, 1], shift: false });
+  pressKey(board, 'ArrowDown');
+  pressKey(board, 'ArrowDown');
+  pressKey(board, 'ArrowDown');
+  pressKey(board, 'ArrowRight');
+  pressKey(board, 'ArrowRight');
+  pressKey(board, 'ArrowRight');
+  pressKey(board, 'ArrowRight');
+  pressKey(board, 'Enter');
+  expect(chosen).toEqual([]);
+  expect(cast.state.value?.targets).toEqual(['wolf_1', 'wolf_2']);
+});
+
+it('hover_label_on_a_distinct_spell_never_talks_about_darts', () => {
+  const { board } = castSetup(BLESS);
+  board.onHover([3, 1]);
+  expect(board.label.value).toBe('Click to pick');
+  board.onCellClick({ cell: [3, 1], shift: false });
+  expect(board.label.value).toBe('Click to remove');
+});
+
+it('hover_label_keeps_the_dart_text_for_a_repeating_spell', () => {
+  const { board } = castSetup({
+    ...BLESS,
+    spell: 'magic_missile',
+    distinct: false,
+    effect: 'damage'
+  });
+  board.onHover([3, 1]);
+  expect(board.label.value).toBe('Click to add a dart');
 });

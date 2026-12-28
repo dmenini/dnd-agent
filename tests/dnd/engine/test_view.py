@@ -224,3 +224,16 @@ def test_condition_end_hides_what_an_enemy_applied(arena: Arena, caster: str, sh
     debug = {creature.id: creature for creature in party_view(state, "hero", debug=True).creatures}
     assert debug["bram"].details is not None
     assert debug["bram"].details.condition_ends[0].end == ConditionEndPoint(of=caster, at="start", round=4)
+
+
+def test_details_carry_the_maximum_resources_after_spending(arena: Arena) -> None:
+    state, _ = arena(ROWS, [("hero", "wren", "character", "wren", (1, 1)), WOLF])
+    wren = state.creatures["wren"]
+    full = dict(wren.resources)
+    wren.resources["spell_slot_1"] = 0
+    view = party_view(state, "hero")
+    own = {creature.id: creature for creature in view.creatures}["wren"].details
+    assert own is not None
+    assert own.resources["spell_slot_1"] == 0
+    assert own.resources_max == full
+    assert own.resources_max["spell_slot_1"] > 0

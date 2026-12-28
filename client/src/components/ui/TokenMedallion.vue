@@ -50,6 +50,9 @@ withDefaults(
 .tone-ember {
   --ring: var(--color-ember);
 }
+.tone-mist {
+  --ring: var(--color-mist);
+}
 .tone-verd {
   --ring: var(--color-verd);
 }

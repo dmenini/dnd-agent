@@ -1,6 +1,10 @@
 import { expect, it } from 'vitest';
 import type { PendingChoice } from '../../../src/protocol/protocol';
-import { buildChips, endTurnChoice } from '../../../src/screen/chips';
+import {
+  buildChips,
+  endTurnChoice,
+  foeChoiceChips
+} from '../../../src/screen/chips';
 
 const NAMES: Record<string, string> = { wolf_1: 'Wolf 1', wolf_2: 'Wolf 2' };
 const nameOf = (id: string) => NAMES[id] ?? id;
@@ -30,25 +34,85 @@ it('buildChips_skips_move_and_end_turn', () => {
   expect(chips).toEqual([]);
 });
 
-it('buildChips_makes_one_chip_per_attack_target', () => {
+it('buildChips_makes_one_chip_per_attack', () => {
   const chips = buildChips(pendingWith(ATTACK), nameOf, false);
-  expect(chips.map((chip) => chip.label)).toEqual([
-    'Longsword · Wolf 1',
-    'Longsword · Wolf 2'
-  ]);
-  expect(chips[0]!.choice).toEqual({
-    type: 'attack',
-    attack: 'longsword',
-    target: 'wolf_1',
-    bonus: false,
-    reckless: false
-  });
-  expect(chips[0]!.cost).toBe('action');
+  expect(chips.map((chip) => chip.label)).toEqual(['Longsword']);
+  expect(chips[0]!.choice).toBeNull();
+  expect(chips[0]!.intent).toMatchObject({ kind: 'attack' });
+  expect(chips[0]!.group).toBe('action');
 });
 
-it('buildChips_carries_the_advantage_mode', () => {
+it('buildChips_hides_the_action_cost', () => {
+  const dodge = { type: 'dodge', cost: 'action', label: 'Dodge' };
+  const bonus = { type: 'dash', cost: 'bonus_action', label: 'Dash' };
+  const chips = buildChips(pendingWith(dodge, bonus), nameOf, false);
+  expect(chips.map((chip) => chip.cost)).toEqual(['', 'bonus action']);
+});
+
+const CAST = {
+  type: 'cast',
+  cost: 'action',
+  label: 'Cast Fire Bolt',
+  name: 'Fire Bolt',
+  spell: 'fire_bolt',
+  level: 0,
+  slots: [],
+  target: 'creature',
+  targets: ['wolf_1'],
+  range_ft: 120
+};
+
+it.each([
+  [0, 'cantrip'],
+  [1, '1st'],
+  [2, '2nd'],
+  [3, '3rd'],
+  [4, '4th']
+])(
+  'buildChips_puts_spells_after_actions_with_the_level_tag_%s',
+  (level, tag) => {
+    const dodge = { type: 'dodge', cost: 'action', label: 'Dodge' };
+    const decline = { type: 'decline', cost: 'free', label: 'Skip' };
+    const chips = buildChips(
+      pendingWith(decline, { ...CAST, level }, ATTACK, dodge),
+      nameOf,
+      false
+    );
+    expect(chips.map((chip) => [chip.label, chip.group, chip.key])).toEqual([
+      ['Longsword', 'action', 1],
+      ['Dodge', 'action', 2],
+      ['Fire Bolt', 'spell', 3],
+      ['Skip', 'other', 4]
+    ]);
+    expect(chips[2]!.tag).toBe(tag);
+    expect(chips[2]!.intent).toMatchObject({ kind: 'cast' });
+  }
+);
+
+it('foeChoiceChips_lists_direct_choices_per_foe', () => {
+  const use = {
+    type: 'use',
+    cost: 'bonus_action',
+    label: 'Hunters mark',
+    action: 'mark',
+    targets: ['wolf_1']
+  };
+  const byFoe = foeChoiceChips(pendingWith(ATTACK, use, CAST));
+  expect([...byFoe.keys()]).toEqual(['wolf_1', 'wolf_2']);
+  expect(byFoe.get('wolf_1')!.map((chip) => chip.label)).toEqual([
+    'Longsword',
+    'Hunters mark'
+  ]);
+  expect(byFoe.get('wolf_2')![0]).toMatchObject({
+    mode: 'advantage',
+    choice: { type: 'attack', attack: 'longsword', target: 'wolf_2' }
+  });
+  expect(foeChoiceChips(null).size).toBe(0);
+});
+
+it('buildChips_carries_no_mode_on_an_intent_chip', () => {
   const chips = buildChips(pendingWith(ATTACK), nameOf, false);
-  expect(chips.map((chip) => chip.mode)).toEqual([null, 'advantage']);
+  expect(chips.map((chip) => chip.mode)).toEqual([null]);
 });
 
 it('buildChips_has_no_chip_for_a_use_without_targets', () => {
@@ -72,7 +136,7 @@ it('buildChips_keeps_decline_for_a_reaction', () => {
     target: 'wolf_1'
   };
   const chips = buildChips(pendingWith(opportunity, decline), nameOf, false);
-  expect(chips.map((chip) => chip.choice.type)).toEqual([
+  expect(chips.map((chip) => chip.choice?.type)).toEqual([
     'opportunity_attack',
     'decline'
   ]);
@@ -116,21 +180,6 @@ it('buildChips_words_the_cost_for_reading', () => {
   );
 });
 
-it('buildChips_has_no_chip_for_a_cast_option', () => {
-  const cast = {
-    type: 'cast',
-    cost: 'action',
-    label: 'Fire Bolt',
-    spell: 'fire_bolt',
-    level: 0,
-    slots: [],
-    target: 'creature',
-    targets: ['wolf_1'],
-    range_ft: 120
-  };
-  expect(buildChips(pendingWith(cast), nameOf, false)).toEqual([]);
-});
-
 it('buildChips_keeps_cancel_as_a_chip_in_an_aim_step', () => {
   const aim = {
     type: 'aim',
@@ -143,4 +192,11 @@ it('buildChips_keeps_cancel_as_a_chip_in_an_aim_step', () => {
   const cancel = { type: 'cancel', cost: 'free', label: 'Cancel' };
   const chips = buildChips(pendingWith(aim, cancel), nameOf, false);
   expect(chips.map((chip) => chip.choice)).toEqual([{ type: 'cancel' }]);
+});
+
+it('buildChips_names_an_attack_chip_after_the_weapon_not_the_server_label', () => {
+  const attack = { ...ATTACK, label: 'Attack with Longsword' };
+  expect(buildChips(pendingWith(attack), nameOf, false)[0]!.label).toBe(
+    'Longsword'
+  );
 });

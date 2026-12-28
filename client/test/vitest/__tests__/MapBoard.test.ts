@@ -139,11 +139,11 @@ it('MapBoard_shows_the_label_only_when_given_text', async () => {
   const wrapper = await mountBoard(makeView(5));
   expect(wrapper.find('[data-test="board-label"]').exists()).toBe(false);
   await wrapper.setProps({
-    label: '10 ft · click to move',
+    label: '10 ft, click to move',
     overlay: { ...emptyOverlay, hoverCell: [1, 1] }
   });
   expect(wrapper.find('[data-test="board-label"]').text()).toBe(
-    '10 ft · click to move'
+    '10 ft, click to move'
   );
 });
 
@@ -163,16 +163,19 @@ it('MapBoard_shows_the_popover_and_forwards_its_events', async () => {
   const chips: Chip[] = [
     {
       key: 1,
-      label: 'Longbow · Wolf 1',
+      label: 'Longbow',
       cost: 'action',
       mode: null,
+      group: 'action',
+      tag: null,
       choice: {
         type: 'attack',
         attack: 'longbow',
         target: 'wolf_1',
         bonus: false,
         reckless: false
-      }
+      },
+      intent: null
     }
   ];
   await wrapper.setProps({
@@ -191,16 +194,19 @@ it('MapBoard_ignores_keys_pressed_inside_the_popover', async () => {
   const chips: Chip[] = [
     {
       key: 1,
-      label: 'Longbow · Wolf 1',
+      label: 'Longbow',
       cost: 'action',
       mode: null,
+      group: 'action',
+      tag: null,
       choice: {
         type: 'attack',
         attack: 'longbow',
         target: 'wolf_1',
         bonus: false,
         reckless: false
-      }
+      },
+      intent: null
     }
   ];
   await wrapper.setProps({
@@ -237,16 +243,19 @@ it('MapBoard_takes_focus_back_when_the_popover_closes', async () => {
   const chips: Chip[] = [
     {
       key: 1,
-      label: 'Longbow · Wolf 1',
+      label: 'Longbow',
       cost: 'action',
       mode: null,
+      group: 'action',
+      tag: null,
       choice: {
         type: 'attack',
         attack: 'longbow',
         target: 'wolf_1',
         bonus: false,
         reckless: false
-      }
+      },
+      intent: null
     }
   ];
   await wrapper.setProps({
