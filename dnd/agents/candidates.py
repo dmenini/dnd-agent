@@ -187,20 +187,29 @@ def _aim_hits(view: PartyView, grid: GridMap, option: AimOption, actor_id: str, 
     )
 
 
+def _ranked_hits(view: PartyView, option: AimOption, actor_id: str) -> list[tuple[str, _AimHits]]:
+    """Every aim with its hits, best first: see `score_aims`. Each aim is decoded once."""
+    grid = _view_grid(view)
+    ranked: list[tuple[tuple[int, int, str], str, _AimHits]] = []
+    for key in option.aims.keys() | option.cells.keys():
+        hits = _aim_hits(view, grid, option, actor_id, key)
+        allies = len(hits.sculptable) + len(hits.exposed)
+        ranked.append(
+            ((-(len(hits.enemies) - hits.allies_hit(option.sculpt_max) * _ALLY_PENALTY), allies, key), key, hits)
+        )
+    return [(key, hits) for _, key, hits in sorted(ranked, key=lambda item: item[0])]
+
+
 def score_aims(view: PartyView, option: AimOption, actor_id: str) -> list[tuple[str, int, int]]:
     """(aim key, known enemies hit, known allies in the area), best first.
 
     Allies the caster cannot sculpt (beyond `sculpt_max`, or out of its line of sight) cost a lot. Ties go to fewer
     allies, then the key.
     """
-    grid = _view_grid(view)
-    ranked: list[tuple[tuple[int, int, str], tuple[str, int, int]]] = []
-    for key in option.aims.keys() | option.cells.keys():
-        hits = _aim_hits(view, grid, option, actor_id, key)
-        allies = len(hits.sculptable) + len(hits.exposed)
-        rank = (-(len(hits.enemies) - hits.allies_hit(option.sculpt_max) * _ALLY_PENALTY), allies, key)
-        ranked.append((rank, (key, len(hits.enemies), allies)))
-    return [scored for _, scored in sorted(ranked)]
+    return [
+        (key, len(hits.enemies), len(hits.sculptable) + len(hits.exposed))
+        for key, hits in _ranked_hits(view, option, actor_id)
+    ]
 
 
 def best_aim(
@@ -212,12 +221,10 @@ def best_aim(
     `sculpt_max` of them, all in the caster's line of sight. With `focus`, the best qualifying aim that hits that
     creature wins; else the best qualifying aim.
     """
-    grid = _view_grid(view)
     qualifying = [
         (key, hits)
-        for key, _, _ in score_aims(view, option, actor_id)
-        if len((hits := _aim_hits(view, grid, option, actor_id, key)).enemies) >= _MIN_ENEMIES_HIT
-        and hits.allies_hit(option.sculpt_max) == 0
+        for key, hits in _ranked_hits(view, option, actor_id)
+        if len(hits.enemies) >= _MIN_ENEMIES_HIT and hits.allies_hit(option.sculpt_max) == 0
     ]
     preferred = [item for item in qualifying if focus is not None and focus in item[1].enemies]
     chosen = (preferred or qualifying)[:1]

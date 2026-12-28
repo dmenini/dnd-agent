@@ -74,15 +74,15 @@ def _clear(grid: GridMap, a: Cell, b: Cell) -> bool:
 
 
 @functools.lru_cache(maxsize=16)
-def _wall_sums(grid: GridMap) -> list[list[int]]:
-    """Summed-area table of walls: `sums[y][x]` counts the walls with coordinates below (x, y)."""
+def _wall_sums(grid: GridMap) -> tuple[tuple[int, ...], ...]:
+    """Summed-area table of walls: `sums[y][x]` counts the walls with coordinates below (x, y). Cached, so immutable."""
     sums = [[0] * (grid.width + 1) for _ in range(grid.height + 1)]
     for y in range(grid.height):
         row_count = 0
         for x in range(grid.width):
             row_count += (x, y) in grid.walls
             sums[y + 1][x + 1] = sums[y][x + 1] + row_count
-    return sums
+    return tuple(tuple(row) for row in sums)
 
 
 def walls_in_box(grid: GridMap, a: Cell, b: Cell) -> int:

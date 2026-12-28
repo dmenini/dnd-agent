@@ -1,6 +1,6 @@
 import pytest
 
-from dnd.content.schema.common import Cell
+from dnd.content.schema.common import AreaShape, Cell
 from dnd.engine.areas import DIRECTIONS, Direction, area_cells, blocked_indexes, line_cells, template
 from dnd.engine.geometry import NEIGHBOR_ORDER, GridMap
 
@@ -119,3 +119,24 @@ def test_blocked_indexes_match_area_cells(shape: str, size: int, direction: Dire
         and 0 <= cell[1] < BLOCKING_GRID.height
     )
     assert decoded == area_cells(BLOCKING_GRID, shape, size, origin, direction)
+
+
+def _quarter_turn(cells: tuple[Cell, ...]) -> set[Cell]:
+    """Rotate offsets a quarter turn clockwise on screen (y grows downward): east becomes south."""
+    return {(-y, x) for x, y in cells}
+
+
+@pytest.mark.parametrize("shape", ["cone", "cube"])
+@pytest.mark.parametrize("index", range(len(DIRECTIONS)))
+def test_shapes_turn_with_their_direction(shape: AreaShape, index: int) -> None:
+    turned = DIRECTIONS[(index + 2) % len(DIRECTIONS)]
+    assert set(template(shape, 15, turned)) == _quarter_turn(template(shape, 15, DIRECTIONS[index]))
+
+
+@pytest.mark.parametrize(
+    ("shape", "direction", "message"),
+    [("cone", None, "needs a direction"), ("cube", None, "needs a direction"), ("hexagon", "e", "unknown area shape")],
+)
+def test_template_rejects_bad_input(shape: AreaShape, direction: Direction | None, message: str) -> None:
+    with pytest.raises(ValueError, match=message):
+        template(shape, 15, direction)
