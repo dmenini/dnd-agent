@@ -1,10 +1,12 @@
 import { expect, it } from 'vitest';
 import type {
+  AimOption,
   MovePreviewMessage,
   PartyView,
   PendingChoice
 } from '../../../src/protocol/protocol';
 import {
+  buildAimOverlay,
   buildCastOverlay,
   buildOverlay,
   emptyOverlay
@@ -222,4 +224,97 @@ it('overlay_shows_reticles_only_for_legal_targets_with_dart_counts', () => {
   expect(overlay.darts).toEqual([{ id: 'wolf_1', count: 2 }]);
   expect(overlay.reachCells).toEqual([]);
   expect(overlay.tone).toBe('verd');
+});
+
+const SHATTER: AimOption = {
+  type: 'aim',
+  label: 'Shatter',
+  cost: 'action',
+  spell: 'shatter',
+  slot: 2,
+  template: [
+    [0, 0],
+    [1, 0]
+  ],
+  aims: { '2,1': [], '3,1': [1] },
+  cells: {},
+  sculpt_max: 2
+};
+
+it('overlay_marks_blocked_cells_and_hit_creatures', () => {
+  const overlay = buildAimOverlay({
+    view: VIEW,
+    option: SHATTER,
+    aim: { at: [3, 1], sculpt: ['aria'] },
+    hover: null,
+    focus: null
+  });
+  expect(overlay.aim).toMatchObject({
+    legal: [
+      [2, 1],
+      [3, 1]
+    ],
+    hits: [[3, 1]],
+    blocked: [[4, 1]],
+    pinned: [3, 1],
+    ghost: null,
+    directions: []
+  });
+  const preview = buildAimOverlay({
+    view: VIEW,
+    option: SHATTER,
+    aim: { at: null, sculpt: [] },
+    hover: [2, 1],
+    focus: null
+  });
+  expect(preview.aim!.hits).toEqual([
+    [2, 1],
+    [3, 1]
+  ]);
+  expect(preview.aim!.hitCreatures.map((creature) => creature.id)).toEqual([
+    'wolf_1'
+  ]);
+  expect(preview.aim!.protect).toEqual([]);
+});
+
+it('overlay_offers_protect_switches_for_allies_in_the_area', () => {
+  const view = makeView({
+    active_actor: 'bram',
+    pending: {
+      actor: 'bram',
+      kind: 'aim',
+      options: []
+    } as unknown as PendingChoice,
+    creatures: [
+      makeCreature({ id: 'bram', name: 'Bram', position: [0, 0] }),
+      makeCreature({ id: 'aria', position: [2, 1] }),
+      makeFoe({ id: 'wolf_1', position: [3, 1] })
+    ]
+  });
+  const overlay = buildAimOverlay({
+    view,
+    option: SHATTER,
+    aim: { at: [2, 1], sculpt: ['aria'] },
+    hover: null,
+    focus: null
+  });
+  expect(overlay.aim!.protect).toEqual([
+    { id: 'aria', on: true, cell: [2, 1] }
+  ]);
+});
+
+it('overlay_says_why_a_cell_is_not_a_legal_aim', () => {
+  const caster = makeCreature({ id: 'bram', name: 'Bram', position: [0, 0] });
+  const view = makeView({ active_actor: 'bram', creatures: [caster] });
+  const hover = (cell: [number, number]) =>
+    buildAimOverlay({
+      view,
+      option: SHATTER,
+      aim: { at: null, sculpt: [] },
+      hover: cell,
+      focus: null
+    }).aim!.illegalReason;
+  expect(hover([2, 1])).toBeNull();
+  expect(hover([2, 2])).toBe('No line of sight');
+  expect(hover([9, 9])).toBe('Out of range: 45 ft of 15');
 });

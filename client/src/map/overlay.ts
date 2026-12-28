@@ -1,5 +1,12 @@
-import type { Cell, MovePreviewMessage, PartyView } from '../protocol/protocol';
-import { heroTone, type Tone } from '../screen/creatures';
+import type {
+  AimOption,
+  Cell,
+  MovePreviewMessage,
+  PartyView
+} from '../protocol/protocol';
+import { STRINGS } from '../strings';
+import { blockedCells, hitCells, isLegalAim, legalAimCells } from './aim';
+import { heroTone, isFriendly, type Tone } from '../screen/creatures';
 import type { InteractionState } from './interactionState';
 import { cellVerdict, reachEdges, type Edge, type MoveContext } from './reach';
 import type { FoeTarget } from './targets';
@@ -10,6 +17,19 @@ export interface OverlayRoute {
   path: Cell[];
   destination: Cell;
   provokes: { creatureCell: Cell; markerCell: Cell }[];
+}
+
+/** The aim step of an area or cell spell, as the board draws it. */
+export interface OverlayAim {
+  legal: Cell[];
+  hits: Cell[];
+  blocked: Cell[];
+  pinned: Cell | null;
+  ghost: Cell | null;
+  directions: { cell: Cell; active: boolean }[];
+  hitCreatures: { id: string; cell: Cell }[];
+  protect: { id: string; on: boolean; cell: Cell }[];
+  illegalReason: string | null;
 }
 
 /** Everything the board draws on top of the map: reach, route, reticles and the focus square. */
@@ -23,6 +43,7 @@ export interface Overlay {
   reticles: { id: string; cell: Cell; state: ReticleState }[];
   /** Darts picked per foe while casting; the board draws a count badge on each. */
   darts: { id: string; count: number }[];
+  aim: OverlayAim | null;
   focus: Cell | null;
 }
 
@@ -35,6 +56,7 @@ export const emptyOverlay: Overlay = {
   hoverCell: null,
   reticles: [],
   darts: [],
+  aim: null,
   focus: null
 };
 
@@ -129,6 +151,7 @@ export function buildOverlay(input: {
             : 'idle'
     })),
     darts: [],
+    aim: null,
     focus: boardFocused ? state.focus : null
   };
 }
@@ -160,6 +183,104 @@ export function buildCastOverlay(input: {
     darts: targets
       .filter((target) => target.count > 0)
       .map((target) => ({ id: target.id, count: target.count })),
+    focus
+  };
+}
+
+function distanceFeet(from: Cell, to: Cell): number {
+  return 5 * Math.max(Math.abs(from[0] - to[0]), Math.abs(from[1] - to[1]));
+}
+
+function illegalReasonFor(
+  option: AimOption,
+  caster: Cell,
+  hover: Cell,
+  legal: Cell[]
+): string | null {
+  if (Object.keys(option.aims).length === 0 || isLegalAim(option, hover)) {
+    return null;
+  }
+  const reach = Math.max(...legal.map((cell) => distanceFeet(caster, cell)));
+  const feet = distanceFeet(caster, hover);
+  return feet > reach
+    ? STRINGS.board.outOfRange(feet, reach)
+    : STRINGS.board.noLineOfSight;
+}
+
+/** The overlay at the aim step: legal cells, the area under the pointer or the pinned cell, and who it hits. */
+export function buildAimOverlay(input: {
+  view: PartyView;
+  option: AimOption;
+  aim: { at: Cell | null; sculpt: string[] };
+  hover: Cell | null;
+  focus: Cell | null;
+}): Overlay {
+  const { view, option, aim, hover, focus } = input;
+  const casterId = view.pending?.actor ?? view.active_actor;
+  const caster = view.creatures.find((creature) => creature.id === casterId);
+  const legal = legalAimCells(option);
+  const previewed =
+    hover !== null && isLegalAim(option, hover) ? hover : aim.at;
+  const hits = previewed === null ? [] : hitCells(option, previewed);
+  const inArea = (cell: Cell) => hits.some((hit) => sameCell(hit, cell));
+  const casterCell = caster?.position ?? null;
+  const fromSelf =
+    casterCell !== null &&
+    legal.length > 0 &&
+    Object.keys(option.cells).length > 0 &&
+    legal.every(
+      (cell) =>
+        Math.max(
+          Math.abs(cell[0] - casterCell[0]),
+          Math.abs(cell[1] - casterCell[1])
+        ) <= 1
+    );
+  const creaturesInArea = view.creatures.filter(
+    (creature) => !creature.dead && inArea(creature.position)
+  );
+  return {
+    ...emptyOverlay,
+    tone: caster ? heroTone(view, caster.id) : 'ember',
+    hoverCell: hover,
+    aim: {
+      legal: fromSelf ? [] : legal,
+      hits,
+      blocked: previewed === null ? [] : blockedCells(option, previewed),
+      pinned: aim.at,
+      ghost:
+        previewed !== null &&
+        option.template.length === 1 &&
+        Object.keys(option.cells).length === 0
+          ? previewed
+          : null,
+      directions: fromSelf
+        ? legal.map((cell) => ({
+            cell,
+            active: previewed !== null && sameCell(cell, previewed)
+          }))
+        : [],
+      hitCreatures: creaturesInArea.map((creature) => ({
+        id: creature.id,
+        cell: creature.position
+      })),
+      protect:
+        option.sculpt_max > 0
+          ? creaturesInArea
+              .filter(
+                (creature) =>
+                  isFriendly(view, creature) && creature.id !== casterId
+              )
+              .map((creature) => ({
+                id: creature.id,
+                on: aim.sculpt.includes(creature.id),
+                cell: creature.position
+              }))
+          : [],
+      illegalReason:
+        hover !== null && casterCell !== null
+          ? illegalReasonFor(option, casterCell, hover, legal)
+          : null
+    },
     focus
   };
 }

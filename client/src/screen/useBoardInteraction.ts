@@ -11,6 +11,7 @@ import {
   type PreviewStatus
 } from '../map/interactionState';
 import {
+  buildAimOverlay,
   buildCastOverlay,
   buildOverlay,
   emptyOverlay,
@@ -191,6 +192,16 @@ export function useBoardInteraction(input: {
 
   const overlay = computed<Overlay>(() => {
     if (casting.value && cast !== undefined && view.value) {
+      const option = cast.aimOption.value;
+      if (option !== null) {
+        return buildAimOverlay({
+          view: view.value,
+          option,
+          aim: cast.aim.value,
+          hover: hoveredCell.value,
+          focus: boardFocused.value ? state.value.focus : null
+        });
+      }
       return buildCastOverlay({
         view: view.value,
         targets: cast.reticleTargets.value,
@@ -213,6 +224,9 @@ export function useBoardInteraction(input: {
   const label = computed<string | null>(() => {
     const cell = hoveredCell.value;
     if (casting.value && cast !== undefined) {
+      if (cast.mode.value === 'aim') {
+        return overlay.value.aim?.illegalReason ?? null;
+      }
       const target = cast.reticleTargets.value.find((item) =>
         sameCell(item.cell, cell ?? [-1, -1])
       );
@@ -292,7 +306,14 @@ export function useBoardInteraction(input: {
     const { cell, shift } = payload;
     if (casting.value && cast !== undefined) {
       if (cast.mode.value === 'aim') {
-        cast.clickAimCell(cell);
+        const protectable = overlay.value.aim?.protect.find((entry) =>
+          sameCell(entry.cell, cell)
+        );
+        if (protectable && cast.aim.value.at !== null) {
+          cast.toggleSculpt(protectable.id);
+        } else {
+          cast.clickAimCell(cell);
+        }
       } else {
         const target = cast.reticleTargets.value.find((item) =>
           sameCell(item.cell, cell)
@@ -337,11 +358,21 @@ export function useBoardInteraction(input: {
   }
 
   function onCellContext(cell: Cell): void {
-    const target = cast?.reticleTargets.value.find((item) =>
+    if (!casting.value || cast === undefined) {
+      return;
+    }
+    const protectable = overlay.value.aim?.protect.find((entry) =>
+      sameCell(entry.cell, cell)
+    );
+    if (protectable) {
+      cast.toggleSculpt(protectable.id);
+      return;
+    }
+    const target = cast.reticleTargets.value.find((item) =>
       sameCell(item.cell, cell)
     );
-    if (casting.value && target) {
-      cast?.contextFoe(target.id);
+    if (target) {
+      cast.contextFoe(target.id);
     }
   }
 

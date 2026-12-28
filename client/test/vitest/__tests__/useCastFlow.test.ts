@@ -172,3 +172,73 @@ it('back_steps_to_the_slot_step_and_then_closes_the_intent', () => {
   flow.back();
   expect(flow.mode.value).toBe('idle');
 });
+
+const SHATTER_AIM = {
+  type: 'aim',
+  cost: 'action',
+  label: 'Shatter',
+  spell: 'shatter',
+  slot: 2,
+  template: [[0, 0]],
+  aims: { '2,0': [], '3,0': [] },
+  cells: {},
+  sculpt_max: 2
+};
+const CANCEL = { type: 'cancel', cost: 'free', label: 'Cancel' };
+
+function aimSetup() {
+  return setup({
+    actor: 'wren',
+    kind: 'aim',
+    options: [SHATTER_AIM, CANCEL]
+  } as unknown as PendingChoice);
+}
+
+it('clickAimCell_on_an_illegal_cell_sends_nothing', () => {
+  const { flow, chosen } = aimSetup();
+  flow.clickAimCell([9, 9]);
+  expect(flow.aim.value.at).toBeNull();
+  expect(chosen).toEqual([]);
+});
+
+it('clickAimCell_pins_then_a_second_click_sends_the_aim', () => {
+  const { flow, chosen } = aimSetup();
+  flow.clickAimCell([2, 0]);
+  expect(flow.aim.value.at).toEqual([2, 0]);
+  expect(chosen).toEqual([]);
+  flow.clickAimCell([2, 0]);
+  expect(chosen).toEqual([{ type: 'aim', at: [2, 0], sculpt: [] }]);
+});
+
+it('confirm_sends_an_aim_choice_with_the_sculpt_list', () => {
+  const { flow, chosen } = aimSetup();
+  flow.confirm();
+  expect(chosen).toEqual([]);
+  flow.clickAimCell([3, 0]);
+  flow.toggleSculpt('bram');
+  flow.confirm();
+  expect(chosen).toEqual([{ type: 'aim', at: [3, 0], sculpt: ['bram'] }]);
+});
+
+it('toggleSculpt_stops_at_sculpt_max', () => {
+  const { flow } = aimSetup();
+  flow.toggleSculpt('a');
+  flow.toggleSculpt('b');
+  flow.toggleSculpt('c');
+  expect(flow.aim.value.sculpt).toEqual(['a', 'b']);
+  flow.toggleSculpt('a');
+  expect(flow.aim.value.sculpt).toEqual(['b']);
+});
+
+it('escape_in_aim_sends_cancel', () => {
+  const { flow, chosen } = aimSetup();
+  flow.escape();
+  expect(chosen).toEqual([{ type: 'cancel' }]);
+});
+
+it('the_aim_step_reads_back_as_cancel_in_the_tray', () => {
+  const { flow } = aimSetup();
+  expect(flow.mode.value).toBe('aim');
+  expect(flow.tray.value?.backLabel).toBe('Cancel');
+  expect(flow.casting.value).toMatchObject({ name: 'Shatter', slot: 2 });
+});
