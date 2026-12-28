@@ -63,7 +63,9 @@ def _cast_line(option: CastOption) -> str:
         case "creature":
             return f"{head}, one target from: {', '.join(option.targets) or 'nobody'}"
         case "creatures":
-            counts = ", ".join(f"slot {slot}: {count}" for slot, count in sorted(option.count.items()) if slot)
+            counts = ", ".join(
+                f"{f'slot {slot}' if slot else 'cantrip'}: {count}" for slot, count in sorted(option.count.items())
+            )
             return (
                 f"{head}, give exactly this many target ids ({counts}), the same id may repeat, "
                 f"from: {', '.join(option.targets) or 'nobody'}"
