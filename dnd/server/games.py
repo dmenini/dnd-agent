@@ -9,7 +9,15 @@ from typing import Literal, Protocol
 from uuid import uuid4
 
 from dnd.agents import BasicPolicy, Controller, HumanController, NotYourTurn, Planner, PlanReport
-from dnd.agents.resolver import Ask, Matched, Resolution, TextResolver, choice_in_options, fallback_question
+from dnd.agents.resolver import (
+    Ask,
+    Matched,
+    NoOptionsError,
+    Resolution,
+    TextResolver,
+    choice_in_options,
+    fallback_question,
+)
 from dnd.agents.wiring import npc_controllers
 from dnd.content import Cell, ContentDB
 from dnd.engine import IncompatibleSave, SaveFile, new_game, party_events, party_view, preview_move, replay, save_game
@@ -314,18 +322,19 @@ class Game:
     async def _resolution(self, text: str, prompt: Prompt) -> Resolution | None:
         """The resolver's answer; a question on an unexpected failure; `None` after an `Error` when nothing fits."""
         try:
+            return await self._resolver.resolve(self._resolver_view(), prompt.pending, text)
+        except NoOptionsError:
+            pass  # `fallback_question` found nothing to offer: do not retry it
+        except Exception:
+            logger.exception("the text resolver failed")
             try:
-                return await self._resolver.resolve(self._resolver_view(), prompt.pending, text)
-            except ValueError:
-                raise  # `fallback_question` found no option to offer: do not retry it
-            except Exception:
-                logger.exception("the text resolver failed")
                 return fallback_question(self._resolver_view(), prompt.pending)
-        except ValueError:
-            logger.warning("no option can be offered for the open prompt", exc_info=True)
-            if self._open_prompt is prompt:
-                self._send(Error(code="illegal_choice", message=NO_OPTIONS_MESSAGE))
-            return None
+            except NoOptionsError:
+                pass
+        logger.warning("no option can be offered for the open prompt")
+        if self._open_prompt is prompt:
+            self._send(Error(code="illegal_choice", message=NO_OPTIONS_MESSAGE))
+        return None
 
     async def _send_all(self, connection: Connection, queue: asyncio.Queue[ServerMessage]) -> None:
         while True:

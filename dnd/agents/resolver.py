@@ -73,6 +73,10 @@ class ResolverError(RuntimeError):
     """The text resolver could not produce a resolution."""
 
 
+class NoOptionsError(ValueError):
+    """The pending choice offers no option to ask about."""
+
+
 class FallbackResolver:
     """Use the primary resolver; on any failure or timeout use the fallback. Fallback errors propagate."""
 
@@ -155,7 +159,7 @@ def _first_move(pending: PendingChoice) -> Answer | None:
 def fallback_question(view: PartyView, pending: PendingChoice, text: str = _DEFAULT_QUESTION) -> Ask:
     """Up to three concrete answers from the first options; moves only when nothing else exists.
 
-    Raises ValueError when the pending choice offers nothing to answer with.
+    Raises NoOptionsError when the pending choice offers nothing to answer with.
     """
     names = _names(view)
     answers: list[Answer] = []
@@ -171,7 +175,7 @@ def fallback_question(view: PartyView, pending: PendingChoice, text: str = _DEFA
         answers.append(move)
     if not answers:
         msg = "The pending choice has no option to ask about"
-        raise ValueError(msg)
+        raise NoOptionsError(msg)
     return Ask(question=Question(text=text, answers=answers))
 
 

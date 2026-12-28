@@ -8,7 +8,7 @@ from pytest_mock import MockerFixture
 
 from dnd.agents import BasicPolicy, Controller, NpcController, PlanReport, ScriptedController, TurnPlan
 from dnd.agents.plan import EndTurnStep
-from dnd.agents.resolver import Answer, Ask, Matched, Question, Resolution, TextResolver
+from dnd.agents.resolver import Answer, Ask, Matched, NoOptionsError, Question, Resolution, TextResolver
 from dnd.content import ContentDB
 from dnd.engine import apply, new_game, party_events, party_view, preview_move, replay
 from dnd.engine.choices import AttackChoice, Choice, MoveChoice, MoveOption, PendingChoice, SimpleChoice
@@ -1010,9 +1010,9 @@ async def test_no_option_to_offer_sends_error_without_retry(
 ) -> None:
     failure: Exception = RuntimeError("boom")
     if raised_by_resolver:
-        failure = ValueError("no option")
+        failure = NoOptionsError("no option")
     game, connection = await _say_game(make_registry, FakeResolver(failure))
-    fallback = mocker.patch("dnd.server.games.fallback_question", side_effect=ValueError("no option"))
+    fallback = mocker.patch("dnd.server.games.fallback_question", side_effect=NoOptionsError("no option"))
     game.say("do something")
     await game._chat_task  # type: ignore[misc]
     assert fallback.call_count == (0 if raised_by_resolver else 1)
@@ -1020,6 +1020,18 @@ async def test_no_option_to_offer_sends_error_without_retry(
     assert len(errors) == 1
     assert not any(isinstance(entry, QuestionEntry) for entry in _party_log(game))
     assert _statuses(connection) == [False, True, False]
+
+
+@pytest.mark.asyncio
+async def test_resolver_value_error_is_logged_and_becomes_question(
+    make_registry: RegistryMaker, caplog: pytest.LogCaptureFixture
+) -> None:
+    game, connection = await _say_game(make_registry, FakeResolver(ValueError("validation bug")))
+    game.say("do something")
+    await game._chat_task  # type: ignore[misc]
+    assert "the text resolver failed" in caplog.text
+    assert isinstance(_party_log(game)[-1], QuestionEntry)
+    assert not any(isinstance(message, Error) for message in connection.messages)
 
 
 @pytest.mark.asyncio

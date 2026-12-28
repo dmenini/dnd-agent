@@ -8,6 +8,7 @@ from dnd.agents.resolver import (
     FallbackResolver,
     KeywordTextResolver,
     Matched,
+    NoOptionsError,
     Resolution,
     ResolverError,
     choice_in_options,
@@ -167,7 +168,7 @@ def test_fallback_question_with_only_moves_offers_a_move() -> None:
 
 def test_fallback_question_with_nothing_to_offer_raises() -> None:
     empty = PendingChoice(actor="hero", kind="turn", options=[MoveOption(label="Move", reachable={})])
-    with pytest.raises(ValueError, match="no option"):
+    with pytest.raises(NoOptionsError, match="no option"):
         fallback_question(PartyView.model_construct(creatures=[]), empty)
 
 
