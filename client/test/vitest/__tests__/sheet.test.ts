@@ -54,7 +54,7 @@ it('buildSheet_reads_hp_ac_and_facts', () => {
     ac: 19,
     hp: 22,
     maxHp: 28,
-    facts: ['Longsword +5 · 1d8 + 3', 'Second Wind 1 · Action Surge 1'],
+    facts: ['Longsword +5 1d8 + 3', 'Second Wind 1', 'Action Surge 1'],
     conditions: []
   });
   expect(sheet.hpPercent).toBeCloseTo(78.57, 1);
@@ -108,5 +108,8 @@ it('buildSheet_words_resource_ids_for_reading', () => {
     details: details({ resources: { second_wind: 1, action_surge: 0 } })
   });
   const sheet = buildSheet(makeView({ creatures: [hero] }), 'aria')!;
-  expect(sheet.facts).toContain('Second wind 1 · Action surge 0');
+  expect(sheet.facts).toEqual(
+    expect.arrayContaining(['Second wind 1', 'Action surge 0'])
+  );
+  expect(sheet.facts.join('')).not.toContain('·');
 });

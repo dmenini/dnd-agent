@@ -78,6 +78,9 @@ defineEmits<{ endTurn: []; newFight: [] }>();
 .wash-ember {
   background: var(--wash-ember);
 }
+.wash-mist {
+  background: var(--wash-mist);
+}
 .wash-verd {
   background: var(--wash-verd);
 }

@@ -57,13 +57,13 @@ function signed(value: number): string {
 }
 
 function factsOf(details: NonNullable<CreatureView['details']>): string[] {
-  const facts = details.attacks.map(
-    (attack) => `${attack.name} ${signed(attack.to_hit)} · ${attack.damage}`
+  const attacks = details.attacks.map(
+    (attack) => `${attack.name} ${signed(attack.to_hit)} ${attack.damage}`
   );
   const resources = Object.entries(details.resources).map(
     ([name, left]) => `${humanize(name)} ${left}`
   );
-  return resources.length > 0 ? [...facts, resources.join(' · ')] : facts;
+  return [...attacks, ...resources];
 }
 
 function partyRow(view: PartyView, creature: CreatureView): PartyRow {
