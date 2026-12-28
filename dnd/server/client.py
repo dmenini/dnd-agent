@@ -64,9 +64,10 @@ def option_lines(pending: PendingChoice, names: dict[str, str]) -> list[str]:
     for number, option in enumerate(pending.options, start=1):
         line = f"{number}. {option.label}"
         if isinstance(option, AttackOption | UseOption | CastOption):
-            line += f" -> {_target_names(option.targets, names)}"
+            if option.targets:
+                line += f" -> {_target_names(option.targets, names)}"
             if isinstance(option, CastOption) and option.slots:
-                line += f" (answer: [slot level] target numbers; Enter takes the lowest slot; slots {option.slots})"
+                line += f" (answer: [slot level]{' target numbers' if option.targets else ''}; slots {option.slots})"
         elif isinstance(option, AimOption):
             line += (
                 f" (spell {option.spell}, slot {option.slot}, {len(option.aims) or len(option.cells)} aims, "
