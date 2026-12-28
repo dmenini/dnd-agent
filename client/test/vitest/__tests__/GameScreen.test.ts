@@ -87,25 +87,25 @@ it('GameScreen_restarts_after_a_stale_game_id', async () => {
 it('GameScreen_clicking_a_chip_sends_choose_with_its_choice', async () => {
   const { wrapper, choose } = setup(playing);
   await wrapper.find('[data-test="chip"]').trigger('click');
-  expect(choose).toHaveBeenCalledWith({ type: 'dodge' });
+  expect(choose).toHaveBeenCalledWith({ type: 'dodge', cost: 'action' });
 });
 
 it('GameScreen_clicking_end_turn_sends_the_end_turn_choice', async () => {
   const { wrapper, choose } = setup(playing);
   await wrapper.find('[data-test="end-turn"]').trigger('click');
-  expect(choose).toHaveBeenCalledWith({ type: 'end_turn' });
+  expect(choose).toHaveBeenCalledWith({ type: 'end_turn', cost: 'action' });
 });
 
 it('GameScreen_pressing_a_number_key_sends_the_matching_choice', () => {
   const { choose } = setup(playing);
   window.dispatchEvent(new KeyboardEvent('keydown', { key: '1' }));
-  expect(choose).toHaveBeenCalledWith({ type: 'dodge' });
+  expect(choose).toHaveBeenCalledWith({ type: 'dodge', cost: 'action' });
 });
 
 it('GameScreen_pressing_e_ends_the_turn', () => {
   const { choose } = setup(playing);
   window.dispatchEvent(new KeyboardEvent('keydown', { key: 'e' }));
-  expect(choose).toHaveBeenCalledWith({ type: 'end_turn' });
+  expect(choose).toHaveBeenCalledWith({ type: 'end_turn', cost: 'action' });
 });
 
 it('GameScreen_ignores_keys_typed_in_a_text_field', () => {
@@ -437,7 +437,7 @@ it('GameScreen_a_typed_line_goes_to_the_store_and_keys_stay_in_the_input', async
 it('GameScreen_question_chips_are_enabled_only_for_the_open_prompt', async () => {
   const question = {
     text: 'Which one?',
-    answers: [{ label: 'Goblin', choice: { type: 'dodge' } }]
+    answers: [{ label: 'Goblin', choice: { type: 'dodge', cost: 'action' } }]
   };
   const { store, wrapper } = setup((target) => {
     playing(target);

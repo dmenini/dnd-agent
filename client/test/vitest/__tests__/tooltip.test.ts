@@ -117,7 +117,7 @@ it('buildTooltip_returns_null_for_dash', () => {
     label: 'Dash',
     group: 'action',
     tag: null,
-    choice: { type: 'dash' },
+    choice: { type: 'dash', cost: 'action' },
     intent: null
   });
   expect(buildTooltip(dash, WREN)).toBeNull();

@@ -35,7 +35,7 @@ it('renders one button per option of the prompt', () => {
 it('clicking an option calls choose with the built choice', async () => {
   const { wrapper, chooseSpy } = setup();
   await wrapper.findAll('[data-test="option"]')[1]!.trigger('click');
-  expect(chooseSpy).toHaveBeenCalledWith({ type: 'end_turn' });
+  expect(chooseSpy).toHaveBeenCalledWith({ type: 'end_turn', cost: 'action' });
 });
 
 it('does not offer an option that cannot be built into a choice', () => {

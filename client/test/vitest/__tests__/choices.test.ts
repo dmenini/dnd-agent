@@ -6,7 +6,7 @@ const CASES: [string, Option, Choice | null][] = [
   [
     'simple',
     { type: 'dash', cost: 'action', label: 'Dash' } as Option,
-    { type: 'dash' } as Choice
+    { type: 'dash', cost: 'action' } as Choice
   ],
   [
     'attack',

@@ -46,7 +46,8 @@ def turn_options(state: GameState, actor: Creature) -> list[Option]:
         for action_id in actor.bonus_simple_actions:
             if action_id == "hide" and not can_hide(state, actor):
                 continue
-            options.append(SimpleOption(type=action_id, label=action_id.capitalize(), cost="bonus_action"))  # type: ignore[arg-type]
+            label = f"{action_id.capitalize()} (bonus action)"
+            options.append(SimpleOption(type=action_id, label=label, cost="bonus_action"))  # type: ignore[arg-type]
     options.extend(use_options(state, actor))
     options.extend(cast_options(state, actor))
     stand_up_cost = speed_ft(state, actor) // 2

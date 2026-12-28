@@ -119,22 +119,26 @@ it('a new user action clears lastError', () => {
   const { store, receive } = setup();
   receive(prompt(1));
   receive({ type: 'error', code: 'illegal_choice', message: 'no' });
-  store.choose({ type: 'end_turn' });
+  store.choose({ type: 'end_turn', cost: 'action' });
   expect(store.lastError).toBeNull();
 });
 
 it('choose sends the choice with the current promptId', () => {
   const { store, sent, receive } = setup();
   receive(prompt(7));
-  store.choose({ type: 'end_turn' });
+  store.choose({ type: 'end_turn', cost: 'action' });
   expect(sent).toEqual([
-    { type: 'choose', prompt_id: 7, choice: { type: 'end_turn' } }
+    {
+      type: 'choose',
+      prompt_id: 7,
+      choice: { type: 'end_turn', cost: 'action' }
+    }
   ]);
 });
 
 it('choose without a prompt sets lastError and sends nothing', () => {
   const { store, sent } = setup();
-  expect(store.choose({ type: 'end_turn' })).toBe(false);
+  expect(store.choose({ type: 'end_turn', cost: 'action' })).toBe(false);
   expect(sent).toEqual([]);
   expect(store.lastError?.code).toBe('no_prompt');
 });
@@ -143,7 +147,7 @@ it('choose while the socket is closed sets lastError', () => {
   const { store, sent, state, receive } = setup();
   receive(prompt(1));
   state.open = false;
-  expect(store.choose({ type: 'end_turn' })).toBe(false);
+  expect(store.choose({ type: 'end_turn', cost: 'action' })).toBe(false);
   expect(sent).toEqual([]);
   expect(store.lastError?.code).toBe('not_connected');
 });
@@ -229,7 +233,7 @@ const SNAPSHOT_WITH_PENDING = {
 it('choose clears the open prompt once it is sent', () => {
   const { store, receive } = setup();
   receive(prompt(1));
-  expect(store.choose({ type: 'end_turn' })).toBe(true);
+  expect(store.choose({ type: 'end_turn', cost: 'action' })).toBe(true);
   expect(store.prompt).toBeNull();
 });
 
@@ -330,7 +334,7 @@ const QUESTION = {
       label: 'Goblin',
       choice: { type: 'attack', attack: 'bow', target: 'g1' }
     },
-    { label: 'Wolf', choice: { type: 'dodge' } }
+    { label: 'Wolf', choice: { type: 'dodge', cost: 'action' } }
   ]
 } as unknown as Question;
 
