@@ -59,8 +59,21 @@ def add_condition(state: GameState, target: Creature, instance: ActiveCondition,
     target.conditions.append(instance)
     if is_new:
         events.append(ConditionAdded(target=target.id, condition=instance.condition))
+    _end_on_gain(state, target, events)
     if target.concentration is not None and is_incapacitated(state, target):
         end_concentration(state, target, "incapacitated", events)
+
+
+def _end_on_gain(state: GameState, target: Creature, events: list[Event]) -> None:
+    """Remove the instances whose condition lists an id the bearer now has in `ends_when`."""
+    gained = set(condition_ids(state, target))
+
+    def ends(active: ActiveCondition) -> bool:
+        definition = state.conditions.get(active.condition)
+        return definition is not None and any(listed in gained for listed in definition.ends_when)
+
+    if any(ends(active) for active in target.conditions):
+        remove_conditions(state, target, lambda active: not ends(active), events)
 
 
 def has_linked_instance(state: GameState, caster: Creature) -> bool:

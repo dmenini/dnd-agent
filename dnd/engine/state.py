@@ -96,6 +96,7 @@ class TurnBudget(_Model):
     disengaged: bool = False
     cast_bonus_action_spell: bool = False
     cast_leveled_action_spell: bool = False
+    attacks_made: int = 0
 
 
 class DeathSaves(_Model):

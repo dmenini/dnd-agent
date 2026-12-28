@@ -61,7 +61,10 @@ def _validate(state: GameState, pending: PendingChoice, choice: Choice) -> None:
             matched = any(isinstance(o, SimpleOption) and o.type == choice.type for o in pending.options)
         case AttackChoice():
             matched = any(
-                isinstance(o, AttackOption) and o.attack == choice.attack and choice.target in o.targets
+                isinstance(o, AttackOption)
+                and o.attack == choice.attack
+                and choice.target in o.targets
+                and o.cost == ("bonus_action" if choice.bonus else "action")
                 for o in pending.options
             )
         case UseChoice():
@@ -110,8 +113,7 @@ def _dispatch(state: GameState, pending: PendingChoice, choice: Choice, events: 
         case SimpleChoice():
             _simple_action(state, actor, choice, events)
         case AttackChoice():
-            actor.budget.actions -= 1
-            resolve_attack(state, actor, state.creatures[choice.target], _profile(actor, choice.attack), events)
+            _attack(state, actor, choice, events)
         case OpportunityAttackChoice():
             actor.budget.reaction_available = False
             resolve_attack(state, actor, state.creatures[choice.target], _profile(actor, choice.attack), events)
@@ -125,6 +127,16 @@ def _dispatch(state: GameState, pending: PendingChoice, choice: Choice, events: 
         case AimChoice():
             _aim(state, actor, choice, events)
     _offer_turn(state, events)
+
+
+def _attack(state: GameState, actor: Creature, choice: AttackChoice, events: list[Event]) -> None:
+    """Spend the action or bonus action and resolve the attack."""
+    if choice.bonus:
+        actor.budget.bonus_actions -= 1
+    else:
+        actor.budget.actions -= 1
+    actor.budget.attacks_made += 1
+    resolve_attack(state, actor, state.creatures[choice.target], _profile(actor, choice.attack), events)
 
 
 def _offer_turn(state: GameState, events: list[Event]) -> None:

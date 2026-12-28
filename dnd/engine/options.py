@@ -30,8 +30,8 @@ def turn_options(state: GameState, actor: Creature) -> list[Option]:
                 tactics=_move_tactics(state, actor, list(reachable)),
             )
         )
+    options.extend(attack_options(state, actor))
     if actor.budget.actions >= 1:
-        options.extend(attack_options(state, actor))
         options.extend(
             [
                 SimpleOption(type="dash", label="Dash", cost="action"),
@@ -105,8 +105,23 @@ def _attack_modes(
 
 
 def attack_options(state: GameState, actor: Creature) -> list[AttackOption]:
-    """One option per attack profile with at least one valid target, targets in creature order."""
-    options = []
+    """One option per attack profile with at least one valid target, targets in creature order.
+
+    A bearer of a `bonus_attack` condition with a bonus action left also gets one bonus option per melee weapon profile.
+    """
+    options: list[AttackOption] = []
+    can_attack = actor.budget.actions >= 1
+    can_bonus = (
+        actor.budget.bonus_actions >= 1
+        and state.current_actor.id == actor.id
+        and any(
+            state.conditions[condition].bonus_attack == "melee_weapon"
+            for condition in condition_ids(state, actor)
+            if condition in state.conditions
+        )
+    )
+    if not (can_attack or can_bonus):
+        return options
     scratch: GameState | None = None
     known_ids = [target.id for target in _known_hostiles(state, actor)]
     for profile in attack_profiles(actor):
@@ -124,9 +139,20 @@ def attack_options(state: GameState, actor: Creature) -> list[AttackOption]:
             for mode in _attack_modes(scratch, actor.id, actor.position, known_ids, [profile])
             if mode.target in targets
         }
-        options.append(
-            AttackOption(label=f"Attack with {profile.name}", attack=profile.id, targets=targets, modes=modes)
-        )
+        if can_attack:
+            options.append(
+                AttackOption(label=f"Attack with {profile.name}", attack=profile.id, targets=targets, modes=modes)
+            )
+        if can_bonus and profile.kind == "melee" and profile.source == "weapon":
+            options.append(
+                AttackOption(
+                    label=f"Bonus attack with {profile.name}",
+                    cost="bonus_action",
+                    attack=profile.id,
+                    targets=targets,
+                    modes=modes,
+                )
+            )
     return options
 
 

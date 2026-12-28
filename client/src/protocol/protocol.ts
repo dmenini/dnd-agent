@@ -69,6 +69,7 @@ export type Via =
       [number, number]
     ];
 export type Attack = string;
+export type Bonus = boolean;
 export type Target = string;
 export type Type3 = "attack";
 export type Action = string;
@@ -983,6 +984,7 @@ export type Properties = (
 export type VersatileDamage = string | null;
 export type Attacks = AttackProfile[];
 export type Actions1 = number;
+export type AttacksMade = number;
 export type BonusActions = number;
 export type CastBonusActionSpell = boolean;
 export type CastLeveledActionSpell = boolean;
@@ -1244,6 +1246,7 @@ export interface MoveChoice {
 }
 export interface AttackChoice {
   attack: Attack;
+  bonus: Bonus;
   target: Target;
   type: Type3;
 }
@@ -1732,6 +1735,7 @@ export interface WeaponDef {
 }
 export interface TurnBudget {
   actions: Actions1;
+  attacks_made: AttacksMade;
   bonus_actions: BonusActions;
   cast_bonus_action_spell: CastBonusActionSpell;
   cast_leveled_action_spell: CastLeveledActionSpell;

@@ -2,9 +2,10 @@ from collections.abc import Callable
 
 import pytest
 
-from dnd.content import ContentDB, SpellDef
+from dnd.content import ConditionDef, ContentDB, SpellDef
 from dnd.engine import apply, new_game
-from dnd.engine.choices import AttackChoice, CastChoice, IllegalChoice, MoveChoice, SimpleChoice
+from dnd.engine.choices import AttackChoice, AttackOption, CastChoice, IllegalChoice, MoveChoice, SimpleChoice
+from dnd.engine.durations import add_condition
 from dnd.engine.events import AttackRolled, ConditionRemoved, Event
 from dnd.engine.modifiers import Query, query
 from dnd.engine.options import turn_options
@@ -181,3 +182,70 @@ def test_cure_needs_a_condition_the_target_has(
     state = _cure_game(content, arena_content, {"aria": ["poisoned", "paralyzed", "blessed"]})
     with pytest.raises(IllegalChoice):
         apply(state, CastChoice(spell="lesser_restoration", targets=["aria"], condition=condition))
+
+
+FURY = ConditionDef(
+    id="fury",
+    name="Fury",
+    description="A test condition.",
+    ends_when=["unconscious"],
+    bonus_attack="melee_weapon",
+)
+BRAM = ("a", "bram", "character", "bram", (1, 2))
+
+
+def _fury_game(
+    arena_content: Callable[..., ContentDB], members: list[tuple], *, bearer: str | None, bonus_left: bool = True
+) -> GameState:
+    state, _ = new_game(
+        arena_content(ROWS, members).extend(conditions={"fury": FURY}), "arena", 1, forced_rolls=FIRST_ACTOR_ROLLS
+    )
+    actor = state.creatures[members[0][1]]
+    if bearer is not None:
+        actor.conditions.append(_condition(bearer))
+    actor.budget.bonus_actions = int(bonus_left)
+    assert state.pending is not None
+    state.pending = state.pending.model_copy(update={"options": turn_options(state, actor)})
+    return state
+
+
+def _bonus_options(state: GameState) -> list[AttackOption]:
+    actor = state.current_actor
+    return [o for o in turn_options(state, actor) if isinstance(o, AttackOption) and o.cost == "bonus_action"]
+
+
+def test_ends_when_removes_on_gaining_the_listed_condition(arena_content: Callable) -> None:
+    state = _fury_game(arena_content, [ARIA, WOLF_NEAR], bearer="fury")
+    aria = state.creatures["aria"]
+    events: list[Event] = []
+    add_condition(state, aria, _condition("unconscious"), events)
+    assert ConditionRemoved(target="aria", condition="fury") in events
+    assert [active.condition for active in aria.conditions] == ["unconscious"]
+
+
+@pytest.mark.parametrize(
+    ("bearer", "bonus_left", "offered"),
+    [(None, True, False), ("fury", True, True), ("fury", False, False)],
+    ids=["no-condition", "condition-and-bonus", "bonus-spent"],
+)
+def test_bonus_attack_offered_only_with_the_condition_and_a_bonus_action(
+    arena_content: Callable, bearer: str | None, bonus_left: bool, offered: bool
+) -> None:
+    state = _fury_game(arena_content, [ARIA, WOLF_NEAR], bearer=bearer, bonus_left=bonus_left)
+    options = _bonus_options(state)
+    assert [(o.label, o.targets) for o in options] == ([("Bonus attack with Longsword", ["wolf"])] if offered else [])
+
+
+def test_bonus_attack_spends_the_bonus_action(arena_content: Callable) -> None:
+    state = _fury_game(arena_content, [ARIA, WOLF_NEAR], bearer="fury")
+    state, _ = apply(state, AttackChoice(attack="longsword", target="wolf", bonus=True))
+    budget = state.creatures["aria"].budget
+    assert (budget.actions, budget.bonus_actions, budget.attacks_made) == (1, 0, 1)
+    assert _bonus_options(state) == []
+    with pytest.raises(IllegalChoice):
+        apply(state, AttackChoice(attack="longsword", target="wolf", bonus=True))
+
+
+def test_bonus_attack_needs_a_melee_weapon(arena_content: Callable) -> None:
+    state = _fury_game(arena_content, [BRAM, WOLF_FAR], bearer="fury")
+    assert _bonus_options(state) == []

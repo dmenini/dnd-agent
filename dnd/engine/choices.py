@@ -114,6 +114,7 @@ class AttackChoice(_Model):
     type: Literal["attack"] = "attack"
     attack: str
     target: str
+    bonus: bool = False
 
 
 class UseChoice(_Model):

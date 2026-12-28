@@ -20,4 +20,8 @@ class ConditionDef(ContentModel):
     )
     rules: list[Rule] = Field(default=[], description="Rules active while the condition lasts")
     triggers: list[TriggerDef] = Field(default=[], description="Triggers active while the condition lasts")
+    ends_when: list[str] = Field(default=[], description="The condition ends when the bearer gains any of these ids")
+    bonus_attack: Literal["melee_weapon"] | None = Field(
+        default=None, description="Bearer may attack as a bonus action with this kind of attack"
+    )
     also_apply: list[str] = Field(default=[], description="Condition ids applied together with this one")

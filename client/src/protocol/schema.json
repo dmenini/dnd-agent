@@ -684,6 +684,11 @@
           "title": "Attack",
           "type": "string"
         },
+        "bonus": {
+          "default": false,
+          "title": "Bonus",
+          "type": "boolean"
+        },
         "target": {
           "title": "Target",
           "type": "string"
@@ -698,7 +703,8 @@
       "required": [
         "type",
         "attack",
-        "target"
+        "target",
+        "bonus"
       ],
       "title": "AttackChoice",
       "type": "object"
@@ -5256,6 +5262,11 @@
           "title": "Actions",
           "type": "integer"
         },
+        "attacks_made": {
+          "default": 0,
+          "title": "Attacks Made",
+          "type": "integer"
+        },
         "bonus_actions": {
           "default": 1,
           "title": "Bonus Actions",
@@ -5294,7 +5305,8 @@
         "movement_left_ft",
         "disengaged",
         "cast_bonus_action_spell",
-        "cast_leveled_action_spell"
+        "cast_leveled_action_spell",
+        "attacks_made"
       ],
       "title": "TurnBudget",
       "type": "object"
