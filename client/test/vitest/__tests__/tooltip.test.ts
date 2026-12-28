@@ -21,6 +21,7 @@ const BURNING_HANDS: CastOption = {
   cures: {},
   creature_types: [],
   cure_conditions: [],
+  side: null,
   distinct: false,
   effect: 'damage',
   school: 'evocation',

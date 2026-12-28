@@ -35,6 +35,7 @@ function castOption(overrides: object = {}): object {
     cures: {},
     creature_types: [],
     cure_conditions: [],
+    side: 'enemy',
     distinct: false,
     effect: 'damage',
     heal: null,
@@ -489,6 +490,7 @@ const CURE_WOUNDS = castOption({
   name: 'Cure Wounds',
   target: 'creature',
   effect: 'heal',
+  side: 'ally',
   range_ft: 5,
   count: {},
   targets: ['wren', 'aria']
@@ -521,7 +523,8 @@ it('a_cure_spell_waits_for_a_condition_when_the_target_bears_several', () => {
       slots: [2],
       count: {},
       targets: ['aria'],
-      cures: { aria: ['blinded', 'poisoned'] }
+      cures: { aria: ['blinded', 'poisoned'] },
+      cure_conditions: ['blinded', 'poisoned']
     })
   );
   flow.confirm();
@@ -560,6 +563,7 @@ const LESSER_RESTORATION = castOption({
   name: 'Lesser Restoration',
   target: 'creature',
   effect: 'cure',
+  side: 'ally',
   level: 2,
   slots: [2],
   count: {},
@@ -605,7 +609,8 @@ it('back_drops_the_picked_condition_with_the_slot', () => {
       slots: [2, 3],
       count: {},
       targets: ['aria'],
-      cures: { aria: ['blinded', 'poisoned'] }
+      cures: { aria: ['blinded', 'poisoned'] },
+      cure_conditions: ['blinded', 'poisoned']
     })
   );
   flow.pickSlot(2);
@@ -613,4 +618,25 @@ it('back_drops_the_picked_condition_with_the_slot', () => {
   flow.back();
   expect(flow.state.value?.condition).toBeNull();
   expect(flow.state.value?.slot).toBeNull();
+});
+
+it.each([
+  ['ally', [9, 0], 'Out of range: 45 ft of 5'],
+  ['ally', [3, 0], null],
+  ['enemy', [9, 0], null],
+  ['any', [9, 0], 'Out of range: 45 ft of 5'],
+  ['any', [3, 0], 'Out of range: 15 ft of 5']
+])('reasonFor_a_%s_spell_at_%j_says_%s', (side, cell, reason) => {
+  const { flow } = partySetup({ ...CURE_WOUNDS, side, targets: ['wren'] });
+  expect(flow.reasonFor(cell as [number, number])).toBe(reason);
+});
+
+it('reasonFor_an_any_side_spell_in_range_says_no_line_of_sight_for_a_foe', () => {
+  const { flow } = partySetup({
+    ...CURE_WOUNDS,
+    side: 'any',
+    range_ft: 60,
+    targets: ['wren']
+  });
+  expect(flow.reasonFor([3, 0])).toBe('No line of sight');
 });

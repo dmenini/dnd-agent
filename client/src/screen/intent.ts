@@ -27,15 +27,12 @@ function chebyshev(from: [number, number], to: [number, number]): number {
 }
 
 function isCureOption(intent: Intent): boolean {
-  return intent.kind === 'cast' && Object.keys(intent.option.cures).length > 0;
+  return intent.kind === 'cast' && intent.option.cure_conditions.length > 0;
 }
 
 export function legalTargetIds(intent: Intent): string[] {
-  if (intent.kind === 'cast' && intent.option.target === 'self') {
-    return [];
-  }
-  return intent.kind === 'cast' && isCureOption(intent)
-    ? Object.keys(intent.option.cures)
+  return intent.kind === 'cast' && intent.option.target === 'self'
+    ? []
     : intent.option.targets;
 }
 

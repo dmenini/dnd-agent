@@ -4,7 +4,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from dnd.content import ActionCost, AreaShape, Cell, SpellTargetKind
+from dnd.content import ActionCost, AreaShape, Cell, CreatureType, SpellTargetKind, TargetSide
 
 MAX_WAYPOINTS = 10
 
@@ -67,14 +67,15 @@ class CastOption(_Model):
     size_ft: int | None = None
     range_ft: int
     cures: dict[str, list[str]] = Field(default_factory=dict)  # target id -> condition ids the spell can remove
-    creature_types: list[str] = Field(default_factory=list)  # allowed creature types; empty means any
+    creature_types: list[CreatureType] = Field(default_factory=list)  # allowed creature types; empty means any
+    side: TargetSide | None = None  # which creatures a creature or creatures spell can target; None for other spells
     cure_conditions: list[str] = Field(default_factory=list)  # every condition the spell can remove
-    effect: Literal["damage", "heal", "buff", "control", "cure", "other"] = "other"  # what the spell does, for agents
+    effect: Literal["damage", "heal", "buff", "control", "cure", "other"] = "other"  # what the spell does
     name: str = ""
     school: str = ""
     description: str = ""
     damage: str | None = None  # for example "3d6 fire"; None when the spell does no damage
-    heal: str | None = None  # for example "1d8 + wis_mod"; None when the spell does not heal
+    heal: str | None = None  # for example "1d8 + 3" (modifiers filled in); None if no heal
 
 
 class AimOption(_Model):

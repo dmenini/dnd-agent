@@ -274,6 +274,7 @@ const CAST_PENDING = {
       cures: {},
       creature_types: [],
       cure_conditions: [],
+      side: 'enemy',
       distinct: false,
       effect: 'damage'
     },

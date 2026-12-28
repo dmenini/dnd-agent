@@ -211,8 +211,8 @@ it('overlay_shows_reticles_only_for_legal_targets_with_dart_counts', () => {
   const overlay = buildCastOverlay({
     view: VIEW,
     targets: [
-      { id: 'wolf_1', cell: [2, 1], count: 2 },
-      { id: 'wolf_2', cell: [3, 2], count: 0 },
+      { id: 'wolf_1', cell: [2, 1], count: 2, friendly: false },
+      { id: 'wolf_2', cell: [3, 2], count: 0, friendly: false },
       { id: 'aria', cell: [1, 1], count: 0, friendly: true }
     ],
     hover: [3, 2],

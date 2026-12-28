@@ -430,28 +430,31 @@ export function useCastFlow(input: {
       return null;
     }
     const actor = view.value.creatures.find((item) => item.id === actorId());
-    const sided = view.value.creatures.find(
+    const creature = view.value.creatures.find(
       (item) =>
         !item.dead &&
         item.position[0] === cell[0] &&
         item.position[1] === cell[1]
     );
-    if (!actor || !sided || legalTargets.value.includes(sided.id)) {
+    if (!actor || !creature || legalTargets.value.includes(creature.id)) {
       return null;
     }
-    // Healing, buff and cure spells aim at the party; every other spell and every attack aims at foes.
-    const aimsAtParty =
-      current.intent.kind === 'cast' &&
-      ['heal', 'buff', 'cure'].includes(current.intent.option.effect);
-    if (isFriendly(view.value, sided) !== aimsAtParty) {
+    // An attack aims at foes; a spell aims at the side the server names, and a null side has no creature to pick.
+    const side =
+      current.intent.kind === 'cast' ? current.intent.option.side : 'enemy';
+    const friendly = isFriendly(view.value, creature);
+    if (
+      side === null ||
+      (side === 'ally' && !friendly) ||
+      (side === 'enemy' && friendly)
+    ) {
       return null;
     }
-    const foe = sided;
     const feet =
       5 *
       Math.max(
-        Math.abs(actor.position[0] - foe.position[0]),
-        Math.abs(actor.position[1] - foe.position[1])
+        Math.abs(actor.position[0] - creature.position[0]),
+        Math.abs(actor.position[1] - creature.position[1])
       );
     if (current.intent.kind === 'cast') {
       const { range_ft: range, target } = current.intent.option;
@@ -464,12 +467,12 @@ export function useCastFlow(input: {
       }
       const { creature_types: types, cure_conditions: curable } =
         current.intent.option;
-      if (types.length > 0 && !types.includes(sided.creature_type)) {
+      if (types.length > 0 && !types.includes(creature.creature_type)) {
         return STRINGS.board.wrongCreatureType;
       }
       if (
         curable.length > 0 &&
-        !sided.conditions.some((condition) => curable.includes(condition))
+        !creature.conditions.some((condition) => curable.includes(condition))
       ) {
         return STRINGS.board.nothingToCure;
       }

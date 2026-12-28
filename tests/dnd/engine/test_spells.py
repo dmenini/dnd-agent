@@ -4,6 +4,7 @@ import pytest
 
 from dnd.content import ContentDB, SpellDef
 from dnd.engine import apply, party_events
+from dnd.engine.abilities import ability_mod
 from dnd.engine.choices import CastChoice, CastOption, IllegalChoice
 from dnd.engine.events import (
     AttackRolled,
@@ -323,14 +324,16 @@ def test_cast_option_carries_spell_details(arena: Arena) -> None:
     assert options["magic_missile"].damage is not None
 
 
-def test_heal_spell_option_carries_the_heal_expression(
+def test_heal_spell_option_resolves_the_caster_modifier_and_names_the_side(
     make_spell: Callable[..., SpellDef], wren_game: Callable[..., GameState]
 ) -> None:
     spell = make_spell("mend", target={"type": "creature", "side": "ally"}, heal="1d8 + wis_mod")
     state = wren_game([spell], [WREN, ARIA_ALLY, WOLF_NEAR], ROWS)
     option = _offered(state, "mend")
     assert option is not None
-    assert (option.heal, option.damage) == ("1d8 + wis_mod", None)
+    modifier = ability_mod(state.creatures["wren"].abilities["wis"])
+    assert (option.heal, option.damage) == (f"1d8 + {modifier}", None)
+    assert option.side == "ally"
 
 
 def test_cast_option_lists_the_allowed_creature_types(

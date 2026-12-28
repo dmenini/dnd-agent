@@ -26,6 +26,7 @@ const CAST_OPTION: CastOption = {
   cures: {},
   creature_types: [],
   cure_conditions: [],
+  side: 'enemy',
   distinct: false,
   effect: 'damage',
   school: 'evocation',
@@ -190,7 +191,8 @@ it('trayForIntent_lists_condition_chips_only_when_the_target_bears_several', () 
       target: 'creature',
       slots: [2],
       targets: ['wolf_1'],
-      cures: { wolf_1: conditions }
+      cures: { wolf_1: conditions },
+      cure_conditions: ['blinded', 'poisoned']
     }
   });
   const several = beginIntent(

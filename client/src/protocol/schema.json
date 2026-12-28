@@ -1156,6 +1156,22 @@
         },
         "creature_types": {
           "items": {
+            "enum": [
+              "aberration",
+              "beast",
+              "celestial",
+              "construct",
+              "dragon",
+              "elemental",
+              "fey",
+              "fiend",
+              "giant",
+              "humanoid",
+              "monstrosity",
+              "ooze",
+              "plant",
+              "undead"
+            ],
             "type": "string"
           },
           "title": "Creature Types",
@@ -1265,6 +1281,23 @@
           "default": null,
           "title": "Shape"
         },
+        "side": {
+          "anyOf": [
+            {
+              "enum": [
+                "enemy",
+                "ally",
+                "any"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Side"
+        },
         "size_ft": {
           "anyOf": [
             {
@@ -1329,6 +1362,7 @@
         "range_ft",
         "cures",
         "creature_types",
+        "side",
         "cure_conditions",
         "effect",
         "name",
@@ -1904,6 +1938,22 @@
           "type": "array"
         },
         "creature_type": {
+          "enum": [
+            "aberration",
+            "beast",
+            "celestial",
+            "construct",
+            "dragon",
+            "elemental",
+            "fey",
+            "fiend",
+            "giant",
+            "humanoid",
+            "monstrosity",
+            "ooze",
+            "plant",
+            "undead"
+          ],
           "title": "Creature Type",
           "type": "string"
         },

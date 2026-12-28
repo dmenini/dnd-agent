@@ -1,5 +1,6 @@
 """Spells: attack profiles, cast options, aims, and the resolution of single-target, area and cell spells."""
 
+import re
 from typing import Literal
 
 from dnd.content import (
@@ -201,14 +202,25 @@ def cast_options(state: GameState, actor: Creature) -> list[CastOption]:
                 school=spell.school,
                 description=spell.description,
                 damage=f"{spell.damage.amount} {spell.damage.damage_type}" if spell.damage is not None else None,
-                heal=str(spell.heal) if spell.heal is not None else None,
+                heal=_heal_text(actor, spell),
+                side=spell.target.side if isinstance(spell.target, ChosenTarget) else None,
             )
         )
     return options
 
 
+def _heal_text(actor: Creature, spell: SpellDef) -> str | None:
+    """The healing dice with the caster's modifiers filled in, for example "1d8 + 3"."""
+    if spell.heal is None:
+        return None
+    text = str(spell.heal)
+    for name, value in variables_for(actor).items():
+        text = re.sub(rf"\b{name}\b", str(value), text)
+    return text.replace("+ -", "- ")
+
+
 def _effect_kind(spell: SpellDef) -> Literal["damage", "heal", "buff", "control", "cure", "other"]:
-    """What the spell is for, so that agents can pick spells without reading spell definitions."""
+    """What the spell is for, so that clients and agents can pick spells without reading spell definitions."""
     if spell.heal is not None:
         return "heal"
     if spell.damage is not None:

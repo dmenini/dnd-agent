@@ -46,6 +46,7 @@ function castOption(overrides: Partial<CastOption>): CastOption {
     cures: {},
     creature_types: [],
     cure_conditions: [],
+    side: 'enemy',
     distinct: false,
     effect: 'damage',
     school: 'evocation',
@@ -109,7 +110,8 @@ const LESSER_RESTORATION: Intent = {
     slots: [2],
     effect: 'cure',
     targets: ['wren', 'wolf_a'],
-    cures: { wren: ['poisoned'], wolf_a: ['blinded', 'poisoned'] }
+    cures: { wren: ['poisoned'], wolf_a: ['blinded', 'poisoned'] },
+    cure_conditions: ['blinded', 'poisoned']
   })
 };
 const LONGSWORD: Intent = {
@@ -327,7 +329,7 @@ it('hold_person_picks_one_target_and_a_click_on_it_clears_the_pick', () => {
   });
 });
 
-it('a_cure_spell_offers_only_targets_that_bear_a_listed_condition', () => {
+it('a_cure_spell_preselects_the_nearest_legal_target', () => {
   expect(begin(LESSER_RESTORATION).targets).toEqual(['wren']);
 });
 

@@ -170,7 +170,7 @@ export function buildOverlay(input: {
 /** The overlay while an intent is open: reticles only on legal targets, with the darts picked on each. */
 export function buildCastOverlay(input: {
   view: PartyView;
-  targets: { id: string; cell: Cell; count: number; friendly?: boolean }[];
+  targets: { id: string; cell: Cell; count: number; friendly: boolean }[];
   hover: Cell | null;
   focus: Cell | null;
   /** Show the dart count on each pick; only a spell with several darts needs it. */
@@ -186,7 +186,7 @@ export function buildCastOverlay(input: {
     reticles: targets.map((target) => ({
       id: target.id,
       cell: target.cell,
-      friendly: target.friendly ?? false,
+      friendly: target.friendly,
       state:
         target.count > 0
           ? 'selected'
