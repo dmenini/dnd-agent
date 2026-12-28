@@ -159,6 +159,11 @@ FIRE_BOLT: dict[str, object] = {
         ({"upcast": {"damage": "1d6"}}, "upcast"),
         ({"level": 1, "upcast": {"damage": "1d6 + 1"}}, "dice term"),
         ({"target": {"type": "cell"}}, "cell and self"),
+        ({"attack": None, "save": {"ability": "dex"}}, "creature targets cannot have a save"),
+        (
+            {"attack": None, "save": {"ability": "dex"}, "target": {"type": "creatures", "count": 2}},
+            "creature targets cannot have a save",
+        ),
     ],
 )
 def test_invalid_spell(changes: dict[str, object], message: str) -> None:

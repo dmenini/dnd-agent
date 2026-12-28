@@ -97,6 +97,8 @@ class SpellDef(ContentModel):
             problems.append("upcast is only for leveled spells")
         if self.target.type in ("cell", "self") and (self.attack or self.save):
             problems.append("cell and self targets have no attack or save")
+        if self.target.type in ("creature", "creatures") and self.save:
+            problems.append("creature targets cannot have a save (use an area target)")
         if problems:
             raise ValueError("; ".join(problems))
         return self
