@@ -1,0 +1,147 @@
+from collections.abc import Callable
+
+import pytest
+
+from dnd.agents.resolver import Ask, KeywordTextResolver, Matched, choice_in_options, fallback_question
+from dnd.engine import party_view
+from dnd.engine.choices import (
+    AttackChoice,
+    AttackOption,
+    Choice,
+    MoveChoice,
+    MoveOption,
+    PendingChoice,
+    SimpleChoice,
+    SimpleOption,
+    UseChoice,
+    UseOption,
+)
+from dnd.engine.events import Event
+from dnd.engine.geometry import distance_ft
+from dnd.engine.state import GameState
+from dnd.engine.view import PartyView
+
+Arena = Callable[..., tuple[GameState, list[Event]]]
+
+ROWS = ["############", "#..........#", "#..........#", "#..........#", "############"]
+HERO_FIRST = [20, 1, 1]
+PACK = [
+    ("a", "hero", "character", "aria", (1, 1)),
+    ("b", "wolf_1", "monster", "wolf", (6, 3)),
+    ("b", "wolf_2", "monster", "wolf", (2, 2)),
+]
+ADJACENT_PACK = [
+    ("a", "hero", "character", "aria", (2, 2)),
+    ("b", "wolf_1", "monster", "wolf", (3, 2)),
+    ("b", "wolf_2", "monster", "wolf", (1, 2)),
+]
+DUEL = [("a", "hero", "character", "aria", (1, 1)), ("b", "wolf", "monster", "wolf", (6, 3))]
+ADJACENT = [("a", "hero", "character", "aria", (1, 1)), ("b", "wolf", "monster", "wolf", (2, 1))]
+
+SAMPLE = PendingChoice(
+    actor="hero",
+    kind="turn",
+    options=[
+        MoveOption(label="Move", reachable={"1,1": 0, "2,1": 5}),
+        AttackOption(label="Attack with sword", attack="sword", targets=["wolf_1"]),
+        UseOption(label="Healing potion", cost="action", action="potion", targets=["hero"]),
+        SimpleOption(type="dash", label="Dash", cost="action"),
+    ],
+)
+
+
+def _setup(arena: Arena, members: list) -> tuple[PartyView, PendingChoice]:  # type: ignore[type-arg]
+    state, _ = arena(ROWS, members, forced_rolls=HERO_FIRST)
+    assert state.pending is not None
+    return party_view(state, state.creatures[state.pending.actor].party), state.pending
+
+
+@pytest.mark.parametrize(
+    ("choice", "expected"),
+    [
+        (AttackChoice(attack="sword", target="wolf_1"), True),
+        (AttackChoice(attack="sword", target="wolf_9"), False),
+        (MoveChoice(to=(2, 1)), True),
+        (MoveChoice(to=(9, 9)), False),
+        (SimpleChoice(type="dash"), True),
+        (SimpleChoice(type="dodge"), False),
+        (UseChoice(action="potion", target="hero"), True),
+        (UseChoice(action="potion", target="wolf_1"), False),
+    ],
+)
+def test_choice_in_options(choice: Choice, expected: bool) -> None:
+    assert choice_in_options(SAMPLE, choice) is expected
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("members", "text", "target"),
+    [
+        (ADJACENT_PACK, "attack wolf 2", "wolf_2"),
+        (ADJACENT_PACK, "I hit Wolf 1 please", "wolf_1"),
+        (ADJACENT, "attack the wolf", "wolf"),
+    ],
+)
+async def test_keyword_resolver_attack(arena: Arena, members: list, text: str, target: str) -> None:  # type: ignore[type-arg]
+    view, pending = _setup(arena, members)
+    result = await KeywordTextResolver().resolve(view, pending, text)
+    assert isinstance(result, Matched)
+    assert isinstance(result.choice, AttackChoice)
+    assert result.choice.target == target
+    first = next(option for option in pending.options if isinstance(option, AttackOption))
+    assert result.choice.attack == first.attack
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("text", "expected"), [("dash", "dash"), ("end turn", "end_turn")])
+async def test_keyword_resolver_simple(arena: Arena, text: str, expected: str) -> None:
+    view, pending = _setup(arena, DUEL)
+    result = await KeywordTextResolver().resolve(view, pending, text)
+    assert result == Matched(choice=SimpleChoice(type=expected))  # type: ignore[arg-type]
+
+
+@pytest.mark.asyncio
+async def test_bare_attack_with_two_targets_asks(arena: Arena) -> None:
+    view, pending = _setup(arena, ADJACENT_PACK)
+    result = await KeywordTextResolver().resolve(view, pending, "attack")
+    assert isinstance(result, Ask)
+    targets = {answer.choice.target for answer in result.question.answers if isinstance(answer.choice, AttackChoice)}
+    assert targets == {"wolf_1", "wolf_2"}
+
+
+@pytest.mark.asyncio
+async def test_bare_creature_name_with_two_matches_asks(arena: Arena) -> None:
+    view, pending = _setup(arena, ADJACENT_PACK)
+    result = await KeywordTextResolver().resolve(view, pending, "attack wolf")
+    assert isinstance(result, Ask)
+    assert len(result.question.answers) == 2
+
+
+@pytest.mark.asyncio
+async def test_move_next_to_wolf(arena: Arena) -> None:
+    view, pending = _setup(arena, PACK)
+    result = await KeywordTextResolver().resolve(view, pending, "move next to wolf 1")
+    assert isinstance(result, Matched)
+    assert isinstance(result.choice, MoveChoice)
+    assert choice_in_options(pending, result.choice)
+    wolf = next(creature for creature in view.creatures if creature.id == "wolf_1")
+    assert distance_ft(result.choice.to, wolf.position) == 5
+
+
+@pytest.mark.asyncio
+async def test_unknown_text_asks_with_legal_answers(arena: Arena) -> None:
+    view, pending = _setup(arena, PACK)
+    result = await KeywordTextResolver().resolve(view, pending, "hug the moon")
+    assert isinstance(result, Ask)
+    assert 1 <= len(result.question.answers) <= 3
+    assert all(choice_in_options(pending, answer.choice) for answer in result.question.answers)
+
+
+def test_fallback_question_skips_moves() -> None:
+    view = PartyView.model_construct(creatures=[])
+    result = fallback_question(view, SAMPLE)
+    assert [answer.choice for answer in result.question.answers] == [
+        AttackChoice(attack="sword", target="wolf_1"),
+        UseChoice(action="potion", target="hero"),
+        SimpleChoice(type="dash"),
+    ]
