@@ -19,6 +19,9 @@ export const STRINGS = {
     endTurn: 'E',
     enter: 'Enter'
   },
+  chat: {
+    ignored: 'Not your turn yet'
+  },
   input: {
     placeholder: 'Say or do something… ( / )',
     label: 'Say or do something',

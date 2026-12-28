@@ -81,12 +81,18 @@ it('connect creates the socket only once', () => {
 
 it('log replaces and events append', () => {
   const { store, receive } = setup();
-  receive({ type: 'log', entries: [{ type: 'say', text: 'a' }] });
-  receive({ type: 'log', entries: [{ type: 'say', text: 'b' }] });
+  receive({
+    type: 'log',
+    entries: [{ type: 'say', text: 'a', ignored: false }]
+  });
+  receive({
+    type: 'log',
+    entries: [{ type: 'say', text: 'b', ignored: false }]
+  });
   receive({ type: 'narration', actor: 'orc', text: 'growls' });
   receive({ type: 'events', events: [] });
   expect(store.log).toEqual([
-    { type: 'say', text: 'b' },
+    { type: 'say', text: 'b', ignored: false },
     { type: 'narration', actor: 'orc', text: 'growls' },
     { type: 'events', events: [] }
   ]);
@@ -252,7 +258,10 @@ it('forgetGame also drops the old view, log and prompt', () => {
   const { store, receive } = setup();
   receive(SNAPSHOT_WITH_PENDING);
   receive(prompt(1));
-  receive({ type: 'log', entries: [{ type: 'say', text: 'hi' }] });
+  receive({
+    type: 'log',
+    entries: [{ type: 'say', text: 'hi', ignored: false }]
+  });
   store.forgetGame();
   expect(store.view).toBeNull();
   expect(store.log).toEqual([]);
@@ -327,8 +336,11 @@ const QUESTION = {
 
 it('an entry message appends to the log', () => {
   const { store, receive } = setup();
-  receive({ type: 'entry', entry: { type: 'say', text: 'hi' } });
-  expect(store.log).toEqual([{ type: 'say', text: 'hi' }]);
+  receive({
+    type: 'entry',
+    entry: { type: 'say', text: 'hi', ignored: false }
+  });
+  expect(store.log).toEqual([{ type: 'say', text: 'hi', ignored: false }]);
 });
 
 it('chat_status toggles chatBusy', () => {

@@ -247,8 +247,8 @@ class Game:
         """Log the line and, while a hero prompt is open, resolve it in the background into a choice or a question."""
         if self._chat_busy:
             raise GameError("chat_busy", "the last message is still being resolved")
-        self._log_entry(SayEntry(text=text))
         prompt = self._open_prompt
+        self._log_entry(SayEntry(text=text, ignored=prompt is None))
         if prompt is None:
             return
         self._send(ChatStatus(busy=True))

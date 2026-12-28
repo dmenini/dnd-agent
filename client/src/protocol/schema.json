@@ -4055,7 +4055,13 @@
     },
     "SayEntry": {
       "additionalProperties": false,
+      "description": "A line the player typed. `ignored` when no hero prompt was open, so nothing acts on it.",
       "properties": {
+        "ignored": {
+          "default": false,
+          "title": "Ignored",
+          "type": "boolean"
+        },
         "text": {
           "title": "Text",
           "type": "string"
@@ -4069,7 +4075,8 @@
       },
       "required": [
         "type",
-        "text"
+        "text",
+        "ignored"
       ],
       "title": "SayEntry",
       "type": "object"

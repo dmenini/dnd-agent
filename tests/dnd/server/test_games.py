@@ -925,10 +925,10 @@ async def test_say_without_prompt_only_logs(make_registry: RegistryMaker) -> Non
     await game.attach(connection)
     game.say("hello")  # the game task has not run yet: no prompt is open
     await game.settled()
-    assert _party_log(game)[0] == SayEntry(text="hello")
+    assert _party_log(game)[0] == SayEntry(text="hello", ignored=True)
     assert not resolver.reached.is_set()
     assert _statuses(connection) == [False]
-    assert EntryMessage(entry=SayEntry(text="hello")) in connection.messages
+    assert EntryMessage(entry=SayEntry(text="hello", ignored=True)) in connection.messages
 
 
 @pytest.mark.asyncio

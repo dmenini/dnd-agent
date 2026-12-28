@@ -41,8 +41,16 @@ watch(
         >
           {{ item.text }}
         </p>
-        <p v-else-if="item.kind === 'say'" class="say" data-test="say">
+        <p
+          v-else-if="item.kind === 'say'"
+          class="say"
+          :class="{ ignored: item.ignored }"
+          data-test="say"
+        >
           {{ item.text }}
+          <span v-if="item.ignored" class="note" data-test="say-ignored">{{
+            STRINGS.chat.ignored
+          }}</span>
         </p>
         <QuestionCard
           v-else-if="item.kind === 'question'"
@@ -99,6 +107,14 @@ watch(
   font-size: 16px;
   font-style: italic;
   color: var(--color-head);
+}
+.say.ignored {
+  color: var(--color-muted);
+}
+.say .note {
+  margin-left: 8px;
+  font-size: 13px;
+  font-style: normal;
 }
 .line {
   margin: 0;

@@ -104,8 +104,8 @@ describe the old `agent/` package.
   protocol schema: run `make client-types` after you change a protocol model. Only this target regenerates it.
   `make client-test` and the pytest guard fail when `schema.json` or `protocol.ts` is stale.
   The chat input sends `{"type": "say", "text": ...}`. The server logs the line, resolves it in the background and
-  sends live `entry` and `chat_status` messages. A `QuestionCard` shows a resolver question as chips; only the
-  question of the open prompt can be answered.
+  sends live `entry` and `chat_status` messages. A line typed with no open hero prompt is logged as `ignored`. A
+  `QuestionCard` shows a resolver question as chips; only the question of the open prompt can be answered.
 
 ## Architecture
 

@@ -77,9 +77,15 @@ def test_render_log_entries() -> None:
             EventsEntry(events=[TurnStarted(actor="wolf1", round=1)]),
             NarrationEntry(actor="wolf1", text="It snarls."),
             SayEntry(text="hello"),
+            SayEntry(text="too early", ignored=True),
         ]
     )
-    assert render_message(log, NAMES) == ["== Round 1: Wolf's turn ==", "  » It snarls.", "  you: hello"]
+    assert render_message(log, NAMES) == [
+        "== Round 1: Wolf's turn ==",
+        "  » It snarls.",
+        "  you: hello",
+        "  you: too early (not your turn yet)",
+    ]
 
 
 def test_render_narration() -> None:

@@ -187,12 +187,14 @@ it('buildChronicle_keeps_narration_and_say_entries_in_order', () => {
       type: 'events',
       events: [event({ type: 'moved', actor: 'aria', path: [], feet: 5 })]
     },
-    { type: 'say', text: 'Hold the line!' }
+    { type: 'say', text: 'Hold the line!', ignored: false },
+    { type: 'say', text: 'Too early', ignored: true }
   ] as unknown as LogEntry[];
   expect(buildChronicle(log, nameOf)).toEqual([
     { kind: 'narration', actor: 'wolf_1', text: 'The wolf lunges.' },
     { kind: 'line', text: 'Aria moves 5 ft' },
-    { kind: 'say', text: 'Hold the line!' }
+    { kind: 'say', text: 'Hold the line!', ignored: false },
+    { kind: 'say', text: 'Too early', ignored: true }
   ]);
 });
 

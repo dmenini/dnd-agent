@@ -336,3 +336,21 @@ it('GameScreen_question_chips_are_enabled_only_for_the_open_prompt', async () =>
   await answers[1]!.trigger('click');
   expect(answer).toHaveBeenCalledWith(question, 0, 4);
 });
+
+it('GameScreen_marks_a_line_said_out_of_turn_as_ignored', async () => {
+  const { wrapper } = setup((target) => {
+    playing(target);
+    target.log = [
+      { type: 'say', text: 'attack the wolf', ignored: true },
+      { type: 'say', text: 'end my turn', ignored: false }
+    ] as unknown as typeof target.log;
+  });
+  await flushPromises();
+  const lines = wrapper.findAll('[data-test="say"]');
+  expect(lines[0]!.classes()).toContain('ignored');
+  expect(lines[0]!.find('[data-test="say-ignored"]').text()).toBe(
+    STRINGS.chat.ignored
+  );
+  expect(lines[1]!.classes()).not.toContain('ignored');
+  expect(lines[1]!.find('[data-test="say-ignored"]').exists()).toBe(false);
+});

@@ -180,7 +180,7 @@ def _entry_lines(entry: LogEntry, names: dict[str, str]) -> list[str]:
         case NarrationEntry():
             return [f"  » {entry.text}"]
         case SayEntry():
-            return [f"  you: {entry.text}"]
+            return [f"  you: {entry.text}{' (not your turn yet)' if entry.ignored else ''}"]
         case QuestionEntry():
             return [f"  ? {entry.question.text}", *(f"    - {answer.label}" for answer in entry.question.answers)]
 

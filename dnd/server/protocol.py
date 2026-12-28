@@ -98,8 +98,11 @@ class NarrationEntry(_Model):
 
 
 class SayEntry(_Model):
+    """A line the player typed. `ignored` when no hero prompt was open, so nothing acts on it."""
+
     type: Literal["say"] = "say"
     text: str
+    ignored: bool = False
 
 
 class QuestionEntry(_Model):

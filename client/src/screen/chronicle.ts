@@ -7,7 +7,7 @@ export type Event = Extract<LogEntry, { type: 'events' }>['events'][number];
 export type ChronicleItem =
   | { kind: 'round'; round: number }
   | { kind: 'narration'; actor: string; text: string }
-  | { kind: 'say'; text: string }
+  | { kind: 'say'; text: string; ignored: boolean }
   | { kind: 'question'; question: Question; promptId: number }
   | { kind: 'line'; text: string };
 
@@ -131,7 +131,7 @@ export function buildChronicle(
     if (entry.type === 'narration') {
       items.push({ kind: 'narration', actor: entry.actor, text: entry.text });
     } else if (entry.type === 'say') {
-      items.push({ kind: 'say', text: entry.text });
+      items.push({ kind: 'say', text: entry.text, ignored: entry.ignored });
     } else if (entry.type === 'question') {
       items.push({
         kind: 'question',

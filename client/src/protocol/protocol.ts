@@ -334,6 +334,7 @@ export type Type35 = "events";
 export type Actor13 = string;
 export type Text1 = string;
 export type Type36 = "narration";
+export type Ignored = boolean;
 export type Text2 = string;
 export type Type37 = "say";
 export type PromptId1 = number;
@@ -1224,7 +1225,11 @@ export interface NarrationEntry {
   text: Text1;
   type: Type36;
 }
+/**
+ * A line the player typed. `ignored` when no hero prompt was open, so nothing acts on it.
+ */
 export interface SayEntry {
+  ignored: Ignored;
   text: Text2;
   type: Type37;
 }
