@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from dnd.content import ContentDB, ContentError, WeaponDef, default_content, load_content
+from dnd.content import ContentDB, ContentError, FeatureDef, WeaponDef, default_content, load_content
 
 CLUB = WeaponDef(id="club", name="Club", category="simple", kind="melee", damage="1d4", damage_type="bludgeoning")
 WEAPON_PREFIX = "- id: x\n  name: X\n  category: simple\n  kind: melee\n  damage: 1d4\n"
@@ -83,3 +83,10 @@ def test_default_content_defs_are_frozen(collection: str, entry_id: str, field: 
 def test_content_db_is_frozen(content: ContentDB) -> None:
     with pytest.raises(ValidationError, match="frozen"):
         content.version = "other"
+
+
+def test_unknown_condition_in_reckless_attack_is_rejected(content: ContentDB) -> None:
+    wolf = content.monsters["wolf"]
+    feature = FeatureDef(id="wild", name="Wild", description="Test", reckless_attack="no_such_condition")
+    with pytest.raises(ContentError, match="no_such_condition"):
+        content.extend(monsters={"wolf": wolf.model_copy(update={"traits": [feature]})})

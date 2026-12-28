@@ -50,7 +50,7 @@
   immunities: [poison]
   tactics: Hungry and fearless. Claws first to paralyze, then bites the helpless.
   attacks:
-    - {id: bite, name: Bite, kind: melee, to_hit: 2, reach_ft: 5, damage: "2d6+2", damage_type: piercing}
+    - {id: bite, name: Bite, kind: melee, to_hit: 2, reach_ft: 5, damage: "2d6+4", damage_type: piercing}
     - id: claws
       name: Claws
       kind: melee
@@ -93,3 +93,31 @@
               until: {type: rounds, rounds: 10}
               repeat_save: {ability: con}
     - {id: light_crossbow, name: Light Crossbow, kind: ranged, to_hit: 3, normal_range_ft: 80, long_range_ft: 320, damage: "1d8+1", damage_type: piercing}
+- id: briar_troll
+  name: Briar Troll
+  creature_type: giant
+  ac: 14
+  hp: 34
+  speed_ft: 30
+  abilities: {str: 18, dex: 10, con: 16, int: 7, wis: 9, cha: 7}
+  proficiency_bonus: 2
+  tactics: Brute wrapped in thorny vines. Charges the nearest foe and keeps swinging; heals a little every turn, so it wants a long fight.
+  traits:
+    - id: regeneration
+      name: Regeneration
+      description: The troll regains 3 hit points at the start of its turn.
+      triggers:
+        - "on": turn_start
+          effects:
+            - {type: heal, amount: "3"}
+    - id: thorns
+      name: Thorns
+      description: A creature that hits the troll with a melee attack takes 2 piercing damage.
+      triggers:
+        - "on": took_damage
+          when: {type: attack_is_melee}
+          target: other
+          effects:
+            - {type: damage, amount: "2", damage_type: piercing}
+  attacks:
+    - {id: claws, name: Claws, kind: melee, to_hit: 5, reach_ft: 5, damage: "2d6+4", damage_type: slashing}

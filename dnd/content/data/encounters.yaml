@@ -47,3 +47,18 @@
         - {id: ghoul_2, kind: monster, ref: ghoul, at: [12, 6]}
         - {id: cutthroat_1, kind: monster, ref: cutthroat, at: [13, 5]}
         - {id: bandit_1, kind: monster, ref: bandit, at: [13, 3]}
+- id: briar_hollow
+  map: crossroads
+  parties:
+    - id: heroes
+      name: Heroes
+      members:
+        - {id: torva, kind: character, ref: torva, at: [2, 4]}
+        - {id: aria, kind: character, ref: aria, at: [2, 6]}
+        - {id: ione, kind: character, ref: ione, at: [1, 5]}
+    - id: raiders
+      name: Raiders
+      members:
+        - {id: briar_troll_1, kind: monster, ref: briar_troll, at: [12, 5]}
+        - {id: wolf_1, kind: monster, ref: wolf, at: [10, 2]}
+        - {id: wolf_2, kind: monster, ref: wolf, at: [10, 8]}
