@@ -18,16 +18,30 @@ it('heroTone_assigns_ember_then_verd_by_sorted_id', () => {
   expect(heroTone(view, 'bram')).toBe('verd');
 });
 
-it('heroTone_is_bronze_for_a_third_hero_and_for_foes', () => {
+it('heroTone_gives_the_third_hero_mist', () => {
+  const view = makeView({
+    creatures: [
+      makeCreature({ id: 'aria' }),
+      makeCreature({ id: 'bram' }),
+      makeCreature({ id: 'wren' }),
+      makeCreature({ id: 'zed' })
+    ]
+  });
+  expect(heroTone(view, 'wren')).toBe('mist');
+  expect(heroTone(view, 'zed')).toBe('bronze');
+});
+
+it('heroTone_is_bronze_for_a_fourth_hero_and_for_foes', () => {
   const view = makeView({
     creatures: [
       makeCreature({ id: 'aria' }),
       makeCreature({ id: 'bram' }),
       makeCreature({ id: 'cleo' }),
+      makeCreature({ id: 'dara' }),
       makeFoe()
     ]
   });
-  expect(heroTone(view, 'cleo')).toBe('bronze');
+  expect(heroTone(view, 'dara')).toBe('bronze');
   expect(heroTone(view, 'wolf_1')).toBe('bronze');
 });
 

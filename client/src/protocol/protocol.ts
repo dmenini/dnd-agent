@@ -947,11 +947,15 @@ export type Label3 = string;
 export type Targets2 = string[];
 export type Type73 = "use";
 export type Cost4 = "action" | "bonus_action" | "reaction" | "free" | "movement";
+export type Damage2 = string | null;
+export type Description1 = string;
 export type Distinct = boolean;
 export type Effect = "damage" | "heal" | "buff" | "control" | "cure" | "other";
 export type Label4 = string;
 export type Level1 = number;
+export type Name5 = string;
 export type RangeFt1 = number;
+export type School1 = string;
 export type Shape = "cone" | "cube" | "sphere" | "line" | null;
 export type SizeFt = number | null;
 export type Slots = number[];
@@ -961,6 +965,7 @@ export type Targets3 = string[];
 export type Type74 = "cast";
 export type Cost5 = "action" | "bonus_action" | "reaction" | "free" | "movement";
 export type Label5 = string;
+export type Name6 = string;
 export type SculptMax = number;
 export type Slot2 = number | null;
 export type Spell5 = string;
@@ -1430,6 +1435,7 @@ export interface CreatureDetails {
   items: Items;
   max_hp: MaxHp;
   resources: Resources;
+  resources_max: ResourcesMax;
   speed_ft: SpeedFt;
 }
 export interface Abilities {
@@ -1647,6 +1653,9 @@ export interface Items {
 export interface Resources {
   [k: string]: number;
 }
+export interface ResourcesMax {
+  [k: string]: number;
+}
 export interface SightingView {
   cell: Cell;
   creature: Creature;
@@ -1707,11 +1716,15 @@ export interface CastOption {
   cost: Cost4;
   count: Count;
   cures: Cures;
+  damage: Damage2;
+  description: Description1;
   distinct: Distinct;
   effect: Effect;
   label: Label4;
   level: Level1;
+  name: Name5;
   range_ft: RangeFt1;
+  school: School1;
   shape: Shape;
   size_ft: SizeFt;
   slots: Slots;
@@ -1734,6 +1747,7 @@ export interface AimOption {
   cells: Cells;
   cost: Cost5;
   label: Label5;
+  name: Name6;
   sculpt_max: SculptMax;
   slot: Slot2;
   spell: Spell5;

@@ -146,5 +146,5 @@ export function verdictText(
   if (parts.length === 1) {
     parts.push(STRINGS.board.clickToMove);
   }
-  return parts.join(' · ');
+  return parts.join(', ');
 }

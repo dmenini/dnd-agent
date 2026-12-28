@@ -195,6 +195,10 @@ def cast_options(state: GameState, actor: Creature) -> list[CastOption]:
                 range_ft=spell.range_ft,
                 cures=cures or {},
                 effect=_effect_kind(spell),
+                name=spell.name,
+                school=spell.school,
+                description=spell.description,
+                damage=f"{spell.damage.amount} {spell.damage.damage_type}" if spell.damage is not None else None,
             )
         )
     return options
@@ -453,6 +457,7 @@ def aim_option(state: GameState, actor: Creature, spell: SpellDef, slot: int | N
     """The aims of an area or cell spell. Built from walls, the caster and the range only, never from foes."""
     option = AimOption(
         label=f"Aim {spell.name}",
+        name=spell.name,
         cost=spell.cost,
         spell=spell.id,
         slot=slot,

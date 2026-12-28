@@ -68,6 +68,10 @@ class CastOption(_Model):
     range_ft: int
     cures: dict[str, list[str]] = Field(default_factory=dict)  # target id -> condition ids the spell can remove
     effect: Literal["damage", "heal", "buff", "control", "cure", "other"] = "other"  # what the spell does, for agents
+    name: str = ""
+    school: str = ""
+    description: str = ""
+    damage: str | None = None  # for example "3d6 fire"; None when the spell does no damage
 
 
 class AimOption(_Model):
@@ -75,6 +79,7 @@ class AimOption(_Model):
 
     type: Literal["aim"] = "aim"
     label: str
+    name: str
     cost: OptionCost
     spell: str
     slot: int | None

@@ -228,6 +228,10 @@
           "title": "Label",
           "type": "string"
         },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
         "sculpt_max": {
           "default": 0,
           "title": "Sculpt Max",
@@ -275,6 +279,7 @@
       "required": [
         "type",
         "label",
+        "name",
         "cost",
         "spell",
         "slot",
@@ -1159,6 +1164,23 @@
           "title": "Cures",
           "type": "object"
         },
+        "damage": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Damage"
+        },
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        },
         "distinct": {
           "default": false,
           "title": "Distinct",
@@ -1185,9 +1207,19 @@
           "title": "Level",
           "type": "integer"
         },
+        "name": {
+          "default": "",
+          "title": "Name",
+          "type": "string"
+        },
         "range_ft": {
           "title": "Range Ft",
           "type": "integer"
+        },
+        "school": {
+          "default": "",
+          "title": "School",
+          "type": "string"
         },
         "shape": {
           "anyOf": [
@@ -1270,7 +1302,11 @@
         "size_ft",
         "range_ft",
         "cures",
-        "effect"
+        "effect",
+        "name",
+        "school",
+        "description",
+        "damage"
       ],
       "title": "CastOption",
       "type": "object"
@@ -1771,6 +1807,13 @@
           "title": "Resources",
           "type": "object"
         },
+        "resources_max": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "title": "Resources Max",
+          "type": "object"
+        },
         "speed_ft": {
           "title": "Speed Ft",
           "type": "integer"
@@ -1783,6 +1826,7 @@
         "abilities",
         "speed_ft",
         "resources",
+        "resources_max",
         "items",
         "death_saves",
         "attacks",

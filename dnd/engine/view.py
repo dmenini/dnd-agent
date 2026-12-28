@@ -41,6 +41,7 @@ class CreatureDetails(_Model):
     abilities: dict[Ability, int]
     speed_ft: int
     resources: dict[str, int]
+    resources_max: dict[str, int]
     items: dict[str, int]
     death_saves: DeathSaves
     attacks: list[AttackProfile]
@@ -122,6 +123,7 @@ def _details(state: GameState, creature_id: str, party: str, *, debug: bool) -> 
         abilities=dict(creature.abilities),
         speed_ft=speed_ft(state, creature),
         resources=dict(creature.resources),
+        resources_max=dict(creature.max_resources),
         items=dict(creature.items),
         death_saves=creature.death_saves.model_copy(),
         attacks=attack_profiles(creature),

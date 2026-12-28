@@ -6,8 +6,6 @@
 export const STRINGS = {
   tableTitle: 'Tactical table',
   hint: 'Choose an action below, or press its number',
-  aimUnsupported:
-    'Aiming a spell is not supported in this client yet. Cancel the cast.',
   round: (round: number) => `Round ${round}`,
   someone: 'Someone',
   buttons: {
@@ -17,7 +15,8 @@ export const STRINGS = {
   },
   keys: {
     endTurn: 'E',
-    enter: 'Enter'
+    enter: 'Enter',
+    escape: 'Esc'
   },
   chat: {
     ignored: 'Not your turn yet'
@@ -37,6 +36,8 @@ export const STRINGS = {
     isActing: (name: string) => `${name} is acting`,
     waiting: 'Waiting for the table',
     reactionHint: 'Choose a reaction or skip',
+    casting: (spell: string, slot: number | null) =>
+      slot === null ? `Casting ${spell}` : `Casting ${spell} at level ${slot}`,
     victory: 'Victory',
     defeat: 'Defeat',
     breaksOff: 'The fight breaks off'
@@ -50,7 +51,9 @@ export const STRINGS = {
   sheet: {
     armorClass: 'AC',
     hitPoints: 'HP',
-    noConditions: 'No conditions'
+    noConditions: 'No conditions',
+    slotLevel: (level: number) =>
+      ['', '1st', '2nd', '3rd'][level] ?? `${level}th`
   },
   health: {
     unhurt: 'unhurt',
@@ -60,16 +63,106 @@ export const STRINGS = {
     down: 'down'
   },
   chips: {
-    withTarget: (label: string, target: string) => `${label} · ${target}`
+    attackPrefix: 'Attack with ',
+    actions: 'Actions',
+    spells: 'Spells',
+    other: 'Other'
+  },
+  tray: {
+    back: 'Back',
+    cancel: 'Cancel',
+    cast: (name: string) => `Cast ${name}`,
+    attack: (name: string) => `Attack ${name}`,
+    pickSlot: 'Pick a slot',
+    pickTarget: 'Pick a target',
+    pickMore: (count: number) =>
+      count === 1 ? 'Pick 1 more dart' : `Pick ${count} more darts`,
+    aimHint: 'Click the map to aim',
+    whichSlot: 'Which slot do you spend?',
+    removePick: (label: string) => `Remove ${label}`,
+    steps: {
+      slot: 'Slot',
+      target: 'Target',
+      targets: 'Targets',
+      aim: 'Aim',
+      aimSet: 'Aim set',
+      cast: 'Cast',
+      attack: 'Attack',
+      level: (level: number) => `Level ${level}`,
+      targetOf: (name: string) => `Target ${name}`,
+      targetsOf: (picked: number, count: number) =>
+        `Targets ${picked} of ${count}`
+    },
+    facts: {
+      cantrip: 'Cantrip',
+      level: (level: number) => `Level ${level}`,
+      area: (size: number, shape: string) => `${size} ft ${shape}`
+    },
+    slot: {
+      level: (level: number) => `Level ${level}`,
+      darts: (darts: number, left: number) => `${darts} darts, ${left} left`,
+      left: (left: number) => `${left} left`,
+      none: 'None left'
+    },
+    hints: {
+      target: ['Click a foe to switch target', 'Esc goes back'],
+      back: ['Esc goes back'],
+      targets: [
+        'Click a foe to add a dart',
+        'Right-click removes one',
+        'Esc goes back'
+      ],
+      aim: [
+        'Click the map to aim',
+        'Click again or press Enter to cast',
+        'Esc cancels'
+      ],
+      protect: 'Right-click an ally in the area to protect them'
+    },
+    sculpt: (used: number, max: number) => `Sculpt Spells ${used} of ${max}`
+  },
+  tooltip: {
+    spell: 'Spell',
+    attack: 'Attack',
+    preview: 'Preview',
+    slotsLeft: 'Slots left',
+    cantrip: (school: string) => `${school} cantrip`,
+    levelSchool: (tag: string, school: string) => `${tag}-level ${school}`,
+    weapon: (kind: string) => `${kind} weapon`,
+    fields: {
+      cost: 'Cost',
+      range: 'Range',
+      area: 'Area',
+      targets: 'Targets',
+      damage: 'Damage',
+      toHit: 'To hit',
+      reach: 'Reach',
+      self: 'Self'
+    },
+    feet: (feet: number) => `${feet} ft`,
+    targetCount: (count: number) =>
+      count === 1 ? '1 target' : `${count} targets`
   },
   board: {
-    lastSeen: (round: number) => `last seen · round ${round}`,
+    lastSeen: (round: number) => `last seen in round ${round}`,
     outOfReach: 'Out of reach',
+    outOfReachBy: (feet: number, reach: number) =>
+      `Out of reach: ${feet} ft of ${reach}`,
+    addDart: 'Click to add a dart',
+    pickTarget: 'Click to select',
+    outOfRange: (feet: number, range: number) =>
+      `Out of range: ${feet} ft of ${range}`,
+    noLineOfSight: 'No line of sight',
+    occupied: 'Occupied',
     clickToMove: 'click to move',
     provokes: (names: string) => `provokes ${names}`,
     endsNextTo: (names: string) => `ends next to ${names}`,
-    selectFoe: (name: string) => `${name} · click to select`,
-    hint: 'Click a square to move • Shift-click adds a waypoint • Esc cancels'
+    selectFoe: (name: string) => `Click to select ${name}`,
+    hints: [
+      'Click a square to move',
+      'Shift-click adds a waypoint',
+      'Esc cancels'
+    ]
   },
   chronicle: {
     moves: (name: string, feet: number) => `${name} moves ${feet} ft`,

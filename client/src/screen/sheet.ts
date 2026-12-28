@@ -17,6 +17,11 @@ export interface PartyRow {
   deathSaves: { successes: number; failures: number } | null;
 }
 
+export interface SlotDiamond {
+  level: number;
+  spent: boolean;
+}
+
 export interface SheetModel {
   id: string;
   name: string;
@@ -26,6 +31,7 @@ export interface SheetModel {
   maxHp: number;
   hpPercent: number;
   facts: string[];
+  slots: SlotDiamond[];
   conditions: string[];
   party: PartyRow[];
 }
@@ -52,18 +58,41 @@ export function pickSheetHero(
   return heroIds[0] ?? null;
 }
 
+const SLOT_RESOURCE = /^spell_slot_(\d+)$/;
+
+function slotsOf(
+  resources: Record<string, number>,
+  resourcesMax: Record<string, number>
+): SlotDiamond[] {
+  return Object.entries(resourcesMax)
+    .map(([name, total]) => ({
+      name,
+      total,
+      level: Number(SLOT_RESOURCE.exec(name)?.[1])
+    }))
+    .filter((slot) => slot.level > 0)
+    .sort((left, right) => left.level - right.level)
+    .flatMap(({ name, total, level }) => {
+      const left = resources[name] ?? 0;
+      return Array.from({ length: total }, (_, index) => ({
+        level,
+        spent: index >= left
+      }));
+    });
+}
+
 function signed(value: number): string {
   return value >= 0 ? `+${value}` : String(value);
 }
 
 function factsOf(details: NonNullable<CreatureView['details']>): string[] {
-  const facts = details.attacks.map(
-    (attack) => `${attack.name} ${signed(attack.to_hit)} · ${attack.damage}`
+  const attacks = details.attacks.map(
+    (attack) => `${attack.name} ${signed(attack.to_hit)} ${attack.damage}`
   );
-  const resources = Object.entries(details.resources).map(
-    ([name, left]) => `${humanize(name)} ${left}`
-  );
-  return resources.length > 0 ? [...facts, resources.join(' · ')] : facts;
+  const resources = Object.entries(details.resources)
+    .filter(([name]) => !SLOT_RESOURCE.test(name))
+    .map(([name, left]) => `${humanize(name)} ${left}`);
+  return [...attacks, ...resources];
 }
 
 function partyRow(view: PartyView, creature: CreatureView): PartyRow {
@@ -101,6 +130,7 @@ export function buildSheet(view: PartyView, heroId: string): SheetModel | null {
     maxHp,
     hpPercent: Math.min(100, Math.max(0, (100 * hp) / maxHp)),
     facts: factsOf(hero.details),
+    slots: slotsOf(hero.details.resources, hero.details.resources_max),
     conditions: hero.conditions,
     party: view.creatures
       .filter(

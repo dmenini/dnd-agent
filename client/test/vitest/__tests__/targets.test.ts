@@ -1,10 +1,8 @@
 import { expect, it } from 'vitest';
 import type { PendingChoice } from '../../../src/protocol/protocol';
-import { buildChips } from '../../../src/screen/chips';
+import { foeChoiceChips } from '../../../src/screen/chips';
 import { foeTargets } from '../../../src/map/targets';
 import { makeCreature, makeFoe, makeView } from '../factories';
-
-const nameOf = (id: string) => id;
 
 function pendingWith(options: object[]): PendingChoice {
   return { actor: 'aria', kind: 'turn', options } as unknown as PendingChoice;
@@ -47,24 +45,24 @@ const VIEW = makeView({
 });
 
 it('foeTargets lists each targeted foe with its chips in order', () => {
-  const chips = buildChips(pendingWith(ATTACKS), nameOf, false);
+  const chips = foeChoiceChips(pendingWith(ATTACKS));
   const targets = foeTargets(VIEW, chips);
   expect(targets.map((target) => target.id)).toEqual(['wolf_1']);
   expect(targets[0]!.cell).toEqual([2, 1]);
-  expect(targets[0]!.chips.map((chip) => chip.choice.type)).toEqual([
+  expect(targets[0]!.chips.map((chip) => chip.choice?.type)).toEqual([
     'attack',
     'attack',
     'use'
   ]);
   expect(targets[0]!.chips.map((chip) => chip.label)).toEqual([
-    'Longbow · wolf_1',
-    'Shortsword · wolf_1',
-    'Hunters mark · wolf_1'
+    'Longbow',
+    'Shortsword',
+    'Hunters mark'
   ]);
 });
 
 it('foeTargets skips allies, dead foes and untargeted foes', () => {
-  const chips = buildChips(pendingWith(ATTACKS), nameOf, false);
+  const chips = foeChoiceChips(pendingWith(ATTACKS));
   const ids = foeTargets(VIEW, chips).map((target) => target.id);
   expect(ids).not.toContain('bram');
   expect(ids).not.toContain('wolf_2');
@@ -72,7 +70,7 @@ it('foeTargets skips allies, dead foes and untargeted foes', () => {
 });
 
 it('foeTargets ignores opportunity attack chips', () => {
-  const chips = buildChips(
+  const chips = foeChoiceChips(
     pendingWith([
       {
         type: 'opportunity_attack',
@@ -81,13 +79,11 @@ it('foeTargets ignores opportunity attack chips', () => {
         attack: 'sword',
         target: 'wolf_1'
       }
-    ]),
-    nameOf,
-    false
+    ])
   );
   expect(foeTargets(VIEW, chips)).toEqual([]);
 });
 
 it('foeTargets is empty without chips', () => {
-  expect(foeTargets(VIEW, [])).toEqual([]);
+  expect(foeTargets(VIEW, new Map())).toEqual([]);
 });

@@ -1,10 +1,16 @@
 import { expect, it } from 'vitest';
 import type {
+  AimOption,
   MovePreviewMessage,
   PartyView,
   PendingChoice
 } from '../../../src/protocol/protocol';
-import { buildOverlay, emptyOverlay } from '../../../src/map/overlay';
+import {
+  buildAimOverlay,
+  buildCastOverlay,
+  buildOverlay,
+  emptyOverlay
+} from '../../../src/map/overlay';
 import {
   emptyState,
   type InteractionState
@@ -199,4 +205,232 @@ it('buildOverlay draws no hover on an ally, a wall or a square outside the grid'
 it('buildOverlay keeps the hover on a foe and on a floor square out of reach', () => {
   expect(build({ state: { hover: [2, 1] } }).hoverCell).toEqual([2, 1]);
   expect(build({ state: { hover: [2, 0] } }).hoverCell).toEqual([2, 0]);
+});
+
+it('overlay_shows_reticles_only_for_legal_targets_with_dart_counts', () => {
+  const overlay = buildCastOverlay({
+    view: VIEW,
+    targets: [
+      { id: 'wolf_1', cell: [2, 1], count: 2 },
+      { id: 'wolf_2', cell: [3, 2], count: 0 }
+    ],
+    hover: [3, 2],
+    focus: null
+  });
+  expect(overlay.reticles).toEqual([
+    { id: 'wolf_1', cell: [2, 1], state: 'selected' },
+    { id: 'wolf_2', cell: [3, 2], state: 'hover' }
+  ]);
+  expect(overlay.darts).toEqual([{ id: 'wolf_1', count: 2 }]);
+  expect(overlay.reachCells).toEqual([]);
+  expect(overlay.tone).toBe('verd');
+});
+
+const SHATTER: AimOption = {
+  type: 'aim',
+  label: 'Shatter',
+  name: 'Shatter',
+  cost: 'action',
+  spell: 'shatter',
+  slot: 2,
+  template: [
+    [0, 0],
+    [1, 0]
+  ],
+  aims: { '2,1': [], '3,1': [1] },
+  cells: {},
+  sculpt_max: 2
+};
+
+it('overlay_marks_blocked_cells_and_hit_creatures', () => {
+  const overlay = buildAimOverlay({
+    view: VIEW,
+    option: SHATTER,
+    aim: { at: [3, 1], sculpt: ['aria'] },
+    hover: null,
+    focus: null
+  });
+  expect(overlay.aim).toMatchObject({
+    legal: [
+      [2, 1],
+      [3, 1]
+    ],
+    hits: [[3, 1]],
+    blocked: [[4, 1]],
+    pinned: [3, 1],
+    ghost: null,
+    directions: []
+  });
+  const preview = buildAimOverlay({
+    view: VIEW,
+    option: SHATTER,
+    aim: { at: null, sculpt: [] },
+    hover: [2, 1],
+    focus: null
+  });
+  expect(preview.aim!.hits).toEqual([
+    [2, 1],
+    [3, 1]
+  ]);
+  expect(preview.aim!.hitCreatures.map((creature) => creature.id)).toEqual([
+    'wolf_1'
+  ]);
+  expect(preview.aim!.protect).toEqual([]);
+});
+
+it('overlay_offers_protect_switches_for_allies_in_the_area', () => {
+  const view = makeView({
+    active_actor: 'bram',
+    pending: {
+      actor: 'bram',
+      kind: 'aim',
+      options: []
+    } as unknown as PendingChoice,
+    creatures: [
+      makeCreature({ id: 'bram', name: 'Bram', position: [0, 0] }),
+      makeCreature({ id: 'aria', position: [2, 1] }),
+      makeFoe({ id: 'wolf_1', position: [3, 1] })
+    ]
+  });
+  const overlay = buildAimOverlay({
+    view,
+    option: SHATTER,
+    aim: { at: [2, 1], sculpt: ['aria'] },
+    hover: null,
+    focus: null
+  });
+  expect(overlay.aim!.protect).toEqual([
+    { id: 'aria', on: true, cell: [2, 1] }
+  ]);
+});
+
+it('overlay_leaves_protected_allies_out_of_the_hit_creatures', () => {
+  const view = makeView({
+    active_actor: 'bram',
+    creatures: [
+      makeCreature({ id: 'bram', name: 'Bram', position: [0, 0] }),
+      makeCreature({ id: 'aria', position: [2, 1] }),
+      makeFoe({ id: 'wolf_1', position: [3, 1] })
+    ]
+  });
+  const build = (sculpt: string[]) =>
+    buildAimOverlay({
+      view,
+      option: SHATTER,
+      aim: { at: [2, 1], sculpt },
+      hover: null,
+      focus: null
+    }).aim!.hitCreatures.map((creature) => creature.id);
+  expect(build([])).toContain('aria');
+  expect(build(['aria'])).not.toContain('aria');
+});
+
+it('overlay_says_why_a_cell_is_not_a_legal_aim', () => {
+  const caster = makeCreature({ id: 'bram', name: 'Bram', position: [0, 0] });
+  const view = makeView({ active_actor: 'bram', creatures: [caster] });
+  const hover = (cell: [number, number]) =>
+    buildAimOverlay({
+      view,
+      option: SHATTER,
+      aim: { at: null, sculpt: [] },
+      hover: cell,
+      focus: null,
+      rangeFeet: 15
+    }).aim!.illegalReason;
+  expect(hover([2, 1])).toBeNull();
+  expect(hover([2, 2])).toBe('No line of sight');
+  expect(hover([9, 9])).toBe('Out of range: 45 ft of 15');
+});
+
+it('overlay_takes_the_range_from_the_spell_and_names_occupied_cells', () => {
+  const misty: AimOption = {
+    ...SHATTER,
+    template: [],
+    aims: { '2,1': [] },
+    sculpt_max: 0
+  };
+  const view = makeView({
+    active_actor: 'bram',
+    creatures: [
+      makeCreature({ id: 'bram', name: 'Bram', position: [0, 0] }),
+      makeCreature({ id: 'aria', position: [3, 1] })
+    ]
+  });
+  const reason = (hover: [number, number], rangeFeet: number | null) =>
+    buildAimOverlay({
+      view,
+      option: misty,
+      aim: { at: null, sculpt: [] },
+      hover,
+      focus: null,
+      rangeFeet
+    }).aim!.illegalReason;
+  expect(reason([8, 0], 30)).toBe('Out of range: 40 ft of 30');
+  expect(reason([2, 2], 30)).toBe('No line of sight');
+  expect(reason([3, 1], 30)).toBe('Occupied');
+  expect(reason([5, 0], 30)).toBe('No line of sight');
+});
+
+it('overlay_names_no_range_when_the_spell_range_is_unknown', () => {
+  const view = makeView({
+    active_actor: 'bram',
+    creatures: [makeCreature({ id: 'bram', name: 'Bram', position: [0, 0] })]
+  });
+  const reason = buildAimOverlay({
+    view,
+    option: SHATTER,
+    aim: { at: null, sculpt: [] },
+    hover: [9, 9],
+    focus: null
+  }).aim!.illegalReason;
+  expect(reason).toBeNull();
+});
+
+it('overlay_shows_a_ghost_of_the_caster_for_a_cell_spell', () => {
+  const misty: AimOption = {
+    ...SHATTER,
+    template: [],
+    aims: { '2,1': [], '3,1': [] },
+    sculpt_max: 0
+  };
+  const overlay = buildAimOverlay({
+    view: VIEW,
+    option: misty,
+    aim: { at: null, sculpt: [] },
+    hover: [3, 1],
+    focus: null
+  });
+  expect(overlay.aim).toMatchObject({ ghost: [3, 1], hits: [] });
+});
+
+it('overlay_offers_protect_switches_only_for_the_pinned_area', () => {
+  const view = makeView({
+    active_actor: 'bram',
+    pending: {
+      actor: 'bram',
+      kind: 'aim',
+      options: []
+    } as unknown as PendingChoice,
+    creatures: [
+      makeCreature({ id: 'bram', name: 'Bram', position: [0, 0] }),
+      makeCreature({ id: 'aria', position: [2, 1] }),
+      makeFoe({ id: 'wolf_1', position: [3, 1] })
+    ]
+  });
+  const hoverOnly = buildAimOverlay({
+    view,
+    option: SHATTER,
+    aim: { at: null, sculpt: [] },
+    hover: [2, 1],
+    focus: null
+  });
+  expect(hoverOnly.aim!.protect).toEqual([]);
+  const pinnedElsewhere = buildAimOverlay({
+    view,
+    option: SHATTER,
+    aim: { at: [3, 1], sculpt: [] },
+    hover: [2, 1],
+    focus: null
+  });
+  expect(pinnedElsewhere.aim!.protect).toEqual([]);
 });

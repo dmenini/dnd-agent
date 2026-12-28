@@ -19,6 +19,9 @@ colors:
   verd: "#86b5a9"
   verd-deep: "#3e5f58"
   verd-fill: "#7fa99e"
+  mist: "#a99cc8"
+  mist-deep: "#4b4463"
+  mist-fill: "#9a8dbb"
   foe: "#c2564a"
   foe-deep: "#4a2622"
   foe-ink: "#f6dcd6"
@@ -219,6 +222,7 @@ A warm, low-key stone palette with two hero hues, one foe hue and one neutral hi
 
 ### Identity
 - **Ember** (#e08a48): Aria. Her token ring, and in her turn the path steps, destination ring, reach edge (`rgba(224,138,72,.75)`) and reach tint (`rgba(224,138,72,.16)`), banner wash (`.16` over #2c2622), name in the chronicle, and the active composer border (`rgba(224,138,72,.55)`). HP fill #c9824d.
+- **Mist** (#a99cc8): Wren, the third hero. Ring, banner wash (`.16` over #28262b), name, party dot, and in her turn the path, reach edge (`rgba(169,156,200,.8)`) and reach tint (`rgba(169,156,200,.18)`). It also marks spells: areas, reticles and slot diamonds. HP fill #9a8dbb.
 - **Verd** (#86b5a9): Bram. Ring, banner wash (`.16` over #262826), name, party dot, and in his turn the path, reach edge (`rgba(134,181,169,.8)`) and reach tint (`rgba(134,181,169,.18)`). HP fill #7fa99e.
 - **Foe Rust** (#c2564a): foe diamond border over #4a2622, foe path steps, NPC banner wash (`.13` over #2a2321). NPC speaker names use #e08f83.
 - **Bone** (#f1e8da): selection only. The target reticle, the selected-foe ring, the answer chips under a narrator question, the DM fog edge. Hover is a weaker bone (a `.75` square edge, a `.45` creature ring): a preview of choosing.
@@ -304,7 +308,7 @@ Soft but solid corners: 4px keys, 6px board frame and debug blocks, 8px buttons 
 
 ## Components
 
-**Turn banner.** The turn signal. Fixed 73px tall, radius 10px, padding 10px 16px. Washed in the actor's tone (ember, verd, foe; plain #2a2622 when the fight is over). Lead medallion, title (display or numbered title), muted subline, economy pills (14px, 1px border, radius 14px; spent ones dashed, struck through, muted), then End turn with its kbd key. An NPC turn shows three fading muted dots.
+**Turn banner.** The turn signal. Fixed 73px tall, radius 10px, padding 10px 16px. Washed in the actor's tone (ember, verd, mist, foe; plain #2a2622 when the fight is over). Lead medallion, title (display or numbered title), muted subline, economy pills (14px, 1px border, radius 14px; spent ones dashed, struck through, muted), then End turn with its kbd key. An NPC turn shows three fading muted dots.
 
 **Sheet strip.** The active hero, one step from the numbers. Portrait disc, name, class line, AC shield; an 8px HP track (#221e1b) filled in hero tone with "22 / 28 HP"; attack and resource facts; conditions as 12px tags; a party row per other hero (dot, name, HP, health word, or six death-save dots: 3 good, 3 danger).
 

@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import type { Cell } from '../../../src/protocol/protocol';
 import {
+  resolveAimClick,
   emptyState,
   MAX_WAYPOINTS,
   moveFocus,
@@ -225,4 +226,31 @@ it('routeVia drops a last waypoint that equals the destination', () => {
     )
   ).toEqual([[1, 0]]);
   expect(routeVia([3, 1], [[2, 0]])).toEqual([[2, 0]]);
+});
+
+it.each([
+  [
+    'a legal cell pins',
+    { cell: [4, 4], legal: true, pinned: null },
+    { type: 'pin', cell: [4, 4] }
+  ],
+  [
+    'another legal cell moves the pin',
+    { cell: [5, 4], legal: true, pinned: [4, 4] },
+    { type: 'pin', cell: [5, 4] }
+  ],
+  [
+    'the pinned cell confirms',
+    { cell: [4, 4], legal: true, pinned: [4, 4] },
+    { type: 'confirm' }
+  ],
+  [
+    'an illegal cell does nothing',
+    { cell: [0, 0], legal: false, pinned: [4, 4] },
+    { type: 'none' }
+  ]
+])('resolveAimClick_pins_then_confirms_%s', (_name, input, outcome) => {
+  expect(
+    resolveAimClick(input as Parameters<typeof resolveAimClick>[0])
+  ).toEqual(outcome);
 });

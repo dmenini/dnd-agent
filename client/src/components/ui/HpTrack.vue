@@ -28,6 +28,9 @@ defineProps<{ percent: number; tone: Tone }>();
 .tone-ember {
   background: var(--color-ember-fill);
 }
+.tone-mist {
+  background: var(--color-mist-fill);
+}
 .tone-verd {
   background: var(--color-verd-fill);
 }

@@ -44,7 +44,7 @@ function setup(
   const forgetGame = vi
     .spyOn(store, 'forgetGame')
     .mockImplementation(() => undefined);
-  const choose = vi.spyOn(store, 'choose').mockImplementation(() => undefined);
+  const choose = vi.spyOn(store, 'choose').mockImplementation(() => true);
   prepare(store);
   const wrapper = mount(GameScreen, {
     attachTo: document.body,
@@ -159,7 +159,9 @@ it('GameScreen_new_fight_forgets_the_finished_game_and_starts_another', async ()
 
 it('GameScreen_shows_the_board_hint_when_a_move_is_on_offer', () => {
   const { wrapper } = setup(playing);
-  expect(wrapper.find('.hint').text()).toBe(STRINGS.board.hint);
+  expect(
+    wrapper.findAll('[data-test="hint-item"]').map((item) => item.text())
+  ).toEqual([...STRINGS.board.hints]);
 });
 
 it('GameScreen_passes_the_hover_label_to_the_map', async () => {
@@ -246,21 +248,124 @@ it('GameScreen_a_press_on_the_board_keeps_the_popover', async () => {
   expect(map.props('popover')).not.toBeNull();
 });
 
-it('GameScreen_shows_a_notice_during_an_aim_step_only', async () => {
+const CAST_PENDING = {
+  actor: 'aria',
+  kind: 'turn',
+  options: [
+    { type: 'dodge', cost: 'action', label: 'Dodge' },
+    {
+      type: 'cast',
+      cost: 'action',
+      label: 'Cast Fire Bolt',
+      name: 'Fire Bolt',
+      spell: 'fire_bolt',
+      level: 0,
+      slots: [],
+      target: 'creature',
+      targets: ['wolf_1'],
+      count: {},
+      shape: null,
+      size_ft: null,
+      range_ft: 120,
+      school: 'evocation',
+      description: '',
+      damage: '1d10 fire'
+    },
+    { type: 'end_turn', cost: 'free', label: 'End turn' }
+  ]
+} as unknown as PendingChoice;
+
+function casting(store: ReturnType<typeof useGameStore>): void {
+  playing(store);
+  store.view = { ...heroTurnView(), pending: CAST_PENDING };
+  store.prompt = { promptId: 4, pending: CAST_PENDING };
+}
+
+it('GameScreen_shows_the_tray_in_place_of_the_chips_during_an_intent', async () => {
+  const { wrapper, choose } = setup(casting);
+  expect(wrapper.find('[data-test="cast-tray"]').exists()).toBe(false);
+  await wrapper.findAll('[data-test="chip"]')[1]!.trigger('click');
+  expect(wrapper.find('[data-test="cast-tray"]').exists()).toBe(true);
+  expect(wrapper.find('[data-test="chip"]').exists()).toBe(false);
+  expect(choose).not.toHaveBeenCalled();
+  await wrapper.find('[data-test="tray-confirm"]').trigger('click');
+  expect(choose).toHaveBeenCalledWith({
+    type: 'cast',
+    spell: 'fire_bolt',
+    slot: null,
+    targets: ['wolf_1']
+  });
+});
+
+it('GameScreen_hides_the_chip_tooltip_when_the_pending_choice_changes', async () => {
+  const { store, wrapper } = setup(casting);
+  await wrapper.findAll('[data-test="chip"]')[1]!.trigger('mouseenter');
+  expect(
+    wrapper.findComponent({ name: 'ChipTooltip' }).props('model')
+  ).not.toBeNull();
+  store.view = { ...heroTurnView(), pending: PENDING };
+  store.prompt = { promptId: 9, pending: PENDING };
+  await flushPromises();
+  expect(
+    wrapper.findComponent({ name: 'ChipTooltip' }).props('model')
+  ).toBeNull();
+});
+
+it('Escape_steps_back_before_the_aim_step', async () => {
+  const { wrapper } = setup(casting);
+  await wrapper.findAll('[data-test="chip"]')[1]!.trigger('click');
+  expect(wrapper.find('[data-test="cast-tray"]').exists()).toBe(true);
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  await flushPromises();
+  expect(wrapper.find('[data-test="cast-tray"]').exists()).toBe(false);
+  expect(wrapper.find('[data-test="chip"]').exists()).toBe(true);
+});
+
+it('Enter_confirms_an_open_intent', async () => {
+  const { wrapper, choose } = setup(casting);
+  await wrapper.findAll('[data-test="chip"]')[1]!.trigger('click');
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+  expect(choose).toHaveBeenCalledWith({
+    type: 'cast',
+    spell: 'fire_bolt',
+    slot: null,
+    targets: ['wolf_1']
+  });
+});
+
+it('GameScreen_number_keys_do_nothing_while_an_intent_is_open', async () => {
+  const { wrapper, choose } = setup(casting);
+  await wrapper.findAll('[data-test="chip"]')[1]!.trigger('click');
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: '1' }));
+  expect(choose).not.toHaveBeenCalled();
+});
+
+it('GameScreen_no_longer_shows_the_unsupported_notice', async () => {
   const aimPending = {
     actor: 'aria',
     kind: 'aim',
-    options: [{ type: 'cancel', cost: 'free', label: 'Cancel' }]
+    options: [
+      {
+        type: 'aim',
+        cost: 'action',
+        label: 'Shatter',
+        name: 'Shatter',
+        spell: 'shatter',
+        slot: 2,
+        template: [[0, 0]],
+        aims: { '4,4': [] },
+        cells: {},
+        sculpt_max: 0
+      },
+      { type: 'cancel', cost: 'free', label: 'Cancel' }
+    ]
   } as unknown as PendingChoice;
   const { store, wrapper } = setup(playing);
-  await flushPromises();
-  expect(wrapper.find('[data-test="aim-notice"]').exists()).toBe(false);
   store.view = { ...heroTurnView(), pending: aimPending };
   store.prompt = { promptId: 5, pending: aimPending };
   await flushPromises();
-  expect(wrapper.find('[data-test="aim-notice"]').text()).toBe(
-    STRINGS.aimUnsupported
-  );
+  expect(wrapper.find('[data-test="aim-notice"]').exists()).toBe(false);
+  expect(wrapper.find('[data-test="cast-tray"]').text()).toContain('Shatter');
 });
 
 function boardStub(): HTMLElement {

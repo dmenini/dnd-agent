@@ -310,3 +310,14 @@ def test_save_spell_needs_a_known_target(
     spell = make_spell("flame", save={"ability": "dex"}, damage={"amount": "1d8", "damage_type": "radiant"})
     state = wren_game([spell], [WREN, WOLF_BEHIND_WALL], WALLED_ROWS)
     assert _offered(state, "flame") is None
+
+
+def test_cast_option_carries_spell_details(arena: Arena) -> None:
+    state, _ = arena(ROWS, [WREN, WOLF_FAR], forced_rolls=WREN_FIRST)
+    options = {option.spell: option for option in _wren_options(state)}
+    burning_hands = options["burning_hands"]
+    assert burning_hands.name == "Burning Hands"
+    assert burning_hands.school == "evocation"
+    assert burning_hands.damage == "3d6 fire"
+    assert burning_hands.description.startswith("A 15 foot cone")
+    assert options["magic_missile"].damage is not None

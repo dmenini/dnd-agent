@@ -6,6 +6,14 @@ import { creatureLabel, heroTone, isFriendly, type Tone } from './creatures';
 export interface EconomyPill {
   label: string;
   spent: boolean;
+  /** The pill this cast pays for; drawn with a mist outline. */
+  casting?: boolean;
+}
+
+export interface CastingInfo {
+  name: string;
+  slot: number | null;
+  cost: string;
 }
 
 export interface BannerModel {
@@ -54,15 +62,27 @@ function outcomeBanner(view: PartyView): BannerModel {
   });
 }
 
-function economyOf(actor: CreatureView): EconomyPill[] {
+function economyOf(actor: CreatureView, casting?: CastingInfo): EconomyPill[] {
   const budget = actor.details?.budget;
   if (!budget) {
     return [];
   }
   return [
-    { label: STRINGS.economy.action, spent: budget.actions === 0 },
-    { label: STRINGS.economy.bonusAction, spent: budget.bonus_actions === 0 },
-    { label: STRINGS.economy.reaction, spent: !budget.reaction_available },
+    {
+      label: STRINGS.economy.action,
+      spent: budget.actions === 0,
+      casting: casting?.cost === 'action'
+    },
+    {
+      label: STRINGS.economy.bonusAction,
+      spent: budget.bonus_actions === 0,
+      casting: casting?.cost === 'bonus_action'
+    },
+    {
+      label: STRINGS.economy.reaction,
+      spent: !budget.reaction_available,
+      casting: casting?.cost === 'reaction'
+    },
     {
       label: STRINGS.economy.movementLeft(budget.movement_left_ft),
       spent: budget.movement_left_ft === 0
@@ -70,7 +90,10 @@ function economyOf(actor: CreatureView): EconomyPill[] {
   ];
 }
 
-export function buildBanner(view: PartyView): BannerModel {
+export function buildBanner(
+  view: PartyView,
+  casting?: CastingInfo
+): BannerModel {
   if (view.outcome) {
     return outcomeBanner(view);
   }
@@ -113,9 +136,11 @@ export function buildBanner(view: PartyView): BannerModel {
     tone,
     initial,
     STRINGS.banner.yourTurn(actor.name),
-    STRINGS.round(view.round),
+    casting
+      ? STRINGS.banner.casting(casting.name, casting.slot)
+      : STRINGS.round(view.round),
     {
-      economy: economyOf(actor),
+      economy: economyOf(actor, casting),
       canEndTurn: endTurnChoice(view.pending) !== null
     }
   );

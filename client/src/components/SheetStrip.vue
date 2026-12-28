@@ -1,11 +1,20 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import { STRINGS } from '../strings';
 import type { SheetModel } from '../screen/sheet';
 import HpTrack from './ui/HpTrack.vue';
 import TokenMedallion from './ui/TokenMedallion.vue';
 import InfoPill from './ui/InfoPill.vue';
 
-defineProps<{ sheet: SheetModel | null }>();
+const props = defineProps<{ sheet: SheetModel | null }>();
+
+const slotGroups = computed(() => {
+  const groups = new Map<number, boolean[]>();
+  for (const slot of props.sheet?.slots ?? []) {
+    groups.set(slot.level, [...(groups.get(slot.level) ?? []), slot.spent]);
+  }
+  return [...groups].map(([level, spent]) => ({ level, spent }));
+});
 </script>
 
 <template>
@@ -27,6 +36,18 @@ defineProps<{ sheet: SheetModel | null }>();
     <HpTrack :percent="sheet.hpPercent" :tone="sheet.tone" />
     <p class="hp">
       <b>{{ sheet.hp }}</b> / {{ sheet.maxHp }} {{ STRINGS.sheet.hitPoints }}
+    </p>
+    <p v-if="slotGroups.length > 0" class="slots" data-test="sheet-slots">
+      <span v-for="group in slotGroups" :key="group.level" class="slot-group">
+        <b>{{ STRINGS.sheet.slotLevel(group.level) }}</b>
+        <i
+          v-for="(spent, index) in group.spent"
+          :key="index"
+          class="diamond"
+          :class="{ spent }"
+          data-test="slot-diamond"
+        ></i>
+      </span>
     </p>
     <p v-for="fact in sheet.facts" :key="fact" class="fact">{{ fact }}</p>
     <p class="conditions">
@@ -61,8 +82,8 @@ defineProps<{ sheet: SheetModel | null }>();
           ></i>
         </span>
         <span v-else class="state">
-          <template v-if="row.hp !== null"
-            >{{ row.hp }} / {{ row.maxHp }} · </template
+          <span v-if="row.hp !== null" class="row-hp"
+            >{{ row.hp }} / {{ row.maxHp }}</span
           >{{ row.health }}
         </span>
       </li>
@@ -111,6 +132,37 @@ defineProps<{ sheet: SheetModel | null }>();
 }
 .hp b {
   color: var(--color-head);
+}
+.slots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 6px 0;
+  font-size: 12px;
+  color: var(--color-muted);
+}
+.slot-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.slot-group b {
+  margin-right: 2px;
+  font-weight: 400;
+}
+.diamond {
+  width: 9px;
+  height: 9px;
+  box-sizing: border-box;
+  border: 1.5px solid var(--color-mist);
+  background: var(--color-mist);
+  transform: rotate(45deg);
+}
+.diamond.spent {
+  background: transparent;
+}
+.row-hp {
+  margin-right: 8px;
 }
 .fact {
   margin: 2px 0;

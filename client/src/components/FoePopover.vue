@@ -49,7 +49,7 @@ onMounted(() => entries()[0]?.focus());
       class="entry"
       type="button"
       data-test="popover-entry"
-      @click="emit('pick', chip.choice)"
+      @click="chip.choice && emit('pick', chip.choice)"
     >
       <KeyCap v-if="chip.key !== null">{{ chip.key }}</KeyCap>
       <span class="label">{{ chip.label }}</span>

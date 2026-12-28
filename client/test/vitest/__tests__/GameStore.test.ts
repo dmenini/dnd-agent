@@ -134,7 +134,7 @@ it('choose sends the choice with the current promptId', () => {
 
 it('choose without a prompt sets lastError and sends nothing', () => {
   const { store, sent } = setup();
-  store.choose({ type: 'end_turn' });
+  expect(store.choose({ type: 'end_turn' })).toBe(false);
   expect(sent).toEqual([]);
   expect(store.lastError?.code).toBe('no_prompt');
 });
@@ -143,7 +143,7 @@ it('choose while the socket is closed sets lastError', () => {
   const { store, sent, state, receive } = setup();
   receive(prompt(1));
   state.open = false;
-  store.choose({ type: 'end_turn' });
+  expect(store.choose({ type: 'end_turn' })).toBe(false);
   expect(sent).toEqual([]);
   expect(store.lastError?.code).toBe('not_connected');
 });
@@ -229,7 +229,7 @@ const SNAPSHOT_WITH_PENDING = {
 it('choose clears the open prompt once it is sent', () => {
   const { store, receive } = setup();
   receive(prompt(1));
-  store.choose({ type: 'end_turn' });
+  expect(store.choose({ type: 'end_turn' })).toBe(true);
   expect(store.prompt).toBeNull();
 });
 

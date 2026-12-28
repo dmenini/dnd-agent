@@ -316,7 +316,7 @@ AIM = PendingChoice(
     actor="wren",
     kind="aim",
     options=[
-        AimOption(label="Aim Shatter", cost="action", spell="shatter", slot=2, aims={"3,3": []}),
+        AimOption(label="Aim Shatter", name="Shatter", cost="action", spell="shatter", slot=2, aims={"3,3": []}),
         SimpleOption(type="cancel", label="Cancel", cost="free"),
     ],
 )

@@ -1,15 +1,15 @@
 import type { CreatureView, PartyView } from '../protocol/protocol';
 import { STRINGS } from '../strings';
 
-export type Tone = 'ember' | 'verd' | 'bronze';
+export type Tone = 'ember' | 'verd' | 'mist' | 'bronze';
 
-const HERO_TONES: Tone[] = ['ember', 'verd'];
+const HERO_TONES: Tone[] = ['ember', 'verd', 'mist'];
 
 export function isFriendly(view: PartyView, creature: CreatureView): boolean {
   return creature.party === view.party;
 }
 
-/** Friendly creatures sorted by id: the first is ember, the second verd, the rest bronze. */
+/** Friendly creatures sorted by id: the first is ember, the second verd, the third mist, the rest bronze. */
 export function heroTone(view: PartyView, creatureId: string): Tone {
   const heroIds = view.creatures
     .filter((creature) => isFriendly(view, creature))

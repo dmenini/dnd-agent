@@ -10,6 +10,7 @@ function details(overrides: Partial<CreatureDetails> = {}): CreatureDetails {
     ac: 19,
     attacks: [{ name: 'Longsword', to_hit: 5, damage: '1d8 + 3' }],
     resources: { 'Second Wind': 1, 'Action Surge': 1 },
+    resources_max: {},
     death_saves: { successes: 0, failures: 0, stable: false },
     ...overrides
   } as unknown as CreatureDetails;
@@ -54,7 +55,7 @@ it('buildSheet_reads_hp_ac_and_facts', () => {
     ac: 19,
     hp: 22,
     maxHp: 28,
-    facts: ['Longsword +5 · 1d8 + 3', 'Second Wind 1 · Action Surge 1'],
+    facts: ['Longsword +5 1d8 + 3', 'Second Wind 1', 'Action Surge 1'],
     conditions: []
   });
   expect(sheet.hpPercent).toBeCloseTo(78.57, 1);
@@ -108,5 +109,28 @@ it('buildSheet_words_resource_ids_for_reading', () => {
     details: details({ resources: { second_wind: 1, action_surge: 0 } })
   });
   const sheet = buildSheet(makeView({ creatures: [hero] }), 'aria')!;
-  expect(sheet.facts).toContain('Second wind 1 · Action surge 0');
+  expect(sheet.facts).toEqual(
+    expect.arrayContaining(['Second wind 1', 'Action surge 0'])
+  );
+  expect(sheet.facts.join('')).not.toMatch(/[\u00b7\u2022\u2014\u2013]/);
+});
+
+it('buildSheet_lists_spent_slots', () => {
+  const afterCast = makeCreature({
+    id: 'wren',
+    details: details({
+      resources: { spell_slot_1: 3, spell_slot_2: 0 },
+      resources_max: { spell_slot_1: 4, spell_slot_2: 2 }
+    })
+  });
+  const sheet = buildSheet(makeView({ creatures: [afterCast] }), 'wren')!;
+  expect(sheet.slots).toEqual([
+    { level: 1, spent: false },
+    { level: 1, spent: false },
+    { level: 1, spent: false },
+    { level: 1, spent: true },
+    { level: 2, spent: true },
+    { level: 2, spent: true }
+  ]);
+  expect(sheet.facts.join(' ')).not.toContain('Spell slot');
 });

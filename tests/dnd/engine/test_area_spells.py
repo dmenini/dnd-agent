@@ -74,6 +74,7 @@ def test_cast_area_opens_aim_step(arena: Arena) -> None:
     assert after.pending.kind == "aim"
     assert after.pending.options[1] == SimpleOption(type="cancel", label="Cancel", cost="free")
     assert (_aim(after).spell, _aim(after).slot) == ("shatter", 2)
+    assert _aim(after).name == "Shatter"
     assert after.cast_in_progress is not None
     assert events == []
     assert after.creatures["wren"].resources == state.creatures["wren"].resources

@@ -177,7 +177,7 @@ def _aim_step(arena: Arena, members: list[tuple[str, str, str, str, tuple[int, i
 
 
 def test_decode_aim_clips_to_the_map_and_drops_blocked_cells() -> None:
-    option = AimOption(label="x", cost="action", spell="shatter", slot=2, template=[(0, 0), (1, 0), (-1, 0)])
+    option = AimOption(label="x", name="x", cost="action", spell="shatter", slot=2, template=[(0, 0), (1, 0), (-1, 0)])
     option = option.model_copy(update={"aims": {"0,0": [1], "3,3": []}})
     assert decode_aim(option, "0,0", 5, 5) == {(0, 0)}  # (1, 0) is blocked and (-1, 0) is off the map
     assert decode_aim(option, "3,3", 5, 5) == {(3, 3), (4, 3), (2, 3)}
