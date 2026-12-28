@@ -6,6 +6,7 @@ import {
   pressEscape,
   pruneSelection,
   resolveClick,
+  routeVia,
   type InteractionState,
   type PreviewStatus
 } from '../map/interactionState';
@@ -95,7 +96,7 @@ export function useBoardInteraction(input: {
     }
     const verdict = cellVerdict(cell, context.value, view.value);
     return verdict.kind === 'reach'
-      ? { to: cell, via: state.value.waypoints }
+      ? { to: cell, via: routeVia(cell, state.value.waypoints) }
       : null;
   });
 
@@ -115,6 +116,7 @@ export function useBoardInteraction(input: {
     () => {
       queue.abort();
       record.value = null;
+      queue.want(wanted.value);
     },
     { flush: 'sync' }
   );
@@ -249,7 +251,10 @@ export function useBoardInteraction(input: {
       foeAtCell:
         targets.value.find((target) => sameCell(target.cell, cell)) ?? null,
       state: state.value,
-      previewStatus: statusFor({ to: cell, via: state.value.waypoints }),
+      previewStatus: statusFor({
+        to: cell,
+        via: routeVia(cell, state.value.waypoints)
+      }),
       active: active.value
     });
     switch (outcome.type) {
@@ -277,6 +282,10 @@ export function useBoardInteraction(input: {
       return;
     }
     const step = ARROW_STEPS[event.key];
+    if (step || event.key === 'Enter') {
+      // A key press on the board shows the focus square, also after a mouse click took the focus.
+      boardFocused.value = true;
+    }
     if (step) {
       event.preventDefault();
       state.value = {

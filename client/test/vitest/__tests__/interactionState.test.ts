@@ -7,6 +7,7 @@ import {
   pressEscape,
   pruneSelection,
   resolveClick,
+  routeVia,
   type InteractionState,
   type PreviewStatus
 } from '../../../src/map/interactionState';
@@ -211,4 +212,17 @@ it('resolveClick select names the foe', () => {
     active: true
   });
   expect(outcome).toEqual({ type: 'select', foe: 'wolf_1' });
+});
+
+it('routeVia drops a last waypoint that equals the destination', () => {
+  expect(
+    routeVia(
+      [2, 0],
+      [
+        [1, 0],
+        [2, 0]
+      ]
+    )
+  ).toEqual([[1, 0]]);
+  expect(routeVia([3, 1], [[2, 0]])).toEqual([[2, 0]]);
 });

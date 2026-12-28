@@ -55,6 +55,14 @@ export function pruneSelection(
   return { ...state, selectedFoe: null };
 }
 
+/** The waypoints of a route to `to`. A last waypoint on `to` adds no leg, so it is dropped. */
+export function routeVia(to: Cell, waypoints: Cell[]): Cell[] {
+  const last = waypoints[waypoints.length - 1];
+  return last !== undefined && last[0] === to[0] && last[1] === to[1]
+    ? waypoints.slice(0, -1)
+    : waypoints;
+}
+
 /** What the last route preview said about the cell under the pointer. */
 export type PreviewStatus = 'none' | 'ok' | 'failed';
 
@@ -89,7 +97,7 @@ export function resolveClick(input: ClickInput): ClickOutcome {
   if (!shift) {
     return previewStatus === 'failed'
       ? { type: 'none' }
-      : { type: 'move', to: cell, via: state.waypoints };
+      : { type: 'move', to: cell, via: routeVia(cell, state.waypoints) };
   }
   const last = state.waypoints[state.waypoints.length - 1];
   const repeated =

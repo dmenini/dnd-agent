@@ -363,6 +363,26 @@ it('arrow keys move the focus and enter moves', () => {
   expect(chosen).toEqual([{ type: 'move', to: [1, 3], via: [] }]);
 });
 
+it('a key press shows the focus square after a mouse click took the focus', () => {
+  const { board } = setup();
+  board.onBoardFocus(false);
+  expect(board.overlay.value.focus).toBeNull();
+  board.onBoardKey(
+    new KeyboardEvent('keydown', { key: 'ArrowDown', cancelable: true })
+  );
+  expect(board.overlay.value.focus).toEqual([1, 2]);
+});
+
+it('a click on the last waypoint moves there without a repeated waypoint', () => {
+  const { board, chosen, rest, reply } = setup();
+  board.onHover([1, 2]);
+  rest();
+  reply([[1, 2]], 5);
+  board.onCellClick({ cell: [1, 2], shift: true });
+  board.onCellClick({ cell: [1, 2], shift: false });
+  expect(chosen).toEqual([{ type: 'move', to: [1, 2], via: [] }]);
+});
+
 it('enter on a foe under the focus selects it', () => {
   const { board, chosen } = setup();
   board.onBoardFocus(true);
@@ -414,6 +434,17 @@ it('a lost connection frees the preview queue for the next hover', async () => {
   store.previewEpoch += 1;
   await nextTick();
   board.onHover([1, 3]);
+  rest();
+  expect(store.previewMove).toHaveBeenCalledTimes(2);
+});
+
+it('a reconnect asks again for the route under a resting pointer', async () => {
+  const { board, store, rest } = setup();
+  board.onHover([1, 2]);
+  rest();
+  expect(store.previewMove).toHaveBeenCalledTimes(1);
+  store.previewEpoch += 1;
+  await nextTick();
   rest();
   expect(store.previewMove).toHaveBeenCalledTimes(2);
 });

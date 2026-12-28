@@ -302,7 +302,7 @@ it('previewMove on a closed socket reports false and shows no error', () => {
   expect(store.lastError).toBeNull();
 });
 
-it('a lost connection ends the in-flight preview and bumps the epoch', () => {
+it('a connection change ends the in-flight preview and bumps the epoch', () => {
   const { store, receive, setStatus } = setup();
   store.previewMove([1, 2]);
   const before = store.previewEpoch;

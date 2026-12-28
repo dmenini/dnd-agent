@@ -183,10 +183,8 @@ export function createGameStore(
         onOpen: handleOpen,
         onStatus: (next) => {
           status.value = next;
-          if (next !== 'open') {
-            previewInFlight = false;
-            previewEpoch.value += 1;
-          }
+          previewInFlight = false;
+          previewEpoch.value += 1;
         }
       });
       socket.connect();
