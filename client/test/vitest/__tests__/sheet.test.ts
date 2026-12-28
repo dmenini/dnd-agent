@@ -1,10 +1,6 @@
 import { expect, it } from 'vitest';
 import type { CreatureDetails } from '../../../src/protocol/protocol';
-import {
-  buildSheet,
-  pickSheetHero,
-  trackSlotMax
-} from '../../../src/screen/sheet';
+import { buildSheet, pickSheetHero } from '../../../src/screen/sheet';
 import { makeCreature, makeFoe, makeView } from '../factories';
 
 function details(overrides: Partial<CreatureDetails> = {}): CreatureDetails {
@@ -14,6 +10,7 @@ function details(overrides: Partial<CreatureDetails> = {}): CreatureDetails {
     ac: 19,
     attacks: [{ name: 'Longsword', to_hit: 5, damage: '1d8 + 3' }],
     resources: { 'Second Wind': 1, 'Action Surge': 1 },
+    resources_max: {},
     death_saves: { successes: 0, failures: 0, stable: false },
     ...overrides
   } as unknown as CreatureDetails;
@@ -119,20 +116,14 @@ it('buildSheet_words_resource_ids_for_reading', () => {
 });
 
 it('buildSheet_lists_spent_slots', () => {
-  const full = makeCreature({
-    id: 'wren',
-    details: details({ resources: { spell_slot_1: 4, spell_slot_2: 2 } })
-  });
-  const slotMax = trackSlotMax({}, makeView({ creatures: [full] }));
   const afterCast = makeCreature({
     id: 'wren',
-    details: details({ resources: { spell_slot_1: 3, spell_slot_2: 0 } })
+    details: details({
+      resources: { spell_slot_1: 3, spell_slot_2: 0 },
+      resources_max: { spell_slot_1: 4, spell_slot_2: 2 }
+    })
   });
-  const sheet = buildSheet(
-    makeView({ creatures: [afterCast] }),
-    'wren',
-    slotMax
-  )!;
+  const sheet = buildSheet(makeView({ creatures: [afterCast] }), 'wren')!;
   expect(sheet.slots).toEqual([
     { level: 1, spent: false },
     { level: 1, spent: false },

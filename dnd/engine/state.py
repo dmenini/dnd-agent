@@ -78,6 +78,7 @@ class Creature(_Model):
     rules: list[SourcedRule]
     actions: list[ActionDef]
     resources: dict[str, int]
+    max_resources: dict[str, int] = Field(default_factory=dict)
     items: dict[str, int]
     spells: list[SpellDef] = Field(default_factory=list)
     spell_ability: Ability | None = None

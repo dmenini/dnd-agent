@@ -1548,6 +1548,13 @@
           "title": "Resources",
           "type": "object"
         },
+        "resources_max": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "title": "Resources Max",
+          "type": "object"
+        },
         "speed_ft": {
           "title": "Speed Ft",
           "type": "integer"
@@ -1560,6 +1567,7 @@
         "abilities",
         "speed_ft",
         "resources",
+        "resources_max",
         "items",
         "death_saves",
         "attacks",

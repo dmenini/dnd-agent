@@ -25,7 +25,7 @@ import { buildChronicle } from '../screen/chronicle';
 import { nameLookup } from '../screen/creatures';
 import { buildInitiative } from '../screen/initiative';
 import { keyAction } from '../screen/keys';
-import { buildSheet, pickSheetHero, trackSlotMax } from '../screen/sheet';
+import { buildSheet, pickSheetHero } from '../screen/sheet';
 import { useCastFlow } from '../screen/useCastFlow';
 import { useBoardInteraction } from '../screen/useBoardInteraction';
 import { useGameStore } from '../stores/GameStore';
@@ -101,18 +101,8 @@ const sheet = computed(() => {
   if (!view.value || sheetHeroId.value === null) {
     return null;
   }
-  return buildSheet(view.value, sheetHeroId.value, slotMax.value);
+  return buildSheet(view.value, sheetHeroId.value);
 });
-const slotMax = ref<Record<string, number>>({});
-watch(
-  view,
-  (current) => {
-    if (current) {
-      slotMax.value = trackSlotMax(slotMax.value, current);
-    }
-  },
-  { immediate: true }
-);
 
 watch(
   view,

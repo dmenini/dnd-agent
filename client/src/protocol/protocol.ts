@@ -1295,6 +1295,7 @@ export interface CreatureDetails {
   items: Items;
   max_hp: MaxHp;
   resources: Resources;
+  resources_max: ResourcesMax;
   speed_ft: SpeedFt;
 }
 export interface Abilities {
@@ -1454,6 +1455,9 @@ export interface Items {
   [k: string]: number;
 }
 export interface Resources {
+  [k: string]: number;
+}
+export interface ResourcesMax {
   [k: string]: number;
 }
 export interface SightingView {

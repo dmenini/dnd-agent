@@ -150,6 +150,7 @@ def _build_character(content: ContentDB, member: MemberDef, party_id: str) -> Cr
         rules=rules,
         actions=actions,
         resources=resources,
+        max_resources=dict(resources),
         items=dict(definition.items),
         spells=[content.spells[spell_id] for spell_id in definition.spells],
         spell_ability=None if spellcasting is None else spellcasting.ability,

@@ -159,3 +159,16 @@ def test_debug_view_has_party_sight(arena: Arena) -> None:
     assert debug.debug is True
     assert debug.visible_cells == _floor(state)
     assert debug.party_visible_cells == plain.visible_cells
+
+
+def test_details_carry_the_maximum_resources_after_spending(arena: Arena) -> None:
+    state, _ = arena(ROWS, [("hero", "wren", "character", "wren", (1, 1)), WOLF])
+    wren = state.creatures["wren"]
+    full = dict(wren.resources)
+    wren.resources["spell_slot_1"] = 0
+    view = party_view(state, "hero")
+    own = {creature.id: creature for creature in view.creatures}["wren"].details
+    assert own is not None
+    assert own.resources["spell_slot_1"] == 0
+    assert own.resources_max == full
+    assert own.resources_max["spell_slot_1"] > 0
