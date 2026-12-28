@@ -43,7 +43,15 @@ class BasicPolicy:
             if isinstance(option, AttackOption):
                 targets = [enemy for enemy in enemies if enemy.id in option.targets]
                 if targets:
-                    target = min(targets, key=lambda enemy: (distance_ft(actor.position, enemy.position), enemy.id))
+                    # A downed enemy only after every enemy that is still up.
+                    target = min(
+                        targets,
+                        key=lambda enemy: (
+                            enemy.health == "down",
+                            distance_ft(actor.position, enemy.position),
+                            enemy.id,
+                        ),
+                    )
                     return AttackChoice(attack=option.attack, target=target.id)
 
         move = next((option for option in pending.options if isinstance(option, MoveOption)), None)

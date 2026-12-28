@@ -234,3 +234,32 @@ async def test_basic_policy_blesses_once(arena: Arena) -> None:
     assert state.pending is not None
     second = await policy.choose(party_view(state, "a"), state.pending)
     assert second == CastChoice(spell="sacred_flame", targets=["ghoul"])
+
+
+def _two_foes(arena: Arena) -> GameState:
+    members = [
+        ("a", "hero", "character", "aria", (3, 2)),
+        ("b", "bram", "character", "aria", (4, 2)),
+        ("b", "cora", "character", "aria", (4, 3)),
+    ]
+    state, _ = arena(ROWS, members, forced_rolls=[20, 1, 1])
+    return state
+
+
+@pytest.mark.asyncio
+async def test_policy_prefers_a_target_that_is_still_up(arena: Arena) -> None:
+    state = _two_foes(arena)
+    state.creatures["bram"].hp = 0
+    choice = await _decide(state)
+    assert isinstance(choice, AttackChoice)
+    assert choice.target == "cora"
+
+
+@pytest.mark.asyncio
+async def test_policy_attacks_a_downed_target_when_no_other_is_left(arena: Arena) -> None:
+    state = _two_foes(arena)
+    state.creatures["bram"].hp = 0
+    state.creatures["cora"].hp = 0
+    choice = await _decide(state)
+    assert isinstance(choice, AttackChoice)
+    assert choice.target == "bram"
