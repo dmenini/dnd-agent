@@ -27,8 +27,8 @@ it('sampleStep_slide_moves_along_the_path_and_ends_on_the_last_cell', () => {
 
   const start = sampleStep(step, 0);
   expect(start.poses.aria).toMatchObject({ x: 0, y: 0, alpha: 1 });
-  expect(marksOf(start.marks, 'trail')[0].segments).toEqual([[[0, 0]]]);
-  expect(marksOf(start.marks, 'trail')[0].alpha).toBe(1);
+  expect(marksOf(start.marks, 'trail')[0].segments).toEqual([]);
+  expect(marksOf(start.marks, 'trail')[0].alpha).toBeCloseTo(0.3);
 
   const middle = sampleStep(step, 0.25);
   expect(middle.poses.aria.x).toBeCloseTo(0.5);
@@ -36,17 +36,17 @@ it('sampleStep_slide_moves_along_the_path_and_ends_on_the_last_cell', () => {
 
   const half = sampleStep(step, 0.5);
   expect(half.poses.aria.x).toBeCloseTo(1);
-  expect(marksOf(half.marks, 'trail')[0].segments).toEqual([
+  expect(marksOf(half.marks, 'trail')[0].segments).toEqual([[[0, 0]]]);
+  expect(marksOf(half.marks, 'trail')[0].alpha).toBeCloseTo(0.15);
+
+  const end = sampleStep(step, 1);
+  expect(end.poses.aria).toMatchObject({ x: 2, y: 0, alpha: 1 });
+  expect(marksOf(end.marks, 'trail')[0].segments).toEqual([
     [
       [0, 0],
       [1, 0]
     ]
   ]);
-  expect(marksOf(half.marks, 'trail')[0].alpha).toBeCloseTo(0.5);
-
-  const end = sampleStep(step, 1);
-  expect(end.poses.aria).toMatchObject({ x: 2, y: 0, alpha: 1 });
-  expect(marksOf(end.marks, 'trail')[0].segments).toEqual([path]);
   expect(marksOf(end.marks, 'trail')[0].alpha).toBe(0);
 });
 
@@ -88,10 +88,7 @@ it('sampleStep_slide_jumps_across_a_gap_and_draws_no_trail_there', () => {
       [0, 0],
       [1, 0]
     ],
-    [
-      [5, 5],
-      [6, 5]
-    ]
+    [[5, 5]]
   ]);
 });
 
@@ -288,4 +285,40 @@ it('sampleStep_fade_drops_alpha_to_zero', () => {
   expect(sampleStep(step, 0.25).poses.orc.alpha).toBeCloseTo(0.75);
   expect(sampleStep(step, 1).poses.orc.alpha).toBe(0);
   expect(sampleStep(step, 1).marks).toEqual([]);
+});
+
+it('sampleStep_slide_trail_never_covers_the_cell_of_the_mover', () => {
+  const step: EffectStep = {
+    kind: 'slide',
+    actor: 'aria',
+    path: [
+      [0, 0],
+      [1, 0],
+      [2, 0]
+    ],
+    durationMs: 300
+  };
+  [0, 0.25, 0.5, 0.75, 1].forEach((progress) => {
+    const frame = sampleStep(step, progress);
+    const mover = frame.poses.aria;
+    const trail = marksOf(frame.marks, 'trail')[0];
+    expect(trail.alpha).toBeLessThanOrEqual(0.3);
+    trail.segments.flat().forEach(([x]) => expect(x).toBeLessThan(mover.x));
+  });
+});
+
+it('sampleStep_spell_without_targets_flashes_the_caster_cell_in_the_step_colour', () => {
+  const step: EffectStep = {
+    kind: 'spell',
+    caster: 'mage',
+    at: [2, 3],
+    targets: [],
+    color: 0x00ff00,
+    durationMs: 500
+  };
+  const flashes = marksOf(sampleStep(step, 0.25).marks, 'flash');
+  expect(flashes).toHaveLength(1);
+  expect(flashes[0].cell).toEqual([2, 3]);
+  expect(flashes[0].color).toBe(0x00ff00);
+  expect(flashes[0].alpha).toBeGreaterThan(0);
 });

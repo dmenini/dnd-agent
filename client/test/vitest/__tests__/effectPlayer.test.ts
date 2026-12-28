@@ -1,10 +1,12 @@
 import { expect, it } from 'vitest';
+import { planGroup } from '../../../src/map/effects/planner';
 import { EffectPlayer } from '../../../src/map/effects/player';
 import type {
   Cell,
   EffectGroup,
   EffectStep
 } from '../../../src/map/effects/types';
+import { makeCreature, makeFoe, makeView } from '../factories';
 
 const GHOST = { id: 'orc' } as never;
 
@@ -298,4 +300,151 @@ it('EffectPlayer_crosses_several_steps_and_zero_durations_without_NaN', () => {
   const frame = player.tick(150)!;
   expect(frame.poses.aria.x).toBeCloseTo(1.5);
   expect(frame.poses.bram).toBeUndefined();
+});
+
+function lunge(actor: string, at: Cell, toward: Cell): EffectStep {
+  return { kind: 'lunge', actor, at, toward, crit: false, durationMs: 100 };
+}
+
+it('EffectPlayer_keeps_a_pin_across_groups_enqueued_separately', () => {
+  const player = new EffectPlayer();
+  player.enqueue(
+    group(
+      [
+        slide('aria', [
+          [0, 0],
+          [1, 0]
+        ])
+      ],
+      { aria: { cell: [0, 0] } }
+    )
+  );
+  player.enqueue(
+    group(
+      [
+        lunge('x', [5, 5], [6, 5]),
+        slide('aria', [
+          [1, 0],
+          [2, 0]
+        ])
+      ],
+      { aria: { cell: [1, 0] } }
+    )
+  );
+  // First slide runs from A (0,0) to B (1,0).
+  expect(player.tick(50)!.poses.aria.x).toBeCloseTo(0.5);
+  // Between the slides (during the lunge) the creature rests on B.
+  expect(player.tick(100)!.poses.aria).toMatchObject({ x: 1, y: 0 });
+  expect(player.tick(30)!.poses.aria).toMatchObject({ x: 1, y: 0 });
+  // Second slide B -> C.
+  expect(player.tick(50)!.poses.aria.x).toBeCloseTo(1.3);
+  // No pin after the last slide.
+  expect(player.tick(100)).toEqual({ poses: {}, marks: [] });
+});
+
+it('EffectPlayer_plays_a_chain_of_planned_groups_like_a_real_npc_turn', () => {
+  const heroView = (foePosition: [number, number]) =>
+    makeView({
+      creatures: [
+        makeCreature({ id: 'aria', position: [0, 1] }),
+        makeFoe({ id: 'wolf_1', position: foePosition })
+      ]
+    });
+  const reduced = { reducedMotion: false };
+  const first = planGroup(
+    [{ type: 'moved', actor: 'wolf_1', path: [[2, 1]], feet: 5 } as never],
+    heroView([1, 1]),
+    reduced
+  )!;
+  const second = planGroup(
+    [
+      {
+        type: 'attack_rolled',
+        actor: 'wolf_1',
+        target: 'aria',
+        hit: true,
+        crit: false
+      } as never
+    ],
+    heroView([2, 1]),
+    reduced
+  )!;
+  const third = planGroup(
+    [{ type: 'moved', actor: 'wolf_1', path: [[3, 1]], feet: 5 } as never],
+    heroView([2, 1]),
+    reduced
+  )!;
+  const player = new EffectPlayer();
+  [first, second, third].forEach((planned) => player.enqueue(planned));
+
+  const slideMs = first.steps[0].durationMs;
+  const attackMs = second.steps.reduce((sum, step) => sum + step.durationMs, 0);
+  // Start of the first slide: on A.
+  expect(player.tick(1)!.poses.wolf_1.x).toBeCloseTo(1, 1);
+  // Mid first slide: between A and B.
+  const midFirst = player.tick(slideMs / 2 - 1)!.poses.wolf_1.x;
+  expect(midFirst).toBeGreaterThan(1);
+  expect(midFirst).toBeLessThan(2);
+  // During the attack it stays near B (the lunge pulls it a little toward the hero).
+  const duringAttack = player.tick(slideMs / 2 + attackMs / 2)!.poses.wolf_1;
+  expect(duringAttack.x).toBeGreaterThan(1.2);
+  expect(duringAttack.x).toBeLessThan(2.2);
+  // Mid last slide: between B and C.
+  const midLast = player.tick(attackMs / 2 + slideMs / 2)!.poses.wolf_1.x;
+  expect(midLast).toBeGreaterThan(2);
+  expect(midLast).toBeLessThan(3);
+  // Finished: one empty frame, no pin left.
+  expect(player.tick(slideMs)).toEqual({ poses: {}, marks: [] });
+  expect(player.tick(16)).toBeNull();
+});
+
+it('EffectPlayer_runs_at_the_speed_cap_at_first_and_at_normal_speed_when_drained', () => {
+  const steps = Array.from({ length: 20 }, () =>
+    slide(
+      'aria',
+      [
+        [0, 0],
+        [1, 0]
+      ],
+      500
+    )
+  );
+  const player = new EffectPlayer();
+  player.enqueue(group(steps, { aria: { cell: [0, 0] } }));
+  // 10000 ms queued: 4x cap, so 100 ms real plays 400 ms of a 500 ms step.
+  expect(player.tick(100)!.poses.aria.x).toBeCloseTo(0.8);
+
+  const draining = new EffectPlayer();
+  draining.enqueue(group(steps, { aria: { cell: [0, 0] } }));
+  // 2125 ms at 4x plays 8500 ms and leaves 1500 ms, which is the 1x threshold.
+  draining.tick(2125);
+  expect(draining.tick(100)!.poses.aria.x).toBeCloseTo(0.2);
+});
+
+it('EffectPlayer_takes_a_token_from_a_later_start_when_the_pin_has_none', () => {
+  const player = new EffectPlayer();
+  player.enqueue(
+    group(
+      [
+        slide('wolf', [
+          [3, 0],
+          [3, 1]
+        ])
+      ],
+      { wolf: { cell: [3, 0] } }
+    )
+  );
+  player.enqueue(
+    group(
+      [
+        slide('wolf', [
+          [3, 1],
+          [3, 2]
+        ])
+      ],
+      { wolf: { cell: [3, 1], token: GHOST } }
+    )
+  );
+  expect(player.tick(50)!.poses.wolf.token).toBe(GHOST);
+  expect(player.tick(100)!.poses.wolf.token).toBe(GHOST);
 });

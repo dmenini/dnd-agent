@@ -220,9 +220,7 @@ export function planGroup(
         }
         if (!(event.target in starts)) {
           const token = tokenOf(before, event.target);
-          starts[event.target] = token
-            ? { cell: creature.position, token }
-            : { cell: creature.position };
+          starts[event.target] = token ? { cell: at, token } : { cell: at };
         }
         steps.push({
           kind: 'fade',

@@ -96,8 +96,8 @@ function tick(deltaMs: number): void {
   }
   try {
     const frame = player.tick(deltaMs);
-    applyFrame(handles, frame);
     if (frame) {
+      applyFrame(handles, frame);
       lastFrame = frame;
     }
   } catch {
@@ -113,6 +113,12 @@ function skipEffects(): void {
     applyFrame(handles, null);
   }
   effectsBusy.value = false;
+  // The Skip button vanishes with the effects: keep keyboard focus on the board.
+  void nextTick(() => {
+    if (document.activeElement === document.body) {
+      root.value?.focus();
+    }
+  });
 }
 
 defineExpose({ skipEffects });

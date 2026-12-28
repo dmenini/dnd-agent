@@ -320,3 +320,16 @@ it('planGroup_ignores_condition_added_alone', () => {
   } as unknown as GameEvent;
   expect(planGroup([added], view(), NORMAL)).toBeNull();
 });
+
+it('planGroup_pins_a_foe_that_moves_then_dies_at_the_cell_it_fades_in_under_reduced_motion', () => {
+  const events = [moved('wolf_1', [[3, 2]]), downed('wolf_1', true)];
+  const reduced = planGroup(events, view(), REDUCED)!;
+  expect(reduced.steps).toEqual([
+    { kind: 'fade', target: 'wolf_1', at: [3, 2], durationMs: 300 }
+  ]);
+  expect(reduced.starts['wolf_1']!.cell).toEqual([3, 2]);
+
+  const normal = planGroup(events, view(), NORMAL)!;
+  expect(normal.steps.map((step) => step.kind)).toEqual(['slide', 'fade']);
+  expect(normal.starts['wolf_1']!.cell).toEqual([1, 1]);
+});

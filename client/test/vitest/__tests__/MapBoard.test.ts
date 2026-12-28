@@ -380,3 +380,29 @@ it('MapBoard_stops_the_effects_when_the_ticker_callback_throws', async () => {
   expect(lastFrameApplied()).toBeNull();
   expect(wrapper.find('[data-test="skip-effects"]').exists()).toBe(false);
 });
+
+it('MapBoard_does_not_apply_a_frame_on_an_idle_tick', async () => {
+  vi.mocked(planGroup).mockReset();
+  await mountBoard(makeView(5));
+  vi.mocked(applyFrame).mockClear();
+  tickOnce();
+  expect(applyFrame).not.toHaveBeenCalled();
+});
+
+it('MapBoard_takes_focus_back_when_skip_removes_the_focused_button', async () => {
+  vi.mocked(planGroup).mockReset();
+  vi.mocked(planGroup).mockReturnValue(blinkGroup('wolf_1'));
+  const wrapper = mount(MapBoard, {
+    props: { view: makeView(5) },
+    attachTo: document.body
+  });
+  await flushPromises();
+  await wrapper.setProps({ liveEvents: [liveEntry(1, makeView(5))] });
+  const button = wrapper.find('[data-test="skip-effects"]');
+  (button.element as HTMLButtonElement).focus();
+  expect(document.activeElement).toBe(button.element);
+  await button.trigger('click');
+  await flushPromises();
+  expect(document.activeElement).toBe(wrapper.element);
+  wrapper.unmount();
+});

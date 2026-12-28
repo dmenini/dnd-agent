@@ -85,6 +85,8 @@ export function applyFrame(handles: BoardHandles, frame: Frame | null): void {
     ghost.position.set(centreOf(pose.x), centreOf(pose.y));
     ghost.alpha = pose.alpha;
   });
+  // Re-adding moves the marks above any ghost added this call.
+  handles.effects.addChild(layer.marks);
   layer.marks.clear();
   frame?.marks.forEach((mark) => drawMark(layer.marks, mark));
 }

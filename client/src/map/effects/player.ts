@@ -41,7 +41,12 @@ export class EffectPlayer {
 
   enqueue(group: EffectGroup): void {
     for (const [id, start] of Object.entries(group.starts)) {
-      if (this.pins.has(id)) continue;
+      const existing = this.pins.get(id);
+      if (existing) {
+        // Keep the pin's cell, but learn the token a later group knows.
+        if (!existing.token && start.token) existing.token = start.token;
+        continue;
+      }
       this.pins.set(id, { cell: start.cell, token: start.token, alpha: 1 });
     }
     this.queue.push(...group.steps);

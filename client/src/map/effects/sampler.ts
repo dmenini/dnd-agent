@@ -53,6 +53,9 @@ function keyframes(frames: [number, number][], progress: number): number {
 }
 
 /** Splits cells into runs of adjacent cells. A gap (a teleport or a jump) starts a new run. */
+/** The trail is faint so it never hides the token above it. */
+const TRAIL_MAX_ALPHA = 0.3;
+
 function splitAtGaps(cells: Cell[]): Cell[][] {
   const segments: Cell[][] = [];
   for (const cell of cells) {
@@ -85,11 +88,16 @@ function sampleSlide(actor: string, path: Cell[], progress: number): Frame {
     const landed = amount >= 0.5 ? to : from;
     [x, y] = landed;
   }
-  const passed = path.slice(0, Math.min(Math.floor(position) + 1, path.length));
+  // Only cells fully behind the mover: the cell it is leaving (or standing on) stays clear.
+  const passed = path.slice(0, Math.min(Math.floor(position), path.length));
   return {
     poses: { [actor]: pose(x, y) },
     marks: [
-      { kind: 'trail', segments: splitAtGaps(passed), alpha: 1 - progress }
+      {
+        kind: 'trail',
+        segments: splitAtGaps(passed),
+        alpha: TRAIL_MAX_ALPHA * (1 - progress)
+      }
     ]
   };
 }
@@ -201,6 +209,16 @@ function sampleSpell(
   const boltAlpha = Math.max(0, 1 - progress * 2);
   const flashAlpha = progress < 0.5 ? 0 : 1 - (progress - 0.5) * 2;
   const marks: Mark[] = [
+    ...(targets.length === 0
+      ? [
+          {
+            kind: 'flash',
+            cell: at,
+            color,
+            alpha: 1 - progress
+          } as Mark
+        ]
+      : []),
     ...targets.map((to): Mark => ({
       kind: 'bolt',
       from: at,

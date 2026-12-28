@@ -147,3 +147,14 @@ it('applyFrame_with_null_restores_every_token_and_clears_marks', () => {
   expect(marks.context.instructions).toHaveLength(0);
   expect(handles.effects.children).toEqual([marks]);
 });
+
+it('applyFrame_keeps_the_marks_above_the_ghosts', () => {
+  const handles = makeHandles();
+  applyFrame(handles, {
+    poses: { f9: { x: 1, y: 1, alpha: 1, token: makeToken('f9', 1, 1) } },
+    marks: [{ kind: 'flash', cell: [1, 1], color: 0xff0000, alpha: 0.5 }]
+  });
+  const children = handles.effects.children;
+  expect(children.length).toBeGreaterThan(1);
+  expect(children[children.length - 1]).toBe(marksOf(handles.effects));
+});
