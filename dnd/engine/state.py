@@ -14,6 +14,7 @@ from dnd.content import (
     ConsumableDef,
     DamageType,
     Rule,
+    SpellDef,
     WeaponDef,
 )
 from dnd.engine.choices import Choice, PendingChoice
@@ -38,6 +39,8 @@ class TurnBudget(_Model):
     reaction_available: bool = True
     movement_left_ft: int = 0
     disengaged: bool = False
+    cast_bonus_action_spell: bool = False
+    cast_leveled_action_spell: bool = False
 
 
 class DeathSaves(_Model):
@@ -76,6 +79,8 @@ class Creature(_Model):
     actions: list[ActionDef]
     resources: dict[str, int]
     items: dict[str, int]
+    spells: list[SpellDef] = Field(default_factory=list)
+    spell_ability: Ability | None = None
     resistances: list[DamageType]
     immunities: list[DamageType]
     vulnerabilities: list[DamageType]
@@ -98,6 +103,14 @@ class MoveInProgress(_Model):
     remaining: list[Cell]
     cost_per_step: list[int]
     offered: list[str] = Field(default_factory=list)  # creatures already offered a reaction for the next step
+
+
+class CastInProgress(_Model):
+    """An area or cell spell waiting for its aim: nothing is spent yet."""
+
+    actor: str
+    spell: str
+    slot: int | None
 
 
 class Sighting(_Model):
@@ -134,6 +147,7 @@ class GameState(_Model):
     consumables: dict[str, ConsumableDef]
     pending: PendingChoice | None
     move_in_progress: MoveInProgress | None = None
+    cast_in_progress: CastInProgress | None = None
     outcome: Outcome | None = None
     sightings: dict[str, list[Sighting]] = Field(default_factory=dict)  # party id -> sightings by creature id
     disengage_after_rounds: int = 3  # end as disengaged after this many full rounds without contact

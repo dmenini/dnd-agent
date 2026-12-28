@@ -46,6 +46,7 @@ def _end(state: GameState, events: list[Event], outcome: Outcome) -> None:
     state.outcome = outcome
     state.pending = None
     state.move_in_progress = None
+    state.cast_in_progress = None
     events.append(EncounterEnded(result=outcome.result, winner=outcome.winner, round=outcome.round))
 
 

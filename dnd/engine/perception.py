@@ -19,9 +19,12 @@ from dnd.engine.events import (
     Healed,
     InitiativeRolled,
     Moved,
+    Pushed,
     ReactionOffered,
     ResourceSpent,
     SavingThrowRolled,
+    SpellCast,
+    Teleported,
     TurnEnded,
     TurnStarted,
 )
@@ -76,7 +79,7 @@ def _perceive(perceiver: _Perceiver, event: Event) -> Event | None:  # noqa: C90
     match event:
         case InitiativeRolled():
             return event.model_copy(update={"order": [entry for entry in event.order if perceiver.knows(entry.actor)]})
-        case TurnStarted() | TurnEnded() | ActionTaken() | DeathSaveRolled():
+        case TurnStarted() | TurnEnded() | ActionTaken() | SpellCast() | DeathSaveRolled():
             return event if perceiver.knows(event.actor) else None
         case SavingThrowRolled():
             if not perceiver.knows(event.actor):
@@ -88,6 +91,10 @@ def _perceive(perceiver: _Perceiver, event: Event) -> Event | None:  # noqa: C90
             return event if perceiver.knows(event.target) else None
         case Moved():
             return _perceive_move(perceiver, event)
+        case Pushed():
+            return _perceive_push(perceiver, event)
+        case Teleported():
+            return _perceive_teleport(perceiver, event)
         case AttackRolled():
             return _perceive_attack(perceiver, event)
         case DamageDealt():
@@ -113,6 +120,25 @@ def _perceive_move(perceiver: _Perceiver, event: Moved) -> Moved | None:
     if not seen:
         return None
     return event.model_copy(update={"actor": perceiver.name(event.actor), "path": seen})
+
+
+def _perceive_push(perceiver: _Perceiver, event: Pushed) -> Pushed | None:
+    if perceiver.owns(event.actor):
+        return event
+    seen = [cell for cell in event.path if perceiver.sees(cell)]
+    if not seen:
+        return None
+    return event.model_copy(update={"actor": perceiver.name(event.actor), "by": perceiver.name(event.by), "path": seen})
+
+
+def _perceive_teleport(perceiver: _Perceiver, event: Teleported) -> Teleported | None:
+    if perceiver.owns(event.actor):
+        return event
+    from_cell = event.from_cell if event.from_cell is not None and perceiver.sees(event.from_cell) else None
+    to = event.to if event.to is not None and perceiver.sees(event.to) else None
+    if from_cell is None and to is None:
+        return None
+    return event.model_copy(update={"actor": perceiver.name(event.actor), "from_cell": from_cell, "to": to})
 
 
 def _perceive_attack(perceiver: _Perceiver, event: AttackRolled) -> AttackRolled | None:

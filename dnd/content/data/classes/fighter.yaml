@@ -21,7 +21,11 @@ class:
           name: Archery
           description: +2 bonus to attack rolls with ranged weapons.
           rules:
-            - {affects: attack_roll, add: 2, when: {type: attack_is_ranged}}
+            - affects: attack_roll
+              add: 2
+              when:
+                type: all
+                of: [{type: attack_is_ranged}, {type: attack_is_weapon}]
         - id: dueling
           name: Dueling
           description: +2 damage with a one-handed melee weapon and no other weapon.
@@ -30,7 +34,7 @@ class:
               add: 2
               when:
                 type: all
-                of: [{type: attack_is_melee}, {type: wielding_one_handed_melee_only}]
+                of: [{type: attack_is_melee}, {type: attack_is_weapon}, {type: wielding_one_handed_melee_only}]
     - id: second_wind
       name: Second Wind
       description: Regain 1d10 + fighter level hit points as a bonus action.

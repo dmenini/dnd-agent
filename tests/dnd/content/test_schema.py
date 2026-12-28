@@ -12,6 +12,8 @@ from dnd.content import (
     MemberDef,
     MonsterDef,
     PartyDef,
+    Spellcasting,
+    SpellDef,
     WeaponDef,
 )
 from dnd.content.schema.effects import HealEffect
@@ -132,3 +134,76 @@ def test_monster_tactics_default_to_empty_and_load_from_yaml(content: ContentDB)
     assert content.monsters["bandit"].tactics.startswith("Cowardly cutthroat")
     plain = MonsterDef.model_validate(content.monsters["wolf"].model_dump(exclude={"tactics"}))
     assert plain.tactics == ""
+
+
+FIRE_BOLT: dict[str, object] = {
+    "id": "fire_bolt",
+    "name": "Fire Bolt",
+    "description": "A mote of fire.",
+    "level": 0,
+    "school": "evocation",
+    "cost": "action",
+    "range_ft": 120,
+    "target": {"type": "creature"},
+    "attack": "ranged",
+    "damage": {"amount": "1d10", "damage_type": "fire"},
+}
+
+
+@pytest.mark.parametrize(
+    ("changes", "message"),
+    [
+        ({"attack": "ranged", "save": {"ability": "dex"}}, "attack and save"),
+        ({"target": {"type": "area", "shape": "cone", "size_ft": 15, "origin": "self"}, "attack": "ranged"}, "attack"),
+        ({"level": 1, "cantrip_scaling": {5: "2d10"}}, "cantrip_scaling"),
+        ({"upcast": {"damage": "1d6"}}, "upcast"),
+        ({"level": 1, "upcast": {"damage": "1d6 + 1"}}, "dice term"),
+        ({"target": {"type": "cell"}}, "cell and self"),
+        ({"attack": None, "save": {"ability": "dex"}}, "creature targets cannot have a save"),
+        (
+            {"attack": None, "save": {"ability": "dex"}, "target": {"type": "creatures", "count": 2}},
+            "creature targets cannot have a save",
+        ),
+    ],
+)
+def test_invalid_spell(changes: dict[str, object], message: str) -> None:
+    with pytest.raises(ValidationError, match=message):
+        SpellDef.model_validate({**FIRE_BOLT, **changes})
+
+
+def test_valid_spell() -> None:
+    assert SpellDef.model_validate(FIRE_BOLT).id == "fire_bolt"
+
+
+def _wizard_with_slots(content: ContentDB, slots: dict[int, list[int]]) -> ContentDB:
+    wizard = content.classes["fighter"].model_copy(update={"spellcasting": Spellcasting(ability="int", slots=slots)})
+    return content.extend(classes={"fighter": wizard}, spells={"fire_bolt": SpellDef.model_validate(FIRE_BOLT)})
+
+
+def test_character_with_unknown_spell(content: ContentDB) -> None:
+    aria = content.characters["aria"].model_copy(update={"spells": ["nope"]})
+    with pytest.raises(ContentError, match=re.escape("characters.aria: spells.0: unknown spell 'nope'")):
+        _wizard_with_slots(content, {1: [2]}).extend(characters={"aria": aria})
+
+
+def test_character_spell_without_spellcasting(content: ContentDB) -> None:
+    aria = content.characters["aria"].model_copy(update={"spells": ["fire_bolt"]})
+    with pytest.raises(ContentError, match=re.escape("characters.aria: spells: class 'fighter' has no spellcasting")):
+        content.extend(characters={"aria": aria}, spells={"fire_bolt": SpellDef.model_validate(FIRE_BOLT)})
+
+
+@pytest.mark.parametrize("slots", [{}, {1: [2]}])
+def test_character_spell_above_slot_level(content: ContentDB, slots: dict[int, list[int]]) -> None:
+    level_two = SpellDef.model_validate({**FIRE_BOLT, "id": "scorch", "level": 2})
+    database = _wizard_with_slots(content, slots).extend(spells={"scorch": level_two})
+    aria = database.characters["aria"].model_copy(update={"spells": ["scorch"]})
+    with pytest.raises(ContentError, match=re.escape("characters.aria: spells.0: spell 'scorch'")):
+        database.extend(characters={"aria": aria})
+
+
+def test_unknown_weapon_proficiency(content: ContentDB) -> None:
+    fighter = content.classes["fighter"].model_copy(update={"weapon_proficiencies": ["simple", "laser"]})
+    with pytest.raises(
+        ContentError, match=re.escape("classes.fighter: weapon_proficiencies.1: unknown weapon 'laser'")
+    ):
+        content.extend(classes={"fighter": fighter})

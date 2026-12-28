@@ -4,7 +4,7 @@ from typing import Annotated, Literal
 
 from pydantic import Field
 
-from dnd.content.schema.common import ContentModel
+from dnd.content.schema.common import ContentModel, SpellSchool
 
 
 class WearingArmor(ContentModel):
@@ -50,6 +50,23 @@ class TargetWithin(ContentModel):
     feet: int = Field(description="Maximum distance in feet")
 
 
+class AttackIsWeapon(ContentModel):
+    type: Literal["attack_is_weapon"] = Field(description="The attack is a weapon attack")
+
+
+class TargetWearsMetalArmor(ContentModel):
+    type: Literal["target_wears_metal_armor"] = Field(description="Target wears metal armor")
+
+
+class SpellSchoolIs(ContentModel):
+    type: Literal["spell_school"] = Field(description="The spell belongs to the school")
+    school: SpellSchool = Field(description="Spell school")
+
+
+class SpellIsArea(ContentModel):
+    type: Literal["spell_is_area"] = Field(description="The spell affects an area")
+
+
 class AllOf(ContentModel):
     type: Literal["all"] = Field(description="All sub-predicates hold")
     of: list["Predicate"] = Field(description="Sub-predicates")
@@ -75,6 +92,10 @@ Predicate = Annotated[
     | TargetHasCondition
     | AllyAdjacentToTarget
     | TargetWithin
+    | AttackIsWeapon
+    | TargetWearsMetalArmor
+    | SpellSchoolIs
+    | SpellIsArea
     | AllOf
     | AnyOf
     | Not,

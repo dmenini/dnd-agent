@@ -4,11 +4,11 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from dnd.content import ActionCost, Cell
+from dnd.content import ActionCost, AreaShape, Cell, SpellTargetKind
 
 MAX_WAYPOINTS = 10
 
-SimpleType = Literal["dash", "disengage", "dodge", "stand_up", "end_turn", "decline"]
+SimpleType = Literal["dash", "disengage", "dodge", "stand_up", "end_turn", "decline", "cancel"]
 OptionCost = Literal[ActionCost, "movement"]
 
 
@@ -52,6 +52,35 @@ class UseOption(_Model):
     targets: list[str]
 
 
+class CastOption(_Model):
+    type: Literal["cast"] = "cast"
+    label: str
+    cost: OptionCost
+    spell: str
+    level: int
+    slots: list[int] = Field(default_factory=list)  # castable slot levels; empty for cantrips
+    target: SpellTargetKind
+    targets: list[str] = Field(default_factory=list)
+    count: dict[int, int] = Field(default_factory=dict)  # slot level (0 for cantrips) -> targets to pick
+    shape: AreaShape | None = None
+    size_ft: int | None = None
+    range_ft: int
+
+
+class AimOption(_Model):
+    """Where an area or cell spell can be aimed. Lists cells only, never the creatures in them."""
+
+    type: Literal["aim"] = "aim"
+    label: str
+    cost: OptionCost
+    spell: str
+    slot: int | None
+    template: list[Cell] = Field(default_factory=list)  # offsets from the aim cell, shared by all `aims`
+    aims: dict[str, list[int]] = Field(default_factory=dict)  # "x,y" aim cell -> template indexes not hit
+    cells: dict[str, list[Cell]] = Field(default_factory=dict)  # "x,y" aim cell -> hit cells (cones, cubes, lines)
+    sculpt_max: int = 0  # creatures the caster may protect from the spell
+
+
 class SimpleOption(_Model):
     type: SimpleType
     label: str
@@ -67,7 +96,7 @@ class OpportunityAttackOption(_Model):
 
 
 Option = Annotated[
-    MoveOption | AttackOption | UseOption | SimpleOption | OpportunityAttackOption,
+    MoveOption | AttackOption | UseOption | CastOption | AimOption | SimpleOption | OpportunityAttackOption,
     Field(discriminator="type"),
 ]
 
@@ -90,6 +119,19 @@ class UseChoice(_Model):
     target: str
 
 
+class CastChoice(_Model):
+    type: Literal["cast"] = "cast"
+    spell: str
+    slot: int | None = None
+    targets: list[str] = Field(default_factory=list)
+
+
+class AimChoice(_Model):
+    type: Literal["aim"] = "aim"
+    at: Cell
+    sculpt: list[str] = Field(default_factory=list)  # creatures protected by Sculpt Spells
+
+
 class SimpleChoice(_Model):
     type: SimpleType
 
@@ -101,14 +143,14 @@ class OpportunityAttackChoice(_Model):
 
 
 Choice = Annotated[
-    MoveChoice | AttackChoice | UseChoice | SimpleChoice | OpportunityAttackChoice,
+    MoveChoice | AttackChoice | UseChoice | CastChoice | AimChoice | SimpleChoice | OpportunityAttackChoice,
     Field(discriminator="type"),
 ]
 
 
 class PendingChoice(_Model):
     actor: str
-    kind: Literal["turn", "reaction"]
+    kind: Literal["turn", "reaction", "aim"]
     options: list[Option]
 
 

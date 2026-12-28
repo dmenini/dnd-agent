@@ -1,9 +1,10 @@
 from collections.abc import Callable
 
-from dnd.agents.brief import Persona, render_brief
+from dnd.agents.brief import Persona, _cast_line, render_brief
 from dnd.agents.candidates import candidate_cells
 from dnd.content import ContentDB
 from dnd.engine import party_view
+from dnd.engine.choices import CastOption
 from dnd.engine.events import Event
 from dnd.engine.state import GameState, Sighting
 
@@ -81,3 +82,34 @@ def test_brief_lists_last_seen_enemies(arena: Arena) -> None:
     brief = _brief(state)
     assert "# Enemies last seen\n- wolf last seen at (3, 1) in round 3, 10 ft away\n" in brief
     assert brief.index("# Enemies you can see") < brief.index("# Enemies last seen") < brief.index("# Options now")
+
+
+def test_brief_lists_cast_options(arena: Arena) -> None:
+    members = [("a", "wren", "character", "wren", (2, 2)), ("b", "wolf", "monster", "wolf", (4, 2))]
+    state, _ = arena(ROWS, members, forced_rolls=[20, 1])
+    brief = _brief(state)
+    assert "- cast fire_bolt" in brief
+    assert "cantrip" in brief
+    assert "one target from: wolf" in brief
+    assert "- cast shatter (" in brief
+    assert "sphere 10 ft, range 60 ft" in brief
+    assert "slots 2" in brief
+    assert "cone 15 ft" in brief
+    assert "- cast misty_step" in brief
+    assert "candidate cell id" in brief
+    assert "- cast magic_missile" in brief
+    assert "give exactly this many target ids (slot 1: 3, slot 2: 4), the same id may repeat" in brief
+
+
+def test_multi_target_cantrip_line_gives_its_count() -> None:
+    option = CastOption(
+        label="Cast Twin Spark",
+        cost="action",
+        spell="twin_spark",
+        level=0,
+        target="creatures",
+        targets=["wolf"],
+        count={0: 2},
+        range_ft=60,
+    )
+    assert "give exactly this many target ids (cantrip: 2)" in _cast_line(option)

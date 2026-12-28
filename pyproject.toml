@@ -87,5 +87,8 @@ disable_error_code = ["method-assign", "attr-defined"]
 omit = ["tests/*"]
 
 [tool.pytest.ini_options]
-markers = ["live: calls AWS Bedrock; run with -m live"]
-addopts = "-m 'not live'"
+markers = [
+    "live: calls AWS Bedrock; run with -m live",
+    "perf: wall-clock timing checks; run with -m perf on an idle machine",
+]
+addopts = "-m 'not live and not perf'"

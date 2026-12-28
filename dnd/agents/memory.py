@@ -12,14 +12,17 @@ from dnd.engine.events import (
     Event,
     Healed,
     Moved,
+    Pushed,
     SavingThrowRolled,
+    SpellCast,
+    Teleported,
 )
 from dnd.engine.view import PartyView
 
 _UNSEEN = "an unseen enemy"
 
 
-def describe_event(names: dict[str, str], event: Event) -> str | None:  # noqa: C901, PLR0911
+def describe_event(names: dict[str, str], event: Event) -> str | None:  # noqa: C901, PLR0911, PLR0912
     def who(creature_id: str) -> str:
         return _UNSEEN if creature_id == UNKNOWN else names.get(creature_id, creature_id)
 
@@ -27,8 +30,19 @@ def describe_event(names: dict[str, str], event: Event) -> str | None:  # noqa: 
         case Moved():
             x, y = event.path[-1]
             return f"{who(event.actor)} moved to ({x},{y})"
+        case Pushed():
+            x, y = event.path[-1]
+            return f"{who(event.actor)} was pushed by {who(event.by)} to ({x},{y})"
+        case Teleported():
+            if event.to is None:
+                return f"{who(event.actor)} vanishes"
+            if event.from_cell is None:
+                return f"{who(event.actor)} appears at ({event.to[0]},{event.to[1]})"
+            return f"{who(event.actor)} teleported to ({event.to[0]},{event.to[1]})"
         case ActionTaken():
             return f"{who(event.actor)} used {event.action}"
+        case SpellCast():
+            return f"{who(event.actor)} cast {event.spell}"
         case AttackRolled():
             outcome = "crit" if event.crit else "hit" if event.hit else "miss"
             return f"{who(event.actor)} attacked {who(event.target)} with {event.attack}: {outcome}"

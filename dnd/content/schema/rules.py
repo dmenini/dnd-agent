@@ -7,7 +7,9 @@ from pydantic import Field
 from dnd.content.schema.common import Ability, ContentModel, Expr
 from dnd.content.schema.predicates import Predicate
 
-QueryKind = Literal["armor_class", "attack_roll", "damage_roll", "crit_threshold", "saving_throw", "speed"]
+QueryKind = Literal[
+    "armor_class", "attack_roll", "damage_roll", "crit_threshold", "saving_throw", "speed", "sculpt_count"
+]
 
 
 class Rule(ContentModel):

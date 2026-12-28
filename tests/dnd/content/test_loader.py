@@ -17,6 +17,20 @@ def test_default_content_loads_slice(content: ContentDB) -> None:
     assert len(content.version) == 12
 
 
+def test_default_content_has_the_wizard_spells(content: ContentDB) -> None:
+    assert set(content.spells) == {
+        "fire_bolt",
+        "ray_of_frost",
+        "shocking_grasp",
+        "magic_missile",
+        "burning_hands",
+        "thunderwave",
+        "scorching_ray",
+        "shatter",
+        "misty_step",
+    }
+
+
 def test_version_changes_with_content(content: ContentDB) -> None:
     changed = content.extend(weapons={"club": CLUB})
     assert changed.version != content.version

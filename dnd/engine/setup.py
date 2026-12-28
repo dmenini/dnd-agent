@@ -4,7 +4,7 @@ from collections import Counter
 from collections.abc import Sequence
 
 from dnd.content import CharacterDef, ContentDB, EncounterDef, FeatureDef, MemberDef, MonsterDef, ResourceDef
-from dnd.engine.abilities import ability_mod, proficiency_bonus
+from dnd.engine.abilities import ability_mod, proficiency_bonus, spell_bonuses
 from dnd.engine.dice import Dice
 from dnd.engine.events import Event, InitiativeEntry, InitiativeRolled
 from dnd.engine.expressions import evaluate
@@ -46,7 +46,7 @@ def new_game(
         entries.append((total, creature.abilities["dex"], member_order, creature.id, roll))
     entries.sort(key=lambda entry: (-entry[0], -entry[1], entry[2]))
 
-    state = GameState(
+    built = GameState(
         encounter=encounter_def.id,
         content_version=content.version,
         seed=seed,
@@ -61,7 +61,10 @@ def new_game(
         consumables=dict(content.consumables),
         pending=None,
         disengage_after_rounds=encounter_def.disengage_after_rounds,
-    ).model_copy(deep=True)  # the state owns its defs: nothing it holds is shared with the content
+    )
+    # Rebuild from plain data once per game: deep copies share content defs, so this keeps a game from sharing them
+    # with the content.
+    state = GameState.model_validate(built.model_dump())
     events: list[Event] = [
         InitiativeRolled(order=[InitiativeEntry(actor=entry[3], roll=entry[4], total=entry[0]) for entry in entries])
     ]
@@ -97,7 +100,16 @@ def _build_character(content: ContentDB, member: MemberDef, party_id: str) -> Cr
     selected = _selected_features(features, definition.level, definition.choices)
 
     bonus = proficiency_bonus(definition.level)
-    variables = {"level": definition.level, "proficiency_bonus": bonus}
+    spellcasting = class_def.spellcasting
+    casting_mod = None if spellcasting is None else ability_mod(definition.abilities[spellcasting.ability])
+    spell_attack, spell_dc = spell_bonuses(bonus, casting_mod)
+    variables = {
+        "level": definition.level,
+        "proficiency_bonus": bonus,
+        "spell_attack": spell_attack,
+        "spell_dc": spell_dc,
+        "spell_level": 0,
+    }
     variables.update({f"{ability}_mod": ability_mod(score) for ability, score in definition.abilities.items()})
     con_mod = variables["con_mod"]
     max_hp = class_def.hit_die + con_mod + (definition.level - 1) * (class_def.hit_die // 2 + 1 + con_mod)
@@ -110,6 +122,10 @@ def _build_character(content: ContentDB, member: MemberDef, party_id: str) -> Cr
         for item_id, count in definition.items.items()
         if count > 0
     )
+    resources = {resource.id: evaluate(resource.max, variables).total for resource in resource_defs}
+    if spellcasting is not None:
+        slots = spellcasting.slots.get(definition.level, [])
+        resources.update({f"spell_slot_{level}": count for level, count in enumerate(slots, start=1) if count})
     return Creature(
         id=member.id,
         name=definition.name,
@@ -133,8 +149,10 @@ def _build_character(content: ContentDB, member: MemberDef, party_id: str) -> Cr
         attacks=[],
         rules=rules,
         actions=actions,
-        resources={resource.id: evaluate(resource.max, variables).total for resource in resource_defs},
+        resources=resources,
         items=dict(definition.items),
+        spells=[content.spells[spell_id] for spell_id in definition.spells],
+        spell_ability=None if spellcasting is None else spellcasting.ability,
         resistances=[],
         immunities=[],
         vulnerabilities=[],

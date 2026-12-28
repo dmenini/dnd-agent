@@ -46,10 +46,31 @@ class Moved(_Model):
     feet: int
 
 
+class Pushed(_Model):
+    type: Literal["pushed"] = "pushed"
+    actor: str
+    by: str
+    path: list[Cell]
+
+
+class Teleported(_Model):
+    type: Literal["teleported"] = "teleported"
+    actor: str
+    from_cell: Cell | None = Field(description="None when filtered for a party that did not see the start")
+    to: Cell | None = Field(description="None when filtered for a party that did not see the end")
+
+
 class ActionTaken(_Model):
     type: Literal["action_taken"] = "action_taken"
     actor: str
     action: str
+
+
+class SpellCast(_Model):
+    type: Literal["spell_cast"] = "spell_cast"
+    actor: str
+    spell: str
+    slot: int | None
 
 
 class AttackRolled(_Model):
@@ -169,7 +190,10 @@ Event = Annotated[
     InitiativeRolled
     | TurnStarted
     | Moved
+    | Pushed
+    | Teleported
     | ActionTaken
+    | SpellCast
     | AttackRolled
     | SavingThrowRolled
     | DamageDealt

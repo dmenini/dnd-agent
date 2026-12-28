@@ -92,6 +92,42 @@ it.each([
   ],
   [{ type: 'action_taken', actor: 'aria', action: 'dodge' }, 'Aria uses dodge'],
   [
+    { type: 'spell_cast', actor: 'aria', spell: 'fire_bolt', slot: null },
+    'Aria casts fire bolt'
+  ],
+  [
+    { type: 'spell_cast', actor: 'aria', spell: 'shatter', slot: 2 },
+    'Aria casts shatter (level 2)'
+  ],
+  [
+    {
+      type: 'pushed',
+      actor: 'wolf_1',
+      by: 'aria',
+      path: [
+        [1, 1],
+        [2, 1]
+      ]
+    },
+    'Wolf 1 is pushed 10 ft by Aria'
+  ],
+  [
+    { type: 'teleported', actor: 'aria', from_cell: [1, 1], to: [4, 4] },
+    'Aria teleports to 4,4'
+  ],
+  [
+    { type: 'teleported', actor: 'aria', from_cell: [1, 1], to: null },
+    'Aria vanishes'
+  ],
+  [
+    { type: 'teleported', actor: 'aria', from_cell: null, to: [4, 4] },
+    'Aria appears'
+  ],
+  [
+    { type: 'teleported', actor: 'aria', from_cell: null, to: null },
+    'Aria teleports'
+  ],
+  [
     { type: 'encounter_ended', result: 'victory', winner: 'heroes', round: 3 },
     'The fight ends'
   ]

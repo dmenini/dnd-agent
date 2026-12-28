@@ -13,6 +13,8 @@ from dnd.engine.events import (
     EncounterEnded,
     Event,
     Moved,
+    Pushed,
+    Teleported,
     TurnStarted,
 )
 from dnd.engine.state import GameState
@@ -80,7 +82,11 @@ def test_memory_includes_own_plan_note(arena: Arena) -> None:
             "The parties lost track of each other and regroup.",
         ),
         (EncounterEnded(winner="heroes", round=4), "Encounter over: Heroes win."),
+        (Pushed(actor="wolf", by="wren", path=[(5, 3), (6, 3)]), "Wolf was pushed by Wren to (6,3)"),
+        (Teleported(actor="wren", from_cell=(1, 1), to=(4, 2)), "Wren teleported to (4,2)"),
+        (Teleported(actor="wren", from_cell=(1, 1), to=None), "Wren vanishes"),
+        (Teleported(actor="wren", from_cell=None, to=(4, 2)), "Wren appears at (4,2)"),
     ],
 )
-def test_describe_encounter_end(event: EncounterEnded, line: str) -> None:
-    assert describe_event({"heroes": "Heroes"}, event) == line
+def test_describe_event_lines(event: Event, line: str) -> None:
+    assert describe_event({"heroes": "Heroes", "wolf": "Wolf", "wren": "Wren"}, event) == line

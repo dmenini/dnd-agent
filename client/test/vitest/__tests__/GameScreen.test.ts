@@ -245,3 +245,20 @@ it('GameScreen_a_press_on_the_board_keeps_the_popover', async () => {
   await flushPromises();
   expect(map.props('popover')).not.toBeNull();
 });
+
+it('GameScreen_shows_a_notice_during_an_aim_step_only', async () => {
+  const aimPending = {
+    actor: 'aria',
+    kind: 'aim',
+    options: [{ type: 'cancel', cost: 'free', label: 'Cancel' }]
+  } as unknown as PendingChoice;
+  const { store, wrapper } = setup(playing);
+  await flushPromises();
+  expect(wrapper.find('[data-test="aim-notice"]').exists()).toBe(false);
+  store.view = { ...heroTurnView(), pending: aimPending };
+  store.prompt = { promptId: 5, pending: aimPending };
+  await flushPromises();
+  expect(wrapper.find('[data-test="aim-notice"]').text()).toBe(
+    STRINGS.aimUnsupported
+  );
+});

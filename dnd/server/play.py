@@ -1,6 +1,7 @@
 """Headless dev runner: heroes on BasicPolicy against raiders planned by a live LLM on Bedrock.
 
 Run `uv run python -m dnd.server.play 7 --brief` to play seed 7 and print each brief sent to the LLM.
+Use `--encounter wolf_pack` to play with the wizard.
 """
 
 import argparse
@@ -11,14 +12,14 @@ from collections.abc import Awaitable, Callable
 
 from dnd.agents import BasicPolicy, Controller, Planner, TurnPlan, describe_event
 from dnd.agents.llm import NpcLlmSettings, StrandsPlanner
-from dnd.agents.plan import AttackStep, EndTurnStep, MoveStep, PlanStep, SimpleStep, UseStep
+from dnd.agents.plan import AttackStep, CastStep, EndTurnStep, MoveStep, PlanStep, SimpleStep, UseStep
 from dnd.agents.wiring import npc_controllers
 from dnd.content import default_content
 from dnd.engine import new_game
 from dnd.engine.events import Event, TurnStarted
 from dnd.server.session import Step, run_session
 
-ENCOUNTER = "wolf_ambush"
+DEFAULT_ENCOUNTER = "wolf_ambush"
 HEROES = "heroes"
 RAIDERS = "raiders"
 DEFAULT_MAX_ROUNDS = 20
@@ -32,6 +33,8 @@ def _describe_step(step: PlanStep) -> str:
             return f"attack {step.target} with {step.attack}"
         case UseStep():
             return f"use {step.action} on {step.target}"
+        case CastStep():
+            return f"cast {step.spell} at {', '.join(step.targets) or step.focus or 'self'}"
         case SimpleStep():
             return f"simple {step.type}"
         case EndTurnStep():
@@ -93,15 +96,20 @@ def _make_emitter(names: dict[str, str], max_rounds: int) -> Callable[[Step], Aw
     return emit
 
 
-async def main() -> None:
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("seed", nargs="?", type=int, default=1)
     parser.add_argument("--brief", action="store_true", help="print each brief sent to the LLM")
+    parser.add_argument("--encounter", default=DEFAULT_ENCOUNTER, help="encounter id from the content data")
     parser.add_argument("--max-rounds", type=int, default=DEFAULT_MAX_ROUNDS, help="stop after this many rounds")
-    args = parser.parse_args()
+    return parser.parse_args(argv)
+
+
+async def main() -> None:
+    args = parse_args()
     logging.basicConfig(level=logging.INFO)
     content = default_content()
-    state, events = new_game(content, ENCOUNTER, args.seed)
+    state, events = new_game(content, args.encounter, args.seed)
     names = {creature.id: creature.name for creature in state.creatures.values()} | dict(state.parties)
     planner = InspectingPlanner(StrandsPlanner(NpcLlmSettings()), show_brief=args.brief)
     controllers: dict[str, Controller] = {

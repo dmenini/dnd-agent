@@ -9,11 +9,12 @@ from pydantic import ValidationError
 
 from dnd.agents.base import Controller
 from dnd.agents.brief import Persona, render_brief
-from dnd.agents.candidates import Candidate, candidate_cells
+from dnd.agents.candidates import Candidate, best_aim, candidate_cells
 from dnd.agents.memory import Memory
 from dnd.agents.plan import (
     MAX_PLAN_STEPS,
     AttackStep,
+    CastStep,
     EndTurnStep,
     MoveStep,
     Planner,
@@ -26,8 +27,12 @@ from dnd.agents.plan import (
 from dnd.agents.policy import BasicPolicy
 from dnd.content import Cell
 from dnd.engine.choices import (
+    AimChoice,
+    AimOption,
     AttackChoice,
     AttackOption,
+    CastChoice,
+    CastOption,
     Choice,
     MoveChoice,
     MoveOption,
@@ -38,6 +43,7 @@ from dnd.engine.choices import (
     UseOption,
 )
 from dnd.engine.events import Event
+from dnd.engine.spells import is_offered
 from dnd.engine.view import PartyView
 
 logger = logging.getLogger(__name__)
@@ -54,6 +60,23 @@ def _visible_enemy_ids(view: PartyView, actor_id: str) -> set[str]:
     }
 
 
+def _cast_slot(step: CastStep, pending: PendingChoice) -> int | None:
+    """The step's slot, or None for an offered cantrip: a cantrip spends no slot, whatever slot the plan names."""
+    cantrip = any(
+        isinstance(option, CastOption) and option.spell == step.spell and option.level == 0
+        for option in pending.options
+    )
+    return None if cantrip else step.slot
+
+
+def _opens_aim(step: CastStep, pending: PendingChoice) -> bool:
+    """True when the step's spell is offered with an area or cell target, so an aim step follows."""
+    return any(
+        isinstance(option, CastOption) and option.spell == step.spell and option.target in ("area", "cell")
+        for option in pending.options
+    )
+
+
 def _position(view: PartyView, actor_id: str) -> Cell:
     return next(creature.position for creature in view.creatures if creature.id == actor_id)
 
@@ -62,15 +85,19 @@ def _only_end_turn(pending: PendingChoice) -> bool:
     return all(isinstance(option, SimpleOption) and option.type == "end_turn" for option in pending.options)
 
 
+def _match_move(step: MoveStep, pending: PendingChoice, candidates: dict[str, Candidate]) -> Choice | None:
+    candidate = candidates.get(step.cell)
+    move = next((option for option in pending.options if isinstance(option, MoveOption)), None)
+    if candidate is None or move is None or f"{candidate.cell[0]},{candidate.cell[1]}" not in move.reachable:
+        return None
+    return MoveChoice(to=candidate.cell)
+
+
 def _match(step: PlanStep, pending: PendingChoice, candidates: dict[str, Candidate]) -> Choice | None:
     """The legal choice for a plan step, or None if the pending options do not allow it."""
     match step:
         case MoveStep():
-            candidate = candidates.get(step.cell)
-            move = next((option for option in pending.options if isinstance(option, MoveOption)), None)
-            if candidate is None or move is None or f"{candidate.cell[0]},{candidate.cell[1]}" not in move.reachable:
-                return None
-            return MoveChoice(to=candidate.cell)
+            return _match_move(step, pending, candidates)
         case AttackStep():
             offered = any(
                 isinstance(option, AttackOption) and option.attack == step.attack and step.target in option.targets
@@ -83,6 +110,9 @@ def _match(step: PlanStep, pending: PendingChoice, candidates: dict[str, Candida
                 for option in pending.options
             )
             return UseChoice(action=step.action, target=step.target) if offered else None
+        case CastStep():
+            choice = CastChoice(spell=step.spell, slot=_cast_slot(step, pending), targets=step.targets)
+            return choice if is_offered(pending.options, pending.actor, choice) else None
         case SimpleStep():
             offered = any(isinstance(option, SimpleOption) and option.type == step.type for option in pending.options)
             return SimpleChoice(type=step.type) if offered else None
@@ -121,13 +151,16 @@ class NpcController:
         self._moved_from: Cell | None = None
         self._replanned = False
         self._falling_back = False
+        self._casting: CastStep | None = None
 
     def observe(self, view: PartyView, events: list[Event]) -> None:
         self._memory.record(view, events)
 
     async def choose(self, view: PartyView, pending: PendingChoice) -> Choice:
         if pending.kind == "reaction":
-            return await self._fallback.choose(view, pending)
+            return await self._fall_back(view, pending)
+        if pending.kind == "aim":
+            return await self._aim(view, pending)
         if _only_end_turn(pending):
             return _END_TURN  # nothing to plan, such as an incapacitated actor
         if view.round != self._round:
@@ -150,6 +183,25 @@ class NpcController:
                 self._replanned = True
                 moved_from = None
                 await self._plan(view, pending)
+        return await self._fall_back(view, pending)
+
+    async def _aim(self, view: PartyView, pending: PendingChoice) -> Choice:
+        """Answer an aim step from the cast step that opened it. No LLM call."""
+        step, self._casting = self._casting, None
+        if step is None:
+            return await self._fall_back(view, pending)
+        option = next(option for option in pending.options if isinstance(option, AimOption))
+        cancel = SimpleChoice(type="cancel")
+        if not option.template and not option.cells:  # a cell spell such as Misty Step: focus is a candidate id
+            candidate = self._candidates.get(step.focus or "")
+            if candidate is None or f"{candidate.cell[0]},{candidate.cell[1]}" not in option.aims:
+                return cancel
+            return AimChoice(at=candidate.cell)
+        best = best_aim(view, option, self._actor_id, step.focus)
+        return cancel if best is None else AimChoice(at=best[0], sculpt=best[1])
+
+    async def _fall_back(self, view: PartyView, pending: PendingChoice) -> Choice:
+        self._casting = None
         return await self._fallback.choose(view, pending)
 
     def _start_turn(self, round_number: int) -> None:
@@ -160,6 +212,7 @@ class NpcController:
         self._moved_from = None
         self._replanned = False
         self._falling_back = False
+        self._casting = None
 
     async def _plan(self, view: PartyView, pending: PendingChoice) -> None:
         candidates = candidate_cells(view, pending, self._actor_id)
@@ -198,6 +251,8 @@ class NpcController:
         choice = _match(self._steps[self._next_step], pending, self._candidates)
         if choice is not None:
             self._next_step += 1
+            step = self._steps[self._next_step - 1]
+            self._casting = step if isinstance(step, CastStep) and _opens_aim(step, pending) else None
         return choice
 
     def _is_stay(self, step: PlanStep, position: Cell) -> bool:

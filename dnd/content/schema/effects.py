@@ -4,7 +4,7 @@ from typing import Annotated, Literal, Self
 
 from pydantic import Field, model_validator
 
-from dnd.content.schema.common import Ability, ContentModel, DamageType, Expr
+from dnd.content.schema.common import Ability, AttackKind, ContentModel, DamageType, Expr
 
 ActionCost = Literal["action", "bonus_action", "reaction", "free"]
 
@@ -30,6 +30,15 @@ class GrantActionEffect(ContentModel):
     type: Literal["grant_action"] = Field(description="Grants one extra action this turn")
 
 
+class PushEffect(ContentModel):
+    type: Literal["push"] = Field(description="Pushes the target away from the actor")
+    distance_ft: int = Field(description="Push distance in feet")
+
+
+class TeleportEffect(ContentModel):
+    type: Literal["teleport"] = Field(description="Moves the actor to the chosen cell")
+
+
 class SaveEffect(ContentModel):
     type: Literal["save"] = Field(description="Target makes a saving throw")
     ability: Ability = Field(description="Save ability")
@@ -39,7 +48,7 @@ class SaveEffect(ContentModel):
 
 
 Effect = Annotated[
-    DamageEffect | HealEffect | ApplyConditionEffect | GrantActionEffect | SaveEffect,
+    DamageEffect | HealEffect | ApplyConditionEffect | GrantActionEffect | PushEffect | TeleportEffect | SaveEffect,
     Field(discriminator="type"),
 ]
 
@@ -59,7 +68,7 @@ class ActionDef(ContentModel):
 class AttackDef(ContentModel):
     id: str = Field(description="Attack id")
     name: str = Field(description="Display name")
-    kind: Literal["melee", "ranged"] = Field(description="Melee or ranged")
+    kind: AttackKind = Field(description="Melee or ranged")
     to_hit: int = Field(description="Attack bonus")
     reach_ft: int = Field(default=5, description="Reach in feet (melee)")
     normal_range_ft: int | None = Field(default=None, description="Normal range in feet (ranged)")

@@ -1,0 +1,34 @@
+class:
+  id: wizard
+  name: Wizard
+  hit_die: 6
+  saves: [int, wis]
+  armor_proficiencies: []
+  weapon_proficiencies: [dagger, quarterstaff, light_crossbow]
+  subclass_level: 2
+  spellcasting:
+    ability: int
+    slots:
+      1: [2]
+      2: [3]
+      3: [4, 2]
+  features:
+    - id: arcane_recovery
+      name: Arcane Recovery
+      description: Once per day after a short rest, regain expended spell slots with a combined level up to half your wizard level.
+      level: 1
+subclasses:
+  - id: evocation
+    class_id: wizard
+    name: School of Evocation
+    features:
+      - id: sculpt_spells
+        name: Sculpt Spells
+        description: When you cast an evocation spell that affects an area, you choose 1 + the spell's level creatures you see. They succeed on the save and take no damage.
+        level: 2
+        rules:
+          - affects: sculpt_count
+            add: "1 + spell_level"
+            when:
+              type: all
+              of: [{type: spell_school, school: evocation}, {type: spell_is_area}]

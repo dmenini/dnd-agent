@@ -9,6 +9,7 @@ from dnd.engine.modifiers import Query, query, roll_mode
 from dnd.engine.movement import provokers_by_cell, reachable_for
 from dnd.engine.predicates import ADJACENT_FT, condition_ids, is_incapacitated
 from dnd.engine.profiles import AttackProfile, attack_profiles
+from dnd.engine.spells import cast_options
 from dnd.engine.state import Creature, GameState
 from dnd.engine.stats import speed_ft
 from dnd.engine.visibility import knows
@@ -39,6 +40,7 @@ def turn_options(state: GameState, actor: Creature) -> list[Option]:
             ]
         )
     options.extend(use_options(state, actor))
+    options.extend(cast_options(state, actor))
     stand_up_cost = speed_ft(state, actor) // 2
     if "prone" in condition_ids(state, actor) and actor.budget.movement_left_ft >= stand_up_cost:
         options.append(SimpleOption(type="stand_up", label=f"Stand up ({stand_up_cost} ft)", cost="movement"))

@@ -3,7 +3,19 @@
 import ast
 import re
 
-VARIABLE_NAMES = ("level", "proficiency_bonus", "str_mod", "dex_mod", "con_mod", "int_mod", "wis_mod", "cha_mod")
+VARIABLE_NAMES = (
+    "level",
+    "proficiency_bonus",
+    "str_mod",
+    "dex_mod",
+    "con_mod",
+    "int_mod",
+    "wis_mod",
+    "cha_mod",
+    "spell_attack",
+    "spell_dc",
+    "spell_level",
+)
 DICE_TERM = re.compile(r"\b(\d+)d(\d+)\b")
 FUNCTION_NAMES = ("min", "max")
 MAX_EXPRESSION_LENGTH = 200

@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from dnd.content import Ability, DamageType, Effect, WeaponDef
+from dnd.content import Ability, AttackKind, DamageType, Effect, Rule, WeaponDef
 from dnd.engine.abilities import ability_mod
 from dnd.engine.events import Contribution
 from dnd.engine.state import Creature
@@ -18,7 +18,7 @@ class AttackProfile(BaseModel):
 
     id: str
     name: str
-    kind: Literal["melee", "ranged"]
+    kind: AttackKind
     to_hit: int
     to_hit_parts: list[Contribution]
     reach_ft: int
@@ -29,6 +29,8 @@ class AttackProfile(BaseModel):
     damage_type: DamageType
     on_hit: list[Effect]
     weapon: WeaponDef | None
+    source: Literal["weapon", "spell"] = "weapon"
+    rules: list[Rule] = []
 
 
 def attack_profiles(creature: Creature) -> list[AttackProfile]:
@@ -58,7 +60,7 @@ def _weapon_profile(creature: Creature, weapon: WeaponDef) -> AttackProfile:
     ability = _attack_ability(creature, weapon)
     modifier = ability_mod(creature.abilities[ability])
     parts = [Contribution(source=f"{ability}_mod", kind="add", value=modifier)]
-    if weapon.category in creature.weapon_proficiencies:
+    if weapon.category in creature.weapon_proficiencies or weapon.id in creature.weapon_proficiencies:
         parts.append(Contribution(source="proficiency", kind="add", value=creature.proficiency_bonus))
     two_handed_grip = weapon.versatile_damage is not None and creature.shield is None and len(creature.weapons) == 1
     dice = weapon.versatile_damage if two_handed_grip and weapon.versatile_damage else weapon.damage

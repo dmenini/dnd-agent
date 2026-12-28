@@ -6,6 +6,8 @@
 export const STRINGS = {
   tableTitle: 'Tactical table',
   hint: 'Choose an action below, or press its number',
+  aimUnsupported:
+    'Aiming a spell is not supported in this client yet. Cancel the cast.',
   round: (round: number) => `Round ${round}`,
   someone: 'Someone',
   buttons: {
@@ -93,6 +95,17 @@ export const STRINGS = {
     conditionRemoved: (name: string, condition: string) =>
       `${name} is no longer ${condition}`,
     usesAction: (name: string, action: string) => `${name} uses ${action}`,
+    castsSpell: (name: string, spell: string, slot: number | null) =>
+      slot === null
+        ? `${name} casts ${spell}`
+        : `${name} casts ${spell} (level ${slot})`,
+    pushed: (name: string, by: string, feet: number) =>
+      `${name} is pushed ${feet} ft by ${by}`,
+    teleports: (name: string) => `${name} teleports`,
+    teleportsTo: (name: string, x: number, y: number) =>
+      `${name} teleports to ${x},${y}`,
+    vanishes: (name: string) => `${name} vanishes`,
+    appears: (name: string) => `${name} appears`,
     fightEnds: 'The fight ends'
   }
 } as const;

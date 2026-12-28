@@ -5,7 +5,10 @@ import pytest
 from dnd.agents import BasicPolicy
 from dnd.engine import apply, party_view
 from dnd.engine.choices import (
+    AimChoice,
+    AimOption,
     AttackChoice,
+    CastChoice,
     Choice,
     MoveChoice,
     OpportunityAttackChoice,
@@ -130,3 +133,75 @@ async def test_policy_hunts_until_it_finds_the_enemy(arena: Arena) -> None:
     assert any(isinstance(event, AttackRolled) and event.actor == "hero" for event in seen)
     assert final.outcome is not None
     assert (final.outcome.result, final.outcome.winner) == ("victory", "a")
+
+
+SPELL_ROWS = [
+    "##############",
+    "#.......#....#",
+    "#.......#....#",
+    "#.......#....#",
+    "#.......#....#",
+    "#.......#....#",
+    "##############",
+]
+WREN = ("a", "wren", "character", "wren", (2, 3))
+
+
+def _wolf(wolf_id: str, at: tuple[int, int]) -> tuple[str, str, str, str, tuple[int, int]]:
+    return ("b", wolf_id, "monster", "wolf", at)
+
+
+async def _wren_choice(policy: BasicPolicy, state: GameState) -> Choice:
+    assert state.pending is not None
+    return await policy.choose(party_view(state, "a"), state.pending)
+
+
+@pytest.mark.asyncio
+async def test_policy_casts_area_on_group(arena: Arena) -> None:
+    state, _ = arena(SPELL_ROWS, [WREN, _wolf("wolf_1", (6, 3)), _wolf("wolf_2", (7, 3))], forced_rolls=[20, 1, 1])
+    policy = BasicPolicy()
+    cast = await _wren_choice(policy, state)
+    assert cast == CastChoice(spell="shatter", slot=2)  # the wolves are out of Burning Hands reach
+    state, _ = apply(state, CastChoice(spell="shatter", slot=2))
+    aim = await _wren_choice(policy, state)
+    assert isinstance(aim, AimChoice)
+    assert aim.sculpt == []
+
+
+def _between_wolves(arena: Arena) -> GameState:
+    # Aria stands between the wolves, so every aim that hits both wolves also hits her.
+    members = [WREN, ("a", "aria", "character", "aria", (6, 3)), _wolf("wolf_1", (6, 2)), _wolf("wolf_2", (6, 4))]
+    state, _ = arena(SPELL_ROWS, members, forced_rolls=[20, 1, 1, 1])
+    state, _ = apply(state, CastChoice(spell="shatter", slot=2))
+    return state
+
+
+@pytest.mark.asyncio
+async def test_policy_sculpts_the_allies_it_hits(arena: Arena) -> None:
+    choice = await _wren_choice(BasicPolicy(), _between_wolves(arena))
+    assert isinstance(choice, AimChoice)
+    assert "aria" in choice.sculpt
+
+
+@pytest.mark.asyncio
+async def test_policy_skips_area_when_ally_hit(arena: Arena) -> None:
+    state = _between_wolves(arena)
+    assert state.pending is not None
+    options = [
+        option.model_copy(update={"sculpt_max": 0}) if isinstance(option, AimOption) else option
+        for option in state.pending.options
+    ]
+    state = state.model_copy(update={"pending": state.pending.model_copy(update={"options": options})})
+    policy = BasicPolicy()
+    choice = await _wren_choice(policy, state)
+    assert choice == SimpleChoice(type="cancel")
+    turn, _ = apply(state, choice)
+    again = await _wren_choice(policy, turn)
+    assert again != CastChoice(spell="shatter", slot=2)  # a cancelled spell is not retried this turn
+
+
+@pytest.mark.asyncio
+async def test_policy_uses_fire_bolt_at_range(arena: Arena) -> None:
+    state, _ = arena(SPELL_ROWS, [WREN, _wolf("wolf_1", (6, 3))], forced_rolls=HERO_FIRST)
+    choice = await _wren_choice(BasicPolicy(), state)
+    assert choice == CastChoice(spell="fire_bolt", targets=["wolf_1"])

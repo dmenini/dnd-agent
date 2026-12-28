@@ -19,3 +19,13 @@
   weapons: [longbow, shortsword]
   items: {potion_of_healing: 1}
   choices: {fighting_style: archery}
+- id: wren
+  name: Wren
+  class_id: wizard
+  subclass_id: evocation
+  level: 3
+  abilities: {str: 8, dex: 14, con: 14, int: 16, wis: 12, cha: 10}
+  armor: null
+  shield: null
+  weapons: [quarterstaff]
+  spells: [fire_bolt, ray_of_frost, shocking_grasp, magic_missile, burning_hands, thunderwave, scorching_ray, shatter, misty_step]

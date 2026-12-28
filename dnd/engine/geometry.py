@@ -6,7 +6,7 @@ import itertools
 from collections.abc import Callable, Iterator
 from typing import Protocol, Self
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 from dnd.content.schema.common import Cell
 
@@ -17,13 +17,20 @@ NEIGHBOR_ORDER = ((0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-
 
 
 class GridMap(BaseModel):
+    """Immutable grid. Deep copies return the same object, so geometry caches keyed on it stay valid."""
+
+    model_config = ConfigDict(frozen=True)
+
     width: int
     height: int
-    walls: set[Cell]
+    walls: frozenset[Cell]
+
+    def __deepcopy__(self, memo: dict[int, object] | None = None) -> Self:
+        return self
 
     @classmethod
     def from_rows(cls, rows: list[str]) -> Self:
-        walls = {(x, y) for y, row in enumerate(rows) for x, char in enumerate(row) if char == "#"}
+        walls = frozenset((x, y) for y, row in enumerate(rows) for x, char in enumerate(row) if char == "#")
         return cls(width=max((len(row) for row in rows), default=0), height=len(rows), walls=walls)
 
     def is_floor(self, cell: Cell) -> bool:
@@ -66,11 +73,35 @@ def _clear(grid: GridMap, a: Cell, b: Cell) -> bool:
     return not any(cell in grid.walls for cell in _interior_cells(a, b))
 
 
+@functools.lru_cache(maxsize=16)
+def _wall_sums(grid: GridMap) -> tuple[tuple[int, ...], ...]:
+    """Summed-area table of walls: `sums[y][x]` counts the walls with coordinates below (x, y). Cached, so immutable."""
+    sums = [[0] * (grid.width + 1) for _ in range(grid.height + 1)]
+    for y in range(grid.height):
+        row_count = 0
+        for x in range(grid.width):
+            row_count += (x, y) in grid.walls
+            sums[y + 1][x + 1] = sums[y][x + 1] + row_count
+    return tuple(tuple(row) for row in sums)
+
+
+def walls_in_box(grid: GridMap, a: Cell, b: Cell) -> int:
+    """The number of walls in the rectangle with corners a and b, both included. Cells off the grid count as none."""
+    left, right = max(0, min(a[0], b[0])), min(grid.width - 1, max(a[0], b[0]))
+    top, bottom = max(0, min(a[1], b[1])), min(grid.height - 1, max(a[1], b[1]))
+    if left > right or top > bottom:
+        return 0
+    sums = _wall_sums(grid)
+    return sums[bottom + 1][right + 1] - sums[top][right + 1] - sums[bottom + 1][left] + sums[top][left]
+
+
+@functools.lru_cache(maxsize=1 << 16)
 def line_of_sight(grid: GridMap, a: Cell, b: Cell) -> bool:
-    return _clear(grid, a, b) or _clear(grid, b, a)
+    """A line between the cells never leaves their bounding box, so a box without walls is always clear."""
+    return walls_in_box(grid, a, b) == 0 or _clear(grid, a, b) or _clear(grid, b, a)
 
 
-def _can_step(grid: GridMap, from_cell: Cell, to_cell: Cell) -> bool:
+def can_step(grid: GridMap, from_cell: Cell, to_cell: Cell) -> bool:
     if not grid.is_floor(to_cell):
         return False
     delta_x, delta_y = to_cell[0] - from_cell[0], to_cell[1] - from_cell[1]
@@ -126,7 +157,7 @@ def _settle(
         yield cell, provocations, feet, functools.partial(_trace, settled, label)
         for offset_x, offset_y in NEIGHBOR_ORDER:
             neighbor = (cell[0] + offset_x, cell[1] + offset_y)
-            if not _can_step(grid, cell, neighbor):
+            if not can_step(grid, cell, neighbor):
                 continue
             cost = step_cost(cell, neighbor)
             if cost is None:
@@ -159,7 +190,7 @@ def reachable_cells(grid: GridMap, start: Cell, budget_ft: int, step_cost: StepC
             continue
         for offset_x, offset_y in NEIGHBOR_ORDER:
             neighbor = (cell[0] + offset_x, cell[1] + offset_y)
-            if not _can_step(grid, cell, neighbor):
+            if not can_step(grid, cell, neighbor):
                 continue
             cost = step_cost(cell, neighbor)
             if cost is None:
