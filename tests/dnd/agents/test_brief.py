@@ -186,12 +186,20 @@ def test_cast_line_for_cleric_spells(option: CastOption, expected: str) -> None:
     assert expected in _cast_line(option)
 
 
-def test_brief_mentions_reckless_and_frenzy() -> None:
+def test_brief_mentions_reckless_and_the_bonus_attack() -> None:
     swing = AttackOption(label="Greataxe", attack="greataxe", targets=["wolf"], reckless=True)
     extra = AttackOption(label="Greataxe", cost="bonus_action", attack="greataxe", targets=["wolf"])
     lines = _options_section(PendingChoice(actor="torva", kind="turn", options=[swing, extra]))
     assert "reckless" in lines[1]
     assert "advantage" in lines[1]
     assert "bonus action" in lines[2]
-    assert "exhaustion" in lines[2]
+    assert "frenzy" not in lines[2]
     assert "reckless" not in lines[2]
+
+
+def test_brief_lists_ability_descriptions(arena: Arena) -> None:
+    members = [("a", "hero", "character", "torva", (2, 2)), ("b", "wolf", "monster", "wolf", (4, 2))]
+    state, _ = arena(ROWS, members, forced_rolls=[20, 1])
+    brief = _brief(state)
+    assert "Abilities:" in brief
+    assert "- rage (Rage):" in brief

@@ -55,6 +55,7 @@ from dnd.server.protocol import (
 )
 
 DEFAULT_URL = "ws://127.0.0.1:8000/ws"
+RECKLESS_WORD = "reckless"
 _SERVER_MESSAGE_ADAPTER: TypeAdapter[ServerMessage] = TypeAdapter(ServerMessage)
 
 
@@ -88,9 +89,6 @@ def option_lines(pending: PendingChoice, names: dict[str, str]) -> list[str]:
             line += " (answer: x,y [x,y ...], last cell is the destination)"
         lines.append(line)
     return lines
-
-
-RECKLESS_WORD = "reckless"
 
 
 def _pick_target(targets: list[str], answer: str) -> str:

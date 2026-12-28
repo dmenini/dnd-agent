@@ -3,7 +3,7 @@ import pytest
 from dnd.agents import BasicPolicy
 from dnd.content import ContentDB
 from dnd.engine import load_game, new_game, save_game
-from dnd.engine.events import Event, Healed
+from dnd.engine.events import Healed
 from dnd.engine.perception import party_events
 from dnd.engine.state import GameState
 from dnd.server.session import Step, run_session
@@ -44,21 +44,25 @@ async def test_briar_hollow_replays_exactly(content: ContentDB) -> None:
     assert load_game(save_game(final), content).model_dump() == final.model_dump()
 
 
-def _troll_regeneration(steps: list[Step]) -> list[tuple[Step, list[Event]]]:
+def _troll_regeneration(steps: list[Step]) -> list[tuple[Step, list[Healed]]]:
+    """The steps in which the troll healed, with the healing events."""
     return [
-        (step, [event for event in step.events if isinstance(event, Healed) and event.target == TROLL])
+        (step, healed)
         for step in steps
+        if (healed := [event for event in step.events if isinstance(event, Healed) and event.target == TROLL])
     ]
 
 
 @pytest.mark.asyncio
 async def test_regeneration_is_reported_as_healing_only(content: ContentDB) -> None:
     _, steps = await _play(content, 1, troll_wound=WOUND)
-    regenerations = [(step, healed) for step, healed in _troll_regeneration(steps) if healed]
+    regenerations = _troll_regeneration(steps)
     assert regenerations
     step, healed = regenerations[0]
     seen = party_events(step.before, step.after, "heroes", healed)
-    assert seen == [event.model_copy(update={"rolled": None}) for event in healed]  # foreign roll is redacted
+    assert seen == [
+        event.model_copy(update={"rolled": None, "dice": []}) for event in healed
+    ]  # foreign dice are redacted
 
     start, _ = new_game(content, "briar_hollow", 1)
     hidden_troll = start.creatures[TROLL].model_copy(update={"position": HIDDEN_CELL})

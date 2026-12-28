@@ -219,7 +219,8 @@ IONE_FIRST = [20, 1, 1]
 async def test_basic_policy_heals_a_bloodied_ally(arena: Arena) -> None:
     state, _ = arena(CLERIC_ROWS, [IONE, ARIA, GHOUL], forced_rolls=IONE_FIRST)
     state.creatures["aria"].hp = 3
-    choice = await BasicPolicy().choose(party_view(state, "a"), state.pending)  # type: ignore[arg-type]
+    assert state.pending is not None
+    choice = await BasicPolicy().choose(party_view(state, "a"), state.pending)
     assert choice == CastChoice(spell="healing_word", slot=1, targets=["aria"])
 
 
@@ -257,7 +258,7 @@ def _torva_game(arena: Arena, wolf_at: tuple[int, int], *, torva_hp: int | None 
 async def test_policy_rages_when_a_foe_is_near(arena: Arena, wolf_at: tuple[int, int], expected: Choice | None) -> None:
     choice = await _decide(_torva_game(arena, wolf_at))
     if expected is None:
-        assert not isinstance(choice, UseChoice)
+        assert choice == MoveChoice(to=(7, 1))
     else:
         assert choice == expected
 
@@ -289,5 +290,6 @@ async def test_policy_takes_a_bonus_attack(arena: Arena) -> None:
     state, _ = apply(state, SimpleChoice(type="end_turn"))  # the wolf's turn
     action_attack = await _decide(state)  # a turn with both an action attack and a frenzy bonus attack on offer
     assert action_attack == AttackChoice(attack="greataxe", target="wolf", reckless=True)
-    state, _ = apply(state, action_attack)  # type: ignore[arg-type]
+    assert isinstance(action_attack, AttackChoice)
+    state, _ = apply(state, action_attack)
     assert await _decide(state) == AttackChoice(attack="greataxe", target="wolf", bonus=True)

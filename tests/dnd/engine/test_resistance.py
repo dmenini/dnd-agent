@@ -35,6 +35,8 @@ Lists = dict[str, list[DamageType]]
         ({"resistances": ["slashing"]}, {"vulnerable": ["slashing"]}, "slashing", 10, "none"),
         ({"vulnerabilities": ["slashing"]}, {"immune": ["slashing"]}, "slashing", 0, "immune"),
         ({"resistances": ["piercing"]}, {"resist": ["piercing"]}, "slashing", 10, "none"),
+        ({}, {"resist": ["slashing"], "vulnerable": ["slashing"]}, "slashing", 10, "none"),
+        ({"immunities": ["slashing"]}, {}, "slashing", 0, "immune"),
     ],
 )
 def test_adjust_combines_base_and_rule_lists(

@@ -239,6 +239,8 @@ def test_bonus_attack_offered_only_with_the_condition_and_a_bonus_action(
 def test_bonus_attack_spends_the_bonus_action(arena_content: Callable) -> None:
     state = _fury_game(arena_content, [ARIA, WOLF_NEAR], bearer="fury")
     state, _ = apply(state, AttackChoice(attack="longsword", target="wolf", bonus=True))
+    assert state.pending is not None
+    assert (state.pending.actor, state.pending.kind) == ("aria", "turn")  # the turn is still open
     budget = state.creatures["aria"].budget
     assert (budget.actions, budget.bonus_actions, budget.attacks_made) == (1, 0, 1)
     assert _bonus_options(state) == []

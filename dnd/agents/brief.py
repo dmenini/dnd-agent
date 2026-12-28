@@ -66,6 +66,10 @@ def _you_section(actor: CreatureView, persona: Persona, pending: PendingChoice) 
     lines.append("Attacks:")
     attacks = actor.details.attacks if actor.details is not None else []
     lines.extend(_attack_line(profile) for profile in attacks)
+    actions = actor.details.actions if actor.details is not None else []
+    if actions:
+        lines.append("Abilities:")
+        lines.extend(f"- {action.id} ({action.name}): {action.description}" for action in actions)
     return lines
 
 
@@ -104,11 +108,7 @@ def _cast_line(option: CastOption) -> str:
 
 
 def _attack_option_line(option: AttackOption) -> str:
-    bonus = (
-        ", as a bonus action: the extra frenzy attack, exhaustion follows when the rage ends"
-        if option.cost == "bonus_action"
-        else ""
-    )
+    bonus = ", as a bonus action: an extra attack" if option.cost == "bonus_action" else ""
     reckless = (
         "; set reckless = true for advantage on your attacks, and enemies get advantage against you "
         "until your next turn"

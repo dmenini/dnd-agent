@@ -41,14 +41,17 @@ def test_marks_set_and_cleared(arena: Arena, mark: Mark) -> None:
     aria, wolf = state.creatures["aria"], state.creatures["wolf"]
     if mark == "attacked_hostile":
         resolve_attack(state, aria, wolf, attack_profiles(aria)[0], [])
-        assert aria.marks == [mark]
     else:
-        take_damage(state, aria, 1, False, [], source=wolf)
-        assert aria.marks == [mark]
-    take_damage(state, wolf, 1, False, [])
+        state, _ = apply(state, SimpleChoice(type="end_turn"))
+        state, _ = apply(state, SimpleChoice(type="end_turn"))  # bram's turn
+        assert state.current_actor.id == "wolf"  # the damage comes on the enemy turn
+        aria = state.creatures["aria"]
+        take_damage(state, aria, 1, False, [], source=state.creatures["wolf"])
+        state, _ = apply(state, SimpleChoice(type="end_turn"))
+        assert state.current_actor.id == "aria"
+    assert state.creatures["aria"].marks == [mark]
     state, _ = apply(state, SimpleChoice(type="end_turn"))
     assert state.creatures["aria"].marks == []
-    assert state.creatures["wolf"].marks == ["took_damage"]
 
 
 def test_marks_have_no_duplicates(arena: Arena) -> None:

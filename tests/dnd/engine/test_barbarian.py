@@ -2,7 +2,16 @@ from collections.abc import Callable
 
 import pytest
 
-from dnd.content import ApplyConditionEffect, CharacterDef, ContentDB, DamageType, FeatureDef, MonsterDef, SaveEffect
+from dnd.content import (
+    Ability,
+    ApplyConditionEffect,
+    CharacterDef,
+    ContentDB,
+    DamageType,
+    FeatureDef,
+    MonsterDef,
+    SaveEffect,
+)
 from dnd.engine import apply, new_game
 from dnd.engine.choices import (
     AttackChoice,
@@ -19,7 +28,7 @@ from dnd.engine.durations import add_condition
 from dnd.engine.events import AttackRolled, ConditionRemoved, DamageDealt, Event, SavingThrowRolled
 from dnd.engine.predicates import condition_ids
 from dnd.engine.savingthrows import saving_throw
-from dnd.engine.state import ActiveCondition, GameState
+from dnd.engine.state import ActiveCondition, Creature, GameState
 from dnd.engine.stats import armor_class
 
 Arena = Callable[..., tuple[GameState, list[Event]]]
@@ -30,8 +39,6 @@ TORVA_FIRST = [20, 1]
 HIT = 15
 MISS = 1
 GREATAXE_DIE = 6
-STRENGTH_MOD = 3
-RAGE_DAMAGE = 2
 TORVA_MAX_HP = 35
 TORVA_AC = 15
 RAGE_USES = 3
@@ -80,11 +87,10 @@ def test_torva_sheet(game: GameState) -> None:
     assert torva.resources["rage"] == RAGE_USES
 
 
-@pytest.mark.parametrize(("raging", "amount"), [(False, GREATAXE_DIE + STRENGTH_MOD), (True, 11)])
+@pytest.mark.parametrize(("raging", "amount"), [(False, 9), (True, 11)])
 def test_rage_adds_two_to_strength_melee_damage(game: GameState, raging: bool, amount: int) -> None:
     if raging:
         game = _rage(game)
-    assert amount == GREATAXE_DIE + STRENGTH_MOD + (RAGE_DAMAGE if raging else 0)
     _, events = _swing(game, [HIT, GREATAXE_DIE])
     (dealt,) = [event for event in events if isinstance(event, DamageDealt)]
     assert dealt.amount == amount
@@ -101,11 +107,11 @@ def test_rage_halves_physical_damage(game: GameState, damage_type: DamageType, t
 
 
 @pytest.mark.parametrize(("ability", "mode"), [("str", "advantage"), ("dex", "normal")])
-def test_rage_gives_advantage_on_strength_saves_only(game: GameState, ability: str, mode: str) -> None:
+def test_rage_gives_advantage_on_strength_saves_only(game: GameState, ability: Ability, mode: str) -> None:
     game = _rage(game)
     game.dice.forced.extend(STRONG_ROLLS)
     events: list[Event] = []
-    saving_throw(game, game.creatures["torva"], ability, SAVE_DC, events, purpose="effect")  # type: ignore[arg-type]
+    saving_throw(game, game.creatures["torva"], ability, SAVE_DC, events, purpose="effect")
     (rolled,) = [event for event in events if isinstance(event, SavingThrowRolled)]
     assert rolled.d20.mode == mode
 
@@ -344,8 +350,8 @@ def test_danger_sense_needs_a_seen_source_and_a_clear_head(
         add_condition(game, torva, ActiveCondition(condition="paralyzed", source="test"), [])
     game.dice.forced.extend(DEX_SAVE_ROLLS)
     events: list[Event] = []
-    caster = game.creatures[source] if source else None
-    saving_throw(game, torva, "dex", SAVE_DC, events, purpose="effect", source=caster)  # type: ignore[arg-type]
+    caster: Creature | None = game.creatures[source] if source else None
+    saving_throw(game, torva, "dex", SAVE_DC, events, purpose="effect", source=caster)
     (rolled,) = [event for event in events if isinstance(event, SavingThrowRolled)]
     assert rolled.d20.mode == mode
 

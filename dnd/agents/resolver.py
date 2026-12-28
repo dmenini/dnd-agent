@@ -370,7 +370,7 @@ class KeywordTextResolver:
         ]
         if not usable:
             return None
-        pairs = [pair for option in usable for pair in _option_pairs(option)]
+        pairs = _text_pairs(usable, tokens)
         mentioned_ids = {creature.id for creature in mentioned}
         named = [pair for pair in pairs if pair[0] in mentioned_ids]
         if mentioned and not named:
@@ -385,6 +385,36 @@ class KeywordTextResolver:
         if not answers:
             return None
         return Ask(question=Question(text="Which target do you mean?", answers=answers))
+
+
+def _text_pairs(options: list[Option], tokens: set[str]) -> list[tuple[str, Choice]]:
+    """The pairs of the options, with the text deciding two things.
+
+    When an action option and a bonus option offer the same (target, attack), only one pair stays: the action one,
+    unless the text says "bonus". The word "reckless" sets `reckless` on an attack that allows it.
+    """
+    attacks = [option for option in options if isinstance(option, AttackOption)]
+    both = {
+        (target, option.attack)
+        for option in attacks
+        if option.cost == "bonus_action"
+        for other in attacks
+        if other.cost != "bonus_action" and other.attack == option.attack
+        for target in option.targets
+        if target in other.targets
+    }
+    wants_bonus = "bonus" in tokens
+    pairs: list[tuple[str, Choice]] = []
+    for option in options:
+        for target, choice in _option_pairs(option):
+            if isinstance(option, AttackOption) and isinstance(choice, AttackChoice):
+                if (target, option.attack) in both and (option.cost == "bonus_action") != wants_bonus:
+                    continue
+                if option.reckless and "reckless" in tokens:
+                    pairs.append((target, choice.model_copy(update={"reckless": True})))
+                    continue
+            pairs.append((target, choice))
+    return pairs
 
 
 def _weapon_named(choice: Choice, tokens: set[str]) -> bool:

@@ -414,3 +414,31 @@ async def test_aim_step_asks_with_cancel(text: str) -> None:
     assert result == Ask(
         question=Question(text=AIM_QUESTION, answers=[Answer(label="Cancel", choice=SimpleChoice(type="cancel"))])
     )
+
+
+GREATAXE_TURN = PendingChoice(
+    actor="hero",
+    kind="turn",
+    options=[
+        AttackOption(label="Greataxe", attack="greataxe", targets=["wolf"], reckless=True),
+        AttackOption(label="Greataxe", cost="bonus_action", attack="greataxe", targets=["wolf"]),
+    ],
+)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("text", "bonus", "reckless"),
+    [
+        ("attack the wolf", False, False),
+        ("attack the wolf with a bonus attack", True, False),
+        ("reckless attack on the wolf", False, True),
+        ("bonus reckless attack on the wolf", True, False),
+    ],
+)
+async def test_keyword_resolver_picks_action_or_bonus_and_reckless(
+    arena: Arena, text: str, bonus: bool, reckless: bool
+) -> None:
+    view, _ = _setup(arena, DUEL)
+    result = await KeywordTextResolver().resolve(view, GREATAXE_TURN, text)
+    assert result == Matched(choice=AttackChoice(attack="greataxe", target="wolf", bonus=bonus, reckless=reckless))

@@ -59,7 +59,7 @@ subclasses:
         actions:
           - id: frenzied_rage
             name: Frenzied Rage
-            description: Enter a rage and a frenzy for up to 10 rounds.
+            description: Enter a rage and a frenzy for up to 10 rounds. When the rage ends, you gain one level of exhaustion.
             cost: bonus_action
             uses: rage
             when: {type: not, of: {type: self_has_condition, condition: raging}}

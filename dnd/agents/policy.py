@@ -76,9 +76,9 @@ class BasicPolicy:
         )
         if option is None or not option.targets:
             return None
-        move = next((item for item in pending.options if isinstance(item, MoveOption)), None)
-        movement_left = max(move.reachable.values(), default=0) if move is not None else 0
-        attacks = actor.details.attacks if actor.details is not None else []
+        details = actor.details
+        movement_left = details.budget.movement_left_ft if details is not None else 0
+        attacks = details.attacks if details is not None else []
         reach = max((attack.reach_ft for attack in attacks if attack.kind == "melee"), default=DEFAULT_REACH_FT)
         if any(distance_ft(actor.position, enemy.position) <= movement_left + reach for enemy in enemies):
             return UseChoice(action=RAGE_ACTION, target=option.targets[0])
