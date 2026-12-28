@@ -454,3 +454,70 @@ it('EffectPlayer_takes_a_token_from_a_later_start_when_the_pin_has_none', () => 
   expect(player.tick(50)!.poses.wolf.token).toBe(GHOST);
   expect(player.tick(100)!.poses.wolf.token).toBe(GHOST);
 });
+
+function cue(name: 'win' | 'lose', durationMs = 0): EffectStep {
+  return { kind: 'cue', cue: name, durationMs };
+}
+
+it('EffectPlayer_reports_each_step_start_once_in_order', () => {
+  const started: EffectStep[] = [];
+  const player = new EffectPlayer({
+    onStepStart: (step) => started.push(step)
+  });
+  const first = slide('aria', [
+    [0, 0],
+    [1, 0]
+  ]);
+  const second = slide('bram', [
+    [0, 5],
+    [0, 6]
+  ]);
+  player.enqueue(
+    group([first, second], { aria: { cell: [0, 0] }, bram: { cell: [0, 5] } })
+  );
+  player.tick(10);
+  player.tick(10);
+  expect(started).toEqual([first]);
+  player.tick(100);
+  player.tick(10);
+  expect(started).toEqual([first, second]);
+});
+
+it('EffectPlayer_reports_steps_that_start_and_end_in_one_tick', () => {
+  const started: EffectStep[] = [];
+  const player = new EffectPlayer({
+    onStepStart: (step) => started.push(step)
+  });
+  const steps = [cue('win', 50), cue('lose', 50), cue('win', 50)];
+  player.enqueue(group(steps));
+  player.tick(1000);
+  expect(started).toEqual(steps);
+  expect(player.busy).toBe(false);
+});
+
+it('EffectPlayer_reports_a_zero_length_cue_and_consumes_it', () => {
+  const started: EffectStep[] = [];
+  const player = new EffectPlayer({
+    onStepStart: (step) => started.push(step)
+  });
+  const only = cue('win');
+  player.enqueue(group([only]));
+  player.tick(16);
+  expect(started).toEqual([only]);
+  expect(player.busy).toBe(false);
+});
+
+it('EffectPlayer_skip_calls_on_skip_and_drops_the_unstarted_steps', () => {
+  const started: EffectStep[] = [];
+  let skipped = 0;
+  const player = new EffectPlayer({
+    onStepStart: (step) => started.push(step),
+    onSkip: () => (skipped += 1)
+  });
+  player.enqueue(group([cue('win', 100), cue('lose', 100)]));
+  player.tick(10);
+  player.skip();
+  player.tick(1000);
+  expect(skipped).toBe(1);
+  expect(started).toHaveLength(1);
+});

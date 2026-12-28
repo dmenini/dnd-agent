@@ -28,12 +28,21 @@ function emptyFrame(): Frame {
   return { poses: {}, marks: [] };
 }
 
+interface PlayerOptions {
+  /** Called once as each step becomes the current one, also for steps that end in the same tick. */
+  onStepStart?: (step: EffectStep) => void;
+  onSkip?: () => void;
+}
+
 /** Plays queued effect steps one at a time; time only comes from `tick`. */
 export class EffectPlayer {
+  private headStarted = false;
   private queue: EffectStep[] = [];
   private pins = new Map<string, Pin>();
   private elapsedMs = 0;
   private lastFrameEmpty = true;
+
+  constructor(private readonly options: PlayerOptions = {}) {}
 
   get busy(): boolean {
     return this.queue.length > 0;
@@ -57,6 +66,8 @@ export class EffectPlayer {
     this.pins.clear();
     this.elapsedMs = 0;
     this.lastFrameEmpty = false;
+    this.headStarted = false;
+    this.options.onSkip?.();
   }
 
   tick(deltaMs: number): Frame | null {
@@ -86,6 +97,10 @@ export class EffectPlayer {
         : 1;
     let budget = Math.max(deltaMs, 0) * speed;
     while (this.queue.length > 0) {
+      if (!this.headStarted) {
+        this.headStarted = true;
+        this.options.onStepStart?.(this.queue[0]);
+      }
       const duration = Math.max(this.queue[0].durationMs, 0);
       const left = duration - this.elapsedMs;
       if (budget < left) {
@@ -100,6 +115,7 @@ export class EffectPlayer {
   private finishStep(): void {
     const step = this.queue.shift()!;
     this.elapsedMs = 0;
+    this.headStarted = false;
     const id = involved(step);
     if (id !== null) {
       const pin = this.pins.get(id);
