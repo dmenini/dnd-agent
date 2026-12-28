@@ -689,6 +689,11 @@
           "title": "Bonus",
           "type": "boolean"
         },
+        "reckless": {
+          "default": false,
+          "title": "Reckless",
+          "type": "boolean"
+        },
         "target": {
           "title": "Target",
           "type": "string"
@@ -704,7 +709,8 @@
         "type",
         "attack",
         "target",
-        "bonus"
+        "bonus",
+        "reckless"
       ],
       "title": "AttackChoice",
       "type": "object"
@@ -819,6 +825,11 @@
           "title": "Modes",
           "type": "object"
         },
+        "reckless": {
+          "default": false,
+          "title": "Reckless",
+          "type": "boolean"
+        },
         "targets": {
           "items": {
             "type": "string"
@@ -839,7 +850,8 @@
         "cost",
         "attack",
         "targets",
-        "modes"
+        "modes",
+        "reckless"
       ],
       "title": "AttackOption",
       "type": "object"

@@ -42,6 +42,7 @@ class AttackOption(_Model):
     attack: str
     targets: list[str]
     modes: dict[str, Literal["advantage", "disadvantage"]] = Field(default_factory=dict)
+    reckless: bool = False
 
 
 class UseOption(_Model):
@@ -115,6 +116,7 @@ class AttackChoice(_Model):
     attack: str
     target: str
     bonus: bool = False
+    reckless: bool = False
 
 
 class UseChoice(_Model):

@@ -30,6 +30,22 @@ class:
         - affects: armor_class
           add: con_mod
           when: {type: not, of: {type: wearing_armor}}
+    - id: reckless_attack
+      name: Reckless Attack
+      description: When you make your first attack on your turn, you can decide to attack recklessly. You have advantage on Strength melee attack rolls during this turn, but attack rolls against you have advantage until your next turn.
+      level: 2
+      reckless_attack: reckless
+    - id: danger_sense
+      name: Danger Sense
+      description: You have advantage on Dexterity saving throws against effects that you can see, such as traps and spells. You do not gain this benefit while incapacitated.
+      level: 2
+      rules:
+        - affects: saving_throw
+          ability: dex
+          advantage: true
+          when:
+            type: all
+            of: [{type: source_visible}, {type: not, of: {type: self_incapacitated}}]
 subclasses:
   - id: berserker
     class_id: barbarian

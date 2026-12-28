@@ -70,6 +70,7 @@ export type Via =
     ];
 export type Attack = string;
 export type Bonus = boolean;
+export type Reckless = boolean;
 export type Target = string;
 export type Type3 = "attack";
 export type Action = string;
@@ -1045,6 +1046,7 @@ export type Type76 = "move";
 export type Attack4 = string;
 export type Cost2 = "action" | "bonus_action" | "reaction" | "free" | "movement";
 export type Label2 = string;
+export type Reckless1 = boolean;
 export type Targets1 = string[];
 export type Type77 = "attack";
 export type Action2 = string;
@@ -1247,6 +1249,7 @@ export interface MoveChoice {
 export interface AttackChoice {
   attack: Attack;
   bonus: Bonus;
+  reckless: Reckless;
   target: Target;
   type: Type3;
 }
@@ -1819,6 +1822,7 @@ export interface AttackOption {
   cost: Cost2;
   label: Label2;
   modes: Modes;
+  reckless: Reckless1;
   targets: Targets1;
   type: Type77;
 }

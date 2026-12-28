@@ -85,6 +85,17 @@
           of: [{type: marked, mark: attacked_hostile}, {type: marked, mark: took_damage}]
       effects:
         - {type: remove_condition, conditions: [raging]}
+- id: reckless
+  name: Reckless
+  description: Advantage on Strength melee attack rolls this turn, and attack rolls against you have advantage until your next turn.
+  rules:
+    - affects: attack_roll
+      scope: self
+      advantage: true
+      when:
+        type: all
+        of: [{type: actor_turn}, {type: attack_is_melee}, {type: attack_uses_ability, ability: str}]
+    - {affects: attack_roll, scope: incoming, advantage: true}
 - id: frenzied
   name: Frenzied
   description: May make one melee weapon attack as a bonus action each turn. When the rage ends, this ends and one level of exhaustion is gained.

@@ -34,6 +34,10 @@ class FeatureDef(ContentModel):
     actions: list[ActionDef] = Field(default=[], description="Granted actions")
     resources: list[ResourceDef] = Field(default=[], description="Granted resources")
     options: list["FeatureDef"] = Field(default=[], description="A choice among options, e.g. fighting style")
+    reckless_attack: str | None = Field(
+        default=None,
+        description="Condition id applied until the bearer's next turn when it attacks recklessly first",
+    )
 
 
 FeatureDef.model_rebuild()

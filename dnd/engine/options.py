@@ -122,6 +122,9 @@ def attack_options(state: GameState, actor: Creature) -> list[AttackOption]:
     )
     if not (can_attack or can_bonus):
         return options
+    can_reckless = (
+        actor.reckless_condition is not None and state.current_actor.id == actor.id and actor.budget.attacks_made == 0
+    )
     scratch: GameState | None = None
     known_ids = [target.id for target in _known_hostiles(state, actor)]
     for profile in attack_profiles(actor):
@@ -141,7 +144,13 @@ def attack_options(state: GameState, actor: Creature) -> list[AttackOption]:
         }
         if can_attack:
             options.append(
-                AttackOption(label=f"Attack with {profile.name}", attack=profile.id, targets=targets, modes=modes)
+                AttackOption(
+                    label=f"Attack with {profile.name}",
+                    attack=profile.id,
+                    targets=targets,
+                    modes=modes,
+                    reckless=can_reckless and profile.kind == "melee" and profile.ability == "str",
+                )
             )
         if can_bonus and profile.kind == "melee" and profile.source == "weapon":
             options.append(

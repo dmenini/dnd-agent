@@ -179,14 +179,21 @@ def _is_floor(map_def: MapDef, cell: tuple[int, int]) -> bool:
     return 0 <= y < len(map_def.rows) and 0 <= x < len(map_def.rows[y]) and map_def.rows[y][x] == "."
 
 
+def _own_references(node: dict[str, Any], path: str) -> Iterator[tuple[str, str]]:
+    """Yield (path, condition id) for the condition ids named directly by one dumped model."""
+    if node.get("type") in CONDITION_REFERENCE_TYPES:
+        yield f"{path}.condition".lstrip("."), node["condition"]
+    if node.get("type") in CONDITION_LIST_REFERENCE_TYPES:
+        for index, condition_id in enumerate(node["conditions"]):
+            yield f"{path}.conditions.{index}".lstrip("."), condition_id
+    if node.get("reckless_attack") is not None:
+        yield f"{path}.reckless_attack".lstrip("."), node["reckless_attack"]
+
+
 def _condition_references(node: object, path: str) -> Iterator[tuple[str, str]]:
     """Yield (path, condition id) for every condition id found in a dumped model."""
     if isinstance(node, dict):
-        if node.get("type") in CONDITION_REFERENCE_TYPES:
-            yield f"{path}.condition".lstrip("."), node["condition"]
-        if node.get("type") in CONDITION_LIST_REFERENCE_TYPES:
-            for index, condition_id in enumerate(node["conditions"]):
-                yield f"{path}.conditions.{index}".lstrip("."), condition_id
+        yield from _own_references(node, path)
         for key, value in node.items():
             child = f"{path}.{key}".lstrip(".")
             if key == "also_apply":

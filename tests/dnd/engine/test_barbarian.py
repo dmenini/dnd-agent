@@ -2,14 +2,23 @@ from collections.abc import Callable
 
 import pytest
 
-from dnd.content import DamageType
-from dnd.engine import apply
-from dnd.engine.choices import AttackChoice, AttackOption, SimpleChoice, UseChoice
+from dnd.content import ApplyConditionEffect, CharacterDef, ContentDB, DamageType, FeatureDef, MonsterDef, SaveEffect
+from dnd.engine import apply, new_game
+from dnd.engine.choices import (
+    AttackChoice,
+    AttackOption,
+    IllegalChoice,
+    MoveChoice,
+    OpportunityAttackChoice,
+    SimpleChoice,
+    UseChoice,
+)
 from dnd.engine.combat import _adjust, take_damage
-from dnd.engine.events import ConditionRemoved, DamageDealt, Event, SavingThrowRolled
+from dnd.engine.durations import add_condition
+from dnd.engine.events import AttackRolled, ConditionRemoved, DamageDealt, Event, SavingThrowRolled
 from dnd.engine.predicates import condition_ids
 from dnd.engine.savingthrows import saving_throw
-from dnd.engine.state import GameState
+from dnd.engine.state import ActiveCondition, GameState
 from dnd.engine.stats import armor_class
 
 Arena = Callable[..., tuple[GameState, list[Event]]]
@@ -176,3 +185,165 @@ def test_frenzy_bonus_attack_and_exhaustion(game: GameState) -> None:
     assert "frenzied" not in conditions
     assert "exhaustion" in conditions
     assert len(_raging_removals(events)) == 1
+
+
+ADVANTAGE_ROLLS = [3, HIT]
+SHIELD_AC = TORVA_AC + 2
+WOLF_BITE_DAMAGE_DICE = [1, 1]
+DEX_SAVE_ROLLS = [3, 18]
+
+
+def _modes(events: list[Event]) -> list[str]:
+    return [event.d20.mode for event in events if isinstance(event, AttackRolled)]
+
+
+def _attack_options(state: GameState) -> list[AttackOption]:
+    assert state.pending is not None
+    return [option for option in state.pending.options if isinstance(option, AttackOption)]
+
+
+def _reckless_swing(state: GameState, rolls: list[int]) -> tuple[GameState, list[Event]]:
+    state.dice.forced.extend(rolls)
+    return apply(state, AttackChoice(attack="greataxe", target="wolf", reckless=True))
+
+
+def test_torva_shield_still_adds_to_unarmored_defense(arena_content: Callable[..., ContentDB]) -> None:
+    base = arena_content(ROWS, MEMBERS)
+    torva: CharacterDef = base.characters["torva"].model_copy(update={"shield": "shield"})
+    extended = base.extend(characters={"torva": torva})
+    state, _ = new_game(extended, "arena", 1, forced_rolls=TORVA_FIRST)
+    assert armor_class(state, state.creatures["torva"])[0] == SHIELD_AC
+
+
+def test_rage_lasts_with_damage_taken_on_the_enemy_turn(game: GameState) -> None:
+    game = _rage(game)
+    game, _ = _swing(game, [MISS])
+    game, _ = _end_turn(game)
+    assert game.current_actor.id == "wolf"
+    game.dice.forced.extend([HIT, *WOLF_BITE_DAMAGE_DICE, *STRONG_ROLLS])
+    game, _ = apply(game, AttackChoice(attack="bite", target="torva"))
+    assert game.creatures["torva"].hp < TORVA_MAX_HP
+    game, _ = _end_turn(game)
+    game, events = _end_turn(game)
+    assert "raging" in _conditions(game)
+    assert _raging_removals(events) == []
+
+
+def test_reckless_gives_advantage_on_the_first_attack(game: GameState) -> None:
+    assert [option.reckless for option in _attack_options(game)] == [True]
+    _, plain = _swing(game.model_copy(deep=True), [HIT, GREATAXE_DIE])
+    _, reckless = _reckless_swing(game, [*ADVANTAGE_ROLLS, GREATAXE_DIE])
+    assert _modes(plain) == ["normal"]
+    assert _modes(reckless) == ["advantage"]
+
+
+def _surge_content(arena_content: Callable[..., ContentDB]) -> ContentDB:
+    base = arena_content(ROWS, MEMBERS)
+    surge = FeatureDef.model_validate(
+        {
+            "id": "test_surge",
+            "name": "Test Surge",
+            "description": "Take one additional action.",
+            "actions": [
+                {
+                    "id": "test_surge",
+                    "name": "Test Surge",
+                    "description": "Take one additional action.",
+                    "cost": "free",
+                    "target": "self",
+                    "effects": [{"type": "grant_action"}],
+                }
+            ],
+        }
+    )
+    barbarian = base.classes["barbarian"]
+    return base.extend(classes={"barbarian": barbarian.model_copy(update={"features": [*barbarian.features, surge]})})
+
+
+def test_reckless_only_on_the_first_attack(arena_content: Callable[..., ContentDB]) -> None:
+    state, _ = new_game(_surge_content(arena_content), "arena", 1, forced_rolls=TORVA_FIRST)
+    state, _ = _swing(state, [MISS])
+    assert state.pending is not None
+    assert _attack_options(state) == []
+    state, _ = apply(state, UseChoice(action="test_surge", target="torva"))
+    (second,) = _attack_options(state)
+    assert not second.reckless
+    state.dice.forced.extend([MISS])
+    with pytest.raises(IllegalChoice, match="not among the pending options"):
+        apply(state, AttackChoice(attack="greataxe", target="wolf", reckless=True))
+
+
+def test_attacks_against_a_reckless_barbarian_have_advantage_until_its_turn(game: GameState) -> None:
+    game, _ = _reckless_swing(game, [MISS, MISS])
+    game, _ = _end_turn(game)
+    assert game.current_actor.id == "wolf"
+    (bite,) = _attack_options(game)
+    assert bite.modes == {"torva": "advantage"}
+    game.dice.forced.extend([MISS, MISS])
+    game, events = apply(game, AttackChoice(attack="bite", target="torva"))
+    assert _modes(events) == ["advantage"]
+    assert "reckless" in _conditions(game)
+    game, _ = _end_turn(game)
+    assert game.current_actor.id == "torva"
+    assert "reckless" not in _conditions(game)
+
+
+def test_reckless_gives_no_advantage_to_an_opportunity_attack(game: GameState) -> None:
+    game, _ = _reckless_swing(game, [MISS, MISS])
+    game, _ = _end_turn(game)
+    game, _ = apply(game, MoveChoice(to=(6, 1)))
+    assert game.pending is not None
+    assert game.pending.actor == "torva"
+    assert "reckless" in _conditions(game)
+    game.dice.forced.extend([MISS])
+    _, events = apply(game, OpportunityAttackChoice(attack="greataxe", target="wolf"))
+    assert _modes(events) == ["normal"]
+
+
+def test_frenzy_bonus_attack_is_not_reckless_but_gets_advantage(game: GameState) -> None:
+    game = _rage(game, "frenzied_rage")
+    game, _ = _reckless_swing(game, [MISS, MISS])
+    game, _ = _end_turn(game)
+    game, _ = _end_turn(game)
+    game, first = _reckless_swing(game, [MISS, MISS])
+    assert _modes(first) == ["advantage"]
+    (bonus,) = [option for option in _attack_options(game) if option.cost == "bonus_action"]
+    assert not bonus.reckless
+    game, second = _swing(game, [MISS, MISS], bonus=True)
+    assert _modes(second) == ["advantage"]
+
+
+def test_danger_sense_through_an_enemy_save_effect(arena: Arena, content: ContentDB) -> None:
+    wolf: MonsterDef = content.monsters["wolf"]
+    dex_save = SaveEffect(
+        type="save",
+        ability="dex",
+        dc="11",
+        on_failure=[ApplyConditionEffect(type="apply_condition", condition="prone")],
+    )
+    bite = wolf.attacks[0].model_copy(update={"on_hit": [dex_save]})
+    dex_wolf = wolf.model_copy(update={"attacks": [bite]})
+    state, _ = arena(ROWS, MEMBERS, forced_rolls=[1, 20], monsters={"wolf": dex_wolf})
+    assert state.current_actor.id == "wolf"
+    state.dice.forced.extend([HIT, *WOLF_BITE_DAMAGE_DICE, *DEX_SAVE_ROLLS])
+    _, events = apply(state, AttackChoice(attack="bite", target="torva"))
+    (rolled,) = [event for event in events if isinstance(event, SavingThrowRolled)]
+    assert rolled.d20.mode == "advantage"
+
+
+@pytest.mark.parametrize(
+    ("source", "incapacitated", "mode"),
+    [("wolf", False, "advantage"), (None, False, "normal"), ("wolf", True, "normal")],
+)
+def test_danger_sense_needs_a_seen_source_and_a_clear_head(
+    game: GameState, source: str | None, incapacitated: bool, mode: str
+) -> None:
+    torva = game.creatures["torva"]
+    if incapacitated:
+        add_condition(game, torva, ActiveCondition(condition="paralyzed", source="test"), [])
+    game.dice.forced.extend(DEX_SAVE_ROLLS)
+    events: list[Event] = []
+    caster = game.creatures[source] if source else None
+    saving_throw(game, torva, "dex", SAVE_DC, events, purpose="effect", source=caster)  # type: ignore[arg-type]
+    (rolled,) = [event for event in events if isinstance(event, SavingThrowRolled)]
+    assert rolled.d20.mode == mode
