@@ -41,6 +41,7 @@ class ActiveCondition(BaseModel):
     ends_round: int | None = None
     concentration: bool = False
     save_ability: Ability | None = None
+    save_at: Boundary | None = None
     save_dc: int | None = None
 
     def __deepcopy__(self, memo: dict[int, object] | None = None) -> Self:

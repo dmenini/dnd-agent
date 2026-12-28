@@ -20,8 +20,8 @@ from dnd.engine.choices import (
     UseOption,
 )
 from dnd.engine.combat import apply_effects, resolve_attack
-from dnd.engine.durations import end_point
-from dnd.engine.events import ActionTaken, ConditionAdded, ConditionRemoved, Event, ResourceSpent
+from dnd.engine.durations import add_condition, end_point, remove_conditions
+from dnd.engine.events import ActionTaken, Event, ResourceSpent
 from dnd.engine.movement import continue_move, preview_move, walk
 from dnd.engine.options import turn_options
 from dnd.engine.profiles import AttackProfile, attack_profiles
@@ -226,6 +226,7 @@ def _spend_spell_cost(actor: Creature, spell: SpellDef) -> None:
 
 def _simple_action(state: GameState, actor: Creature, choice: SimpleChoice, events: list[Event]) -> None:
     budget = actor.budget
+    events.append(ActionTaken(actor=actor.id, action=choice.type))
     match choice.type:
         case "dash":
             budget.actions -= 1
@@ -235,23 +236,18 @@ def _simple_action(state: GameState, actor: Creature, choice: SimpleChoice, even
             budget.disengaged = True
         case "dodge":
             budget.actions -= 1
-            actor.conditions.append(
-                ActiveCondition(
-                    condition="dodging",
-                    source=actor.id,
-                    ends_of=actor.id,
-                    ends_at="start",
-                    ends_round=end_point(state, actor.id, "start"),
-                )
+            dodging = ActiveCondition(
+                condition="dodging",
+                source=actor.id,
+                caster=actor.id,
+                ends_of=actor.id,
+                ends_at="start",
+                ends_round=end_point(state, actor.id, "start"),
             )
+            add_condition(state, actor, dodging, events)
         case "stand_up":
             budget.movement_left_ft -= speed_ft(state, actor) // 2
-            actor.conditions = [c for c in actor.conditions if c.condition != "prone"]
+            remove_conditions(state, actor, lambda active: active.condition != "prone", events)
         case _:
             msg = f"Choice {choice.type} is not supported yet"
             raise IllegalChoice(msg)
-    events.append(ActionTaken(actor=actor.id, action=choice.type))
-    if choice.type == "dodge":
-        events.append(ConditionAdded(target=actor.id, condition="dodging"))
-    elif choice.type == "stand_up":
-        events.append(ConditionRemoved(target=actor.id, condition="prone"))

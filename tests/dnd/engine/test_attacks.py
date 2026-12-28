@@ -148,11 +148,11 @@ def test_wolf_bite_knocks_prone_on_failed_save(arena: Arena, save_d20: int, pron
     assert (ConditionAdded(target="hero", condition="prone") in events) == prone
 
 
-def test_bite_on_prone_target_adds_no_second_condition(arena: Arena) -> None:
-    state, _ = arena(ROWS, MELEE, forced_rolls=[*WOLF_FIRST, 15, 1, 1, 1])
+def test_bite_on_prone_target_stacks_silently(arena: Arena) -> None:
+    state, _ = arena(ROWS, MELEE, forced_rolls=[*WOLF_FIRST, 15, 15, 1, 1, 1])  # two d20: advantage on a prone target
     state.creatures["hero"].conditions.append(ActiveCondition(condition="prone", source="t"))
     state, events = apply(state, AttackChoice(attack="bite", target="hero"))
-    assert [c.source for c in state.creatures["hero"].conditions] == ["t"]
+    assert [c.source for c in state.creatures["hero"].conditions] == ["t", "bite"]
     assert not any(isinstance(event, ConditionAdded) for event in events)
 
 
@@ -179,7 +179,7 @@ def test_auto_fail_save_still_rolls(arena: Arena) -> None:
     hero.conditions.append(ActiveCondition(condition="unconscious", source="t"))
     counter = state.dice.counter
     events: list[Event] = []
-    assert not saving_throw(state, hero, "str", 1, events)
+    assert not saving_throw(state, hero, "str", 1, events, purpose="effect")
     assert state.dice.counter == counter + 1
     save = _only(events, SavingThrowRolled)
     assert (save.d20.kept, save.success) == (20, False)

@@ -1,7 +1,10 @@
 """When conditions end: exact end points and turn boundaries."""
 
+from collections.abc import Callable
+
 from dnd.content import Boundary, NeverUntil, RoundsUntil, TurnUntil, Until
-from dnd.engine.events import ConditionRemoved, Event
+from dnd.engine.events import ConditionAdded, ConditionRemoved, Event
+from dnd.engine.savingthrows import saving_throw
 from dnd.engine.state import ActiveCondition, Creature, GameState
 
 
@@ -22,6 +25,7 @@ def instance_for(
             return ActiveCondition(
                 condition=condition,
                 source=source,
+                caster=caster.id,
                 ends_of=of,
                 ends_at=until.boundary,
                 ends_round=end_point(state, of, until.boundary),
@@ -30,16 +34,55 @@ def instance_for(
             return ActiveCondition(
                 condition=condition,
                 source=source,
+                caster=caster.id,
                 ends_of=caster.id,
                 ends_at="start",
                 ends_round=state.round + until.rounds,
             )
         case NeverUntil():
-            return ActiveCondition(condition=condition, source=source)
+            return ActiveCondition(condition=condition, source=source, caster=caster.id)
+
+
+def add_condition(state: GameState, target: Creature, instance: ActiveCondition, events: list[Event]) -> None:  # noqa: ARG001
+    """Add an instance. The same source refreshes its instance; another source stacks. Only a new id is announced."""
+    for index, existing in enumerate(target.conditions):
+        if existing.condition == instance.condition and (existing.caster, existing.source) == (
+            instance.caster,
+            instance.source,
+        ):
+            target.conditions[index] = instance
+            return
+    is_new = all(existing.condition != instance.condition for existing in target.conditions)
+    target.conditions.append(instance)
+    if is_new:
+        events.append(ConditionAdded(target=target.id, condition=instance.condition))
+
+
+def remove_conditions(
+    state: GameState,  # noqa: ARG001
+    target: Creature,
+    keep: Callable[[ActiveCondition], bool],
+    events: list[Event],
+) -> None:
+    """Remove the instances `keep` rejects. A condition id is announced once its last instance is gone."""
+    removed = [active for active in target.conditions if not keep(active)]
+    if not removed:
+        return
+    target.conditions = [active for active in target.conditions if keep(active)]
+    remaining = {active.condition for active in target.conditions}
+    announced = dict.fromkeys(active.condition for active in removed if active.condition not in remaining)
+    events.extend(ConditionRemoved(target=target.id, condition=condition) for condition in announced)
+
+
+def _remove_instances(
+    state: GameState, target: Creature, instances: list[ActiveCondition], events: list[Event]
+) -> None:
+    """Remove exactly these instances, matched by identity, so an equal twin stays."""
+    remove_conditions(state, target, lambda active: not any(active is gone for gone in instances), events)
 
 
 def turn_boundary(state: GameState, creature: Creature, boundary: Boundary, events: list[Event]) -> None:
-    """Remove every instance, on any creature, that ends at this boundary of `creature`."""
+    """Run a turn boundary of `creature`: end what is due on any creature, then roll its repeated saves."""
     for holder in state.creatures.values():
         expired = [
             active
@@ -49,7 +92,11 @@ def turn_boundary(state: GameState, creature: Creature, boundary: Boundary, even
             and active.ends_round is not None
             and active.ends_round <= state.round
         ]
-        if not expired:
+        _remove_instances(state, holder, expired, events)
+    if creature.dead:
+        return
+    for active in list(creature.conditions):
+        if active.save_ability is None or active.save_dc is None or active.save_at != boundary:
             continue
-        holder.conditions = [active for active in holder.conditions if active not in expired]
-        events.extend(ConditionRemoved(target=holder.id, condition=active.condition) for active in expired)
+        if saving_throw(state, creature, active.save_ability, active.save_dc, events, purpose="repeat"):
+            _remove_instances(state, creature, [active], events)

@@ -108,6 +108,13 @@ def test_unknown_condition_in_nested_effect_and_also_apply(content: ContentDB) -
     assert "conditions.unconscious: also_apply.0" in str(error.value)
 
 
+def test_unknown_condition_in_remove_condition_list(content: ContentDB) -> None:
+    wolf = content.monsters["wolf"].model_dump(mode="json")
+    wolf["attacks"][0]["on_hit"] = [{"type": "remove_condition", "conditions": ["prone", "ghost"]}]
+    with pytest.raises(ContentError, match=re.escape("attacks.0.on_hit.0.conditions.1: unknown condition 'ghost'")):
+        content.extend(monsters={"wolf": type(content.monsters["wolf"]).model_validate(wolf)})
+
+
 def test_ranged_attack_requires_ranges() -> None:
     with pytest.raises(ValidationError, match="require normal_range_ft"):
         AttackDef(id="a", name="A", kind="ranged", to_hit=1, damage="1d4", damage_type="piercing")

@@ -344,9 +344,11 @@ def resolve_aim(
     for creature in sorted(state.creatures.values(), key=lambda c: c.id):
         if creature.position not in cells or creature.dead or creature.id in choice.sculpt:
             continue
-        saved = spell.save is not None and saving_throw(state, creature, spell.save.ability, dc, events)
+        saved = spell.save is not None and saving_throw(
+            state, creature, spell.save.ability, dc, events, purpose="spell"
+        )
         if rolled is not None and spell.damage is not None and (not saved or half_on_success):
             total = rolled.total // 2 if saved else rolled.total
-            apply_damage(actor, creature, total, rolled.dice, spell.damage.damage_type, events)
+            apply_damage(state, actor, creature, total, rolled.dice, spell.damage.damage_type, events)
         if not saved and creature.is_alive:
             apply_effects(state, actor, creature, spell.effects, spell.id, events)

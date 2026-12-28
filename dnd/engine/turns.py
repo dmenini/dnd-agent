@@ -58,7 +58,7 @@ def _death_save(state: GameState, actor: Creature, events: list[Event]) -> bool:
         actor.hp = 1
         saves.successes = saves.failures = 0
         events.append(DeathSaveRolled(actor=actor.id, roll=roll, successes=0, failures=0, outcome="revived"))
-        remove_unconscious(actor, events)
+        remove_unconscious(state, actor, events)
         return True
     if roll >= _SAVE_DC:
         saves.successes += 1
@@ -111,9 +111,9 @@ def start_turn(state: GameState, events: list[Event]) -> None:
         skipped = _skips_turn(state.current_actor)
         if _begin_turn(state, events):
             return
+        turn_boundary(state, state.current_actor, "end", events)
         if not skipped:
             events.append(TurnEnded(actor=state.current_actor.id))
-        turn_boundary(state, state.current_actor, "end", events)
         _advance(state)
     state.pending = None
 

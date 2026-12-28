@@ -86,6 +86,9 @@ class AttackRolled(_Model):
     crit: bool
 
 
+SavePurpose = Literal["spell", "effect", "concentration", "repeat"]
+
+
 class SavingThrowRolled(_Model):
     type: Literal["saving_throw_rolled"] = "saving_throw_rolled"
     actor: str
@@ -95,6 +98,7 @@ class SavingThrowRolled(_Model):
     contributions: list[Contribution]
     total: int | None = Field(description="None when filtered for a party other than the creature's")
     success: bool
+    purpose: SavePurpose
 
 
 class DamageDealt(_Model):

@@ -38,10 +38,23 @@ class NeverUntil(ContentModel):
 Until = Annotated[TurnUntil | RoundsUntil | NeverUntil, Field(discriminator="type")]
 
 
+class RepeatSave(ContentModel):
+    ability: Ability = Field(description="Ability of the repeated save")
+    boundary: Boundary = Field(default="end", description="Roll at the start or end of the bearer's turn")
+
+
 class ApplyConditionEffect(ContentModel):
     type: Literal["apply_condition"] = Field(description="Applies a condition")
     condition: str = Field(description="Condition id")
     until: Until = Field(default=NeverUntil(type="never"), description="When the condition ends")
+    repeat_save: RepeatSave | None = Field(
+        default=None, description="The bearer repeats this save to end the condition"
+    )
+
+
+class RemoveConditionEffect(ContentModel):
+    type: Literal["remove_condition"] = Field(description="Removes every instance of the listed conditions")
+    conditions: list[str] = Field(description="Condition ids")
 
 
 class GrantActionEffect(ContentModel):
@@ -66,7 +79,14 @@ class SaveEffect(ContentModel):
 
 
 Effect = Annotated[
-    DamageEffect | HealEffect | ApplyConditionEffect | GrantActionEffect | PushEffect | TeleportEffect | SaveEffect,
+    DamageEffect
+    | HealEffect
+    | ApplyConditionEffect
+    | RemoveConditionEffect
+    | GrantActionEffect
+    | PushEffect
+    | TeleportEffect
+    | SaveEffect,
     Field(discriminator="type"),
 ]
 

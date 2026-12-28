@@ -3,36 +3,35 @@
 from collections.abc import Collection
 from typing import Literal
 
-from dnd.content import Ability, Cell, DamageType, Effect, SpellDef
+from dnd.content import Cell, DamageType, Effect, SpellDef
 from dnd.content.schema.effects import (
     ApplyConditionEffect,
     DamageEffect,
     GrantActionEffect,
     HealEffect,
     PushEffect,
+    RemoveConditionEffect,
     SaveEffect,
     TeleportEffect,
 )
-from dnd.engine.abilities import ability_mod, variables_for
-from dnd.engine.durations import instance_for
+from dnd.engine.abilities import variables_for
+from dnd.engine.durations import add_condition, instance_for, remove_conditions
 from dnd.engine.events import (
     AttackRolled,
-    ConditionAdded,
-    ConditionRemoved,
     Contribution,
     CreatureDowned,
     DamageDealt,
     Event,
     Healed,
     Pushed,
-    SavingThrowRolled,
     Teleported,
 )
 from dnd.engine.expressions import Evaluated, evaluate
 from dnd.engine.geometry import FEET_PER_SQUARE, can_step, distance_ft
 from dnd.engine.modifiers import Query, query, roll_mode
-from dnd.engine.predicates import ADJACENT_FT, condition_ids, is_incapacitated
+from dnd.engine.predicates import ADJACENT_FT, is_incapacitated
 from dnd.engine.profiles import AttackProfile
+from dnd.engine.savingthrows import saving_throw
 from dnd.engine.state import ActiveCondition, Creature, DeathSaves, GameState
 from dnd.engine.stats import armor_class, crit_threshold
 
@@ -158,7 +157,7 @@ def resolve_attack(
             adjustment=adjustment,
         )
     )
-    take_damage(target, amount, crit, events)
+    take_damage(state, target, amount, crit, events)
     if target.is_alive:
         apply_effects(state, attacker, target, profile.on_hit, profile.id, events)
 
@@ -175,7 +174,7 @@ def deal_damage(
 ) -> None:
     """Roll damage with the source's variables, apply resistance, immunity or vulnerability, and take it."""
     rolled = roll_damage(state, source, amount, spell_level=spell_level)
-    apply_damage(source, target, rolled.total, rolled.dice, damage_type, events)
+    apply_damage(state, source, target, rolled.total, rolled.dice, damage_type, events)
 
 
 def roll_damage(state: GameState, source: Creature, amount: int | str, *, spell_level: int = 0) -> Evaluated:
@@ -184,7 +183,13 @@ def roll_damage(state: GameState, source: Creature, amount: int | str, *, spell_
 
 
 def apply_damage(
-    source: Creature, target: Creature, total: int, dice: list[int], damage_type: DamageType, events: list[Event]
+    state: GameState,
+    source: Creature,
+    target: Creature,
+    total: int,
+    dice: list[int],
+    damage_type: DamageType,
+    events: list[Event],
 ) -> None:
     """Apply resistance, immunity or vulnerability to rolled damage, report it and take it."""
     raw_amount = max(0, total)
@@ -201,10 +206,10 @@ def apply_damage(
             adjustment=adjustment,
         )
     )
-    take_damage(target, adjusted, False, events)  # noqa: FBT003
+    take_damage(state, target, adjusted, False, events)  # noqa: FBT003
 
 
-def take_damage(target: Creature, amount: int, crit: bool, events: list[Event]) -> None:  # noqa: FBT001
+def take_damage(state: GameState, target: Creature, amount: int, crit: bool, events: list[Event]) -> None:  # noqa: FBT001
     """Reduce hit points and apply the 0-HP rules: monsters die, characters fall unconscious or die."""
     if target.dead or amount <= 0:
         return
@@ -218,8 +223,8 @@ def take_damage(target: Creature, amount: int, crit: bool, events: list[Event]) 
     if target.kind == "monster" or amount - previous_hp >= target.max_hp:
         target.dead = True
     else:
-        _add_dying_condition(target, "unconscious", events)
-        _add_dying_condition(target, "prone", events)
+        _add_dying_condition(state, target, "unconscious", events)
+        _add_dying_condition(state, target, "prone", events)
         target.death_saves = DeathSaves()
     events.append(CreatureDowned(target=target.id, dead=target.dead))
 
@@ -235,14 +240,12 @@ def _damage_while_down(target: Creature, amount: int, crit: bool, events: list[E
         events.append(CreatureDowned(target=target.id, dead=True))
 
 
-def _add_dying_condition(target: Creature, condition: str, events: list[Event]) -> None:
-    if any(active.condition == condition for active in target.conditions):
-        return
-    target.conditions.append(ActiveCondition(condition=condition, source="dying"))
-    events.append(ConditionAdded(target=target.id, condition=condition))
+def _add_dying_condition(state: GameState, target: Creature, condition: str, events: list[Event]) -> None:
+    add_condition(state, target, ActiveCondition(condition=condition, source="dying"), events)
 
 
 def heal(
+    state: GameState,
     target: Creature,
     amount: int,
     events: list[Event],
@@ -261,36 +264,38 @@ def heal(
     )
     if was_down and target.hp > 0:
         target.death_saves = DeathSaves()
-        remove_unconscious(target, events)
+        remove_unconscious(state, target, events)
 
 
-def remove_unconscious(target: Creature, events: list[Event]) -> None:
-    if not any(active.condition == "unconscious" for active in target.conditions):
-        return
-    target.conditions = [active for active in target.conditions if active.condition != "unconscious"]
-    events.append(ConditionRemoved(target=target.id, condition="unconscious"))
+def remove_unconscious(state: GameState, target: Creature, events: list[Event]) -> None:
+    remove_conditions(state, target, lambda active: active.condition != "unconscious", events)
 
 
-def saving_throw(state: GameState, creature: Creature, ability: Ability, dc: int, events: list[Event]) -> bool:
-    parts = [Contribution(source=f"{ability}_mod", kind="add", value=ability_mod(creature.abilities[ability]))]
-    if ability in creature.saves:
-        parts.append(Contribution(source="proficiency", kind="add", value=creature.proficiency_bonus))
-    result = query(state, Query(kind="saving_throw", actor=creature.id, ability=ability))
-    d20 = state.dice.d20(result.mode)
-    total = d20.kept + sum(part.value or 0 for part in parts) + result.add
-    success = not result.auto_fail and total >= dc
-    events.append(
-        SavingThrowRolled(
-            actor=creature.id,
-            ability=ability,
-            dc=dc,
-            d20=d20,
-            contributions=[*parts, *result.contributions],
-            total=total,
-            success=success,
-        )
+def _remove_listed(state: GameState, target: Creature, effect: RemoveConditionEffect, events: list[Event]) -> None:
+    remove_conditions(state, target, lambda active: active.condition not in effect.conditions, events)
+
+
+def _apply_condition(
+    state: GameState,
+    source: Creature,
+    target: Creature,
+    effect: ApplyConditionEffect,
+    origin: str,
+    save_dc: int | None,
+    events: list[Event],
+) -> None:
+    instance = instance_for(
+        state, effect.until, condition=effect.condition, source=origin, caster=source, target=target
     )
-    return success
+    if effect.repeat_save is not None:
+        instance = instance.model_copy(
+            update={
+                "save_ability": effect.repeat_save.ability,
+                "save_at": effect.repeat_save.boundary,
+                "save_dc": variables_for(source)["spell_dc"] if save_dc is None else save_dc,
+            }
+        )
+    add_condition(state, target, instance, events)
 
 
 def apply_effects(
@@ -302,31 +307,30 @@ def apply_effects(
     events: list[Event],
     *,
     at: Cell | None = None,
+    save_dc: int | None = None,
 ) -> None:
-    """Apply effects from `source` to `target`. `at` is the chosen cell of a teleport."""
+    """Apply effects from `source` to `target`. `at` is the chosen cell of a teleport.
+
+    `save_dc` is the DC of the save these effects hang on, if any: a repeated save snapshots it.
+    """
     for effect in effects:
         match effect:
             case DamageEffect():
                 deal_damage(state, source, target, effect.amount, effect.damage_type, events)
             case HealEffect():
                 rolled = evaluate(effect.amount, variables_for(source), state.dice)
-                heal(target, rolled.total, events, source=source.id, dice=rolled.dice)
+                heal(state, target, rolled.total, events, source=source.id, dice=rolled.dice)
             case ApplyConditionEffect():
-                if effect.condition in condition_ids(state, target):
-                    continue
-                target.conditions.append(
-                    instance_for(
-                        state, effect.until, condition=effect.condition, source=origin, caster=source, target=target
-                    )
-                )
-                events.append(ConditionAdded(target=target.id, condition=effect.condition))
+                _apply_condition(state, source, target, effect, origin, save_dc, events)
+            case RemoveConditionEffect():
+                _remove_listed(state, target, effect, events)
             case GrantActionEffect():
                 target.budget.actions += 1
             case SaveEffect():
                 dc = evaluate(effect.dc, variables_for(source), state.dice).total
-                success = saving_throw(state, target, effect.ability, dc, events)
+                success = saving_throw(state, target, effect.ability, dc, events, purpose="effect")
                 branch = effect.on_success if success else effect.on_failure
-                apply_effects(state, source, target, branch, origin, events, at=at)
+                apply_effects(state, source, target, branch, origin, events, at=at, save_dc=dc)
             case PushEffect():
                 push(state, source, target, effect.distance_ft, events)
             case TeleportEffect():

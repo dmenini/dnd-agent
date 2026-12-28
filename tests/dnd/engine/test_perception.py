@@ -114,7 +114,16 @@ def test_initiative_lists_known_creatures_only(arena: Arena) -> None:
     ("event", "redacted"),
     [
         (
-            SavingThrowRolled(actor="wolf", ability="dex", dc=13, d20=D20, contributions=BONUS, total=14, success=True),
+            SavingThrowRolled(
+                actor="wolf",
+                ability="dex",
+                dc=13,
+                d20=D20,
+                contributions=BONUS,
+                total=14,
+                success=True,
+                purpose="effect",
+            ),
             {"contributions": [], "total": None},
         ),
         (
@@ -157,7 +166,16 @@ def test_foreign_numbers_are_redacted(arena: Arena, event: Event, redacted: dict
     [
         (Healed(target="bandit", source="potion", amount=4, rolled=7, dice=[5]), False),
         (
-            SavingThrowRolled(actor="bandit", ability="dex", dc=13, d20=D20, contributions=[], total=12, success=True),
+            SavingThrowRolled(
+                actor="bandit",
+                ability="dex",
+                dc=13,
+                d20=D20,
+                contributions=[],
+                total=12,
+                success=True,
+                purpose="effect",
+            ),
             False,
         ),
         (CreatureDowned(target="bandit", dead=False), False),

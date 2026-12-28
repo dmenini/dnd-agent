@@ -29,6 +29,7 @@
                 "grant_action": "#/$defs/GrantActionEffect",
                 "heal": "#/$defs/HealEffect",
                 "push": "#/$defs/PushEffect",
+                "remove_condition": "#/$defs/RemoveConditionEffect",
                 "save": "#/$defs/SaveEffect",
                 "teleport": "#/$defs/TeleportEffect"
               },
@@ -43,6 +44,9 @@
               },
               {
                 "$ref": "#/$defs/ApplyConditionEffect"
+              },
+              {
+                "$ref": "#/$defs/RemoveConditionEffect"
               },
               {
                 "$ref": "#/$defs/GrantActionEffect"
@@ -551,6 +555,18 @@
           "title": "Condition",
           "type": "string"
         },
+        "repeat_save": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RepeatSave"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The bearer repeats this save to end the condition"
+        },
         "type": {
           "const": "apply_condition",
           "description": "Applies a condition",
@@ -587,7 +603,8 @@
       "required": [
         "type",
         "condition",
-        "until"
+        "until",
+        "repeat_save"
       ],
       "title": "ApplyConditionEffect",
       "type": "object"
@@ -833,6 +850,7 @@
                 "grant_action": "#/$defs/GrantActionEffect",
                 "heal": "#/$defs/HealEffect",
                 "push": "#/$defs/PushEffect",
+                "remove_condition": "#/$defs/RemoveConditionEffect",
                 "save": "#/$defs/SaveEffect",
                 "teleport": "#/$defs/TeleportEffect"
               },
@@ -847,6 +865,9 @@
               },
               {
                 "$ref": "#/$defs/ApplyConditionEffect"
+              },
+              {
+                "$ref": "#/$defs/RemoveConditionEffect"
               },
               {
                 "$ref": "#/$defs/GrantActionEffect"
@@ -3519,6 +3540,65 @@
       "title": "ReactionOffered",
       "type": "object"
     },
+    "RemoveConditionEffect": {
+      "additionalProperties": false,
+      "properties": {
+        "conditions": {
+          "description": "Condition ids",
+          "items": {
+            "type": "string"
+          },
+          "title": "Conditions",
+          "type": "array"
+        },
+        "type": {
+          "const": "remove_condition",
+          "description": "Removes every instance of the listed conditions",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "conditions"
+      ],
+      "title": "RemoveConditionEffect",
+      "type": "object"
+    },
+    "RepeatSave": {
+      "additionalProperties": false,
+      "properties": {
+        "ability": {
+          "description": "Ability of the repeated save",
+          "enum": [
+            "str",
+            "dex",
+            "con",
+            "int",
+            "wis",
+            "cha"
+          ],
+          "title": "Ability",
+          "type": "string"
+        },
+        "boundary": {
+          "default": "end",
+          "description": "Roll at the start or end of the bearer's turn",
+          "enum": [
+            "start",
+            "end"
+          ],
+          "title": "Boundary",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ability",
+        "boundary"
+      ],
+      "title": "RepeatSave",
+      "type": "object"
+    },
     "ResourceSpent": {
       "additionalProperties": false,
       "properties": {
@@ -3827,6 +3907,7 @@
                 "grant_action": "#/$defs/GrantActionEffect",
                 "heal": "#/$defs/HealEffect",
                 "push": "#/$defs/PushEffect",
+                "remove_condition": "#/$defs/RemoveConditionEffect",
                 "save": "#/$defs/SaveEffect",
                 "teleport": "#/$defs/TeleportEffect"
               },
@@ -3841,6 +3922,9 @@
               },
               {
                 "$ref": "#/$defs/ApplyConditionEffect"
+              },
+              {
+                "$ref": "#/$defs/RemoveConditionEffect"
               },
               {
                 "$ref": "#/$defs/GrantActionEffect"
@@ -3870,6 +3954,7 @@
                 "grant_action": "#/$defs/GrantActionEffect",
                 "heal": "#/$defs/HealEffect",
                 "push": "#/$defs/PushEffect",
+                "remove_condition": "#/$defs/RemoveConditionEffect",
                 "save": "#/$defs/SaveEffect",
                 "teleport": "#/$defs/TeleportEffect"
               },
@@ -3884,6 +3969,9 @@
               },
               {
                 "$ref": "#/$defs/ApplyConditionEffect"
+              },
+              {
+                "$ref": "#/$defs/RemoveConditionEffect"
               },
               {
                 "$ref": "#/$defs/GrantActionEffect"
@@ -4049,6 +4137,16 @@
           "title": "Dc",
           "type": "integer"
         },
+        "purpose": {
+          "enum": [
+            "spell",
+            "effect",
+            "concentration",
+            "repeat"
+          ],
+          "title": "Purpose",
+          "type": "string"
+        },
         "success": {
           "title": "Success",
           "type": "boolean"
@@ -4080,7 +4178,8 @@
         "d20",
         "contributions",
         "total",
-        "success"
+        "success",
+        "purpose"
       ],
       "title": "SavingThrowRolled",
       "type": "object"

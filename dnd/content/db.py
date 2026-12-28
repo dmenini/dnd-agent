@@ -15,6 +15,7 @@ from dnd.content.schema.items import ArmorDef, ConsumableDef, WeaponDef
 from dnd.content.schema.spells import SpellDef
 
 CONDITION_REFERENCE_TYPES = ("self_has_condition", "target_has_condition", "apply_condition")
+CONDITION_LIST_REFERENCE_TYPES = ("remove_condition",)
 
 
 class ContentError(ValueError):
@@ -183,6 +184,9 @@ def _condition_references(node: object, path: str) -> Iterator[tuple[str, str]]:
     if isinstance(node, dict):
         if node.get("type") in CONDITION_REFERENCE_TYPES:
             yield f"{path}.condition".lstrip("."), node["condition"]
+        if node.get("type") in CONDITION_LIST_REFERENCE_TYPES:
+            for index, condition_id in enumerate(node["conditions"]):
+                yield f"{path}.conditions.{index}".lstrip("."), condition_id
         for key, value in node.items():
             child = f"{path}.{key}".lstrip(".")
             if key == "also_apply":
