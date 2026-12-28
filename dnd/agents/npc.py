@@ -39,6 +39,8 @@ from dnd.engine.choices import (
     PendingChoice,
     SimpleChoice,
     SimpleOption,
+    SummonAttackOption,
+    SummonMoveOption,
     UseChoice,
     UseOption,
     pick_simple_option,
@@ -197,6 +199,8 @@ class NpcController:
         while not self._falling_back:
             reason = self._replan_reason(view, moved_from)
             choice = None if reason is not None else self._next_choice(view, pending)
+            if choice is _END_TURN and (command := await self._command_summons(view, pending)) is not None:
+                return command
             if choice is not None:
                 if isinstance(choice, MoveChoice):
                     self._moved_from = _position(view, self._actor_id)
@@ -211,6 +215,17 @@ class NpcController:
                 moved_from = None
                 await self._plan(view, pending)
         return await self._fall_back(view, pending)
+
+    async def _command_summons(self, view: PartyView, pending: PendingChoice) -> Choice | None:
+        """After the plan, let the fallback policy command summons. It sees only the summon options and end_turn."""
+        options = [option for option in pending.options if isinstance(option, SummonAttackOption | SummonMoveOption)]
+        if not options:
+            return None
+        end_turn = [
+            option for option in pending.options if isinstance(option, SimpleOption) and option.type == "end_turn"
+        ]
+        choice = await self._fallback.choose(view, pending.model_copy(update={"options": [*options, *end_turn]}))
+        return None if choice == _END_TURN else choice
 
     async def _aim(self, view: PartyView, pending: PendingChoice) -> Choice:
         """Answer an aim step from the cast step that opened it. No LLM call."""
