@@ -386,6 +386,12 @@ def test_replaces_must_name_existing_feature(content: ContentDB) -> None:
         content.extend(classes={"tester": _class_with_features(content, features)})
 
 
+def test_feature_cannot_replace_itself(content: ContentDB) -> None:
+    features = [{"id": "loop", "name": "Loop", "description": "x", "level": 3, "replaces": "loop"}]
+    with pytest.raises(ContentError, match=re.escape("features.loop: replaces: a feature cannot replace itself")):
+        content.extend(classes={"tester": _class_with_features(content, features)})
+
+
 def test_replaces_naming_a_feature_of_the_class_is_accepted(content: ContentDB) -> None:
     features: list[dict[str, object]] = [
         {"id": "first", "name": "First", "description": "x"},

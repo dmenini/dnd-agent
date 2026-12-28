@@ -3,7 +3,7 @@
 import hashlib
 import json
 import re
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from typing import Any, Self, get_args
 
 from pydantic import BaseModel, Field, model_validator
@@ -20,7 +20,7 @@ from dnd.content.schema.triggers import TriggerDef
 
 CONDITION_REFERENCE_TYPES = ("self_has_condition", "target_has_condition", "apply_condition")
 CONDITION_LIST_REFERENCE_TYPES = ("remove_condition",)
-_ATTACK_HOOKS = ("made_attack",)
+_ATTACK_HOOK = "made_attack"
 _DAMAGE_VARIABLE = re.compile(r"\bdamage\b")
 
 
@@ -215,49 +215,65 @@ def _is_expression(info: FieldInfo) -> bool:
     return Expr in get_args(info.annotation) or any(item in info.metadata for item in get_args(Expr)[1:])
 
 
-def _damage_variable_paths(node: object, path: str) -> Iterator[str]:
-    """Yield the path of every expression that uses `damage` outside a trigger. Triggers set it to the damage taken."""
-    if isinstance(node, TriggerDef):
+def _walk_paths(
+    node: object,
+    path: str,
+    skip: Callable[[object], bool],
+    match: Callable[[object, FieldInfo | None], bool],
+    info: FieldInfo | None = None,
+) -> Iterator[str]:
+    """Yield the path of every node `match` accepts, without entering a node `skip` accepts."""
+    if skip(node):
         return
-    if isinstance(node, BaseModel):
-        for field_name, info in type(node).model_fields.items():
-            value = getattr(node, field_name)
+    if match(node, info):
+        yield path
+    elif isinstance(node, BaseModel):
+        for field_name, field_info in type(node).model_fields.items():
             child = f"{path}.{field_name}".lstrip(".")
-            if _is_expression(info) and isinstance(value, str) and _DAMAGE_VARIABLE.search(value):
-                yield child
-            else:
-                yield from _damage_variable_paths(value, child)
+            yield from _walk_paths(getattr(node, field_name), child, skip, match, field_info)
     elif isinstance(node, list):
         for index, value in enumerate(node):
-            yield from _damage_variable_paths(value, f"{path}.{index}".lstrip("."))
+            yield from _walk_paths(value, f"{path}.{index}".lstrip("."), skip, match)
     elif isinstance(node, dict):
         for key, value in node.items():
-            yield from _damage_variable_paths(value, f"{path}.{key}".lstrip("."))
+            yield from _walk_paths(value, f"{path}.{key}".lstrip("."), skip, match)
+
+
+def _damage_variable_paths(node: object, path: str) -> Iterator[str]:
+    """Yield the path of every expression that uses `damage` outside a trigger. Triggers set it to the damage taken."""
+
+    def uses_damage(value: object, info: FieldInfo | None) -> bool:
+        return (
+            info is not None
+            and _is_expression(info)
+            and isinstance(value, str)
+            and bool(_DAMAGE_VARIABLE.search(value))
+        )
+
+    return _walk_paths(node, path, lambda value: isinstance(value, TriggerDef), uses_damage)
 
 
 def _replaces_problems(prefix: str, features: list[FeatureDef], known: list[FeatureDef]) -> Iterator[str]:
     known_ids = {feature.id for feature in known}
     for feature in features:
-        if feature.replaces is not None and (feature.replaces not in known_ids or feature.replaces == feature.id):
+        if feature.replaces is None:
+            continue
+        if feature.replaces == feature.id:
+            yield f"{prefix}: features.{feature.id}: replaces: a feature cannot replace itself"
+        elif feature.replaces not in known_ids:
             yield f"{prefix}: features.{feature.id}: replaces: unknown feature '{feature.replaces}'"
 
 
 def _weapon_damage_paths(node: object, path: str) -> Iterator[str]:
     """Yield the path of every `weapon` damage effect outside a made_attack trigger."""
-    if isinstance(node, TriggerDef) and node.on in _ATTACK_HOOKS:
-        return
-    if isinstance(node, DamageEffect) and node.damage_type == "weapon":
-        yield path
-    elif isinstance(node, BaseModel):
-        for field_name in type(node).model_fields:
-            child = f"{path}.{field_name}".lstrip(".")
-            yield from _weapon_damage_paths(getattr(node, field_name), child)
-    elif isinstance(node, list):
-        for index, value in enumerate(node):
-            yield from _weapon_damage_paths(value, f"{path}.{index}".lstrip("."))
-    elif isinstance(node, dict):
-        for key, value in node.items():
-            yield from _weapon_damage_paths(value, f"{path}.{key}".lstrip("."))
+
+    def is_weapon_damage(value: object, _info: FieldInfo | None) -> bool:
+        return isinstance(value, DamageEffect) and value.damage_type == "weapon"
+
+    def is_attack_trigger(value: object) -> bool:
+        return isinstance(value, TriggerDef) and value.on == _ATTACK_HOOK
+
+    return _walk_paths(node, path, is_attack_trigger, is_weapon_damage)
 
 
 def _own_references(node: dict[str, Any], path: str) -> Iterator[tuple[str, str]]:
