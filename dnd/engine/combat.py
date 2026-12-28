@@ -38,7 +38,7 @@ from dnd.engine.events import (
 from dnd.engine.expressions import Evaluated, evaluate
 from dnd.engine.geometry import FEET_PER_SQUARE, can_step, distance_ft
 from dnd.engine.modifiers import Query, query, roll_mode
-from dnd.engine.predicates import ADJACENT_FT, RollOutcome, is_incapacitated, occupies_cell
+from dnd.engine.predicates import ADJACENT_FT, RollOutcome, is_incapacitated, is_targetable, occupies_cell
 from dnd.engine.profiles import AttackProfile
 from dnd.engine.savingthrows import saving_throw
 from dnd.engine.state import ActiveCondition, ActiveRepeatSave, Creature, DeathSaves, GameState
@@ -539,15 +539,19 @@ def _split_heal(state: GameState, user: Creature, effect: SplitHealEffect, event
     def missing(ally: Creature) -> int:
         return ally.max_hp - ally.hp
 
+    order: dict[str, int] = {}
+    for creature_id in [*state.turn_order, *state.creatures]:  # a commanded summon has no turn: it comes last
+        order.setdefault(creature_id, len(order))
     allies = sorted(
         (
             ally
             for ally in state.creatures.values()
             if ally.party == user.party
             and ally.is_alive
+            and is_targetable(ally)
             and distance_ft(user.position, ally.position) <= effect.range_ft
         ),
-        key=lambda ally: (-missing(ally), state.turn_order.index(ally.id)),
+        key=lambda ally: (-missing(ally), order[ally.id]),
     )
     pool = rolled.total
     for ally in allies:

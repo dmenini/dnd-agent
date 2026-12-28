@@ -137,8 +137,16 @@ def _details(state: GameState, creature_id: str, party: str, *, debug: bool) -> 
     )
 
 
+def _summon_owner(state: GameState, creature: Creature, party: str, *, reveal: bool) -> str | None:
+    """The owner of a summon, only if the party knows where the owner is (or the view reveals all)."""
+    if creature.summon is None:
+        return None
+    owner = state.creatures[creature.summon.owner]
+    return owner.id if reveal or knows(state, party, owner) else None
+
+
 def _creature_view(
-    state: GameState, creature: Creature, party: str, *, debug: bool, with_details: bool
+    state: GameState, creature: Creature, party: str, *, debug: bool, with_details: bool, reveal: bool
 ) -> CreatureView:
     return CreatureView(
         id=creature.id,
@@ -150,7 +158,7 @@ def _creature_view(
         conditions=condition_ids(state, creature),
         health=health_state(creature.hp, creature.max_hp, dead=creature.dead),
         dead=creature.dead,
-        summon_owner=creature.summon.owner if creature.summon is not None else None,
+        summon_owner=_summon_owner(state, creature, party, reveal=reveal),
         control=creature.summon.control if creature.summon is not None else None,
         details=_details(state, creature.id, party, debug=debug) if with_details else None,
     )
@@ -166,7 +174,9 @@ def party_view(state: GameState, party: str, *, debug: bool = False) -> PartyVie
     visible = floor if debug or over else [cell for cell in floor if sees(state, party, cell)]
 
     creatures = [
-        _creature_view(state, creature, party, debug=debug, with_details=debug or creature.party == party)
+        _creature_view(
+            state, creature, party, debug=debug, with_details=debug or creature.party == party, reveal=debug or over
+        )
         for creature in state.creatures.values()
         if is_present(creature) and (debug or over or knows(state, party, creature))
     ]

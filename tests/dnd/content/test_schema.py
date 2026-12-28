@@ -440,3 +440,41 @@ def test_concentration_summon_spell_is_valid(make_spell: Callable[..., SpellDef]
 def test_concentration_on_cell_needs_a_summon(make_spell: Callable[..., SpellDef]) -> None:
     with pytest.raises(ValidationError, match="needs a summon effect"):
         make_spell("call_beast", concentration=True, target={"type": "cell"})
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "path"),
+    [
+        (
+            "traits",
+            [
+                {
+                    "id": "howl",
+                    "name": "Howl",
+                    "description": "x",
+                    "triggers": [{"on": "turn_start", "effects": [SUMMON_EFFECT]}],
+                }
+            ],
+            "traits.0.triggers.0.effects.0",
+        ),
+        (
+            "attacks",
+            [
+                {
+                    "id": "bite",
+                    "name": "Bite",
+                    "kind": "melee",
+                    "to_hit": 4,
+                    "damage": "1d4",
+                    "damage_type": "piercing",
+                    "on_hit": [SUMMON_EFFECT],
+                }
+            ],
+            "attacks.0.on_hit.0",
+        ),
+    ],
+)
+def test_summon_effect_outside_a_spell_is_rejected(content: ContentDB, field: str, value: object, path: str) -> None:
+    howler = MonsterDef.model_validate({**content.monsters["wolf"].model_dump(), "id": "howler", field: value})
+    with pytest.raises(ContentError, match=re.escape(f"monsters.howler: {path}: a summon effect is allowed only")):
+        content.extend(monsters={"howler": howler})

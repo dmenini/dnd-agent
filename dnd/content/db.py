@@ -88,6 +88,13 @@ class ContentDB(ContentModel):
             for summon in summon_effects(spell.effects):
                 if summon.monster not in self.monsters:
                     yield f"spells.{spell.id}: summon: unknown monster '{summon.monster}'"
+        for name in self._collection_names():
+            for entry_id, entry in getattr(self, name).items():
+                dumped = entry.model_dump(mode="json")
+                if name == "spells":
+                    dumped.pop("effects", None)  # the one place a summon may be
+                for path in _summon_paths(dumped, ""):
+                    yield f"{name}.{entry_id}: {path}: a summon effect is allowed only in a spell's effects"
 
     def _condition_problems(self) -> Iterator[str]:
         for name in self._collection_names():
@@ -312,6 +319,18 @@ def _condition_references(node: object, path: str) -> Iterator[tuple[str, str]]:
     elif isinstance(node, list):
         for index, value in enumerate(node):
             yield from _condition_references(value, f"{path}.{index}".lstrip("."))
+
+
+def _summon_paths(node: object, path: str) -> Iterator[str]:
+    """Yield the path of every summon effect found in a dumped model."""
+    if isinstance(node, dict):
+        if node.get("type") == "summon":
+            yield path
+        for key, value in node.items():
+            yield from _summon_paths(value, f"{path}.{key}".lstrip("."))
+    elif isinstance(node, list):
+        for index, value in enumerate(node):
+            yield from _summon_paths(value, f"{path}.{index}".lstrip("."))
 
 
 __all__ = ["ContentDB", "ContentError"]

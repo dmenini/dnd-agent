@@ -110,7 +110,12 @@ def is_incapacitated(state: GameState, creature: Creature) -> bool:
 
 
 def can_react(state: GameState, creature: Creature) -> bool:
-    """Whether the creature has its reaction, is not incapacitated and bears no condition that blocks reactions."""
+    """Whether the creature has its reaction, is not incapacitated and bears no condition that blocks reactions.
+
+    A commanded summon never reacts: it has no turn and no controller, and acts only when its owner commands it.
+    """
+    if creature.summon is not None and creature.summon.control == "commanded":
+        return False
     return (
         creature.budget.reaction_available
         and not is_incapacitated(state, creature)
@@ -180,6 +185,7 @@ def evaluate_predicate(  # noqa: C901, PLR0911, PLR0912
             return target is not None and any(
                 ally.id not in (actor.id, target.id)
                 and ally.party == actor.party
+                and is_targetable(ally)
                 and not is_incapacitated(state, ally)
                 and distance_ft(ally.position, target.position) <= ADJACENT_FT
                 for ally in state.creatures.values()

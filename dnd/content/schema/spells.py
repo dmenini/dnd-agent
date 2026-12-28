@@ -126,7 +126,7 @@ class SpellDef(ContentModel):
         summons = any(True for _ in summon_effects(self.effects))
         concentration_targets = SelfTarget | CreatureTarget | CreaturesTarget | CellTarget
         if self.concentration and not isinstance(self.target, concentration_targets):
-            problems.append("concentration needs a self, creature or creatures target")
+            problems.append("concentration needs a self, creature, creatures or cell target")
         if self.concentration and isinstance(self.target, CellTarget) and not summons:
             problems.append("concentration needs a summon effect on a cell target")
         if problems:

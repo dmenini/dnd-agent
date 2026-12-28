@@ -15,6 +15,7 @@ from dnd.engine.stats import speed_ft
 def vanish(state: GameState, summon: Creature, reason: SummonEndReason, events: list[Event]) -> None:
     """Remove a summon from play: it is gone and dead, its marker is cleared and `SummonEnded` is reported.
 
+    It also loses every concentration-linked instance it bears, so a caster with no target left loses concentration.
     It stays in `creatures` and `turn_order`, so ids that refer to it (a condition it applied) still resolve.
     """
     if summon.gone:
@@ -22,7 +23,7 @@ def vanish(state: GameState, summon: Creature, reason: SummonEndReason, events: 
     summon.gone = True
     summon.dead = True
     events.append(SummonEnded(summon=summon.id, reason=reason))
-    remove_conditions(state, summon, lambda active: active.condition != SUMMONED, events)
+    remove_conditions(state, summon, lambda active: not (active.condition == SUMMONED or active.concentration), events)
 
 
 def insert_after(state: GameState, owner_id: str, new_id: str) -> None:
