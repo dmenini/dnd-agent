@@ -32,6 +32,7 @@ from dnd.engine.choices import (
     AttackChoice,
     AttackOption,
     CastChoice,
+    CastOption,
     Choice,
     MoveChoice,
     MoveOption,
@@ -57,6 +58,14 @@ def _visible_enemy_ids(view: PartyView, actor_id: str) -> set[str]:
         for creature in view.creatures
         if creature.party != party and not creature.dead and creature.health != "down"
     }
+
+
+def _opens_aim(step: CastStep, pending: PendingChoice) -> bool:
+    """True when the step's spell is offered with an area or cell target, so an aim step follows."""
+    return any(
+        isinstance(option, CastOption) and option.spell == step.spell and option.target in ("area", "cell")
+        for option in pending.options
+    )
 
 
 def _position(view: PartyView, actor_id: str) -> Cell:
@@ -140,7 +149,7 @@ class NpcController:
 
     async def choose(self, view: PartyView, pending: PendingChoice) -> Choice:
         if pending.kind == "reaction":
-            return await self._fallback.choose(view, pending)
+            return await self._fall_back(view, pending)
         if pending.kind == "aim":
             return await self._aim(view, pending)
         if _only_end_turn(pending):
@@ -165,13 +174,13 @@ class NpcController:
                 self._replanned = True
                 moved_from = None
                 await self._plan(view, pending)
-        return await self._fallback.choose(view, pending)
+        return await self._fall_back(view, pending)
 
     async def _aim(self, view: PartyView, pending: PendingChoice) -> Choice:
         """Answer an aim step from the cast step that opened it. No LLM call."""
         step, self._casting = self._casting, None
         if step is None:
-            return await self._fallback.choose(view, pending)
+            return await self._fall_back(view, pending)
         option = next(option for option in pending.options if isinstance(option, AimOption))
         cancel = SimpleChoice(type="cancel")
         if not option.template and not option.cells:  # a cell spell such as Misty Step: focus is a candidate id
@@ -182,6 +191,10 @@ class NpcController:
         best = best_aim(view, option, self._actor_id, step.focus)
         return cancel if best is None else AimChoice(at=best[0], sculpt=best[1])
 
+    async def _fall_back(self, view: PartyView, pending: PendingChoice) -> Choice:
+        self._casting = None
+        return await self._fallback.choose(view, pending)
+
     def _start_turn(self, round_number: int) -> None:
         self._round = round_number
         self._steps = []
@@ -190,6 +203,7 @@ class NpcController:
         self._moved_from = None
         self._replanned = False
         self._falling_back = False
+        self._casting = None
 
     async def _plan(self, view: PartyView, pending: PendingChoice) -> None:
         candidates = candidate_cells(view, pending, self._actor_id)
@@ -229,7 +243,7 @@ class NpcController:
         if choice is not None:
             self._next_step += 1
             step = self._steps[self._next_step - 1]
-            self._casting = step if isinstance(step, CastStep) else None
+            self._casting = step if isinstance(step, CastStep) and _opens_aim(step, pending) else None
         return choice
 
     def _is_stay(self, step: PlanStep, position: Cell) -> bool:
