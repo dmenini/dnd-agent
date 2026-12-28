@@ -196,7 +196,7 @@ def test_score_aims_counts_enemies_and_allies_and_pins_the_order(arena: Arena) -
     best = [item for item in scores if item[1:] == (2, 0)]
     assert scores[: len(best)] == best
     assert [key for key, _, _ in best] == sorted(key for key, _, _ in best)  # ties sort by key
-    assert scores[len(best)][1:] != (2, 0)
+    assert [key for key, _, _ in scores].index("5,5") >= len(best)  # the same enemies with an ally rank below
 
 
 def test_best_aim_needs_two_enemies_and_sculpts_allies(arena: Arena) -> None:
