@@ -96,8 +96,9 @@ function attackTooltip(
   if (chip.intent?.kind !== 'attack') {
     return null;
   }
+  const attackId = chip.intent.option.attack;
   const profile = actor?.details?.attacks.find(
-    (attack) => attack.id === chip.intent?.option.attack
+    (attack) => attack.id === attackId
   );
   if (!profile) {
     return null;
