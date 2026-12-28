@@ -99,7 +99,12 @@ def test_line_toward_own_cell_is_empty() -> None:
 
 @pytest.mark.parametrize(
     ("shape", "size", "direction", "origin"),
-    [("sphere", 15, None, (3, 3)), ("cone", 15, "e", (1, 3)), ("cube", 15, "se", (1, 1))],
+    [
+        ("sphere", 15, None, (3, 3)),
+        ("sphere", 15, None, (1, 1)),  # part of the sphere is off the map
+        ("cone", 15, "e", (1, 3)),
+        ("cube", 15, "se", (1, 1)),
+    ],
 )
 def test_blocked_indexes_match_area_cells(shape: str, size: int, direction: Direction | None, origin: Cell) -> None:
     offsets = template(shape, size, direction)
@@ -107,6 +112,10 @@ def test_blocked_indexes_match_area_cells(shape: str, size: int, direction: Dire
     assert blocked
     assert blocked == sorted(blocked)
     decoded = frozenset(
-        (origin[0] + dx, origin[1] + dy) for index, (dx, dy) in enumerate(offsets) if index not in set(blocked)
+        cell
+        for index, (dx, dy) in enumerate(offsets)
+        if index not in set(blocked)
+        and 0 <= (cell := (origin[0] + dx, origin[1] + dy))[0] < BLOCKING_GRID.width
+        and 0 <= cell[1] < BLOCKING_GRID.height
     )
     assert decoded == area_cells(BLOCKING_GRID, shape, size, origin, direction)

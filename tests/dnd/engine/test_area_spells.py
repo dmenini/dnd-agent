@@ -91,6 +91,12 @@ def test_cancel_spends_nothing_and_replays(arena_content: Callable[..., ContentD
     assert after.pending == state.pending
     assert after.creatures == state.creatures
     assert load_game(save_game(after), content) == after
+    recast, _ = apply(after, CastChoice(spell="shatter", slot=2))
+    final, events = apply(recast, AimChoice(at=SHATTER_AT))
+    assert len(_of(events, SpellCast)) == 1
+    assert final.creatures["wren"].resources["spell_slot_2"] == state.creatures["wren"].resources["spell_slot_2"] - 1
+    assert [type(choice) for choice in final.history[-4:]] == [CastChoice, SimpleChoice, CastChoice, AimChoice]
+    assert load_game(save_game(final), content) == final
 
 
 def test_cancel_is_only_offered_in_the_aim_step(arena: Arena) -> None:
@@ -235,9 +241,11 @@ def test_decoded_aims_match_hit_cells(arena: Arena, spell_id: str) -> None:
     for key, blocked in option.aims.items():
         origin = tuple(int(part) for part in key.split(","))
         decoded = {
-            (origin[0] + offset_x, origin[1] + offset_y)
+            cell
             for index, (offset_x, offset_y) in enumerate(option.template)
             if index not in blocked
+            and 0 <= (cell := (origin[0] + offset_x, origin[1] + offset_y))[0] < state.grid.width
+            and 0 <= cell[1] < state.grid.height
         }
         assert decoded == hit_cells(state, wren, spell, origin)  # type: ignore[arg-type]
     for key, cells in option.cells.items():

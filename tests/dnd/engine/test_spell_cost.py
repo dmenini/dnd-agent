@@ -12,7 +12,7 @@ from dnd.engine.state import GameState, TurnBudget
 # Generous limits (3x the spec targets): they catch large regressions without being flaky.
 TURN_OPTIONS_RATIO = 3 * 1.1
 AIM_MAX_SECONDS = 3 * 0.050
-AIM_MAX_BYTES = 3 * 30_000
+AIM_MAX_BYTES = 30_000  # the spec target itself: off-map cells are not listed
 RUNS = 20
 
 OPEN_ROWS = ["." * 40] * 40

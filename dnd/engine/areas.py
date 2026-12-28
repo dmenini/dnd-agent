@@ -110,10 +110,17 @@ def area_cells(grid: GridMap, shape: str, size_ft: int, origin: Cell, direction:
 
 
 def blocked_indexes(grid: GridMap, shape: str, size_ft: int, origin: Cell, direction: Direction | None) -> list[int]:
-    """Indexes into `template(...)` whose cells are not in `area_cells`."""
+    """Indexes into `template(...)` of cells on the map that are not in `area_cells`.
+
+    Cells off the map are left out: a client drops them by clipping to the map bounds.
+    """
+    (left, top), (right, bottom) = _extent(shape, size_ft, direction)
+    if walls_in_box(grid, (origin[0] + left, origin[1] + top), (origin[0] + right, origin[1] + bottom)) == 0:
+        return []  # no wall in the area: every cell on the map is hit
     hit = area_cells(grid, shape, size_ft, origin, direction)
-    return [
-        index
-        for index, (offset_x, offset_y) in enumerate(template(shape, size_ft, direction))
-        if (origin[0] + offset_x, origin[1] + offset_y) not in hit
-    ]
+    blocked = []
+    for index, (offset_x, offset_y) in enumerate(template(shape, size_ft, direction)):
+        cell = (origin[0] + offset_x, origin[1] + offset_y)
+        if 0 <= cell[0] < grid.width and 0 <= cell[1] < grid.height and cell not in hit:
+            blocked.append(index)
+    return blocked
