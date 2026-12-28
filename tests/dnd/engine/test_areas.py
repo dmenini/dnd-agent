@@ -1,0 +1,114 @@
+import pytest
+
+from dnd.content.schema.common import Cell
+from dnd.engine.areas import DIRECTIONS, Direction, area_cells, blocked_indexes, line_cells, template
+from dnd.engine.geometry import NEIGHBOR_ORDER, GridMap
+
+# C = caster at (0, 3), x = hit. 15 cells: 3 + 5 + 7 across the three columns.
+CONE_EAST_15 = [
+    "...x",
+    "..xx",
+    ".xxx",
+    "Cxxx",
+    ".xxx",
+    "..xx",
+    "...x",
+]
+# C = caster at (0, 0). The 90 degree wedge is the whole quadrant, axes included: 15 cells.
+CONE_SOUTHEAST_15 = [
+    "Cxxx",
+    "xxxx",
+    "xxxx",
+    "xxxx",
+]
+BLOCKING_GRID = GridMap.from_rows(
+    [
+        ".........",
+        "....#....",
+        "...#.....",
+        ".........",
+        "....#....",
+        ".........",
+        ".........",
+    ]
+)
+
+
+def _draw(cells: set[Cell], caster: Cell, rows: int, cols: int) -> list[str]:
+    return [
+        "".join("C" if (x, y) == caster else "x" if (x, y) in cells else "." for x in range(cols)) for y in range(rows)
+    ]
+
+
+@pytest.mark.parametrize(
+    ("direction", "caster", "expected"),
+    [("e", (0, 3), CONE_EAST_15), ("se", (0, 0), CONE_SOUTHEAST_15)],
+)
+def test_cone_templates(direction: Direction, caster: Cell, expected: list[str]) -> None:
+    cells = {(caster[0] + dx, caster[1] + dy) for dx, dy in template("cone", 15, direction)}
+    assert len(cells) == 15
+    assert _draw(cells, caster, len(expected), len(expected[0])) == expected
+
+
+def test_directions_follow_neighbor_order() -> None:
+    assert len(DIRECTIONS) == len(NEIGHBOR_ORDER)
+    assert [template("cube", 5, direction)[0] for direction in DIRECTIONS] == list(NEIGHBOR_ORDER)
+
+
+def test_sphere_10ft_is_5x5_square() -> None:
+    cells = template("sphere", 10, None)
+    assert len(cells) == 25
+    assert (0, 0) in cells
+
+
+@pytest.mark.parametrize(
+    ("direction", "expected_x", "expected_y"),
+    [("e", range(1, 4), range(-1, 2)), ("se", range(1, 4), range(1, 4)), ("n", range(-1, 2), range(-3, 0))],
+)
+def test_cube_from_self_excludes_caster(direction: Direction, expected_x: range, expected_y: range) -> None:
+    cells = set(template("cube", 15, direction))
+    assert cells == {(x, y) for x in expected_x for y in expected_y}
+    assert (0, 0) not in cells
+
+
+def test_wall_blocks_area_cells_behind_it() -> None:
+    grid = GridMap.from_rows(["....#..", "....#..", "....#..", "....#..", "....#.."])
+    cells = area_cells(grid, "sphere", 15, (2, 2), None)
+    assert (4, 2) not in cells  # the wall itself
+    assert (5, 2) not in cells  # behind the wall
+    assert {(2, 2), (3, 2), (0, 0)} <= cells
+
+
+def test_area_cells_drops_cells_outside_the_map() -> None:
+    grid = GridMap.from_rows(["...", "...", "..."])
+    assert area_cells(grid, "sphere", 10, (0, 0), None) == frozenset((x, y) for x in range(3) for y in range(3))
+
+
+def test_line_stops_at_wall() -> None:
+    grid = GridMap.from_rows(["......#...."])
+    assert line_cells(grid, (0, 0), (1, 0), 100) == ((1, 0), (2, 0), (3, 0), (4, 0), (5, 0))
+
+
+def test_line_runs_past_the_target_for_its_full_length() -> None:
+    grid = GridMap.from_rows(["..........", "..........", ".........."])
+    assert line_cells(grid, (0, 0), (1, 1), 15) == ((1, 1), (2, 2))
+    assert line_cells(grid, (0, 1), (1, 1), 20) == ((1, 1), (2, 1), (3, 1), (4, 1))
+
+
+def test_line_toward_own_cell_is_empty() -> None:
+    assert line_cells(GridMap.from_rows(["..."]), (1, 0), (1, 0), 30) == ()
+
+
+@pytest.mark.parametrize(
+    ("shape", "size", "direction", "origin"),
+    [("sphere", 15, None, (3, 3)), ("cone", 15, "e", (1, 3)), ("cube", 15, "se", (1, 1))],
+)
+def test_blocked_indexes_match_area_cells(shape: str, size: int, direction: Direction | None, origin: Cell) -> None:
+    offsets = template(shape, size, direction)
+    blocked = blocked_indexes(BLOCKING_GRID, shape, size, origin, direction)
+    assert blocked
+    assert blocked == sorted(blocked)
+    decoded = frozenset(
+        (origin[0] + dx, origin[1] + dy) for index, (dx, dy) in enumerate(offsets) if index not in set(blocked)
+    )
+    assert decoded == area_cells(BLOCKING_GRID, shape, size, origin, direction)
