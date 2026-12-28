@@ -327,9 +327,8 @@ def _offered_spells(state: GameState) -> set[str]:
 @pytest.mark.parametrize(
     ("first", "flags", "offered", "withheld"),
     [
-        ("magic_missile", (False, True), set(), "misty_step")(  # the action is spent too,
-            "misty_step", (True, False), {"fire_bolt"}, "magic_missile"
-        ),
+        ("magic_missile", (False, True), set(), "misty_step"),  # the action is spent too
+        ("misty_step", (True, False), {"fire_bolt"}, "magic_missile"),
     ],
 )
 def test_real_casts_set_the_budget_flags(
