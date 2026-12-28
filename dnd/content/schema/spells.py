@@ -26,17 +26,18 @@ class SelfTarget(ContentModel):
     type: Literal["self"] = Field(description="The caster")
 
 
-class CreatureTarget(ContentModel):
-    type: Literal["creature"] = Field(description="One creature")
+class ChosenTarget(ContentModel):
     side: TargetSide = Field(default="enemy", description="Which creatures can be chosen: enemies, allies or any")
     creature_types: list[CreatureType] = Field(default=[], description="Allowed creature types (empty means any)")
 
 
-class CreaturesTarget(ContentModel):
+class CreatureTarget(ChosenTarget):
+    type: Literal["creature"] = Field(description="One creature")
+
+
+class CreaturesTarget(ChosenTarget):
     type: Literal["creatures"] = Field(description="Several creatures")
     count: int = Field(description="Number of creatures")
-    side: TargetSide = Field(default="enemy", description="Which creatures can be chosen: enemies, allies or any")
-    creature_types: list[CreatureType] = Field(default=[], description="Allowed creature types (empty means any)")
     repeat: bool = Field(default=True, description="False: each creature can be chosen only once, up to `count`")
 
 

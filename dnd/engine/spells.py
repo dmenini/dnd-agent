@@ -12,7 +12,15 @@ from dnd.content import (
     SpellDef,
     TargetSide,
 )
-from dnd.content.schema.spells import AreaTarget, CellTarget, CreaturesTarget, CreatureTarget, SelfTarget, SpellSave
+from dnd.content.schema.spells import (
+    AreaTarget,
+    CellTarget,
+    ChosenTarget,
+    CreaturesTarget,
+    CreatureTarget,
+    SelfTarget,
+    SpellSave,
+)
 from dnd.engine.abilities import ability_mod, variables_for
 from dnd.engine.areas import DIRECTIONS, Direction, area_cells, blocked_indexes, line_cells, template
 from dnd.engine.choices import AimChoice, AimOption, CastChoice, CastOption, IllegalChoice, Option
@@ -42,23 +50,25 @@ def damage_expression(caster: Creature, spell: SpellDef, slot: int | None) -> st
     if spell.level == 0:
         tiers = [level for level in spell.cantrip_scaling if level <= caster.level]
         return str(spell.cantrip_scaling[max(tiers)]) if tiers else str(spell.damage.amount)
+    upcast = spell.upcast.damage if spell.upcast is not None else None
+    return _upcast(spell, slot, spell.damage.amount, upcast)
+
+
+def _upcast(spell: SpellDef, slot: int | None, base: object, per_level: str | None) -> str:
+    """The base expression plus the per-level dice for each slot level above the spell level."""
     extra_levels = (slot or spell.level) - spell.level
-    if spell.upcast is None or spell.upcast.damage is None or extra_levels == 0:
-        return str(spell.damage.amount)
-    dice, sides = spell.upcast.damage.split("d")
-    return f"{spell.damage.amount} + {int(dice) * extra_levels}d{sides}"
+    if per_level is None or extra_levels == 0:
+        return str(base)
+    dice, sides = per_level.split("d")
+    return f"{base} + {int(dice) * extra_levels}d{sides}"
 
 
-def heal_expression(caster: Creature, spell: SpellDef, slot: int | None) -> str:  # noqa: ARG001
+def heal_expression(spell: SpellDef, slot: int | None) -> str:
     """The healing dice of a cast: the base healing plus the upcast dice for each slot level above the spell level."""
     if spell.heal is None:
         msg = f"spell {spell.id} heals nothing"
         raise ValueError(msg)
-    extra_levels = (slot or spell.level) - spell.level
-    if spell.upcast is None or spell.upcast.heal is None or extra_levels == 0:
-        return str(spell.heal)
-    dice, sides = spell.upcast.heal.split("d")
-    return f"{spell.heal} + {int(dice) * extra_levels}d{sides}"
+    return _upcast(spell, slot, spell.heal, spell.upcast.heal if spell.upcast is not None else None)
 
 
 def spell_profile(caster: Creature, spell: SpellDef, slot: int | None) -> AttackProfile:
@@ -129,8 +139,9 @@ def _on_side(side: TargetSide, actor: Creature, target: Creature) -> bool:
 def _targets_of(state: GameState, actor: Creature, spell: SpellDef) -> list[str]:
     if isinstance(spell.target, SelfTarget):
         return [actor.id]
-    side = spell.target.side if isinstance(spell.target, CreatureTarget | CreaturesTarget) else "enemy"
-    creature_types = spell.target.creature_types if isinstance(spell.target, CreatureTarget | CreaturesTarget) else []
+    chosen = spell.target if isinstance(spell.target, ChosenTarget) else None
+    side = chosen.side if chosen is not None else "enemy"
+    creature_types = chosen.creature_types if chosen is not None else []
     return [
         target.id
         for target in state.creatures.values()
@@ -158,7 +169,7 @@ def cast_options(state: GameState, actor: Creature) -> list[CastOption]:
             continue
         leveled_slots = [slot for slot in slots if slot > 0]
         targets: list[str] = []
-        if isinstance(spell.target, SelfTarget | CreatureTarget | CreaturesTarget):
+        if isinstance(spell.target, SelfTarget | ChosenTarget):
             targets = _targets_of(state, actor, spell)
             if not targets:
                 continue
@@ -197,7 +208,7 @@ def _effect_kind(spell: SpellDef) -> Literal["damage", "heal", "buff", "control"
         return "damage"
     if _listed_cures(spell):
         return "cure"
-    ally_side = isinstance(spell.target, CreatureTarget | CreaturesTarget) and spell.target.side == "ally"
+    ally_side = isinstance(spell.target, ChosenTarget) and spell.target.side == "ally"
     if spell.concentration and ally_side:
         return "buff"
     if spell.save is not None and any(isinstance(effect, ApplyConditionEffect) for effect in spell.effects):
@@ -221,10 +232,15 @@ def _cures_of(state: GameState, spell: SpellDef, targets: list[str]) -> dict[str
         return None
     cures = {}
     for target_id in targets:
-        borne = {active.condition for active in state.creatures[target_id].conditions}
-        if found := [condition for condition in dict.fromkeys(listed) if condition in borne]:
+        if found := _cures_borne(state.creatures[target_id], listed):
             cures[target_id] = found
     return cures
+
+
+def _cures_borne(target: Creature, listed: list[str]) -> list[str]:
+    """The listed conditions the target bears, in listed order, once each."""
+    borne = {active.condition for active in target.conditions}
+    return [condition for condition in dict.fromkeys(listed) if condition in borne]
 
 
 def is_offered(options: list[Option], actor_id: str, choice: CastChoice) -> bool:
@@ -297,7 +313,7 @@ def _resolve_heal(
 ) -> None:
     """Roll the healing, add the healing rules of the caster and heal the target."""
     level = slot or 0
-    rolled = evaluate(heal_expression(caster, spell, slot), variables_for(caster, spell_level=level), state.dice)
+    rolled = evaluate(heal_expression(spell, slot), variables_for(caster, spell_level=level), state.dice)
     bonus = query(state, Query(kind="healing", actor=caster.id, target=target.id, spell=spell, spell_level=level))
     heal(state, target, rolled.total + bonus.add, events, source=caster.id, dice=rolled.dice)
 
@@ -358,8 +374,8 @@ def resolve_cast(state: GameState, actor: Creature, choice: CastChoice, events: 
 
 def _sole_cure(target: Creature, spell: SpellDef) -> str | None:
     """The one listed condition the target bears, if it bears exactly one."""
-    found = {active.condition for active in target.conditions} & set(_listed_cures(spell))
-    return next(iter(found)) if len(found) == 1 else None
+    found = _cures_borne(target, _listed_cures(spell))
+    return found[0] if len(found) == 1 else None
 
 
 def needs_aim(spell: SpellDef) -> bool:
