@@ -22,3 +22,44 @@
     - {affects: saving_throw, scope: self, ability: dex, auto_fail: true}
     - {affects: attack_roll, scope: incoming, advantage: true}
     - {affects: attack_roll, scope: incoming, auto_crit: true, when: {type: target_within, feet: 5}}
+- id: paralyzed
+  name: Paralyzed
+  description: Incapacitated and unable to move. Fails Strength and Dexterity saves. Attacks have advantage, and hits within 5 ft are critical hits.
+  incapacitated: true
+  rules:
+    - {affects: speed, scope: self, set: 0}
+    - {affects: saving_throw, scope: self, ability: str, auto_fail: true}
+    - {affects: saving_throw, scope: self, ability: dex, auto_fail: true}
+    - {affects: attack_roll, scope: incoming, advantage: true}
+    - {affects: attack_roll, scope: incoming, auto_crit: true, when: {type: target_within, feet: 5}}
+- id: poisoned
+  name: Poisoned
+  description: Disadvantage on own attack rolls.
+  rules:
+    - {affects: attack_roll, scope: self, disadvantage: true}
+- id: blessed
+  name: Blessed
+  description: Adds 1d4 to attack rolls and saving throws.
+  rules:
+    - {affects: attack_roll, scope: self, add: 1d4}
+    - {affects: saving_throw, scope: self, add: 1d4}
+- id: shield_of_faith
+  name: Shield of Faith
+  description: Armor Class is 2 higher.
+  rules:
+    - {affects: armor_class, scope: self, add: 2}
+- id: guided
+  name: Guided
+  description: The next attack roll against it has advantage. The mark is then used up.
+  consumed_on: attacked
+  rules:
+    - {affects: attack_roll, scope: incoming, advantage: true}
+- id: frost_slowed
+  name: Slowed by frost
+  description: Speed is 10 ft lower.
+  rules:
+    - {affects: speed, scope: self, add: -10}
+- id: shocked
+  name: Shocked
+  description: Cannot take reactions.
+  no_reactions: true

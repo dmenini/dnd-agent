@@ -1076,6 +1076,18 @@
     "CastChoice": {
       "additionalProperties": false,
       "properties": {
+        "condition": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Condition"
+        },
         "slot": {
           "anyOf": [
             {
@@ -1110,7 +1122,8 @@
         "type",
         "spell",
         "slot",
-        "targets"
+        "targets",
+        "condition"
       ],
       "title": "CastChoice",
       "type": "object"
@@ -1134,6 +1147,16 @@
             "type": "integer"
           },
           "title": "Count",
+          "type": "object"
+        },
+        "cures": {
+          "additionalProperties": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "title": "Cures",
           "type": "object"
         },
         "distinct": {
@@ -1232,7 +1255,8 @@
         "distinct",
         "shape",
         "size_ft",
-        "range_ft"
+        "range_ft",
+        "cures"
       ],
       "title": "CastOption",
       "type": "object"

@@ -1,6 +1,15 @@
 """Spells: attack profiles, cast options, aims, and the resolution of single-target, area and cell spells."""
 
-from dnd.content import ApplyConditionEffect, Cell, Effect, RoundsUntil, SaveEffect, SpellDef, TargetSide
+from dnd.content import (
+    ApplyConditionEffect,
+    Cell,
+    Effect,
+    RemoveConditionEffect,
+    RoundsUntil,
+    SaveEffect,
+    SpellDef,
+    TargetSide,
+)
 from dnd.content.schema.spells import AreaTarget, CellTarget, CreaturesTarget, CreatureTarget, SelfTarget, SpellSave
 from dnd.engine.abilities import ability_mod, variables_for
 from dnd.engine.areas import DIRECTIONS, Direction, area_cells, blocked_indexes, line_cells, template
@@ -151,6 +160,11 @@ def cast_options(state: GameState, actor: Creature) -> list[CastOption]:
             targets = _targets_of(state, actor, spell)
             if not targets:
                 continue
+        cures = _cures_of(state, spell, targets)
+        if cures is not None:
+            targets = list(cures)
+            if not targets:
+                continue
         area = spell.target if isinstance(spell.target, AreaTarget) else None
         options.append(
             CastOption(
@@ -166,9 +180,32 @@ def cast_options(state: GameState, actor: Creature) -> list[CastOption]:
                 shape=area.shape if area is not None else None,
                 size_ft=area.size_ft if area is not None else None,
                 range_ft=spell.range_ft,
+                cures=cures or {},
             )
         )
     return options
+
+
+def _listed_cures(spell: SpellDef) -> list[str]:
+    return [
+        condition
+        for effect in spell.effects
+        if isinstance(effect, RemoveConditionEffect)
+        for condition in effect.conditions
+    ]
+
+
+def _cures_of(state: GameState, spell: SpellDef, targets: list[str]) -> dict[str, list[str]] | None:
+    """For a spell that removes conditions: each target with the listed ones it bears. None for other spells."""
+    listed = _listed_cures(spell)
+    if not listed:
+        return None
+    cures = {}
+    for target_id in targets:
+        borne = {active.condition for active in state.creatures[target_id].conditions}
+        if found := [condition for condition in dict.fromkeys(listed) if condition in borne]:
+            cures[target_id] = found
+    return cures
 
 
 def is_offered(options: list[Option], actor_id: str, choice: CastChoice) -> bool:
@@ -192,7 +229,17 @@ def is_offered(options: list[Option], actor_id: str, choice: CastChoice) -> bool
             targets_fit = count_fits and all(target in option.targets for target in choice.targets)
         case "area" | "cell":
             targets_fit = choice.targets == []
-    return slot_fits and targets_fit
+    return slot_fits and targets_fit and _cure_fits(option, actor_id, choice)
+
+
+def _cure_fits(option: CastOption, actor_id: str, choice: CastChoice) -> bool:
+    """A cure names a condition its target bears. With exactly one, the choice may leave it out."""
+    if not option.cures:
+        return choice.condition is None
+    borne = [option.cures.get(target_id, []) for target_id in choice.targets or [actor_id]]
+    if choice.condition is None:
+        return all(len(found) == 1 for found in borne)
+    return all(choice.condition in found for found in borne)
 
 
 def _announce(actor: Creature, spell: SpellDef, slot: int | None, events: list[Event]) -> None:
@@ -282,9 +329,18 @@ def resolve_cast(state: GameState, actor: Creature, choice: CastChoice, events: 
         if spell.heal is not None:
             _resolve_heal(state, actor, target, spell, choice.slot, events)
         if target.is_alive:
-            apply_effects(state, actor, target, spell.effects, spell.id, events, spell=spell, spell_level=level)
+            cure = choice.condition or _sole_cure(target, spell)
+            apply_effects(
+                state, actor, target, spell.effects, spell.id, events, spell=spell, spell_level=level, cure=cure
+            )
     if spell.concentration and not has_linked_instance(state, actor):
         end_concentration(state, actor, "no_targets", events)
+
+
+def _sole_cure(target: Creature, spell: SpellDef) -> str | None:
+    """The one listed condition the target bears, if it bears exactly one."""
+    found = {active.condition for active in target.conditions} & set(_listed_cures(spell))
+    return next(iter(found)) if len(found) == 1 else None
 
 
 def needs_aim(spell: SpellDef) -> bool:

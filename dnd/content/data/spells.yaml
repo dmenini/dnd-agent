@@ -11,7 +11,7 @@
   cantrip_scaling: {5: 2d10, 11: 3d10, 17: 4d10}
 - id: ray_of_frost
   name: Ray of Frost
-  description: A frigid beam of blue-white light strikes a creature within 60 feet.
+  description: A frigid beam of blue-white light strikes a creature within 60 feet. A hit also cuts its speed by 10 feet until the start of your next turn.
   level: 0
   school: evocation
   cost: action
@@ -19,10 +19,12 @@
   target: {type: creature}
   attack: ranged
   damage: {amount: 1d8, damage_type: cold}
+  effects:
+    - {type: apply_condition, condition: frost_slowed, until: {type: turn, boundary: start, of: caster}}
   cantrip_scaling: {5: 2d8, 11: 3d8, 17: 4d8}
 - id: shocking_grasp
   name: Shocking Grasp
-  description: Lightning springs from your hand to a creature you touch, with advantage against a target in metal armor.
+  description: Lightning springs from your hand to a creature you touch, with advantage against a target in metal armor. A hit also stops the target from taking reactions until the start of its next turn.
   level: 0
   school: evocation
   cost: action
@@ -30,6 +32,8 @@
   target: {type: creature}
   attack: melee
   damage: {amount: 1d8, damage_type: lightning}
+  effects:
+    - {type: apply_condition, condition: shocked, until: {type: turn, boundary: start, of: target}}
   rules:
     - {affects: attack_roll, advantage: true, when: {type: target_wears_metal_armor}}
   cantrip_scaling: {5: 2d8, 11: 3d8, 17: 4d8}

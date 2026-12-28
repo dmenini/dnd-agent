@@ -57,6 +57,19 @@ def is_incapacitated(state: GameState, creature: Creature) -> bool:
     )
 
 
+def can_react(state: GameState, creature: Creature) -> bool:
+    """Whether the creature has its reaction, is not incapacitated and bears no condition that blocks reactions."""
+    return (
+        creature.budget.reaction_available
+        and not is_incapacitated(state, creature)
+        and not any(
+            state.conditions[condition_id].no_reactions
+            for condition_id in condition_ids(state, creature)
+            if condition_id in state.conditions
+        )
+    )
+
+
 def _is_one_handed_melee(actor: Creature, weapon: WeaponDef) -> bool:
     if weapon.kind != "melee" or "two_handed" in weapon.properties:
         return False

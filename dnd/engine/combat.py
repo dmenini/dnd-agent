@@ -1,6 +1,6 @@
 """Attacks, saving throws, damage and effects."""
 
-from collections.abc import Collection
+from collections.abc import Callable, Collection
 from typing import Literal
 
 from dnd.content import Cell, DamageType, Effect, SpellDef
@@ -107,6 +107,7 @@ def resolve_attack(
     ]
     rule_contributions = [*result.contributions, *penalties]
     d20 = state.dice.d20(roll_mode(rule_contributions))
+    remove_conditions(state, target, _keeps_unless_consumed(state), events)
     target_ac, _ = armor_class(state, target)
     total = d20.kept + profile.to_hit + result.add
     threshold_crit = d20.kept >= crit_threshold(state, attacker)
@@ -282,8 +283,21 @@ def remove_unconscious(state: GameState, target: Creature, events: list[Event]) 
     remove_conditions(state, target, lambda active: active.condition != "unconscious", events)
 
 
-def _remove_listed(state: GameState, target: Creature, effect: RemoveConditionEffect, events: list[Event]) -> None:
-    remove_conditions(state, target, lambda active: active.condition not in effect.conditions, events)
+def _keeps_unless_consumed(state: GameState) -> Callable[[ActiveCondition], bool]:
+    """Keep every instance except those a roll against the bearer uses up."""
+
+    def keep(active: ActiveCondition) -> bool:
+        definition = state.conditions.get(active.condition)
+        return definition is None or definition.consumed_on != "attacked"
+
+    return keep
+
+
+def _remove_listed(
+    state: GameState, target: Creature, effect: RemoveConditionEffect, events: list[Event], cure: str | None
+) -> None:
+    removed = effect.conditions if cure is None else [cure]
+    remove_conditions(state, target, lambda active: active.condition not in removed, events)
 
 
 def _apply_condition(
@@ -312,7 +326,7 @@ def _apply_condition(
     add_condition(state, target, instance, events)
 
 
-def apply_effects(  # noqa: C901
+def apply_effects(  # noqa: C901, PLR0913
     state: GameState,
     source: Creature,
     target: Creature,
@@ -324,10 +338,13 @@ def apply_effects(  # noqa: C901
     save_dc: int | None = None,
     spell: SpellDef | None = None,
     spell_level: int = 0,
+    cure: str | None = None,
 ) -> None:
     """Apply effects from `source` to `target`. `at` is the chosen cell of a teleport.
 
     `spell` and `spell_level` say which spell and slot the effects come from, if any.
+
+    `cure` narrows a remove-condition effect to that one condition id.
 
     `save_dc` is the DC of the save these effects hang on, if any: a repeated save snapshots it.
     """
@@ -343,7 +360,7 @@ def apply_effects(  # noqa: C901
             case ApplyConditionEffect():
                 _apply_condition(state, source, target, effect, origin, save_dc, spell, events)
             case RemoveConditionEffect():
-                _remove_listed(state, target, effect, events)
+                _remove_listed(state, target, effect, events, cure)
             case GrantActionEffect():
                 target.budget.actions += 1
             case SaveEffect():
@@ -361,6 +378,7 @@ def apply_effects(  # noqa: C901
                     save_dc=dc,
                     spell=spell,
                     spell_level=spell_level,
+                    cure=cure,
                 )
             case PushEffect():
                 push(state, source, target, effect.distance_ft, events)

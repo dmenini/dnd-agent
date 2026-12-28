@@ -74,6 +74,7 @@ export type Type3 = "attack";
 export type Action = string;
 export type Target1 = string;
 export type Type4 = "use";
+export type Condition = string | null;
 export type Slot = number | null;
 export type Spell = string;
 export type Targets = string[];
@@ -281,10 +282,10 @@ export type Rolled = number | null;
 export type Source2 = string;
 export type Target5 = string;
 export type Type26 = "healed";
-export type Condition = string;
+export type Condition1 = string;
 export type Target6 = string;
 export type Type27 = "condition_added";
-export type Condition1 = string;
+export type Condition2 = string;
 export type Target7 = string;
 export type Type28 = "condition_removed";
 export type Actor9 = string;
@@ -421,7 +422,7 @@ export type Type44 = "split_heal";
 /**
  * Condition id
  */
-export type Condition2 = string;
+export type Condition3 = string;
 /**
  * Ability of the repeated save
  */
@@ -679,7 +680,7 @@ export type Type58 = "wielding_one_handed_melee_only";
 /**
  * Condition id
  */
-export type Condition3 = string;
+export type Condition4 = string;
 /**
  * Actor has the condition
  */
@@ -687,7 +688,7 @@ export type Type59 = "self_has_condition";
 /**
  * Condition id
  */
-export type Condition4 = string;
+export type Condition5 = string;
 /**
  * Target has the condition
  */
@@ -1135,6 +1136,7 @@ export interface UseChoice {
   type: Type4;
 }
 export interface CastChoice {
+  condition: Condition;
   slot: Slot;
   spell: Spell;
   targets: Targets;
@@ -1292,12 +1294,12 @@ export interface Healed {
   type: Type26;
 }
 export interface ConditionAdded {
-  condition: Condition;
+  condition: Condition1;
   target: Target6;
   type: Type27;
 }
 export interface ConditionRemoved {
-  condition: Condition1;
+  condition: Condition2;
   target: Target7;
   type: Type28;
 }
@@ -1443,7 +1445,7 @@ export interface SplitHealEffect {
   type: Type44;
 }
 export interface ApplyConditionEffect {
-  condition: Condition2;
+  condition: Condition3;
   /**
    * The bearer repeats this save to end the condition
    */
@@ -1533,11 +1535,11 @@ export interface WieldingOneHandedMeleeOnly {
   type: Type58;
 }
 export interface SelfHasCondition {
-  condition: Condition3;
+  condition: Condition4;
   type: Type59;
 }
 export interface TargetHasCondition {
-  condition: Condition4;
+  condition: Condition5;
   type: Type60;
 }
 export interface AllyAdjacentToTarget {
@@ -1667,6 +1669,7 @@ export interface UseOption {
 export interface CastOption {
   cost: Cost4;
   count: Count;
+  cures: Cures;
   distinct: Distinct;
   label: Label4;
   level: Level1;
@@ -1681,6 +1684,9 @@ export interface CastOption {
 }
 export interface Count {
   [k: string]: number;
+}
+export interface Cures {
+  [k: string]: string[];
 }
 /**
  * Where an area or cell spell can be aimed. Lists cells only, never the creatures in them.

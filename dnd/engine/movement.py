@@ -8,7 +8,7 @@ from dnd.content import Cell
 from dnd.engine.choices import IllegalChoice, OpportunityAttackOption, PendingChoice, SimpleOption
 from dnd.engine.events import Event, Moved, ReactionOffered
 from dnd.engine.geometry import FEET_PER_SQUARE, StepCost, distance_ft, find_path, find_paths, reachable_cells
-from dnd.engine.predicates import condition_ids, is_incapacitated
+from dnd.engine.predicates import can_react, condition_ids
 from dnd.engine.profiles import AttackProfile, attack_profiles
 from dnd.engine.sightings import update_sightings
 from dnd.engine.state import Creature, GameState, MoveInProgress
@@ -53,11 +53,9 @@ def _threats(state: GameState, mover: Creature, *, known_only: bool = False) -> 
         return []
     threats = []
     for creature in sorted(state.creatures.values(), key=lambda c: c.id):
-        if creature.party == mover.party or not creature.budget.reaction_available:
+        if creature.party == mover.party or not can_react(state, creature):
             continue
         if known_only and not knows(state, mover.party, creature):
-            continue
-        if is_incapacitated(state, creature):
             continue
         profile = first_melee_profile(creature)
         if profile is not None:

@@ -66,6 +66,7 @@ class CastOption(_Model):
     shape: AreaShape | None = None
     size_ft: int | None = None
     range_ft: int
+    cures: dict[str, list[str]] = Field(default_factory=dict)  # target id -> condition ids the spell can remove
 
 
 class AimOption(_Model):
@@ -125,6 +126,7 @@ class CastChoice(_Model):
     spell: str
     slot: int | None = None
     targets: list[str] = Field(default_factory=list)
+    condition: str | None = None  # the condition a cure removes, when the target has several
 
 
 class AimChoice(_Model):

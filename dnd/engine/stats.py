@@ -35,8 +35,8 @@ def armor_class(state: GameState, creature: Creature) -> tuple[int, list[Contrib
 def speed_ft(state: GameState, creature: Creature) -> int:
     result = query(state, Query(kind="speed", actor=creature.id))
     if result.set_value is not None:
-        return result.set_value
-    return creature.speed_ft + result.add
+        return max(0, result.set_value)
+    return max(0, creature.speed_ft + result.add)
 
 
 def crit_threshold(state: GameState, creature: Creature) -> int:
