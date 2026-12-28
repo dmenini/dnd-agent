@@ -2881,6 +2881,7 @@
                 "saving_throw_rolled": "#/$defs/SavingThrowRolled",
                 "spell_cast": "#/$defs/SpellCast",
                 "summon_appeared": "#/$defs/SummonAppeared",
+                "summon_ended": "#/$defs/SummonEnded",
                 "teleported": "#/$defs/Teleported",
                 "turn_ended": "#/$defs/TurnEnded",
                 "turn_started": "#/$defs/TurnStarted"
@@ -2905,6 +2906,9 @@
               },
               {
                 "$ref": "#/$defs/SummonAppeared"
+              },
+              {
+                "$ref": "#/$defs/SummonEnded"
               },
               {
                 "$ref": "#/$defs/ActionTaken"
@@ -2999,6 +3003,7 @@
                 "saving_throw_rolled": "#/$defs/SavingThrowRolled",
                 "spell_cast": "#/$defs/SpellCast",
                 "summon_appeared": "#/$defs/SummonAppeared",
+                "summon_ended": "#/$defs/SummonEnded",
                 "teleported": "#/$defs/Teleported",
                 "turn_ended": "#/$defs/TurnEnded",
                 "turn_started": "#/$defs/TurnStarted"
@@ -3023,6 +3028,9 @@
               },
               {
                 "$ref": "#/$defs/SummonAppeared"
+              },
+              {
+                "$ref": "#/$defs/SummonEnded"
               },
               {
                 "$ref": "#/$defs/ActionTaken"
@@ -5840,6 +5848,38 @@
         "can_attack"
       ],
       "title": "SummonEffect",
+      "type": "object"
+    },
+    "SummonEnded": {
+      "additionalProperties": false,
+      "properties": {
+        "reason": {
+          "enum": [
+            "expired",
+            "concentration",
+            "dismissed",
+            "killed"
+          ],
+          "title": "Reason",
+          "type": "string"
+        },
+        "summon": {
+          "title": "Summon",
+          "type": "string"
+        },
+        "type": {
+          "const": "summon_ended",
+          "default": "summon_ended",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "summon",
+        "reason"
+      ],
+      "title": "SummonEnded",
       "type": "object"
     },
     "TargetHasCondition": {

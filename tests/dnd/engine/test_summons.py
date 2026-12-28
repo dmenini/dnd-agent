@@ -1,51 +1,10 @@
-from collections.abc import Callable
-from typing import Literal
-
-import pytest
-
-from dnd.content import SpellDef, SummonEffect
 from dnd.engine.apply import apply
 from dnd.engine.choices import AimChoice, CastChoice
 from dnd.engine.events import Event, SpellCast, SummonAppeared
 from dnd.engine.geometry import GridMap
 from dnd.engine.perception import party_events
-from dnd.engine.state import Creature, GameState
 from dnd.engine.summons import insert_after, summon_creatures
-
-ROWS = ["#######", "#.....#", "#.....#", "#.....#", "#######"]
-MEMBERS = [("heroes", "wren", "character", "wren", (1, 1)), ("foes", "wolf", "monster", "wolf", (5, 3))]
-SPELL_ID = "call_pack"
-WREN_SPELL_ATTACK = 5
-WREN_WIS_MOD = 1
-
-Control = Literal["own_turn", "commanded"]
-Summoner = Callable[..., tuple[GameState, Creature, SpellDef, SummonEffect]]
-
-
-@pytest.fixture
-def summoner(make_spell: Callable[..., SpellDef], wren_game: Callable[..., GameState]) -> Summoner:
-    """A game where Wren knows a summon spell. Returns the state, Wren, the spell and its summon effect."""
-
-    def build(
-        control: Control = "own_turn", count: int = 1, target: str = "self", **summon_fields: object
-    ) -> tuple[GameState, Creature, SpellDef, SummonEffect]:
-        summon = {
-            "type": "summon",
-            "monster": "wolf",
-            "control": control,
-            "count": count,
-            "until": {"type": "rounds", "rounds": 10},
-            **summon_fields,
-        }
-        spell = make_spell(
-            SPELL_ID, level=1, concentration=True, range_ft=30, target={"type": target}, effects=[summon]
-        )
-        state = wren_game([spell], MEMBERS, rows=ROWS)
-        effect = spell.effects[0]
-        assert isinstance(effect, SummonEffect)
-        return state, state.creatures["wren"], spell, effect
-
-    return build
+from tests.dnd.engine.conftest import SPELL_ID, WREN_SPELL_ATTACK, WREN_WIS_MOD, Summoner
 
 
 def test_ids_are_owner_spell_counter(summoner: Summoner) -> None:

@@ -68,6 +68,15 @@ class SummonAppeared(_Model):
     cell: Cell
 
 
+SummonEndReason = Literal["expired", "concentration", "dismissed", "killed"]
+
+
+class SummonEnded(_Model):
+    type: Literal["summon_ended"] = "summon_ended"
+    summon: str
+    reason: SummonEndReason
+
+
 class ActionTaken(_Model):
     type: Literal["action_taken"] = "action_taken"
     actor: str
@@ -225,6 +234,7 @@ Event = Annotated[
     | Pushed
     | Teleported
     | SummonAppeared
+    | SummonEnded
     | ActionTaken
     | SpellCast
     | AttackRolled

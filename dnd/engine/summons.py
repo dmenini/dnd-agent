@@ -4,13 +4,24 @@ import re
 
 from dnd.content import Cell, MemberDef, SpellDef, SummonEffect
 from dnd.engine.abilities import variables_for
-from dnd.engine.durations import add_condition, instance_for
-from dnd.engine.events import Event, SummonAppeared
+from dnd.engine.durations import SUMMONED, add_condition, instance_for, remove_conditions
+from dnd.engine.events import Event, SummonAppeared, SummonEnded, SummonEndReason
 from dnd.engine.expressions import evaluate
 from dnd.engine.monsters import build_monster
 from dnd.engine.state import Creature, GameState, SummonInfo
 
-SUMMONED = "summoned"
+
+def vanish(state: GameState, summon: Creature, reason: SummonEndReason, events: list[Event]) -> None:
+    """Remove a summon from play: it is gone and dead, its marker is cleared and `SummonEnded` is reported.
+
+    It stays in `creatures` and `turn_order`, so ids that refer to it (a condition it applied) still resolve.
+    """
+    if summon.gone:
+        return
+    summon.gone = True
+    summon.dead = True
+    events.append(SummonEnded(summon=summon.id, reason=reason))
+    remove_conditions(state, summon, lambda active: active.condition != SUMMONED, events)
 
 
 def insert_after(state: GameState, owner_id: str, new_id: str) -> None:

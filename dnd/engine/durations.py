@@ -3,10 +3,19 @@
 from collections.abc import Callable
 
 from dnd.content import Boundary, NeverUntil, RoundsUntil, TurnUntil, Until
-from dnd.engine.events import ConcentrationEnded, ConcentrationReason, ConditionAdded, ConditionRemoved, Event
+from dnd.engine.events import (
+    ConcentrationEnded,
+    ConcentrationReason,
+    ConditionAdded,
+    ConditionRemoved,
+    Event,
+    SummonEndReason,
+)
 from dnd.engine.predicates import condition_ids, is_incapacitated
 from dnd.engine.savingthrows import saving_throw
 from dnd.engine.state import ActiveCondition, ConditionEndPoint, Creature, GameState
+
+SUMMONED = "summoned"
 
 
 def end_point(state: GameState, of: str) -> int:
@@ -19,13 +28,20 @@ def end_point(state: GameState, of: str) -> int:
     return state.round + 1
 
 
+def _clock_of(state: GameState, creature: Creature) -> str:
+    """The creature whose turns count for `creature`: itself, or its owner when it has no slot (commanded summon)."""
+    if creature.id not in state.turn_order and creature.summon is not None:
+        return creature.summon.owner
+    return creature.id
+
+
 def instance_for(
     state: GameState, until: Until, *, condition: str, source: str, caster: Creature, target: Creature
 ) -> ActiveCondition:
     """Build the condition instance with its end point filled in from `until`."""
     match until:
         case TurnUntil():
-            of = caster.id if until.of == "caster" else target.id
+            of = _clock_of(state, caster if until.of == "caster" else target)
             return ActiveCondition(
                 condition=condition,
                 source=source,
@@ -37,7 +53,7 @@ def instance_for(
                 condition=condition,
                 source=source,
                 caster=caster.id,
-                end=ConditionEndPoint(of=caster.id, at="start", round=state.round + until.rounds),
+                end=ConditionEndPoint(of=_clock_of(state, caster), at="start", round=state.round + until.rounds),
             )
         case NeverUntil():
             return ActiveCondition(condition=condition, source=source, caster=caster.id)
@@ -123,6 +139,7 @@ def remove_conditions(
     announced = dict.fromkeys(active.condition for active in removed if active.condition not in still_in_effect)
     events.extend(ConditionRemoved(target=target.id, condition=condition) for condition in announced)
     # A module-level import would be circular: triggers imports combat, which imports this module.
+    from dnd.engine.summons import vanish  # noqa: PLC0415
     from dnd.engine.triggers import HookContext, fire  # noqa: PLC0415
 
     ended_triggers = [
@@ -141,15 +158,34 @@ def remove_conditions(
             events,
             extra_triggers=ended_triggers,
         )
+    for active in removed:
+        if active.condition == SUMMONED and target.summon is not None:
+            vanish(state, target, _vanish_reason(target, active, reason), events)
     for caster_id in dict.fromkeys(active.caster for active in removed if active.concentration and active.caster):
         caster = state.creatures[caster_id]
         if not has_linked_instance(state, caster):
             end_concentration(state, caster, reason, events)
 
 
+def _vanish_reason(summon: Creature, marker: ActiveCondition, reason: ConcentrationReason) -> SummonEndReason:
+    if summon.dead:
+        return "killed"
+    if reason == "expired":
+        return "expired"
+    return "concentration" if marker.concentration else "dismissed"
+
+
 def end_linked_on_death(state: GameState, creature: Creature, events: list[Event]) -> None:
-    """A dead creature keeps no concentration-linked instance, so a caster loses a spell with no target left."""
-    remove_conditions(state, creature, lambda active: not active.concentration, events)
+    """A dead creature keeps no concentration-linked instance, so a caster loses a spell with no target left.
+
+    A dead summon also loses its marker, whatever the marker's kind, and so vanishes.
+    """
+    remove_conditions(
+        state,
+        creature,
+        lambda active: not (active.concentration or (creature.summon is not None and active.condition == SUMMONED)),
+        events,
+    )
 
 
 def _remove_instances(

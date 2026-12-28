@@ -27,6 +27,7 @@ from dnd.engine.events import (
     SavingThrowRolled,
     SpellCast,
     SummonAppeared,
+    SummonEnded,
     Teleported,
     TurnEnded,
     TurnStarted,
@@ -118,6 +119,8 @@ def _perceive(perceiver: _Perceiver, event: Event) -> Event | None:  # noqa: C90
             return _perceive_teleport(perceiver, event)
         case SummonAppeared():
             return _perceive_summon(perceiver, event)
+        case SummonEnded():
+            return event if perceiver.knows(event.summon) else None
         case AttackRolled():
             return _perceive_attack(perceiver, event)
         case DamageDealt():
