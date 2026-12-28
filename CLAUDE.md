@@ -114,6 +114,13 @@ describe the old `agent/` package.
   passes it. In the DM view the server also sends `npc_plan`. Try it with
   `uv run python -m dnd.server.client` (`--game ID` to rejoin, `--url`, `--seed`, `--dm` for the DM view).
 - **Durations.** Conditions end by round or at a `turn_boundary`. Concentration ends on damage, incapacitation, death, a new spell, expiry or when no target is left.
+- **Summons.** A `summon` spell effect (`dnd/engine/summons.py`) adds a `Creature` with `summon: SummonInfo`. An
+  `own_turn` summon goes into the turn order with `insert_after`; a `commanded` one has no turn, and its owner commands
+  it with `SummonMoveChoice`/`SummonAttackChoice`, so its turn-boundary conditions never run (`command_on_cast` makes
+  the cast the turn's first command). A summon that ends gets
+  `gone` and is never removed. Its lifetime is a `summoned` marker condition. The win check ignores summons, and
+  `run_session` makes their controllers with `controller_for`. Proof spells: `spiritual_weapon`, `find_familiar`,
+  `conjure_animals` (encounter `summoner_trial`).
 - **Spell effects.** `CastOption.effect` types a spell.
 - **Client.** `client/` is a Vue 3 browser client. `/` is the game screen and `/debug` is the raw debug page. Fixed UI text lives in `client/src/strings.ts`. `client/src/protocol/protocol.ts` is generated from the server
   protocol schema: run `make client-types` after you change a protocol model. Only this target regenerates it.
