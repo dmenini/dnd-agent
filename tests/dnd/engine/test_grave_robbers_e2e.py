@@ -30,5 +30,6 @@ async def test_grave_robbers_ends_in_a_hero_victory_and_replays(content: Content
     assert any(event.source in HEROES for event in damage)
     enemy_acted = any(isinstance(event, AttackRolled) and event.actor not in HEROES for event in log)
     assert enemy_acted or any(event.source not in HEROES for event in damage)
-    assert any(isinstance(event, SpellCast) and event.actor == "ione" for event in log)
+    ione_spells = {event.spell for event in log if isinstance(event, SpellCast) and event.actor == "ione"}
+    assert ione_spells - {"spiritual_weapon"}  # a cleric spell, not only her summon
     assert load_game(save_game(final), content).model_dump() == final.model_dump()

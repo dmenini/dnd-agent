@@ -22,4 +22,5 @@ async def test_wolf_pack_ends_with_basic_policy(content: ContentDB, seed: int) -
     )
     assert final.outcome is not None
     assert final.outcome.result in {"victory", "disengaged"}
-    assert any(isinstance(event, SpellCast) and event.actor == "wren" for event in log)
+    wren_spells = {event.spell for event in log if isinstance(event, SpellCast) and event.actor == "wren"}
+    assert any(content.spells[spell].damage is not None for spell in wren_spells)  # not only her familiar
