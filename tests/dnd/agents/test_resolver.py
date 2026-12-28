@@ -252,6 +252,9 @@ async def test_fallback_errors_propagate(arena: Arena) -> None:
         "do not end the turn",
         "turn around and run to the end",
         "dash and end turn",
+        "I don't want to end turn",
+        "I can't end turn",
+        "we cannot end the turn",
     ],
 )
 async def test_compound_or_negated_end_turn_asks(arena: Arena, text: str) -> None:
@@ -259,6 +262,24 @@ async def test_compound_or_negated_end_turn_asks(arena: Arena, text: str) -> Non
     result = await KeywordTextResolver().resolve(view, pending, text)
     assert isinstance(result, Ask)
     assert all(choice_in_options(pending, answer.choice) for answer in result.question.answers)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("members", "text"),
+    [
+        (ADJACENT, "don't attack the wolf"),
+        (ADJACENT, "never hit the wolf"),
+        (ADJACENT, "I do not want to strike the wolf"),
+        (ADJACENT, "I can't attack the wolf"),
+        (PACK, "do not move to wolf 1"),
+        (PACK, "don't wanna walk to wolf 1"),
+    ],
+)
+async def test_negated_attack_or_move_asks(arena: Arena, members: list, text: str) -> None:  # type: ignore[type-arg]
+    view, pending = _setup(arena, members)
+    result = await KeywordTextResolver().resolve(view, pending, text)
+    assert isinstance(result, Ask)
 
 
 @pytest.mark.asyncio

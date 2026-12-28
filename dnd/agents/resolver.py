@@ -180,7 +180,10 @@ def _contains_phrase(text: str, phrase: str) -> bool:
 
 
 _FILLER: Final = r"(?:\s+(?:my|the|a|our|this))*"
-_NEGATION: Final = r"(?:don t|dont|do not|never|not|no)\s+(?:just\s+|to\s+)?"
+_NEGATION: Final = (
+    r"(?:don t|dont|do not|never|not|no|can t|cant|cannot|won t|wont)\s+"
+    r"(?:(?:just|want to|wanna|going to|gonna|to)\s+)*"
+)
 
 
 def _phrase_matches(text: str, phrase: str) -> bool:
@@ -188,6 +191,11 @@ def _phrase_matches(text: str, phrase: str) -> bool:
     body = rf"{_FILLER}\s+".join(re.escape(word) for word in phrase.split())
     pattern = rf"(?<![a-z0-9])(?P<negation>{_NEGATION})?{body}(?![a-z0-9])"
     return any(match.group("negation") is None for match in re.finditer(pattern, text))
+
+
+def _verb_used(text: str, verbs: frozenset[str]) -> bool:
+    """True when one of `verbs` is in the normalised `text` with no negation before it."""
+    return any(_phrase_matches(text, verb) for verb in verbs)
 
 
 def _simple_matches(option: SimpleOption, text: str) -> bool:
@@ -246,7 +254,7 @@ class KeywordTextResolver:
             for option in pending.options
             if isinstance(option, SimpleOption) and _simple_matches(option, phrase_text)
         ]
-        targeted = self._targeted(view, pending, tokens, mentioned)
+        targeted = self._targeted(view, pending, tokens, phrase_text, mentioned)
         other_verbs = targeted is not None or bool(tokens & _MOVE_VERBS) or bool(tokens & _ATTACK_VERBS)
         if len(simple) == 1 and not other_verbs:
             return Matched(choice=SimpleChoice(type=simple[0].type))
@@ -256,7 +264,7 @@ class KeywordTextResolver:
             return targeted
 
         move = next((option for option in pending.options if isinstance(option, MoveOption)), None)
-        if move is not None and tokens & _MOVE_VERBS and len(mentioned) == 1:
+        if move is not None and _verb_used(phrase_text, _MOVE_VERBS) and len(mentioned) == 1:
             cell = _nearest_cell(view, pending, move, mentioned[0])
             if cell is not None:
                 return Matched(choice=MoveChoice(to=cell))
@@ -264,12 +272,12 @@ class KeywordTextResolver:
 
     @staticmethod
     def _targeted(
-        view: PartyView, pending: PendingChoice, tokens: set[str], mentioned: list[CreatureView]
+        view: PartyView, pending: PendingChoice, tokens: set[str], phrase_text: str, mentioned: list[CreatureView]
     ) -> Resolution | None:
         usable: list[Option] = [
             option
             for option in pending.options
-            if (isinstance(option, AttackOption | OpportunityAttackOption) and tokens & _ATTACK_VERBS)
+            if (isinstance(option, AttackOption | OpportunityAttackOption) and _verb_used(phrase_text, _ATTACK_VERBS))
             or (isinstance(option, UseOption) and _named_in(option, tokens))
         ]
         if not usable:
