@@ -1,6 +1,8 @@
 import time
 from collections.abc import Callable
 
+import pytest
+
 from dnd.content import ContentDB, EncounterDef, MapDef, MemberDef, PartyDef, SpellDef
 from dnd.engine import new_game
 from dnd.engine.areas import area_cells
@@ -50,6 +52,7 @@ def _ready(state: GameState, *creature_ids: str) -> GameState:
     return ready
 
 
+@pytest.mark.perf
 def test_turn_options_cost_close_to_fighter(content: ContentDB) -> None:
     start, _ = new_game(content, "wolf_pack", 1)
     state = _ready(start, "wren", "aria")
@@ -77,14 +80,20 @@ def _open_map_content(content: ContentDB) -> ContentDB:
     )
 
 
-def test_fireball_like_aim_step_is_small_and_fast(content: ContentDB) -> None:
+def test_fireball_like_aim_step_is_small(content: ContentDB) -> None:
+    state, _ = new_game(_open_map_content(content), "open", 1)
+    dumped = aim_option(state, state.creatures["fireballer"], FIREBALL_LIKE, 2).model_dump_json()
+    assert len(dumped) < AIM_MAX_BYTES
+
+
+@pytest.mark.perf
+def test_fireball_like_aim_step_is_fast(content: ContentDB) -> None:
     state, _ = new_game(_open_map_content(content), "open", 1)
     caster = state.creatures["fireballer"]
     line_of_sight.cache_clear()
     area_cells.cache_clear()
     start = time.perf_counter()
-    dumped = aim_option(state, caster, FIREBALL_LIKE, 2).model_dump_json()
+    aim_option(state, caster, FIREBALL_LIKE, 2)
     cold = time.perf_counter() - start
-    print(f"aim step: {cold * 1000:.1f} ms cold, {len(dumped)} bytes")
+    print(f"aim step: {cold * 1000:.1f} ms cold")
     assert cold < AIM_MAX_SECONDS
-    assert len(dumped) < AIM_MAX_BYTES
