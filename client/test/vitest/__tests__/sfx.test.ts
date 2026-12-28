@@ -182,3 +182,24 @@ it('unlock_twice_loads_the_files_once', async () => {
   await sfx.unlock();
   expect(loader.mock.calls).toHaveLength(count);
 });
+
+it('unlock_loads_the_files_even_when_resume_never_settles', async () => {
+  context.resume = vi.fn(() => new Promise<void>(() => undefined));
+  const sfx = makeSfx();
+  await sfx.unlock();
+  sfx.play('spell');
+  expect(context.sources).toHaveLength(1);
+  expect(sfx.running).toBe(false);
+});
+
+it('unlock_tries_to_resume_again_on_every_call_until_running', async () => {
+  context.resume = vi.fn(async () => undefined);
+  const sfx = makeSfx();
+  await sfx.unlock();
+  await sfx.unlock();
+  expect(context.resume).toHaveBeenCalledTimes(2);
+  context.state = 'running';
+  await sfx.unlock();
+  expect(context.resume).toHaveBeenCalledTimes(2);
+  expect(sfx.running).toBe(true);
+});

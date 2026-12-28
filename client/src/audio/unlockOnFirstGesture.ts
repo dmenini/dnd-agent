@@ -1,15 +1,27 @@
 import { sfx } from './sfx';
 
-const GESTURES = ['pointerdown', 'keydown'] as const;
+const GESTURES = [
+  'pointerdown',
+  'pointerup',
+  'touchend',
+  'keydown',
+  'click'
+] as const;
 
-/** Browsers block audio until the user acts: unlock the sounds on the first click or key press. */
+/**
+ * Browsers block audio until the user acts, and a touch only counts on release. Keep trying on every
+ * click, touch or key press until the sounds can run.
+ */
 export function unlockOnFirstGesture(
   target: EventTarget = window,
-  engine: { unlock: () => Promise<void> } = sfx
+  engine: { running: boolean; unlock: () => Promise<void> } = sfx
 ): void {
   const unlock = (): void => {
-    for (const gesture of GESTURES) {
-      target.removeEventListener(gesture, unlock);
+    if (engine.running) {
+      for (const gesture of GESTURES) {
+        target.removeEventListener(gesture, unlock);
+      }
+      return;
     }
     void engine.unlock();
   };

@@ -92,6 +92,31 @@ const CASES: [string, EffectStep, Cue | null][] = [
     { kind: 'fade', target: 'a', at: AT, voice: 'monster', durationMs: MS },
     'death_monster'
   ],
+  [
+    'silent lunge',
+    {
+      kind: 'lunge',
+      actor: 'a',
+      at: AT,
+      toward: AT,
+      crit: false,
+      silent: true,
+      durationMs: MS
+    },
+    null
+  ],
+  [
+    'silent shoot',
+    {
+      kind: 'shoot',
+      actor: 'a',
+      at: AT,
+      toward: AT,
+      silent: true,
+      durationMs: MS
+    },
+    null
+  ],
   ['cue', { kind: 'cue', cue: 'win', durationMs: 0 }, 'win'],
   ['slide', { kind: 'slide', actor: 'a', path: [AT, AT], durationMs: MS }, null]
 ];

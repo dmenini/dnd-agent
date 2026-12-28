@@ -45,7 +45,7 @@ function defaultStorage(): Storage | undefined {
 export class Sfx {
   private context: AudioContext | null = null;
   private buffers = new Map<Cue, AudioBuffer[]>();
-  private running = new Set<AudioBufferSourceNode>();
+  private playing = new Set<AudioBufferSourceNode>();
   private loading: Promise<void> | null = null;
   private mutedFlag: boolean;
   private readonly random: () => number;
@@ -77,9 +77,22 @@ export class Sfx {
     }
   }
 
-  /** Creates the audio context and loads every file. Safe to call again. */
+  /** True once the browser lets the context make sound. */
+  get running(): boolean {
+    return this.context?.state === 'running';
+  }
+
+  /**
+   * Creates the audio context, loads every file and asks the browser to start the context.
+   * Safe to call again: a later gesture may be the one the browser accepts.
+   */
   unlock(): Promise<void> {
     this.loading ??= this.load();
+    const context = this.context;
+    if (context && context.state !== 'running') {
+      // Loading must not wait for this: a context that is not yet allowed to start never settles it.
+      context.resume().catch(() => undefined);
+    }
     return this.loading;
   }
 
@@ -106,8 +119,8 @@ export class Sfx {
       gain.gain.value = spec.gain;
       source.connect(gain);
       gain.connect(context.destination);
-      source.onended = () => this.running.delete(source);
-      this.running.add(source);
+      source.onended = () => this.playing.delete(source);
+      this.playing.add(source);
       if (spec.maxSeconds === undefined) {
         source.start(0);
       } else {
@@ -119,14 +132,14 @@ export class Sfx {
   }
 
   stopAll(): void {
-    for (const source of this.running) {
+    for (const source of this.playing) {
       try {
         source.stop();
       } catch {
         // The source has already ended.
       }
     }
-    this.running.clear();
+    this.playing.clear();
   }
 
   private async load(): Promise<void> {
@@ -135,13 +148,6 @@ export class Sfx {
       return;
     }
     this.context = context;
-    try {
-      if (context.state === 'suspended') {
-        await context.resume();
-      }
-    } catch {
-      // The browser may still refuse; sounds start once it allows it.
-    }
     await Promise.all(
       (Object.keys(CUES) as Cue[]).map(async (cue) => {
         const decoded = await Promise.all(

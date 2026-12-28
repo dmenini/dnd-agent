@@ -139,7 +139,9 @@ export function planGroup(
         if (event.to) {
           cells.set(event.actor, event.to);
         }
-        if (event.from_cell && event.to && !options.reducedMotion) {
+        if (event.from_cell && event.to && options.reducedMotion) {
+          steps.push({ kind: 'cue', cue: 'teleport', durationMs: 0 });
+        } else if (event.from_cell && event.to) {
           pinMover(event.actor, event.from_cell);
           steps.push({
             kind: 'teleport',
@@ -154,15 +156,37 @@ export function planGroup(
       case 'attack_rolled': {
         const at = cells.get(event.actor);
         const toward = cells.get(event.target);
-        if (!at || !toward || options.reducedMotion) {
+        if (!at || !toward) {
           break;
         }
-        if (distance(at, toward) > SHOOT_DISTANCE) {
+        const ranged = distance(at, toward) > SHOOT_DISTANCE;
+        // A spell attack follows its `spell_cast`: the spell has its own sound.
+        const silent = events
+          .slice(0, index)
+          .some(
+            (earlier) =>
+              earlier.type === 'spell_cast' && earlier.actor === event.actor
+          );
+        if (options.reducedMotion) {
+          if (!silent) {
+            steps.push({
+              kind: 'cue',
+              cue: ranged ? 'bow' : 'melee',
+              durationMs: 0
+            });
+            if (!event.hit) {
+              steps.push({ kind: 'cue', cue: 'miss', durationMs: 0 });
+            }
+          }
+          break;
+        }
+        if (ranged) {
           steps.push({
             kind: 'shoot',
             actor: event.actor,
             at,
             toward,
+            ...(silent ? { silent: true as const } : {}),
             durationMs: SHOOT_MS
           });
         } else {
@@ -172,6 +196,7 @@ export function planGroup(
             at,
             toward,
             crit: event.crit,
+            ...(silent ? { silent: true as const } : {}),
             durationMs: LUNGE_MS
           });
         }

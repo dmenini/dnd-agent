@@ -301,7 +301,7 @@ it('planGroup_turns_teleported_into_a_teleport_step_and_skips_one_with_a_null_ce
   expect(planGroup([teleported([0, 1], null)], view(), NORMAL)).toBeNull();
 });
 
-it('planGroup_drops_lunge_shoot_dodge_slide_and_teleport_when_reduced_motion', () => {
+it('planGroup_drops_the_motion_but_keeps_the_sounds_when_reduced_motion', () => {
   const teleported = {
     type: 'teleported',
     actor: 'aria',
@@ -315,7 +315,13 @@ it('planGroup_drops_lunge_shoot_dodge_slide_and_teleport_when_reduced_motion', (
     cast(),
     damage('wolf_1')
   ];
-  expect(kinds(events, REDUCED)).toEqual(['spell', 'blink']);
+  expect(kinds(events, REDUCED)).toEqual([
+    'cue',
+    'cue',
+    'cue',
+    'spell',
+    'blink'
+  ]);
   expect(planGroup(events, view(), REDUCED)!.starts).toEqual({});
 });
 
@@ -424,4 +430,72 @@ it('planGroup_adds_a_lose_cue_when_the_foes_win', () => {
 
 it('planGroup_adds_no_cue_when_the_fight_ends_without_a_winner', () => {
   expect(planGroup([ended(null)], view(), NORMAL)).toBeNull();
+});
+
+function spellCast(actor: string): GameEvent {
+  return {
+    type: 'spell_cast',
+    actor,
+    spell: 'fire_bolt'
+  } as unknown as GameEvent;
+}
+
+function farView(): PartyView {
+  return makeView({
+    creatures: [
+      makeCreature({ id: 'aria', position: [0, 1] }),
+      makeFoe({ id: 'wolf_1', position: [3, 1] })
+    ]
+  });
+}
+
+it('planGroup_marks_a_spell_attack_silent_so_it_plays_no_weapon_sound', () => {
+  const group = planGroup(
+    [spellCast('aria'), attack('aria', 'wolf_1', true)],
+    view(),
+    NORMAL
+  )!;
+  expect(group.steps[1]).toMatchObject({ kind: 'lunge', silent: true });
+});
+
+it('planGroup_does_not_mark_a_weapon_attack_silent', () => {
+  const group = planGroup([attack('aria', 'wolf_1', true)], view(), NORMAL)!;
+  expect(group.steps[0]).not.toHaveProperty('silent');
+});
+
+it('planGroup_keeps_the_attack_sounds_under_reduced_motion', () => {
+  const cues = (events: GameEvent[], before = view()) =>
+    planGroup(events, before, REDUCED)!.steps.map((step) =>
+      step.kind === 'cue' ? step.cue : step.kind
+    );
+  expect(cues([attack('aria', 'wolf_1', true)])).toEqual(['melee']);
+  expect(cues([attack('aria', 'wolf_1', false)])).toEqual(['melee', 'miss']);
+  expect(cues([attack('aria', 'wolf_1', true)], farView())).toEqual(['bow']);
+});
+
+it('planGroup_keeps_no_weapon_sound_for_a_spell_attack_under_reduced_motion', () => {
+  const group = planGroup(
+    [spellCast('aria'), attack('aria', 'wolf_1', true)],
+    view(),
+    REDUCED
+  )!;
+  expect(group.steps.map((step) => step.kind)).toEqual(['spell']);
+});
+
+it('planGroup_keeps_the_teleport_sound_under_reduced_motion', () => {
+  const group = planGroup(
+    [
+      {
+        type: 'teleported',
+        actor: 'aria',
+        from_cell: [0, 1],
+        to: [2, 2]
+      } as unknown as GameEvent
+    ],
+    view(),
+    REDUCED
+  )!;
+  expect(group.steps).toEqual([
+    { kind: 'cue', cue: 'teleport', durationMs: 0 }
+  ]);
 });

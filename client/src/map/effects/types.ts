@@ -22,8 +22,22 @@ export type Mark =
 export type EffectStep = { durationMs: number } & (
   | { kind: 'slide'; actor: string; path: Cell[] }
   | { kind: 'teleport'; actor: string; from: Cell; to: Cell }
-  | { kind: 'lunge'; actor: string; at: Cell; toward: Cell; crit: boolean }
-  | { kind: 'shoot'; actor: string; at: Cell; toward: Cell }
+  | {
+      kind: 'lunge';
+      actor: string;
+      at: Cell;
+      toward: Cell;
+      crit: boolean;
+      /** A spell attack: the spell has its own sound. */
+      silent?: true;
+    }
+  | {
+      kind: 'shoot';
+      actor: string;
+      at: Cell;
+      toward: Cell;
+      silent?: true;
+    }
   | { kind: 'dodge'; target: string; at: Cell; awayFrom: Cell }
   | {
       kind: 'blink';
