@@ -62,6 +62,7 @@ class CastOption(_Model):
     target: SpellTargetKind
     targets: list[str] = Field(default_factory=list)
     count: dict[int, int] = Field(default_factory=dict)  # slot level (0 for cantrips) -> targets to pick
+    distinct: bool = False  # count is a maximum and each target can be picked once
     shape: AreaShape | None = None
     size_ft: int | None = None
     range_ft: int

@@ -1,5 +1,6 @@
 - id: wolf
   name: Wolf
+  creature_type: beast
   ac: 13
   hp: 11
   speed_ft: 40
@@ -28,6 +29,7 @@
             - {type: apply_condition, condition: prone}
 - id: bandit
   name: Bandit
+  creature_type: humanoid
   ac: 12
   hp: 11
   speed_ft: 30

@@ -1,7 +1,7 @@
 """Spells: attack profiles, cast options, aims, and the resolution of single-target, area and cell spells."""
 
-from dnd.content import Cell, SpellDef
-from dnd.content.schema.spells import AreaTarget, CellTarget, CreaturesTarget, CreatureTarget, SelfTarget
+from dnd.content import Cell, SpellDef, TargetSide
+from dnd.content.schema.spells import AreaTarget, CellTarget, CreaturesTarget, CreatureTarget, SelfTarget, SpellSave
 from dnd.engine.abilities import ability_mod, variables_for
 from dnd.engine.areas import DIRECTIONS, Direction, area_cells, blocked_indexes, line_cells, template
 from dnd.engine.choices import AimChoice, AimOption, CastChoice, CastOption, IllegalChoice, Option
@@ -91,16 +91,29 @@ def _in_spell_range(state: GameState, actor: Creature, target: Creature, spell: 
     return spell.attack == "melee" or line_of_sight(state.grid, actor.position, target.position)
 
 
+def _on_side(side: TargetSide, actor: Creature, target: Creature) -> bool:
+    match side:
+        case "enemy":
+            return target.party != actor.party
+        case "ally":
+            return target.party == actor.party
+        case "any":
+            return True
+
+
 def _targets_of(state: GameState, actor: Creature, spell: SpellDef) -> list[str]:
     if isinstance(spell.target, SelfTarget):
         return [actor.id]
+    side = spell.target.side if isinstance(spell.target, CreatureTarget | CreaturesTarget) else "enemy"
+    creature_types = spell.target.creature_types if isinstance(spell.target, CreatureTarget | CreaturesTarget) else []
     return [
         target.id
         for target in state.creatures.values()
         if target.is_alive
-        and target.party != actor.party
+        and _on_side(side, actor, target)
+        and (not creature_types or target.creature_type in creature_types)
         and _in_spell_range(state, actor, target, spell)
-        and (isinstance(spell.target, CreatureTarget) or knows(state, actor.party, target))
+        and ((isinstance(spell.target, CreatureTarget) and spell.save is None) or knows(state, actor.party, target))
     ]
 
 
@@ -135,6 +148,7 @@ def cast_options(state: GameState, actor: Creature) -> list[CastOption]:
                 target=spell.target.type,
                 targets=targets,
                 count=_target_counts(spell, leveled_slots),
+                distinct=isinstance(spell.target, CreaturesTarget) and not spell.target.repeat,
                 shape=area.shape if area is not None else None,
                 size_ft=area.size_ft if area is not None else None,
                 range_ft=spell.range_ft,
@@ -155,9 +169,13 @@ def is_offered(options: list[Option], actor_id: str, choice: CastChoice) -> bool
         case "creature":
             targets_fit = len(choice.targets) == 1 and choice.targets[0] in option.targets
         case "creatures":
-            targets_fit = len(choice.targets) == option.count.get(choice.slot or 0) and all(
-                target in option.targets for target in choice.targets
+            wanted = option.count.get(choice.slot or 0, 0)
+            count_fits = (
+                0 < len(choice.targets) <= wanted and len(set(choice.targets)) == len(choice.targets)
+                if option.distinct
+                else len(choice.targets) == wanted
             )
+            targets_fit = count_fits and all(target in option.targets for target in choice.targets)
         case "area" | "cell":
             targets_fit = choice.targets == []
     return slot_fits and targets_fit
@@ -172,6 +190,26 @@ def _announce(actor: Creature, spell: SpellDef, slot: int | None, events: list[E
         events.append(ResourceSpent(actor=actor.id, resource=resource, remaining=actor.resources[resource]))
 
 
+def _resolve_save(
+    state: GameState,
+    actor: Creature,
+    target: Creature,
+    spell: SpellDef,
+    save: SpellSave,
+    slot: int | None,
+    dc: int,
+    events: list[Event],
+) -> None:
+    """One target saves against the spell: full damage and effects on a failure, maybe half damage on a success."""
+    saved = saving_throw(state, target, save.ability, dc, events, purpose="spell")
+    if spell.damage is not None and (not saved or save.half_on_success):
+        rolled = roll_damage(state, actor, damage_expression(actor, spell, slot), spell_level=slot or 0)
+        total = rolled.total // 2 if saved else rolled.total
+        apply_damage(state, actor, target, total, rolled.dice, spell.damage.damage_type, events)
+    if not saved and target.is_alive:
+        apply_effects(state, actor, target, spell.effects, spell.id, events, save_dc=dc)
+
+
 def resolve_cast(state: GameState, actor: Creature, choice: CastChoice, events: list[Event]) -> None:
     """Spend the slot, then resolve the spell on each target in order. A dead target is skipped."""
     spell = next(spell for spell in actor.spells if spell.id == choice.spell)
@@ -179,12 +217,16 @@ def resolve_cast(state: GameState, actor: Creature, choice: CastChoice, events: 
     level = choice.slot or 0
     target_ids = [actor.id] if isinstance(spell.target, SelfTarget) else choice.targets
     profile = spell_profile(actor, spell, choice.slot) if spell.attack is not None else None
+    dc = variables_for(actor)["spell_dc"]
     for target_id in target_ids:
         target = state.creatures[target_id]
         if target.dead:
             continue
         if profile is not None:
             resolve_attack(state, actor, target, profile, events, spell=spell, spell_level=level)
+            continue
+        if spell.save is not None:
+            _resolve_save(state, actor, target, spell, spell.save, choice.slot, dc, events)
             continue
         if spell.damage is not None:
             expression = damage_expression(actor, spell, choice.slot)

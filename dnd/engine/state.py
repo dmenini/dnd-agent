@@ -13,6 +13,7 @@ from dnd.content import (
     Cell,
     ConditionDef,
     ConsumableDef,
+    CreatureType,
     DamageType,
     Rule,
     SpellDef,
@@ -74,6 +75,7 @@ class Creature(_Model):
     name: str
     party: str
     kind: Literal["character", "monster"]
+    creature_type: CreatureType
     ref: str
     level: int
     abilities: dict[Ability, int]

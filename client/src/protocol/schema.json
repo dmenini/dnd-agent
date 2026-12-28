@@ -1120,6 +1120,11 @@
           "title": "Count",
           "type": "object"
         },
+        "distinct": {
+          "default": false,
+          "title": "Distinct",
+          "type": "boolean"
+        },
         "label": {
           "title": "Label",
           "type": "string"
@@ -1208,6 +1213,7 @@
         "target",
         "targets",
         "count",
+        "distinct",
         "shape",
         "size_ft",
         "range_ft"

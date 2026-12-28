@@ -4,7 +4,7 @@ from typing import Literal, Self
 
 from pydantic import Field, model_validator
 
-from dnd.content.schema.common import Ability, ContentModel, DamageType, Expr
+from dnd.content.schema.common import Ability, ContentModel, CreatureType, DamageType, Expr
 from dnd.content.schema.effects import ActionDef, AttackDef
 from dnd.content.schema.rules import Rule
 
@@ -87,6 +87,7 @@ class CharacterDef(ContentModel):
 class MonsterDef(ContentModel):
     id: str = Field(description="Monster id")
     name: str = Field(description="Display name")
+    creature_type: CreatureType = Field(description="Creature type, such as beast or undead")
     ac: int = Field(description="Armor class")
     hp: int = Field(description="Hit points")
     speed_ft: int = Field(description="Walking speed in feet")

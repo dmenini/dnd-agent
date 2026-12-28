@@ -166,16 +166,17 @@ FIRE_BOLT: dict[str, object] = {
         ({"upcast": {"damage": "1d6"}}, "upcast"),
         ({"level": 1, "upcast": {"damage": "1d6 + 1"}}, "dice term"),
         ({"target": {"type": "cell"}}, "cell and self"),
-        ({"attack": None, "save": {"ability": "dex"}}, "creature targets cannot have a save"),
-        (
-            {"attack": None, "save": {"ability": "dex"}, "target": {"type": "creatures", "count": 2}},
-            "creature targets cannot have a save",
-        ),
     ],
 )
 def test_invalid_spell(changes: dict[str, object], message: str) -> None:
     with pytest.raises(ValidationError, match=message):
         SpellDef.model_validate({**FIRE_BOLT, **changes})
+
+
+def test_monster_requires_creature_type(content: ContentDB) -> None:
+    wolf = content.monsters["wolf"].model_dump(exclude={"creature_type"})
+    with pytest.raises(ValidationError, match="creature_type"):
+        MonsterDef.model_validate(wolf)
 
 
 def test_valid_spell() -> None:

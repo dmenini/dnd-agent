@@ -28,6 +28,24 @@ Boundary = Literal["start", "end"]
 AreaShape = Literal["cone", "cube", "sphere", "line"]
 SpellTargetKind = Literal["self", "creature", "creatures", "area", "cell"]
 
+CreatureType = Literal[
+    "aberration",
+    "beast",
+    "celestial",
+    "construct",
+    "dragon",
+    "elemental",
+    "fey",
+    "fiend",
+    "giant",
+    "humanoid",
+    "monstrosity",
+    "ooze",
+    "plant",
+    "undead",
+]
+TargetSide = Literal["enemy", "ally", "any"]
+
 SpellSchool = Literal[
     "abjuration", "conjuration", "divination", "enchantment", "evocation", "illusion", "necromancy", "transmutation"
 ]

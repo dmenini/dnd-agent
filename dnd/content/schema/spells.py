@@ -5,7 +5,17 @@ from typing import Annotated, Literal, Self
 
 from pydantic import Field, field_validator, model_validator
 
-from dnd.content.schema.common import Ability, AreaShape, AttackKind, ContentModel, DamageType, Expr, SpellSchool
+from dnd.content.schema.common import (
+    Ability,
+    AreaShape,
+    AttackKind,
+    ContentModel,
+    CreatureType,
+    DamageType,
+    Expr,
+    SpellSchool,
+    TargetSide,
+)
 from dnd.content.schema.effects import ActionCost, Effect
 from dnd.content.schema.rules import Rule
 
@@ -18,11 +28,16 @@ class SelfTarget(ContentModel):
 
 class CreatureTarget(ContentModel):
     type: Literal["creature"] = Field(description="One creature")
+    side: TargetSide = Field(default="enemy", description="Which creatures can be chosen: enemies, allies or any")
+    creature_types: list[CreatureType] = Field(default=[], description="Allowed creature types (empty means any)")
 
 
 class CreaturesTarget(ContentModel):
     type: Literal["creatures"] = Field(description="Several creatures")
     count: int = Field(description="Number of creatures")
+    side: TargetSide = Field(default="enemy", description="Which creatures can be chosen: enemies, allies or any")
+    creature_types: list[CreatureType] = Field(default=[], description="Allowed creature types (empty means any)")
+    repeat: bool = Field(default=True, description="False: each creature can be chosen only once, up to `count`")
 
 
 class AreaTarget(ContentModel):
@@ -97,8 +112,6 @@ class SpellDef(ContentModel):
             problems.append("upcast is only for leveled spells")
         if isinstance(self.target, CellTarget | SelfTarget) and (self.attack or self.save):
             problems.append("cell and self targets have no attack or save")
-        if isinstance(self.target, CreatureTarget | CreaturesTarget) and self.save:
-            problems.append("creature targets cannot have a save (use an area target)")
         if problems:
             raise ValueError("; ".join(problems))
         return self

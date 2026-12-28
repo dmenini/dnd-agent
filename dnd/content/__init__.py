@@ -6,10 +6,12 @@ from dnd.content.schema.common import (
     AttackKind,
     Boundary,
     Cell,
+    CreatureType,
     DamageType,
     Expr,
     SpellSchool,
     SpellTargetKind,
+    TargetSide,
 )
 from dnd.content.schema.conditions import ConditionDef
 from dnd.content.schema.creatures import (
@@ -72,6 +74,7 @@ __all__ = [
     "ContentDB",
     "ContentError",
     "CreatureTarget",
+    "CreatureType",
     "CreaturesTarget",
     "DamageType",
     "Effect",
@@ -100,6 +103,7 @@ __all__ = [
     "SpellTargetKind",
     "Spellcasting",
     "SubclassDef",
+    "TargetSide",
     "TurnUntil",
     "Until",
     "Upcast",

@@ -894,6 +894,7 @@ export type Label3 = string;
 export type Targets2 = string[];
 export type Type70 = "use";
 export type Cost4 = "action" | "bonus_action" | "reaction" | "free" | "movement";
+export type Distinct = boolean;
 export type Label4 = string;
 export type Level = number;
 export type RangeFt = number;
@@ -1605,6 +1606,7 @@ export interface UseOption {
 export interface CastOption {
   cost: Cost4;
   count: Count;
+  distinct: Distinct;
   label: Label4;
   level: Level;
   range_ft: RangeFt;
