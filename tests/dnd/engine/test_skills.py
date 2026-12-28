@@ -21,7 +21,7 @@ def test_creature_gets_class_and_chosen_skills(content: ContentDB, character_id:
         for member in party.members
     }
     state, _ = new_game(extended, members[character_id], seed=1)
-    creature = next(c for c in state.creatures.values() if c.ref == character_id)
+    creature = next(member for member in state.creatures.values() if member.ref == character_id)
     assert sorted(creature.skills) == UNION
     assert creature.expertise == ["stealth"]
 
