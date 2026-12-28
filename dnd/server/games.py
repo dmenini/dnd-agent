@@ -9,7 +9,7 @@ from typing import Literal, Protocol
 from uuid import uuid4
 
 from dnd.agents import BasicPolicy, Controller, HumanController, NotYourTurn, Planner, PlanReport
-from dnd.agents.resolver import Ask, Matched, Resolution, TextResolver, fallback_question
+from dnd.agents.resolver import Ask, Matched, Resolution, TextResolver, choice_in_options, fallback_question
 from dnd.agents.wiring import npc_controllers
 from dnd.content import Cell, ContentDB
 from dnd.engine import IncompatibleSave, SaveFile, new_game, party_events, party_view, preview_move, replay, save_game
@@ -295,6 +295,9 @@ class Game:
             resolution = await self._resolution(text, prompt)
             if resolution is None or self._open_prompt is not prompt:
                 return
+            if isinstance(resolution, Matched) and not choice_in_options(prompt.pending, resolution.choice):
+                logger.warning("the text resolver returned a choice outside the options")
+                resolution = fallback_question(self._resolver_view(), prompt.pending)
             match resolution:
                 case Matched(choice=choice):
                     try:

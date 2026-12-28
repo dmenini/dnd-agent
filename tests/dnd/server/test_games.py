@@ -1103,3 +1103,17 @@ async def test_unexpected_error_after_resolution_is_logged_and_goes_idle(
     assert "chat resolution failed" in caplog.text
     assert _statuses(connection) == [False, True, False]
     assert not game._chat_busy
+
+
+ILLEGAL_CHOICE = AttackChoice(attack="no_such_attack", target="nobody")
+
+
+@pytest.mark.asyncio
+async def test_matched_choice_outside_options_becomes_question(make_registry: RegistryMaker) -> None:
+    game, connection = await _say_game(make_registry, FakeResolver(Matched(choice=ILLEGAL_CHOICE)))
+    prompt = game._open_prompt
+    game.say("do the impossible")
+    await _finish_chat(game)
+    assert game._open_prompt is prompt
+    assert isinstance(_party_log(game)[-1], QuestionEntry)
+    assert not any(isinstance(message, Error) for message in connection.messages)
