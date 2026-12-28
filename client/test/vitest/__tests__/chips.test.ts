@@ -113,3 +113,32 @@ it('buildChips_words_the_cost_for_reading', () => {
     'bonus action'
   );
 });
+
+it('buildChips_has_no_chip_for_a_cast_option', () => {
+  const cast = {
+    type: 'cast',
+    cost: 'action',
+    label: 'Fire Bolt',
+    spell: 'fire_bolt',
+    level: 0,
+    slots: [],
+    target: 'creature',
+    targets: ['wolf_1'],
+    range_ft: 120
+  };
+  expect(buildChips(pendingWith(cast), nameOf, false)).toEqual([]);
+});
+
+it('buildChips_keeps_cancel_as_a_chip_in_an_aim_step', () => {
+  const aim = {
+    type: 'aim',
+    cost: 'action',
+    label: 'Shatter',
+    spell: 'shatter',
+    slot: 2,
+    aims: { '4,4': [] }
+  };
+  const cancel = { type: 'cancel', cost: 'free', label: 'Cancel' };
+  const chips = buildChips(pendingWith(aim, cancel), nameOf, false);
+  expect(chips.map((chip) => chip.choice)).toEqual([{ type: 'cancel' }]);
+});

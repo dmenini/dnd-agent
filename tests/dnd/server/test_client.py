@@ -2,8 +2,12 @@ import pytest
 
 from dnd.agents import TurnPlan
 from dnd.engine.choices import (
+    AimChoice,
+    AimOption,
     AttackChoice,
     AttackOption,
+    CastChoice,
+    CastOption,
     Choice,
     MoveChoice,
     MoveOption,
@@ -94,3 +98,88 @@ def test_render_error() -> None:
 def test_render_prompt() -> None:
     pending = PendingChoice(actor="hero", kind="turn", options=[SIMPLE])
     assert render_message(Prompt(prompt_id=1, pending=pending), NAMES) == ["Aldric:", "1. Dodge"]
+
+
+CAST_CREATURES = CastOption(
+    label="Cast Magic Missile",
+    cost="action",
+    spell="magic_missile",
+    level=1,
+    slots=[1, 2],
+    target="creatures",
+    targets=["wolf1", "wolf2"],
+    range_ft=120,
+)
+CAST_CANTRIP = CastOption(
+    label="Cast Fire Bolt",
+    cost="action",
+    spell="fire_bolt",
+    level=0,
+    target="creature",
+    targets=["wolf1", "wolf2"],
+    range_ft=120,
+)
+CAST_SELF = CastOption(
+    label="Cast Shield", cost="reaction", spell="shield", level=1, slots=[1], target="self", range_ft=0
+)
+AIM = AimOption(
+    label="Aim Shatter",
+    cost="action",
+    spell="shatter",
+    slot=2,
+    template=[(0, 0)],
+    aims={"5,4": []},
+    sculpt_max=2,
+)
+
+
+@pytest.mark.parametrize(
+    ("option", "answer", "expected"),
+    [
+        (CAST_CREATURES, "2 1 1 2", CastChoice(spell="magic_missile", slot=2, targets=["wolf1", "wolf1", "wolf2"])),
+        (CAST_CREATURES, "1 2", CastChoice(spell="magic_missile", slot=1, targets=["wolf2"])),
+        (CAST_CANTRIP, "2", CastChoice(spell="fire_bolt", targets=["wolf2"])),
+        (CAST_SELF, "", CastChoice(spell="shield", slot=1)),
+        (CAST_SELF, "1", CastChoice(spell="shield", slot=1)),
+    ],
+)
+def test_build_cast_choice_from_answer(option: Option, answer: str, expected: Choice) -> None:
+    assert build_choice(option, answer) == expected
+
+
+@pytest.mark.parametrize(
+    ("option", "answer"),
+    [(CAST_CREATURES, "x 1"), (CAST_CREATURES, "1"), (CAST_CREATURES, "1 9"), (CAST_CANTRIP, ""), (CAST_CANTRIP, "x")],
+)
+def test_build_cast_rejects(option: Option, answer: str) -> None:
+    with pytest.raises(ValueError, match=r"."):
+        build_choice(option, answer)
+
+
+@pytest.mark.parametrize(
+    ("answer", "expected"),
+    [
+        ("5,4", AimChoice(at=(5, 4))),
+        ("5,4 aria", AimChoice(at=(5, 4), sculpt=["aria"])),
+        ("5,4 aria,bram", AimChoice(at=(5, 4), sculpt=["aria", "bram"])),
+    ],
+)
+def test_build_aim_choice_from_answer(answer: str, expected: Choice) -> None:
+    assert build_choice(AIM, answer) == expected
+
+
+@pytest.mark.parametrize("answer", ["", "5", "x,y", "5,4 aria bram"])
+def test_build_aim_rejects(answer: str) -> None:
+    with pytest.raises(ValueError, match=r"."):
+        build_choice(AIM, answer)
+
+
+def test_option_lines_describe_the_aim_step() -> None:
+    pending = PendingChoice(
+        actor="hero", kind="aim", options=[AIM, SimpleOption(type="cancel", label="Cancel", cost="free")]
+    )
+    lines = option_lines(pending, NAMES)
+    assert "shatter" in lines[0]
+    assert "slot 2" in lines[0]
+    assert "sculpt up to 2" in lines[0]
+    assert lines[1] == "2. Cancel"

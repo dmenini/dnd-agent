@@ -10,6 +10,7 @@ from websockets.asyncio.client import ClientConnection, connect
 from dnd.agents import describe_event
 from dnd.content import Cell
 from dnd.engine.choices import (
+    AimChoice,
     AimOption,
     AttackChoice,
     AttackOption,
@@ -65,7 +66,12 @@ def option_lines(pending: PendingChoice, names: dict[str, str]) -> list[str]:
         if isinstance(option, AttackOption | UseOption | CastOption):
             line += f" -> {_target_names(option.targets, names)}"
             if isinstance(option, CastOption) and option.slots:
-                line += f" (answer: slot level, then target numbers; slots {option.slots})"
+                line += f" (answer: [slot level] target numbers; Enter takes the lowest slot; slots {option.slots})"
+        elif isinstance(option, AimOption):
+            line += (
+                f" (spell {option.spell}, slot {option.slot}, {len(option.aims) or len(option.cells)} aims, "
+                f"sculpt up to {option.sculpt_max}; answer: x,y [id,id])"
+            )
         elif isinstance(option, OpportunityAttackOption):
             line += f" -> {names.get(option.target, option.target)}"
         elif isinstance(option, MoveOption):
@@ -102,24 +108,32 @@ def _build_cast(option: CastOption, answer: str) -> CastChoice:
     parts = answer.split()
     slot = None
     if option.slots:
-        if not parts:
-            msg = f"enter a slot level ({', '.join(map(str, option.slots))}) and target numbers"
-            raise ValueError(msg)
-        try:
-            slot = int(parts.pop(0))
-        except ValueError:
-            msg = "the first answer is the slot level"
-            raise ValueError(msg) from None
-    if option.target == "self":
+        slot = min(option.slots)  # Enter alone takes the lowest slot
+        if parts:
+            try:
+                slot = int(parts.pop(0))
+            except ValueError:
+                msg = "the first answer is the slot level"
+                raise ValueError(msg) from None
+    if option.target not in {"creature", "creatures"}:
         return CastChoice(spell=option.spell, slot=slot)
-    if not parts:
+    if not parts and len(option.targets) != 1:
         msg = "enter target numbers"
         raise ValueError(msg)
-    targets = [_pick_target(option.targets, part) for part in parts]
+    targets = [_pick_target(option.targets, part) for part in parts] or [option.targets[0]]
     return CastChoice(spell=option.spell, slot=slot, targets=targets)
 
 
-def build_choice(option: Option, answer: str) -> Choice:
+def _build_aim(answer: str) -> AimChoice:
+    parts = answer.split()
+    if not parts or len(parts) > 2:  # noqa: PLR2004
+        msg = "enter x,y and optionally the ids to protect, like 5,4 aria,bram"
+        raise ValueError(msg)
+    sculpt = [creature for creature in parts[1].split(",") if creature] if len(parts) == 2 else []  # noqa: PLR2004
+    return AimChoice(at=_parse_cell(parts[0]), sculpt=sculpt)
+
+
+def build_choice(option: Option, answer: str) -> Choice:  # noqa: PLR0911
     """Turn the player's answer for one option into a choice. Raises `ValueError` for bad input."""
     match option:
         case AttackOption():
@@ -137,8 +151,7 @@ def build_choice(option: Option, answer: str) -> Choice:
         case CastOption():
             return _build_cast(option, answer)
         case AimOption():
-            msg = "aim is not supported yet"
-            raise ValueError(msg)
+            return _build_aim(answer)
         case SimpleOption():
             if answer.strip():
                 msg = "this option needs no answer"
@@ -205,8 +218,10 @@ async def _ask_choice(pending: PendingChoice, read: Callable[[str], str]) -> Cho
             print("! enter an option number")
             continue
         option = pending.options[int(text) - 1]
-        needs_answer = isinstance(option, MoveOption) or (
-            isinstance(option, AttackOption | UseOption) and len(option.targets) > 1
+        needs_answer = (
+            isinstance(option, MoveOption | AimOption)
+            or (isinstance(option, AttackOption | UseOption) and len(option.targets) > 1)
+            or (isinstance(option, CastOption) and (bool(option.slots) or option.target in {"creature", "creatures"}))
         )
         answer = await asyncio.to_thread(read, "> answer: ") if needs_answer else ""
         try:
@@ -220,12 +235,13 @@ async def main() -> None:
     parser.add_argument("--url", default=DEFAULT_URL)
     parser.add_argument("--game", help="join this game id instead of starting a new game")
     parser.add_argument("--seed", type=int)
+    parser.add_argument("--encounter", help="encounter id for a new game, such as wolf_pack")
     parser.add_argument("--dm", action="store_true", help="switch this game to the DM view after joining")
     args = parser.parse_args()
     names: dict[str, str] = {}
     held: list[ServerMessage] = []  # messages before the first snapshot of the wanted view, which has the names
     async with connect(args.url) as socket:
-        first = Join(game_id=args.game) if args.game else NewGame(seed=args.seed)
+        first = Join(game_id=args.game) if args.game else NewGame(encounter=args.encounter, seed=args.seed)
         await socket.send(first.model_dump_json())
         if args.dm:
             await socket.send(SetView(debug=True).model_dump_json())

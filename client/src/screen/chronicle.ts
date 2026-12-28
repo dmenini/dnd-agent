@@ -40,6 +40,22 @@ function attackLine(
   );
 }
 
+/** The server nulls the start or the end cell for a party that did not see it. */
+function teleportLine(
+  event: Extract<Event, { type: 'teleported' }>,
+  nameOf: NameOf
+): string {
+  const name = nameOf(event.actor);
+  if (event.to !== null) {
+    return event.from_cell === null
+      ? STRINGS.chronicle.appears(name)
+      : STRINGS.chronicle.teleportsTo(name, event.to[0], event.to[1]);
+  }
+  return event.from_cell === null
+    ? STRINGS.chronicle.teleports(name)
+    : STRINGS.chronicle.vanishes(name);
+}
+
 /** A short mechanics line for an event, or null for bookkeeping events. */
 export function describeEvent(event: Event, nameOf: NameOf): string | null {
   switch (event.type) {
@@ -82,6 +98,20 @@ export function describeEvent(event: Event, nameOf: NameOf): string | null {
         nameOf(event.actor),
         event.action.replace(/_/g, ' ')
       );
+    case 'spell_cast':
+      return STRINGS.chronicle.castsSpell(
+        nameOf(event.actor),
+        event.spell.replace(/_/g, ' '),
+        event.slot
+      );
+    case 'pushed':
+      return STRINGS.chronicle.pushed(
+        nameOf(event.actor),
+        nameOf(event.by),
+        event.path.length * 5
+      );
+    case 'teleported':
+      return teleportLine(event, nameOf);
     case 'encounter_ended':
       return STRINGS.chronicle.fightEnds;
     default:
