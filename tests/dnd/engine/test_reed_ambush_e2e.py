@@ -3,7 +3,7 @@ import pytest
 from dnd.agents import BasicPolicy
 from dnd.content import ContentDB
 from dnd.engine import new_game
-from dnd.engine.events import EncounterEnded, Event
+from dnd.engine.events import ActionTaken, EncounterEnded, Event
 from dnd.server.session import Step, run_session
 
 
@@ -19,3 +19,5 @@ async def test_reed_ambush_plays_to_the_end(content: ContentDB, seed: int) -> No
     final = await run_session(state, dict.fromkeys(state.creatures, BasicPolicy()), emit)
     assert final.outcome is not None
     assert any(isinstance(event, EncounterEnded) for event in log)
+    hides = [event for event in log if isinstance(event, ActionTaken) and event.action == "hide"]
+    assert hides  # the policy hides while it closes in

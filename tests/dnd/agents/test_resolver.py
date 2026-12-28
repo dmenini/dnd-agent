@@ -491,3 +491,25 @@ async def test_ambiguous_target_question_keeps_bonus_and_reckless(
         AttackChoice(attack="greataxe", target=target, bonus=bonus, reckless=reckless)
         for target in ["wolf_1", "wolf_2"]
     ]
+
+
+REED_ROWS = ["############", "#..........#", "#,,........#", "#..........#", "############"]
+KESTREL_IN_REEDS = [("a", "kestrel", "character", "kestrel", (1, 2)), ("b", "wolf", "monster", "wolf", (9, 2))]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("text", ["I hide behind the reeds", "sneak away", "duck down", "conceal myself"])
+async def test_resolver_matches_hide_text(arena: Arena, text: str) -> None:
+    state, _ = arena(REED_ROWS, KESTREL_IN_REEDS, forced_rolls=HERO_FIRST)
+    assert state.pending is not None
+    view = party_view(state, "a")
+    result = await KeywordTextResolver().resolve(view, state.pending, text)
+    assert result == Matched(choice=SimpleChoice(type="hide", cost="bonus_action"))
+
+
+def test_choice_in_options_checks_simple_cost() -> None:
+    pending = PendingChoice(
+        actor="hero", kind="turn", options=[SimpleOption(type="hide", label="Hide (bonus action)", cost="bonus_action")]
+    )
+    assert choice_in_options(pending, SimpleChoice(type="hide", cost="bonus_action"))
+    assert not choice_in_options(pending, SimpleChoice(type="hide", cost="action"))

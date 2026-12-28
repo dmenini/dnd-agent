@@ -5447,6 +5447,23 @@
     "SimpleStep": {
       "additionalProperties": false,
       "properties": {
+        "cost": {
+          "anyOf": [
+            {
+              "enum": [
+                "action",
+                "bonus_action"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Dash, disengage and hide: \"bonus_action\" to use the bonus-action version the brief offers; otherwise null",
+          "title": "Cost"
+        },
         "kind": {
           "const": "simple",
           "default": "simple",
@@ -5460,6 +5477,7 @@
             "dash",
             "disengage",
             "dodge",
+            "hide",
             "stand_up"
           ],
           "title": "Type",
@@ -5468,7 +5486,8 @@
       },
       "required": [
         "kind",
-        "type"
+        "type",
+        "cost"
       ],
       "title": "SimpleStep",
       "type": "object"

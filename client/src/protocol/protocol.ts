@@ -1345,13 +1345,17 @@ export type Spell6 = string;
  */
 export type Targets4 = string[];
 /**
+ * Dash, disengage and hide: "bonus_action" to use the bonus-action version the brief offers; otherwise null
+ */
+export type Cost9 = "action" | "bonus_action" | null;
+/**
  * Step kind: a simple action
  */
 export type Kind9 = "simple";
 /**
  * Which simple action to take
  */
-export type Type91 = "dash" | "disengage" | "dodge" | "stand_up";
+export type Type91 = "dash" | "disengage" | "dodge" | "hide" | "stand_up";
 /**
  * Step kind: end the turn
  */
@@ -2143,6 +2147,7 @@ export interface CastStep {
   targets: Targets4;
 }
 export interface SimpleStep {
+  cost: Cost9;
   kind: Kind9;
   type: Type91;
 }

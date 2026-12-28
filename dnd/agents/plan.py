@@ -58,7 +58,12 @@ class CastStep(_Step):
 
 class SimpleStep(_Step):
     kind: Literal["simple"] = Field(default="simple", description="Step kind: a simple action")
-    type: Literal["dash", "disengage", "dodge", "stand_up"] = Field(description="Which simple action to take")
+    type: Literal["dash", "disengage", "dodge", "hide", "stand_up"] = Field(description="Which simple action to take")
+    cost: Literal["action", "bonus_action"] | None = Field(
+        default=None,
+        description='Dash, disengage and hide: "bonus_action" to use the bonus-action version the brief offers; '
+        "otherwise null",
+    )
 
 
 class EndTurnStep(_Step):

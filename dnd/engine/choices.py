@@ -153,6 +153,11 @@ class SimpleChoice(_Model):
     cost: Literal["action", "bonus_action"] = "action"
 
 
+def simple_choice_for(option: SimpleOption) -> SimpleChoice:
+    """The choice that takes `option`: a bonus-action option gives a bonus-action choice."""
+    return SimpleChoice(type=option.type, cost="bonus_action" if option.cost == "bonus_action" else "action")
+
+
 class OpportunityAttackChoice(_Model):
     type: Literal["opportunity_attack"] = "opportunity_attack"
     attack: str
