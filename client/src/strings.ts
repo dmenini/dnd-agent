@@ -5,6 +5,7 @@
  */
 export const STRINGS = {
   tableTitle: 'Tactical table',
+  skipEffects: 'Skip',
   hint: 'Choose an action below, or press its number',
   round: (round: number) => `Round ${round}`,
   someone: 'Someone',
@@ -25,6 +26,11 @@ export const STRINGS = {
     placeholder: 'Say or do something… ( / )',
     label: 'Say or do something',
     thinking: 'The Dungeon Master is thinking…'
+  },
+  sound: {
+    on: 'Sound on',
+    off: 'Sound off',
+    credits: 'Sound credits'
   },
   status: {
     connecting: 'Connecting to the table…',

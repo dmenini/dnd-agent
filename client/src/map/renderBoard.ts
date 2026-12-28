@@ -205,7 +205,7 @@ function drawFoe(token: SceneToken): Container {
   return container;
 }
 
-function drawToken(token: SceneToken): Container {
+export function drawToken(token: SceneToken): Container {
   const container = new Container();
   container.position.set(
     token.x * CELL_SIZE + CELL_SIZE / 2,
@@ -220,8 +220,35 @@ function drawToken(token: SceneToken): Container {
   return container;
 }
 
-/** Clears the stage and draws the scene: frame, then cells, then tokens. */
-export function renderBoard(stage: Container, scene: Scene): void {
+export interface BoardHandles {
+  tokens: Map<string, Container>;
+  effects: Container;
+}
+
+interface TokenBase {
+  x: number;
+  y: number;
+  alpha: number;
+}
+
+const tokenBases = new WeakMap<Container, TokenBase>();
+
+/** The cell position and alpha a token container returns to when no effect moves it. */
+export function baseOf(container: Container): TokenBase {
+  return (
+    tokenBases.get(container) ?? {
+      x: container.position.x,
+      y: container.position.y,
+      alpha: 1
+    }
+  );
+}
+
+/**
+ * Clears the stage and draws the scene: frame, then cells, then tokens, then an
+ * empty effects layer. Returns the handles an effect player animates.
+ */
+export function renderBoard(stage: Container, scene: Scene): BoardHandles {
   stage.removeChildren().forEach((child) => child.destroy({ children: true }));
   const size = boardPixelSize(scene.width, scene.height);
   const frame = new Graphics()
@@ -230,6 +257,19 @@ export function renderBoard(stage: Container, scene: Scene): void {
   const grid = new Container();
   grid.position.set(BOARD_PADDING, BOARD_PADDING);
   scene.cells.forEach((cell) => grid.addChild(drawCell(cell)));
-  scene.tokens.forEach((token) => grid.addChild(drawToken(token)));
+  const tokens = new Map<string, Container>();
+  scene.tokens.forEach((token) => {
+    const container = drawToken(token);
+    tokenBases.set(container, {
+      x: container.position.x,
+      y: container.position.y,
+      alpha: container.alpha
+    });
+    tokens.set(token.id, container);
+    grid.addChild(container);
+  });
+  const effects = new Container();
+  grid.addChild(effects);
   stage.addChild(frame, grid);
+  return { tokens, effects };
 }

@@ -4,7 +4,13 @@ import type { PartyView } from '../../../src/protocol/protocol';
 import MapBoard from '../../../src/components/MapBoard.vue';
 import { emptyOverlay, type Overlay } from '../../../src/map/overlay';
 import type { Chip } from '../../../src/screen/chips';
+import { sfx } from '../../../src/audio/sfx';
+import { applyFrame } from '../../../src/map/applyFrame';
+import { planGroup } from '../../../src/map/effects/planner';
+import type { EffectGroup } from '../../../src/map/effects/types';
 import { renderBoard } from '../../../src/map/renderBoard';
+import { STRINGS } from '../../../src/strings';
+import type { LiveEvents } from '../../../src/stores/GameStore';
 import { renderOverlay } from '../../../src/map/renderOverlay';
 
 const pixi = vi.hoisted(() => ({
@@ -12,7 +18,9 @@ const pixi = vi.hoisted(() => ({
     options?: object
   ) => Promise<undefined>,
   destroy: vi.fn(),
-  setScale: vi.fn()
+  setScale: vi.fn(),
+  tickerAdd: vi.fn(),
+  tickerRemove: vi.fn()
 }));
 
 vi.mock('pixi.js', () => ({
@@ -20,12 +28,20 @@ vi.mock('pixi.js', () => ({
     stage = { scale: { set: pixi.setScale }, position: { set: vi.fn() } };
     screen = { width: 0, height: 0 };
     resize = vi.fn();
+    ticker = { add: pixi.tickerAdd, remove: pixi.tickerRemove, deltaMS: 16 };
     canvas = document.createElement('canvas');
     init = vi.fn(async () => undefined);
     destroy = pixi.destroy;
   }
 }));
-vi.mock('../../../src/map/renderBoard', () => ({ renderBoard: vi.fn() }));
+vi.mock('../../../src/map/renderBoard', () => ({
+  renderBoard: vi.fn(() => ({ tokens: new Map(), effects: {} }))
+}));
+vi.mock('../../../src/audio/sfx', () => ({
+  sfx: { play: vi.fn(), stopAll: vi.fn() }
+}));
+vi.mock('../../../src/map/applyFrame', () => ({ applyFrame: vi.fn() }));
+vi.mock('../../../src/map/effects/planner', () => ({ planGroup: vi.fn() }));
 vi.mock('../../../src/map/renderOverlay', () => ({ renderOverlay: vi.fn() }));
 
 function makeView(width: number): PartyView {
@@ -267,5 +283,199 @@ it('MapBoard_takes_focus_back_when_the_popover_closes', async () => {
   await wrapper.setProps({ popover: null });
   await flushPromises();
   expect(document.activeElement).toBe(wrapper.element);
+  wrapper.unmount();
+});
+
+const BLINK_MS = 400;
+
+function blinkGroup(target: string): EffectGroup {
+  return {
+    steps: [
+      {
+        kind: 'blink',
+        durationMs: BLINK_MS,
+        target,
+        at: [1, 1],
+        color: 1,
+        voice: null
+      }
+    ],
+    starts: {}
+  };
+}
+
+function liveEntry(seq: number, before: PartyView | null): LiveEvents {
+  return { seq, events: [], before };
+}
+
+function tickOnce(): void {
+  const callback = pixi.tickerAdd.mock.calls.at(-1)![0] as (ticker: {
+    deltaMS: number;
+  }) => void;
+  callback({ deltaMS: 16 });
+}
+
+function lastFrameApplied() {
+  return vi.mocked(applyFrame).mock.calls.at(-1)![1];
+}
+
+it('MapBoard_plans_and_plays_every_new_live_events_entry_in_order', async () => {
+  vi.mocked(planGroup).mockClear();
+  vi.mocked(planGroup).mockImplementation((events, before) =>
+    blinkGroup(`w${before!.round}`)
+  );
+  vi.mocked(applyFrame).mockClear();
+  const wrapper = await mountBoard(makeView(5));
+  const first = { ...makeView(5), round: 1 } as PartyView;
+  const second = { ...makeView(5), round: 2 } as PartyView;
+  await wrapper.setProps({
+    liveEvents: [liveEntry(1, first), liveEntry(2, second)]
+  });
+  expect(vi.mocked(planGroup).mock.calls.map((call) => call[1].round)).toEqual([
+    1, 2
+  ]);
+  tickOnce();
+  expect(lastFrameApplied()).not.toBeNull();
+  await wrapper.setProps({
+    liveEvents: [liveEntry(1, first), liveEntry(2, second), liveEntry(3, first)]
+  });
+  expect(planGroup).toHaveBeenCalledTimes(3);
+});
+
+it('MapBoard_keeps_the_overlay_and_poses_when_the_view_changes_mid_effect', async () => {
+  vi.mocked(planGroup).mockReset();
+  vi.mocked(planGroup).mockReturnValue(blinkGroup('wolf_1'));
+  vi.mocked(applyFrame).mockClear();
+  const wrapper = await mountBoard(makeView(5));
+  await wrapper.setProps({ liveEvents: [liveEntry(1, makeView(5))] });
+  tickOnce();
+  const frame = lastFrameApplied();
+  expect(frame).not.toBeNull();
+  vi.mocked(applyFrame).mockClear();
+  vi.mocked(renderOverlay).mockClear();
+  const handles = { tokens: new Map(), effects: {} };
+  vi.mocked(renderBoard).mockReturnValueOnce(handles as never);
+  await wrapper.setProps({ view: makeView(6) });
+  await flushPromises();
+  expect(renderOverlay).toHaveBeenCalledTimes(1);
+  expect(vi.mocked(applyFrame)).toHaveBeenCalledWith(handles, frame);
+});
+
+it('MapBoard_shows_a_skip_button_only_while_busy_and_skip_applies_a_null_frame', async () => {
+  vi.mocked(planGroup).mockReset();
+  vi.mocked(planGroup).mockReturnValue(blinkGroup('wolf_1'));
+  const wrapper = await mountBoard(makeView(5));
+  expect(wrapper.find('[data-test="skip-effects"]').exists()).toBe(false);
+  await wrapper.setProps({ liveEvents: [liveEntry(1, makeView(5))] });
+  const button = wrapper.find('[data-test="skip-effects"]');
+  expect(button.text()).toBe(STRINGS.skipEffects);
+  vi.mocked(applyFrame).mockClear();
+  await button.trigger('click');
+  expect(wrapper.emitted('cellClick')).toBeUndefined();
+  expect(lastFrameApplied()).toBeNull();
+  expect(wrapper.find('[data-test="skip-effects"]').exists()).toBe(false);
+});
+
+it('MapBoard_removes_the_ticker_callback_on_unmount', async () => {
+  pixi.tickerAdd.mockClear();
+  pixi.tickerRemove.mockClear();
+  const wrapper = await mountBoard(makeView(5));
+  const callback = pixi.tickerAdd.mock.calls[0]![0];
+  wrapper.unmount();
+  expect(pixi.tickerRemove).toHaveBeenCalledWith(callback);
+});
+
+it('MapBoard_ignores_live_events_while_the_view_is_null', async () => {
+  vi.mocked(planGroup).mockReset();
+  const wrapper = await mountBoard(null);
+  await wrapper.setProps({ liveEvents: [liveEntry(1, makeView(5))] });
+  expect(planGroup).not.toHaveBeenCalled();
+  await wrapper.setProps({ view: makeView(5) });
+  await flushPromises();
+  expect(planGroup).not.toHaveBeenCalled();
+});
+
+it('MapBoard_stops_the_effects_when_the_ticker_callback_throws', async () => {
+  vi.mocked(planGroup).mockReset();
+  vi.mocked(planGroup).mockReturnValue(blinkGroup('wolf_1'));
+  const wrapper = await mountBoard(makeView(5));
+  await wrapper.setProps({ liveEvents: [liveEntry(1, makeView(5))] });
+  vi.mocked(applyFrame).mockReset();
+  const failure = new Error('boom');
+  vi.mocked(applyFrame).mockImplementationOnce(() => {
+    throw failure;
+  });
+  const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  tickOnce();
+  await flushPromises();
+  expect(logged).toHaveBeenCalledWith(expect.any(String), failure);
+  logged.mockRestore();
+  expect(lastFrameApplied()).toBeNull();
+  expect(wrapper.find('[data-test="skip-effects"]').exists()).toBe(false);
+});
+
+it('MapBoard_does_not_apply_a_frame_on_an_idle_tick', async () => {
+  vi.mocked(planGroup).mockReset();
+  await mountBoard(makeView(5));
+  vi.mocked(applyFrame).mockClear();
+  tickOnce();
+  expect(applyFrame).not.toHaveBeenCalled();
+});
+
+it('MapBoard_takes_focus_back_when_skip_removes_the_focused_button', async () => {
+  vi.mocked(planGroup).mockReset();
+  vi.mocked(planGroup).mockReturnValue(blinkGroup('wolf_1'));
+  const wrapper = mount(MapBoard, {
+    props: { view: makeView(5) },
+    attachTo: document.body
+  });
+  await flushPromises();
+  await wrapper.setProps({ liveEvents: [liveEntry(1, makeView(5))] });
+  const button = wrapper.find('[data-test="skip-effects"]');
+  (button.element as HTMLButtonElement).focus();
+  expect(document.activeElement).toBe(button.element);
+  await button.trigger('click');
+  await flushPromises();
+  expect(document.activeElement).toBe(wrapper.element);
+  wrapper.unmount();
+});
+
+it('MapBoard_plays_the_sound_of_a_step_when_it_starts', async () => {
+  vi.mocked(planGroup).mockReset();
+  vi.mocked(planGroup).mockReturnValue(blinkGroup('wolf_1'));
+  vi.mocked(sfx.play).mockClear();
+  const wrapper = await mountBoard(makeView(5));
+  await wrapper.setProps({ liveEvents: [liveEntry(1, makeView(5))] });
+  expect(sfx.play).not.toHaveBeenCalled();
+  tickOnce();
+  expect(sfx.play).toHaveBeenCalledExactlyOnceWith('heal');
+  wrapper.unmount();
+});
+
+it('MapBoard_skip_stops_the_running_sounds', async () => {
+  vi.mocked(planGroup).mockReset();
+  vi.mocked(planGroup).mockReturnValue(blinkGroup('wolf_1'));
+  vi.mocked(sfx.stopAll).mockClear();
+  const wrapper = await mountBoard(makeView(5));
+  await wrapper.setProps({ liveEvents: [liveEntry(1, makeView(5))] });
+  await wrapper.get('[data-test="skip-effects"]').trigger('click');
+  expect(sfx.stopAll).toHaveBeenCalledTimes(1);
+  wrapper.unmount();
+});
+
+it('MapBoard_reports_when_the_effects_start_and_stop', async () => {
+  vi.mocked(planGroup).mockReset();
+  vi.mocked(planGroup).mockReturnValue(blinkGroup('wolf_1'));
+  const wrapper = await mountBoard(makeView(5));
+  await wrapper.setProps({ liveEvents: [liveEntry(1, makeView(5))] });
+  tickOnce();
+  await flushPromises();
+  expect(wrapper.emitted('effectsChange')).toEqual([[true]]);
+  const callback = pixi.tickerAdd.mock.calls.at(-1)![0] as (ticker: {
+    deltaMS: number;
+  }) => void;
+  callback({ deltaMS: BLINK_MS * 2 });
+  await flushPromises();
+  expect(wrapper.emitted('effectsChange')).toEqual([[true], [false]]);
   wrapper.unmount();
 });

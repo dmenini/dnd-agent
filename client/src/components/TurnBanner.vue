@@ -11,7 +11,10 @@ defineEmits<{ endTurn: []; newFight: [] }>();
 </script>
 
 <template>
-  <section class="banner" :class="`wash-${model.tone}`">
+  <section
+    class="banner"
+    :class="[`wash-${model.tone}`, { reveal: model.reveal }]"
+  >
     <TokenMedallion
       v-if="model.initial !== null"
       :side="model.tone === 'foe' ? 'foe' : 'hero'"
@@ -132,6 +135,38 @@ defineEmits<{ endTurn: []; newFight: [] }>();
 }
 .dots i:nth-child(3) {
   animation-delay: 0.4s;
+}
+.reveal {
+  animation: reveal 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.reveal .title {
+  animation: reveal-title 900ms ease-out both;
+}
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes reveal-title {
+  from {
+    letter-spacing: 0.25em;
+    opacity: 0;
+  }
+  to {
+    letter-spacing: normal;
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reveal,
+  .reveal .title {
+    animation: none;
+  }
 }
 @keyframes fade {
   0%,

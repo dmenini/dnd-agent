@@ -26,6 +26,8 @@ export interface BannerModel {
   showDots: boolean;
   canEndTurn: boolean;
   canStartNewFight: boolean;
+  /** Play the entrance animation: set for the outcome banner. */
+  reveal: boolean;
 }
 
 function banner(
@@ -45,20 +47,23 @@ function banner(
     showDots: false,
     canEndTurn: false,
     canStartNewFight: false,
+    reveal: false,
     ...rest
   };
 }
 
 function outcomeBanner(view: PartyView): BannerModel {
   const outcome = view.outcome!;
-  const title =
+  const won = outcome.winner === view.party;
+  const [tone, title] =
     outcome.result === 'disengaged'
-      ? STRINGS.banner.breaksOff
-      : outcome.winner === view.party
-        ? STRINGS.banner.victory
-        : STRINGS.banner.defeat;
-  return banner('plain', null, title, STRINGS.round(outcome.round), {
-    canStartNewFight: true
+      ? (['plain', STRINGS.banner.breaksOff] as const)
+      : won
+        ? (['verd', STRINGS.banner.victory] as const)
+        : (['ember', STRINGS.banner.defeat] as const);
+  return banner(tone, null, title, STRINGS.round(outcome.round), {
+    canStartNewFight: true,
+    reveal: true
   });
 }
 

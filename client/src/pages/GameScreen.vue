@@ -37,6 +37,8 @@ const sheetHeroId = ref<string | null>(null);
 const chatInput = ref<InstanceType<typeof ChatInput> | null>(null);
 
 const view = computed(() => store.view);
+const boardRef = ref<InstanceType<typeof MapBoard> | null>(null);
+
 const nameOf = computed(() =>
   view.value ? nameLookup(view.value) : (id: string) => id
 );
@@ -64,7 +66,7 @@ const cast = useCastFlow({
   pending: openPending,
   promptId: computed(() => store.prompt?.promptId ?? null),
   nameOf,
-  choose: (choice) => store.choose(choice),
+  choose: sendChoice,
   lastError: computed(() => store.lastError)
 });
 const hintItems = computed<readonly string[]>(() => {
@@ -92,11 +94,20 @@ const board = useBoardInteraction({
   foeChips,
   nameOf,
   store,
-  choose: (choice) => store.choose(choice),
+  choose: sendChoice,
   cast
 });
+// The board still plays the last effects: the outcome banner waits for them.
+const boardBusy = ref(false);
 const banner = computed(() =>
-  view.value ? buildBanner(view.value, cast.casting.value) : null
+  view.value
+    ? buildBanner(
+        boardBusy.value && view.value.outcome
+          ? { ...view.value, outcome: null }
+          : view.value,
+        cast.casting.value
+      )
+    : null
 );
 const initiative = computed(() =>
   view.value ? buildInitiative(view.value) : []
@@ -144,8 +155,21 @@ watch(
   { immediate: true }
 );
 
+/** Sending an answer ends the rest of the effect queue at once. */
+function sendChoice(choice: Choice): boolean {
+  boardRef.value?.skipEffects();
+  return store.choose(choice);
+}
+
 function choose(choice: Choice): void {
-  store.choose(choice);
+  sendChoice(choice);
+}
+
+function sendText(text: string): void {
+  if (store.prompt) {
+    boardRef.value?.skipEffects();
+  }
+  store.say(text);
 }
 
 function startNewFight(): void {
@@ -290,7 +314,9 @@ onBeforeUnmount(() => {
         <div v-else class="banner-placeholder"></div>
         <div class="boardwrap">
           <MapBoard
+            ref="boardRef"
             :view="view"
+            :live-events="store.liveEvents"
             :overlay="board.overlay.value"
             :label="board.label.value"
             :popover="board.popover.value"
@@ -301,6 +327,7 @@ onBeforeUnmount(() => {
             @board-focus="board.onBoardFocus"
             @pick="board.onPick"
             @close-popover="board.onClosePopover"
+            @effects-change="boardBusy = $event"
           />
         </div>
         <p class="hint">
@@ -338,7 +365,7 @@ onBeforeUnmount(() => {
             ref="chatInput"
             :busy="store.chatBusy"
             :accepted="store.acceptedSay"
-            @send="(text) => store.say(text)"
+            @send="sendText"
             @leave="focusBoard"
           />
         </div>

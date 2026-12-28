@@ -48,6 +48,14 @@ colors:
   parted-rule: "#8d949a"
   primary-hover: "#a65d32"
   primary-pressed: "#844724"
+  fx-damage: "#e5483a"
+  fx-heal: "#f2d04a"
+  fx-neutral: "#d8d0c2"
+  fx-fire: "#f08a3c"
+  fx-cold: "#7fc4e8"
+  fx-lightning: "#f5e66a"
+  fx-radiant: "#fff2b0"
+  fx-necrotic: "#8a5fb0"
 typography:
   display-title:
     fontFamily: "Marcellus, serif"

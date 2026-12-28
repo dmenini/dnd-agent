@@ -43,17 +43,30 @@ class BasicPolicy:
         if prepared is not None:
             return prepared
 
-        attacks = [option for option in pending.options if isinstance(option, AttackOption)]
-        for option in sorted(attacks, key=lambda option: option.cost != "action"):  # the action attack comes first
-            targets = [enemy for enemy in enemies if enemy.id in option.targets]
-            if targets:
-                target = min(targets, key=lambda enemy: (distance_ft(actor.position, enemy.position), enemy.id))
-                return AttackChoice(
-                    attack=option.attack,
-                    target=target.id,
-                    bonus=option.cost == "bonus_action",
-                    reckless=option.reckless and self._healthy(actor),
-                )
+        attacks = [
+            (option, enemy)
+            for option in pending.options
+            if isinstance(option, AttackOption)
+            for enemy in enemies
+            if enemy.id in option.targets
+        ]
+        if attacks:
+            # A downed enemy only after every enemy that is still up; then the action attack before the bonus attack.
+            option, target = min(
+                attacks,
+                key=lambda pair: (
+                    pair[1].health == "down",
+                    pair[0].cost != "action",
+                    distance_ft(actor.position, pair[1].position),
+                    pair[1].id,
+                ),
+            )
+            return AttackChoice(
+                attack=option.attack,
+                target=target.id,
+                bonus=option.cost == "bonus_action",
+                reckless=option.reckless and self._healthy(actor),
+            )
 
         move = next((option for option in pending.options if isinstance(option, MoveOption)), None)
         goal = self._goal(actor, enemies, view)

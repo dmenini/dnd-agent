@@ -259,6 +259,16 @@ def torva_game(arena: Arena) -> TorvaGame:
     return build
 
 
+def _two_foes(arena: Arena) -> GameState:
+    members = [
+        ("a", "hero", "character", "aria", (3, 2)),
+        ("b", "bram", "character", "aria", (4, 2)),
+        ("b", "cora", "character", "aria", (4, 3)),
+    ]
+    state, _ = arena(ROWS, members, forced_rolls=[20, 1, 1])
+    return state
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("wolf_at", "expected"),
@@ -309,3 +319,34 @@ async def test_policy_takes_a_bonus_attack(torva_game: TorvaGame) -> None:
     assert isinstance(action_attack, AttackChoice)
     state, _ = apply(state, action_attack)
     assert await _decide(state) == AttackChoice(attack="greataxe", target="wolf", bonus=True)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("downed", "target"),
+    [(["bram"], "cora"), (["bram", "cora"], "bram")],
+    ids=["a_standing_target_first", "nearest_when_all_are_down"],
+)
+async def test_policy_attacks_a_downed_target_only_when_no_other_is_up(
+    arena: Arena, downed: list[str], target: str
+) -> None:
+    state = _two_foes(arena)
+    for creature_id in downed:
+        state.creatures[creature_id].hp = 0
+    choice = await _decide(state)
+    assert isinstance(choice, AttackChoice)
+    assert choice.target == target
+
+
+@pytest.mark.asyncio
+async def test_policy_looks_at_every_attack_for_a_standing_target(arena: Arena) -> None:
+    # The scimitar reaches only the downed hero. The crossbow reaches the hero who is still up.
+    members = [
+        ("b", "bandit", "monster", "bandit", (3, 2)),
+        ("a", "aria", "character", "aria", (4, 2)),
+        ("a", "bram", "character", "aria", (9, 2)),
+    ]
+    state, _ = arena(ROWS, members, forced_rolls=[20, 1, 1])
+    state.creatures["aria"].hp = 0
+    choice = await _decide(state)
+    assert choice == AttackChoice(attack="light_crossbow", target="bram")

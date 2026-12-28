@@ -156,7 +156,10 @@ def party_view(state: GameState, party: str, *, debug: bool = False) -> PartyVie
     """Build the view for one party. The state is never mutated: derived stats roll no dice."""
     grid = state.grid
     floor = [(x, y) for y in range(grid.height) for x in range(grid.width) if grid.is_floor((x, y))]
-    visible = floor if debug else [cell for cell in floor if sees(state, party, cell)]
+    # A won or lost fight ends the fog: nobody conscious may be left to see, yet the board should stay readable.
+    # A fight that breaks off has no winner and keeps the fog.
+    over = state.outcome is not None and state.outcome.winner is not None
+    visible = floor if debug or over else [cell for cell in floor if sees(state, party, cell)]
     visible_set = set(visible)
 
     creatures = [

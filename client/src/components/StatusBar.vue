@@ -2,6 +2,7 @@
 import { STRINGS } from '../strings';
 import type { SocketStatus } from '../services/GameSocket';
 import InfoPill from './ui/InfoPill.vue';
+import SoundToggle from './SoundToggle.vue';
 
 defineProps<{
   status: SocketStatus;
@@ -24,6 +25,7 @@ defineProps<{
       data-test="error"
       >{{ error.code }}: {{ error.message }}</InfoPill
     >
+    <SoundToggle />
   </div>
 </template>
 

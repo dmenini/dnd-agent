@@ -102,15 +102,16 @@ it('buildBanner_shows_a_hero_reaction', () => {
 });
 
 it.each([
-  ['victory', 'heroes', 'Victory'],
-  ['victory', 'wolves', 'Defeat'],
-  ['disengaged', null, 'The fight breaks off']
+  ['victory', 'heroes', 'Victory', 'verd'],
+  ['victory', 'wolves', 'Defeat', 'ember'],
+  ['disengaged', null, 'The fight breaks off', 'plain']
 ] as const)(
   'buildBanner_shows_outcome_%s_won_by_%s_as_%s',
-  (result, winner, title) => {
+  (result, winner, title, tone) => {
     const view = heroTurnView({ outcome: { result, winner, round: 4 } });
     expect(buildBanner(view)).toMatchObject({
-      tone: 'plain',
+      tone,
+      reveal: true,
       initial: null,
       title,
       subtitle: 'Round 4',

@@ -22,6 +22,17 @@ import {
 export const GAME_ID_STORAGE_KEY = 'dnd.gameId';
 export const DEFAULT_WS_URL = 'ws://127.0.0.1:8000/ws';
 
+export type GameEvent = Extract<
+  ServerMessage,
+  { type: 'events' }
+>['events'][number];
+export interface LiveEvents {
+  seq: number;
+  events: GameEvent[];
+  before: PartyView | null;
+}
+const LIVE_EVENTS_KEPT = 32;
+
 export type LogEntry = Log['entries'][number];
 export type Cell = [number, number];
 export type Route = Cell[];
@@ -76,6 +87,7 @@ export function createGameStore(
     const gameId = ref<string | null>(readStoredGameId());
     const view = ref<PartyView | null>(null);
     const log = ref<LogEntry[]>([]);
+    const liveEvents = ref<LiveEvents[]>([]);
     const prompt = ref<GamePrompt | null>(null);
     const movePreview = ref<MovePreviewMessage | null>(null);
     const npcPlan = ref<NpcPlan | null>(null);
@@ -132,6 +144,18 @@ export function createGameStore(
             type: 'events',
             events: eventsMessage.events
           } as LogEntry);
+          // The snapshot follows the events, so the view is still the old one.
+          liveEvents.value.push({
+            seq: (liveEvents.value.at(-1)?.seq ?? 0) + 1,
+            events: eventsMessage.events,
+            before: view.value
+          });
+          if (liveEvents.value.length > LIVE_EVENTS_KEPT) {
+            liveEvents.value.splice(
+              0,
+              liveEvents.value.length - LIVE_EVENTS_KEPT
+            );
+          }
           break;
         }
         case 'narration': {
@@ -300,6 +324,7 @@ export function createGameStore(
       gameId,
       view,
       log,
+      liveEvents,
       prompt,
       movePreview,
       previewFailures,

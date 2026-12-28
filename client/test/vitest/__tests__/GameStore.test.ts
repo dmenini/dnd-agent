@@ -12,6 +12,7 @@ import {
   GAME_ID_STORAGE_KEY,
   type GameSocketLike
 } from '../../../src/stores/GameStore';
+import { makeView } from '../factories';
 
 const PENDING = {
   actor: 'hero',
@@ -421,4 +422,36 @@ it('answer ignores an unknown answer index', () => {
   receive(prompt(5));
   store.answer(QUESTION, 7, 5);
   expect(sent).toEqual([]);
+});
+
+it('GameStore_pushes_live_events_with_the_previous_view_and_a_rising_seq', () => {
+  const { store, receive } = setup();
+  const first = makeView({ round: 1 });
+  const second = makeView({ round: 2 });
+  receive({ type: 'events', events: [] });
+  receive({ type: 'snapshot', view: first } as ServerMessage);
+  receive({ type: 'events', events: [] });
+  receive({ type: 'snapshot', view: second } as ServerMessage);
+  expect(store.liveEvents.map((entry) => entry.seq)).toEqual([1, 2]);
+  expect(store.liveEvents[0]!.before).toBeNull();
+  expect(store.liveEvents[1]!.before).toEqual(first);
+});
+
+it('GameStore_keeps_only_the_last_32_live_events', () => {
+  const { store, receive } = setup();
+  for (let index = 0; index < 40; index += 1) {
+    receive({ type: 'events', events: [] });
+  }
+  expect(store.liveEvents).toHaveLength(32);
+  expect(store.liveEvents[0]!.seq).toBe(9);
+  expect(store.liveEvents[31]!.seq).toBe(40);
+});
+
+it('GameStore_does_not_push_live_events_for_a_log_message', () => {
+  const { store, receive } = setup();
+  receive({
+    type: 'log',
+    entries: [{ type: 'events', events: [] }]
+  } as ServerMessage);
+  expect(store.liveEvents).toEqual([]);
 });

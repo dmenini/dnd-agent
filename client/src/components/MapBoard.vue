@@ -16,12 +16,20 @@ import {
   type BoardTransform
 } from '../map/hitTest';
 import { emptyOverlay, type Overlay } from '../map/overlay';
-import { renderBoard } from '../map/renderBoard';
+import { applyFrame } from '../map/applyFrame';
+import { cueFor } from '../audio/cueFor';
+import { sfx } from '../audio/sfx';
+import { planGroup } from '../map/effects/planner';
+import { EffectPlayer } from '../map/effects/player';
+import type { Frame } from '../map/effects/types';
+import { renderBoard, type BoardHandles } from '../map/renderBoard';
 import { renderOverlay } from '../map/renderOverlay';
 import { buildScene, type Scene } from '../map/scene';
 import { colorOf } from '../map/theme';
 import type { Cell, Choice, PartyView } from '../protocol/protocol';
 import type { Chip } from '../screen/chips';
+import { STRINGS } from '../strings';
+import type { LiveEvents } from '../stores/GameStore';
 import FoePopover from './FoePopover.vue';
 
 export interface BoardPopover {
@@ -36,8 +44,14 @@ const props = withDefaults(
     overlay?: Overlay;
     label?: string | null;
     popover?: BoardPopover | null;
+    liveEvents?: LiveEvents[];
   }>(),
-  { overlay: () => emptyOverlay, label: null, popover: null }
+  {
+    overlay: () => emptyOverlay,
+    label: null,
+    popover: null,
+    liveEvents: () => []
+  }
 );
 const emit = defineEmits<{
   hover: [cell: Cell | null];
@@ -47,6 +61,7 @@ const emit = defineEmits<{
   boardFocus: [focused: boolean];
   pick: [choice: Choice];
   closePopover: [];
+  effectsChange: [busy: boolean];
 }>();
 
 const root = ref<HTMLDivElement | null>(null);
@@ -56,15 +71,93 @@ let app: Application | null = null;
 let resizeObserver: ResizeObserver | null = null;
 let currentScene: Scene | null = null;
 const currentTransform = ref<BoardTransform | null>(null);
+const player = new EffectPlayer({
+  onStepStart: (step) => {
+    const cue = cueFor(step);
+    if (cue) {
+      sfx.play(cue);
+    }
+  },
+  onSkip: () => sfx.stopAll()
+});
+// The player's `busy` getter is not reactive, so the template reads this mirror.
+const effectsBusy = ref(false);
+watch(effectsBusy, (busy) => emit('effectsChange', busy));
+let handles: BoardHandles | null = null;
+let lastFrame: Frame | null = null;
+let handledSeq = props.liveEvents.at(-1)?.seq ?? 0;
+let tickerCallback: ((ticker: { deltaMS: number }) => void) | null = null;
 
 function draw(): void {
   if (!app || !props.view) {
     return;
   }
   currentScene = buildScene(props.view);
-  renderBoard(app.stage, currentScene);
+  handles = renderBoard(app.stage, currentScene);
   renderOverlay(app.stage, props.overlay);
+  // A snapshot that lands mid-effect keeps the poses.
+  if (lastFrame) {
+    applyFrame(handles, lastFrame);
+  }
   fit();
+}
+
+function tick(deltaMs: number): void {
+  if (!handles) {
+    return;
+  }
+  try {
+    const frame = player.tick(deltaMs);
+    if (frame) {
+      applyFrame(handles, frame);
+      lastFrame = frame;
+    }
+  } catch (error) {
+    console.error('Board effects failed and were skipped', error);
+    skipEffects();
+  }
+  effectsBusy.value = player.busy;
+}
+
+function skipEffects(): void {
+  player.skip();
+  lastFrame = null;
+  if (handles) {
+    applyFrame(handles, null);
+  }
+  effectsBusy.value = false;
+  // The Skip button vanishes with the effects: keep keyboard focus on the board.
+  void nextTick(() => {
+    if (document.activeElement === document.body) {
+      root.value?.focus();
+    }
+  });
+}
+
+defineExpose({ skipEffects });
+
+function playLiveEvents(): void {
+  const newer = props.liveEvents.filter((entry) => entry.seq > handledSeq);
+  if (newer.length === 0) {
+    return;
+  }
+  handledSeq = newer[newer.length - 1]!.seq;
+  const view = props.view;
+  if (!app || !view) {
+    return;
+  }
+  const reducedMotion =
+    window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false;
+  for (const entry of newer) {
+    if (!entry.before) {
+      continue;
+    }
+    const group = planGroup(entry.events, entry.before, { reducedMotion });
+    if (group) {
+      player.enqueue(group);
+    }
+  }
+  effectsBusy.value = player.busy;
 }
 
 function fit(): void {
@@ -186,6 +279,8 @@ onMounted(async () => {
   host.appendChild(pixiApp.canvas);
   resizeObserver = new ResizeObserver(fit);
   resizeObserver.observe(host);
+  tickerCallback = (ticker) => tick(ticker.deltaMS);
+  pixiApp.ticker.add(tickerCallback);
   draw();
 });
 
@@ -202,6 +297,7 @@ watch(
   }
 );
 watch(() => props.view, draw);
+watch(() => props.liveEvents.at(-1)?.seq, playLiveEvents);
 watch(
   () => props.overlay,
   (overlay) => {
@@ -213,6 +309,10 @@ watch(
 
 onBeforeUnmount(() => {
   resizeObserver?.disconnect();
+  if (app && tickerCallback) {
+    app.ticker.remove(tickerCallback);
+  }
+  tickerCallback = null;
   app?.destroy(true);
   app = null;
 });
@@ -241,6 +341,16 @@ onBeforeUnmount(() => {
     >
       {{ label }}
     </div>
+    <button
+      v-if="effectsBusy"
+      type="button"
+      class="skip-effects"
+      data-test="skip-effects"
+      @click.stop="skipEffects"
+      @pointermove.stop
+    >
+      {{ STRINGS.skipEffects }}
+    </button>
     <div
       v-if="popover && popoverStyle"
       class="popover-slot"
@@ -285,6 +395,21 @@ onBeforeUnmount(() => {
   font-size: 12px;
   white-space: nowrap;
   pointer-events: none;
+}
+
+.skip-effects {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 3;
+  padding: 3px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  background: var(--color-ground);
+  color: var(--color-text);
+  font-family: var(--font-display);
+  font-size: 12px;
+  cursor: pointer;
 }
 
 .popover-slot {
