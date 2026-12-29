@@ -5,10 +5,13 @@ from pathlib import Path
 
 import uvicorn
 
+from dnd.agents.dm.agent import DmSettings, StrandsDm
+from dnd.agents.dm.brain import DmBrain
 from dnd.agents.llm import NpcLlmSettings, StrandsPlanner, StrandsTextResolver, TextResolverSettings
 from dnd.agents.resolver import FallbackResolver, KeywordTextResolver, TextResolver
 from dnd.content import default_content
 from dnd.server.app import create_app
+from dnd.server.campaigns import CampaignRegistry
 from dnd.server.games import GameRegistry, NpcFactory, basic_npcs, llm_npcs
 
 STATIC_DIR = Path("web/dist")
@@ -38,11 +41,12 @@ def main() -> None:
     if args.npc == "llm":
         resolver = FallbackResolver(StrandsTextResolver(TextResolverSettings()), resolver)
     allow_dm_view = args.allow_dm_view or args.debug_view  # a game that starts in the DM view may return to it
-    registry = GameRegistry(
-        default_content(), npcs, resolver=resolver, debug_view=args.debug_view, allow_dm_view=allow_dm_view
-    )
+    content = default_content()
+    registry = GameRegistry(content, npcs, resolver=resolver, debug_view=args.debug_view, allow_dm_view=allow_dm_view)
+    brain: DmBrain | None = StrandsDm(DmSettings()) if args.npc == "llm" else None
     allowed_origins = build_allowed_origins(args.port, args.allow_origin)
-    uvicorn.run(create_app(registry, STATIC_DIR, allowed_origins), host=args.host, port=args.port)
+    app = create_app(registry, STATIC_DIR, allowed_origins, campaigns=CampaignRegistry(content), brain=brain)
+    uvicorn.run(app, host=args.host, port=args.port)
 
 
 if __name__ == "__main__":

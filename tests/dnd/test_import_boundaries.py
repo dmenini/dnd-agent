@@ -42,13 +42,14 @@ def test_package_does_not_import(package: str, forbidden: tuple[str, ...]) -> No
     assert not _violations(_imported_modules(REPO_ROOT / package, REPO_ROOT), forbidden)
 
 
-def test_only_llm_module_imports_strands() -> None:
+def test_only_llm_module_and_dm_package_import_strands() -> None:
     importers = {
         source_file.relative_to(REPO_ROOT).as_posix()
         for source_file in (REPO_ROOT / "dnd").rglob("*.py")
         if _violations(_file_imports(source_file, REPO_ROOT), ("strands",))
     }
-    assert importers == {"dnd/agents/llm.py"}
+    assert "dnd/agents/llm.py" in importers
+    assert all(path == "dnd/agents/llm.py" or path.startswith("dnd/agents/dm/") for path in importers)
 
 
 @pytest.mark.parametrize(

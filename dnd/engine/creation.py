@@ -44,6 +44,15 @@ class IllegalAnswer(ValueError):  # noqa: N818
     """Raised when an answer does not fit the current step."""
 
 
+class CampaignError(Exception):
+    """A campaign refusal with a protocol `code`. It is not an `IllegalAnswer`: no answer was wrong."""
+
+    def __init__(self, code: Literal["no_campaign", "party_full", "bad_campaign"], message: str) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
 class StepOption(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 

@@ -23,6 +23,7 @@ from dnd.content import Cell, ContentDB
 from dnd.engine import IncompatibleSave, SaveFile, new_game, party_events, party_view, preview_move, replay, save_game
 from dnd.engine.choices import Choice, IllegalChoice, PendingChoice
 from dnd.engine.events import Event
+from dnd.engine.heroes import Hero
 from dnd.engine.movement import MovePreview
 from dnd.engine.setup import check_heroes
 from dnd.engine.state import Creature, GameState
@@ -432,12 +433,24 @@ class GameRegistry:
         self._allow_dm_view = allow_dm_view
         self._games: dict[str, Game] = {}
 
-    def create(self, encounter: str | None = None, seed: int | None = None) -> Game:
+    @property
+    def allow_dm_view(self) -> bool:
+        return self._allow_dm_view
+
+    def create(
+        self, encounter: str | None = None, seed: int | None = None, *, heroes: Sequence[Hero] | None = None
+    ) -> Game:
+        """Start a game. With `heroes` they play the `HERO_PARTY` of the encounter."""
         chosen_encounter = encounter or DEFAULT_ENCOUNTER
         if chosen_encounter not in self.content.encounters:
             raise GameError("bad_message", f"unknown encounter {chosen_encounter}")
         chosen_seed = secrets.randbelow(2**31) if seed is None else seed
-        state, events = new_game(self.content, chosen_encounter, chosen_seed)
+        hero_party = HERO_PARTY if heroes is not None else None
+        try:
+            check_heroes(self.content, self.content.encounters[chosen_encounter], heroes, hero_party)
+        except ValueError as error:
+            raise GameError("bad_message", str(error)) from error
+        state, events = new_game(self.content, chosen_encounter, chosen_seed, heroes=heroes, hero_party=hero_party)
         return self._start(state, [], events)
 
     def load(self, save: SaveFile) -> Game:

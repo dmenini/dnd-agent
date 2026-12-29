@@ -50,6 +50,18 @@ SYSTEM_PROMPT_PATH = Path(__file__).parent / "prompts" / "npc_system.md"
 RESOLVER_PROMPT_PATH = Path(__file__).parent / "prompts" / "resolver_system.md"
 
 
+def build_bedrock_model(
+    model_id: str, region: str, max_tokens: int, effort: Literal["low", "medium", "high"] | None = None
+) -> BedrockModel:
+    """A Bedrock model; `effort`, when set, goes into the request as `output_config`."""
+    extra_fields: dict[str, Any] = {}
+    if effort is not None:
+        extra_fields["output_config"] = {"effort": effort}
+    return BedrockModel(
+        model_id=model_id, region_name=region, max_tokens=max_tokens, additional_request_fields=extra_fields or None
+    )
+
+
 class NpcLlmSettings(BaseModel):
     model_id: str = "eu.anthropic.claude-sonnet-5-5"
     region: str = "eu-central-1"
@@ -63,15 +75,9 @@ class StrandsPlanner:
     def __init__(self, settings: NpcLlmSettings | None = None) -> None:
         self._settings = settings if settings is not None else NpcLlmSettings()
         self._system_prompt = SYSTEM_PROMPT_PATH.read_text(encoding="utf-8").replace("{max_steps}", str(MAX_PLAN_STEPS))
-        extra_fields: dict[str, Any] = {}
-        if self._settings.effort is not None:
-            extra_fields["output_config"] = {"effort": self._settings.effort}
         # Built once: configuration errors fail at wiring time, and the boto client is reused across turns.
-        self._model = BedrockModel(
-            model_id=self._settings.model_id,
-            region_name=self._settings.region,
-            max_tokens=self._settings.max_tokens,
-            additional_request_fields=extra_fields or None,
+        self._model = build_bedrock_model(
+            self._settings.model_id, self._settings.region, self._settings.max_tokens, self._settings.effort
         )
 
     async def plan(self, brief: str) -> TurnPlan:
@@ -222,14 +228,8 @@ class StrandsTextResolver:
     def __init__(self, settings: TextResolverSettings | None = None) -> None:
         self._settings = settings if settings is not None else TextResolverSettings()
         self._system_prompt = RESOLVER_PROMPT_PATH.read_text(encoding="utf-8")
-        extra_fields: dict[str, Any] = {}
-        if self._settings.effort is not None:
-            extra_fields["output_config"] = {"effort": self._settings.effort}
-        self._model = BedrockModel(
-            model_id=self._settings.model_id,
-            region_name=self._settings.region,
-            max_tokens=self._settings.max_tokens,
-            additional_request_fields=extra_fields or None,
+        self._model = build_bedrock_model(
+            self._settings.model_id, self._settings.region, self._settings.max_tokens, self._settings.effort
         )
 
     async def resolve(self, view: PartyView, pending: PendingChoice, text: str) -> Resolution:

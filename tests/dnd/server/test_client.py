@@ -1,6 +1,7 @@
 import pytest
 
 from dnd.agents import TurnPlan
+from dnd.content import default_content
 from dnd.engine.choices import (
     AimChoice,
     AimOption,
@@ -20,10 +21,37 @@ from dnd.engine.choices import (
     UseChoice,
     UseOption,
 )
+from dnd.engine.creation import Answer
 from dnd.engine.events import TurnStarted
-from dnd.server.client import build_choice, option_lines, render_message
-from dnd.server.protocol import Error, Events, EventsEntry, Log, Narration, NarrationEntry, NpcPlan, Prompt, SayEntry
+from dnd.engine.heroes import Campaign
+from dnd.server.campaigns import CampaignRegistry
+from dnd.server.client import build_choice, creation_message, option_lines, render_message
+from dnd.server.creation import CreationSession, CreationView
+from dnd.server.protocol import (
+    CampaignLoaded,
+    CampaignSaved,
+    ClientMessage,
+    CreationAnswerMessage,
+    CreationBack,
+    CreationConfirm,
+    CreationReply,
+    CreationSay,
+    CreationState,
+    Error,
+    Events,
+    EventsEntry,
+    HeroAdded,
+    Log,
+    Narration,
+    NarrationEntry,
+    NpcPlan,
+    Prompt,
+    SayEntry,
+)
+from tests.dnd.engine.creation_helpers import first_legal_answer
+from tests.dnd.server.hero_helpers import make_hero
 
+CONTENT = default_content()
 NAMES = {"hero": "Aldric", "wolf1": "Wolf", "wolf2": "Dire Wolf"}
 
 ATTACK = AttackOption(label="Attack (longsword)", attack="longsword", targets=["wolf1", "wolf2"])
@@ -234,3 +262,58 @@ BONUS_ATTACK = AttackOption(label="Attack (greataxe)", cost="bonus_action", atta
 )
 def test_client_attack_answer(option: Option, answer: str, expected: Choice) -> None:
     assert build_choice(option, answer) == expected
+
+
+def test_render_creation_messages() -> None:
+    session = CreationSession(CONTENT, CampaignRegistry(CONTENT), None, None)
+    state = render_message(CreationState(view=session.view()), NAMES)
+    assert state[0] == "Step: class"
+    assert any(line.startswith("1. ") for line in state)
+    assert render_message(CreationReply(text="Welcome."), NAMES) == ["  DM: Welcome."]
+    hero = make_hero("Aria")
+    assert render_message(HeroAdded(campaign_id="abc", hero=hero), NAMES) == ["+ Aria joined campaign abc"]
+    assert render_message(CampaignLoaded(campaign_id="abc"), NAMES) == ["campaign abc loaded"]
+    saved = render_message(CampaignSaved(campaign_id="abc", campaign=Campaign(heroes=(hero,))), NAMES)
+    assert saved == ["campaign abc saved (1 hero)"]
+
+
+def _step_at(kind: str) -> CreationView:
+    session = CreationSession(CONTENT, CampaignRegistry(CONTENT), None, None)
+    session.choose(Answer(kind="class", picks=("rogue",)))
+    while session.view().step.kind != kind:
+        session.choose(first_legal_answer(CONTENT, session.draft))
+    return session.view()
+
+
+@pytest.mark.parametrize(
+    ("kind", "line", "expected"),
+    [
+        ("skills", "1 3 4 5", None),
+        ("skills", "hello there", CreationSay(text="hello there")),
+        ("skills", "back", CreationBack()),
+        ("review", "1", CreationConfirm()),
+        ("skills", "  ", None),
+    ],
+)
+def test_creation_line_parsing(kind: str, line: str, expected: ClientMessage | None) -> None:
+    view = _step_at(kind)
+    message = creation_message(view, line)
+    if kind == "skills" and line.startswith("1 3"):
+        assert isinstance(message, CreationAnswerMessage)
+        picks = [option.id for option in view.step.options]
+        assert message.answer == Answer(kind="skills", picks=(picks[0], picks[2], picks[3], picks[4]))
+    else:
+        assert message == expected
+
+
+def test_creation_line_for_class_and_scores() -> None:
+    class_view = CreationSession(CONTENT, CampaignRegistry(CONTENT), None, None).view()
+    message = creation_message(class_view, "2")
+    assert message == CreationAnswerMessage(answer=Answer(kind="class", picks=(class_view.step.options[1].id,)))
+    scores = creation_message(_step_at("abilities"), "r")
+    assert isinstance(scores, CreationAnswerMessage)
+    assert scores.answer.abilities is not None
+
+
+def test_creation_line_with_a_number_out_of_range_is_say() -> None:
+    assert creation_message(_step_at("skills"), "1 99") == CreationSay(text="1 99")

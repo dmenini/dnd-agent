@@ -8,6 +8,7 @@ from pydantic import TypeAdapter
 from websockets.asyncio.client import ClientConnection, connect
 
 from dnd.agents import describe_event
+from dnd.agents.dm.creation_tools import render_step
 from dnd.content import Cell
 from dnd.engine.choices import (
     AimChoice,
@@ -32,14 +33,27 @@ from dnd.engine.choices import (
     UseOption,
     simple_choice_for,
 )
+from dnd.engine.creation import Answer
 from dnd.engine.events import Event, TurnStarted
+from dnd.server.creation import CreationView
 from dnd.server.protocol import (
+    CampaignLoaded,
+    CampaignSaved,
     ChatStatus,
     Choose,
+    ClientMessage,
+    CreationAnswerMessage,
+    CreationBack,
+    CreationConfirm,
+    CreationReply,
+    CreationSay,
+    CreationStart,
+    CreationState,
     EntryMessage,
     Error,
     Events,
     EventsEntry,
+    HeroAdded,
     Join,
     Joined,
     Log,
@@ -222,7 +236,16 @@ def _entry_lines(entry: LogEntry, names: dict[str, str]) -> list[str]:
             return [f"  ? {entry.question.text}", *(f"    - {answer.label}" for answer in entry.question.answers)]
 
 
-def render_message(message: ServerMessage, names: dict[str, str]) -> list[str]:  # noqa: C901, PLR0911
+def _creation_lines(message: CreationState) -> list[str]:
+    lines = render_step(message.view.step).splitlines()
+    if message.view.recommended is not None:
+        lines.append(
+            "recommended: " + ", ".join(f"{ability} {value}" for ability, value in message.view.recommended.items())
+        )
+    return lines
+
+
+def render_message(message: ServerMessage, names: dict[str, str]) -> list[str]:  # noqa: C901, PLR0911, PLR0912
     """Lines to print for one server message."""
     match message:
         case Events():
@@ -261,6 +284,61 @@ def render_message(message: ServerMessage, names: dict[str, str]) -> list[str]: 
         case NpcPlan():
             name = names.get(message.actor, message.actor)
             return [f"  plan {name} ({message.latency_s:.1f}s): {message.plan.narration}"]
+        case CreationState():
+            return _creation_lines(message)
+        case CreationReply():
+            return [f"  DM: {message.text}"]
+        case HeroAdded():
+            return [f"+ {message.hero.definition.name} joined campaign {message.campaign_id}"]
+        case CampaignSaved():
+            count = len(message.campaign.heroes)
+            return [f"campaign {message.campaign_id} saved ({count} hero{'' if count == 1 else 'es'})"]
+        case CampaignLoaded():
+            return [f"campaign {message.campaign_id} loaded"]
+
+
+def creation_message(view: CreationView, line: str) -> ClientMessage | None:
+    """The message for a line typed in the creation mode: numbers answer the step, other text goes to the DM.
+
+    `back` goes one step back and `r` takes the recommended scores. A blank line sends nothing.
+    """
+    text = line.strip()
+    if not text:
+        return None
+    step = view.step
+    if text == "back":
+        return CreationBack()
+    if step.kind == "abilities" and text == "r" and view.recommended is not None:
+        return CreationAnswerMessage(answer=Answer(kind="abilities", abilities=view.recommended))
+    numbers = text.replace(",", " ").split()
+    if all(number.isdigit() for number in numbers):
+        if step.kind == "review":
+            return CreationConfirm()
+        picks = [int(number) for number in numbers]
+        if all(1 <= pick <= len(step.options) for pick in picks):
+            ids = tuple(step.options[pick - 1].id for pick in picks)
+            return CreationAnswerMessage(answer=Answer(kind=step.kind, picks=ids, feature_id=step.feature_id))
+    return CreationSay(text=text)
+
+
+async def _create_hero(url: str, campaign: str | None) -> None:
+    """The `--create` mode: print each step, read a line, send it, until the player quits."""
+    async with connect(url) as socket:
+        await socket.send(CreationStart(campaign_id=campaign).model_dump_json())
+        view: CreationView | None = None
+        async for raw in socket:
+            message = _SERVER_MESSAGE_ADAPTER.validate_json(raw)
+            for line in render_message(message, {}):
+                print(line)
+            if isinstance(message, CreationState):
+                view = message.view
+            elif view is None:
+                continue
+            if not isinstance(message, CreationState | Error):
+                continue
+            while (reply := creation_message(view, await asyncio.to_thread(input, "> "))) is None:
+                pass
+            await socket.send(reply.model_dump_json())
 
 
 async def _ask_choice(pending: PendingChoice, read: Callable[[str], str]) -> Choice:
@@ -282,14 +360,19 @@ async def _ask_choice(pending: PendingChoice, read: Callable[[str], str]) -> Cho
             print(f"! {exc}")
 
 
-async def main() -> None:
+async def main() -> None:  # noqa: C901
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--url", default=DEFAULT_URL)
     parser.add_argument("--game", help="join this game id instead of starting a new game")
     parser.add_argument("--seed", type=int)
     parser.add_argument("--encounter", help="encounter id for a new game, such as wolf_pack")
     parser.add_argument("--dm", action="store_true", help="switch this game to the DM view after joining")
+    parser.add_argument("--create", action="store_true", help="make heroes with the DM instead of playing a game")
+    parser.add_argument("--campaign", help="with --create: add the heroes to this campaign id")
     args = parser.parse_args()
+    if args.create:
+        await _create_hero(args.url, args.campaign)
+        return
     names: dict[str, str] = {}
     held: list[ServerMessage] = []  # messages before the first snapshot of the wanted view, which has the names
     async with connect(args.url) as socket:
