@@ -39,32 +39,49 @@ function dashedCircle(graphics: Graphics, radius: number, color: number): void {
   graphics.stroke({ width: 2, color });
 }
 
+/** Reeds on concealed floor: a cell share for each reed's left edge and height. */
+const REEDS = [
+  { left: 0.21, height: 0.3 },
+  { left: 0.41, height: 0.42 },
+  { left: 0.6, height: 0.33 },
+  { left: 0.79, height: 0.39 }
+] as const;
+const REED_WASH_ALPHA = 0.12;
+const REED_STROKE_ALPHA = 0.55;
+const REED_FOG_FADE = 0.35;
+const REED_STROKE_WIDTH = 2;
+const REED_BASE_MARGIN = CELL_SIZE * 0.15;
+const REED_STAGGER = CELL_SIZE * 0.05;
+const REED_SWAY = CELL_SIZE * 0.045;
+const REED_LEAN = CELL_SIZE * 0.09;
+const REED_VARIANT_SHIFT = CELL_SIZE * 0.04;
+
 /** Concealed floor: a green wash and a few reed strokes, fainter in the fog. */
 function drawReeds(graphics: Graphics, cell: SceneCell): void {
-  const alpha = cell.fog ? 0.35 : 1;
+  const fade = cell.fog ? REED_FOG_FADE : 1;
   const reed = colorOf('good');
   graphics.rect(0, 0, CELL_SIZE, CELL_SIZE).fill({
     color: reed,
-    alpha: 0.12 * alpha
+    alpha: REED_WASH_ALPHA * fade
   });
-  const shift = cell.variant * 5;
-  for (const [left, height] of [
-    [14, 20],
-    [27, 28],
-    [40, 22],
-    [52, 26]
-  ] as const) {
-    const base = CELL_SIZE - 10 - ((left + shift) % 7);
+  const shift = cell.variant * REED_VARIANT_SHIFT;
+  REEDS.forEach(({ left, height }, index) => {
+    const x = CELL_SIZE * left + shift;
+    const base = CELL_SIZE - REED_BASE_MARGIN - (index % 2) * REED_STAGGER;
     graphics
-      .moveTo(left + shift / 2, base)
+      .moveTo(x, base)
       .quadraticCurveTo(
-        left + shift / 2 + 3,
-        base - height / 2,
-        left + 6,
-        base - height
+        x + REED_SWAY,
+        base - (CELL_SIZE * height) / 2,
+        x + REED_LEAN,
+        base - CELL_SIZE * height
       )
-      .stroke({ width: 2, color: reed, alpha: 0.55 * alpha });
-  }
+      .stroke({
+        width: REED_STROKE_WIDTH,
+        color: reed,
+        alpha: REED_STROKE_ALPHA * fade
+      });
+  });
 }
 
 function drawCell(cell: SceneCell): Graphics {
