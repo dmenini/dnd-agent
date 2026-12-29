@@ -3504,6 +3504,7 @@
         },
         "items": {
           "additionalProperties": {
+            "minimum": 0,
             "type": "integer"
           },
           "description": "Consumable id to count; the inventory, not a pool",
@@ -3512,6 +3513,7 @@
         },
         "spent": {
           "additionalProperties": {
+            "minimum": 0,
             "type": "integer"
           },
           "description": "Resource id to amount spent",

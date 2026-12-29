@@ -1,12 +1,14 @@
 """Campaign models: heroes that keep their state between fights. Pure data, no rules."""
 
-from typing import Self
+from typing import Annotated, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from dnd.content import CharacterDef
 
 CAMPAIGN_VERSION = "0.1.0"
+
+Count = Annotated[int, Field(ge=0)]
 
 
 class Hero(BaseModel):
@@ -16,8 +18,8 @@ class Hero(BaseModel):
 
     definition: CharacterDef
     damage_taken: int = Field(default=0, ge=0)
-    spent: dict[str, int] = Field(default_factory=dict, description="Resource id to amount spent")
-    items: dict[str, int] = Field(description="Consumable id to count; the inventory, not a pool")
+    spent: dict[str, Count] = Field(default_factory=dict, description="Resource id to amount spent")
+    items: dict[str, Count] = Field(description="Consumable id to count; the inventory, not a pool")
     exhaustion: int = Field(default=0, ge=0)
     dead: bool = False
 

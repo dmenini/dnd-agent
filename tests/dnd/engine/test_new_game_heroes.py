@@ -94,3 +94,43 @@ def test_new_game_rejects(
     kwargs = {**_kwargs(content, *ids, **update), **extra}
     with pytest.raises(ValueError, match=message):
         new_game(content, ENCOUNTER, SEED, **kwargs)
+
+
+def _aria(content: ContentDB, **changes: Any) -> Hero:
+    return Hero.fresh(content.characters["aria"]).model_copy(update=changes)
+
+
+def test_new_game_rejects_no_heroes(content: ContentDB) -> None:
+    with pytest.raises(ValueError, match="no heroes"):
+        new_game(content, ENCOUNTER, SEED, heroes=[], hero_party=HERO_PARTY)
+
+
+def test_new_game_rejects_duplicate_hero_ids(content: ContentDB) -> None:
+    with pytest.raises(ValueError, match="duplicate hero id 'aria'"):
+        new_game(content, ENCOUNTER, SEED, heroes=[_aria(content), _aria(content)], hero_party=HERO_PARTY)
+
+
+@pytest.mark.parametrize(
+    ("items", "message"),
+    [({"no_such_item": 1}, "unknown consumable 'no_such_item'"), ({"potion_of_healing": -1}, "negative count")],
+)
+def test_new_game_rejects_bad_items(content: ContentDB, items: dict[str, int], message: str) -> None:
+    hero = Hero.model_construct(**{**_aria(content).__dict__, "items": items})
+    with pytest.raises(ValueError, match=message):
+        new_game(content, ENCOUNTER, SEED, heroes=[hero], hero_party=HERO_PARTY)
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [{"spells": ["no_such_spell"]}, {"class_id": "no_such_class"}, {"items": {"no_such_item": 1}}],
+)
+def test_new_game_rejects_unknown_content_in_definition(content: ContentDB, changes: dict[str, Any]) -> None:
+    definition = content.characters["aria"].model_copy(update=changes)
+    with pytest.raises(ValueError, match="invalid hero"):
+        new_game(content, ENCOUNTER, SEED, heroes=[Hero.fresh(definition)], hero_party=HERO_PARTY)
+
+
+@pytest.mark.parametrize("field", ["spent", "items"])
+def test_hero_rejects_negative_counts(content: ContentDB, field: str) -> None:
+    with pytest.raises(ValueError, match="greater than or equal to 0"):
+        Hero.model_validate({**_aria(content).model_dump(), field: {"x": -1}})
