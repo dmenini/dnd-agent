@@ -7,7 +7,6 @@ from dnd.content import (
     ConditionDef,
     ContentDB,
     ContentError,
-    FeatureDef,
     TriggerDef,
     WeaponDef,
     default_content,
@@ -92,13 +91,6 @@ def test_default_content_defs_are_frozen(collection: str, entry_id: str, field: 
 def test_content_db_is_frozen(content: ContentDB) -> None:
     with pytest.raises(ValidationError, match="frozen"):
         content.version = "other"
-
-
-def test_unknown_condition_in_reckless_attack_is_rejected(content: ContentDB) -> None:
-    wolf = content.monsters["wolf"]
-    feature = FeatureDef(id="wild", name="Wild", description="Test", reckless_attack="no_such_condition")
-    with pytest.raises(ContentError, match="no_such_condition"):
-        content.extend(monsters={"wolf": wolf.model_copy(update={"traits": [feature]})})
 
 
 def test_unknown_condition_in_ends_when_is_rejected(content: ContentDB) -> None:

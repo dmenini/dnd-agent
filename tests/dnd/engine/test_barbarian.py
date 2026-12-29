@@ -234,9 +234,21 @@ def _attack_options(state: GameState) -> list[AttackOption]:
     return [option for option in state.pending.options if isinstance(option, AttackOption)]
 
 
+def _reckless_offered(state: GameState) -> bool:
+    assert state.pending is not None
+    return any(
+        isinstance(option, UseOption) and option.action == "reckless_attack" and option.cost == "free"
+        for option in state.pending.options
+    )
+
+
+def _go_reckless(state: GameState) -> GameState:
+    state, _ = apply(state, UseChoice(action="reckless_attack", target="torva"))
+    return state
+
+
 def _reckless_swing(state: GameState, rolls: list[int]) -> tuple[GameState, list[Event]]:
-    state.dice.forced.extend(rolls)
-    return apply(state, AttackChoice(attack="greataxe", target="wolf", reckless=True))
+    return _swing(_go_reckless(state), rolls)
 
 
 def test_torva_shield_still_adds_to_unarmored_defense(arena_content: Callable[..., ContentDB]) -> None:
@@ -261,8 +273,11 @@ def test_rage_lasts_with_damage_taken_on_the_enemy_turn(game: GameState) -> None
     assert _raging_removals(events) == []
 
 
+def test_reckless_attack_is_offered_before_the_first_attack(game: GameState) -> None:
+    assert _reckless_offered(game)
+
+
 def test_reckless_gives_advantage_on_the_first_attack(game: GameState) -> None:
-    assert [option.reckless for option in _attack_options(game)] == [True]
     _, plain = _swing(game.model_copy(deep=True), [HIT, GREATAXE_DIE])
     _, reckless = _reckless_swing(game, [*ADVANTAGE_ROLLS, GREATAXE_DIE])
     assert _modes(plain) == ["normal"]
@@ -298,16 +313,28 @@ def surge_game(arena_content: Callable[..., ContentDB]) -> GameState:
     return state
 
 
-def test_reckless_only_on_the_first_attack(surge_game: GameState) -> None:
+def test_reckless_only_before_the_first_attack(surge_game: GameState) -> None:
     state, _ = _swing(surge_game, [MISS])
-    assert state.pending is not None
-    assert _attack_options(state) == []
     state, _ = apply(state, UseChoice(action="test_surge", target="torva"))
-    (second,) = _attack_options(state)
-    assert not second.reckless
-    state.dice.forced.extend([MISS])
+    assert _attack_options(state) != []
+    assert not _reckless_offered(state)
     with pytest.raises(IllegalChoice, match="not among the pending options"):
-        apply(state, AttackChoice(attack="greataxe", target="wolf", reckless=True))
+        apply(state, UseChoice(action="reckless_attack", target="torva"))
+
+
+def test_reckless_is_not_offered_twice(game: GameState) -> None:
+    assert not _reckless_offered(_go_reckless(game))
+
+
+def test_reckless_gives_no_advantage_to_a_dexterity_attack(arena_content: Callable[..., ContentDB]) -> None:
+    members = [("a", "torva", "character", "torva", (1, 1)), ("b", "wolf", "monster", "wolf", (6, 1))]
+    base = arena_content(ROWS, members)
+    torva: CharacterDef = base.characters["torva"].model_copy(update={"weapons": ["light_crossbow"]})
+    state, _ = new_game(base.extend(characters={"torva": torva}), "arena", 1, forced_rolls=TORVA_FIRST)
+    state = _go_reckless(state)
+    state.dice.forced.extend([HIT, 4])
+    _, events = apply(state, AttackChoice(attack="light_crossbow", target="wolf"))
+    assert _modes(events) == ["normal"]
 
 
 def test_attacks_against_a_reckless_barbarian_have_advantage_until_its_turn(game: GameState) -> None:
@@ -337,15 +364,14 @@ def test_reckless_gives_no_advantage_to_an_opportunity_attack(game: GameState) -
     assert _modes(events) == ["normal"]
 
 
-def test_frenzy_bonus_attack_is_not_reckless_but_gets_advantage(game: GameState) -> None:
+def test_frenzy_bonus_attack_gets_advantage_but_cannot_start_reckless(game: GameState) -> None:
     game = _rage(game, "frenzied_rage")
     game, _ = _reckless_swing(game, [MISS, MISS])
     game, _ = _end_turn(game)
     game, _ = _end_turn(game)
     game, first = _reckless_swing(game, [MISS, MISS])
     assert _modes(first) == ["advantage"]
-    (bonus,) = [option for option in _attack_options(game) if option.cost == "bonus_action"]
-    assert not bonus.reckless
+    assert not _reckless_offered(game)
     game, second = _swing(game, [MISS, MISS], bonus=True)
     assert _modes(second) == ["advantage"]
 
@@ -355,14 +381,11 @@ def test_frenzy_bonus_attack_first_may_be_reckless(game: GameState) -> None:
     game, _ = _swing(game, [MISS])
     game, _ = _end_turn(game)
     game, _ = _end_turn(game)
-    (bonus,) = [option for option in _attack_options(game) if option.cost == "bonus_action"]
-    assert bonus.reckless
-    game.dice.forced.extend([MISS, MISS])
-    game, events = apply(game, AttackChoice(attack="greataxe", target="wolf", bonus=True, reckless=True))
+    assert _reckless_offered(game)
+    game = _go_reckless(game)
+    game, events = _swing(game, [MISS, MISS], bonus=True)
     assert _modes(events) == ["advantage"]
     assert "reckless" in _conditions(game)
-    (action,) = [option for option in _attack_options(game) if option.cost == "action"]
-    assert not action.reckless
 
 
 def test_danger_sense_through_an_enemy_save_effect(arena: Arena, content: ContentDB) -> None:

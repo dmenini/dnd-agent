@@ -69,7 +69,6 @@ def _validate(state: GameState, pending: PendingChoice, choice: Choice) -> None:
                 and o.attack == choice.attack
                 and choice.target in o.targets
                 and o.cost == ("bonus_action" if choice.bonus else "action")
-                and (o.reckless or not choice.reckless)
                 for o in pending.options
             )
         case UseChoice():
@@ -141,16 +140,6 @@ def _attack(state: GameState, actor: Creature, choice: AttackChoice, events: lis
     else:
         actor.budget.actions -= 1
     actor.budget.attacks_made += 1
-    if choice.reckless and actor.reckless_condition is not None:
-        instance = instance_for(
-            state,
-            TurnUntil(type="turn", boundary="start", of="target"),
-            condition=actor.reckless_condition,
-            source=actor.reckless_condition,
-            caster=actor,
-            target=actor,
-        )
-        add_condition(state, actor, instance, events)
     resolve_attack(state, actor, state.creatures[choice.target], _profile(actor, choice.attack), events)
 
 

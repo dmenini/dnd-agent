@@ -133,7 +133,6 @@ def _build_character(content: ContentDB, member: MemberDef, party_id: str) -> Cr
         SourcedTrigger(source=source, trigger=trigger) for source, feature in selected for trigger in feature.triggers
     ]
     actions = [action for _, feature in selected for action in feature.actions]
-    reckless_condition = next((feature.reckless_attack for _, feature in selected if feature.reckless_attack), None)
     bonus_simple_actions: list[BonusSimpleType] = list(
         dict.fromkeys(action for _, feature in selected for action in feature.bonus_actions)
     )
@@ -182,7 +181,6 @@ def _build_character(content: ContentDB, member: MemberDef, party_id: str) -> Cr
         resistances=[],
         immunities=[],
         vulnerabilities=[],
-        reckless_condition=reckless_condition,
         bonus_simple_actions=bonus_simple_actions,
     )
 
