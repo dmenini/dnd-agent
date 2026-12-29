@@ -177,7 +177,10 @@ def _perceive_teleport(perceiver: _Perceiver, event: Teleported) -> Teleported |
 def _perceive_summon(perceiver: _Perceiver, event: SummonAppeared) -> SummonAppeared | None:
     if not (perceiver.owns(event.owner) or perceiver.sees(event.cell)):
         return None
-    return event.model_copy(update={"owner": perceiver.name(event.owner), "summon": perceiver.name(event.summon)})
+    # The summon stands on a seen or owned cell, so its name is known even when the owner stays redacted.
+    summon = perceiver.name(event.summon)
+    name = event.name if summon != UNKNOWN else UNKNOWN
+    return event.model_copy(update={"owner": perceiver.name(event.owner), "summon": summon, "name": name})
 
 
 def _perceive_attack(perceiver: _Perceiver, event: AttackRolled) -> AttackRolled | None:

@@ -2,12 +2,13 @@ import pytest
 
 from dnd.engine.apply import apply
 from dnd.engine.choices import AimChoice, CastChoice
-from dnd.engine.events import Event, SpellCast, SummonAppeared
+from dnd.engine.events import UNKNOWN, Event, SpellCast, SummonAppeared
 from dnd.engine.expressions import evaluate
 from dnd.engine.geometry import GridMap
 from dnd.engine.perception import party_events
 from dnd.engine.summons import insert_after, summon_creatures, vanish
 from tests.dnd.conftest import SPELL_ID, WREN_SPELL_ATTACK, WREN_WIS_MOD, Summoner
+from tests.dnd.engine.conftest import Hider
 
 
 def test_ids_are_owner_spell_counter(summoner: Summoner) -> None:
@@ -161,3 +162,13 @@ def test_extra_summons_stay_on_the_aimed_side_of_a_wall(summoner: Summoner) -> N
     state.creatures["wolf"].position = (7, 2)
     created = summon_creatures(state, wren, spell, effect, (3, 1), [])
     assert [creature.position for creature in created] == [(3, 1), (2, 1), (2, 2), (3, 2), (1, 2)]
+
+
+def test_foes_who_see_the_summon_learn_its_name_but_not_a_hidden_owner(summoner: Summoner, hidden: Hider) -> None:
+    before, _, _, _ = summoner(target="self")
+    after, events = apply(before, CastChoice(spell=SPELL_ID, slot=1))
+    for state in (before, after):  # the owner stays hidden from the foes
+        hidden(state, "wren", 100)
+    seen = [event for event in party_events(before, after, "foes", events) if isinstance(event, SummonAppeared)]
+    summon = after.creatures[f"wren.{SPELL_ID}.1"]
+    assert [(event.owner, event.summon, event.name) for event in seen] == [(UNKNOWN, summon.id, summon.name)]

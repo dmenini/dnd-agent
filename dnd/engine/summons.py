@@ -23,7 +23,7 @@ def vanish(state: GameState, summon: Creature, reason: SummonEndReason, events: 
         return
     summon.gone = True
     summon.dead = True
-    events.append(SummonEnded(summon=summon.id, reason=reason))
+    events.append(SummonEnded(summon=summon.id, name=summon.name, reason=reason))
     remove_conditions(state, summon, lambda active: not (active.condition == SUMMONED or active.concentration), events)
 
 
@@ -93,7 +93,7 @@ def summon_creatures(
                 caster.budget.summon_commanded = True
         marker = instance_for(state, effect.until, condition=SUMMONED, source=spell.id, caster=caster, target=creature)
         add_condition(state, creature, marker.model_copy(update={"concentration": spell.concentration}), events)
-        events.append(SummonAppeared(owner=caster.id, summon=summon_id, spell=spell.id, cell=cell))
+        events.append(SummonAppeared(owner=caster.id, summon=summon_id, name=name, spell=spell.id, cell=cell))
         created.append(creature)
     return created
 

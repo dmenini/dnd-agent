@@ -5756,6 +5756,11 @@
           "title": "Cell",
           "type": "array"
         },
+        "name": {
+          "description": "Display name of the summon; it stays readable after the summon is gone",
+          "title": "Name",
+          "type": "string"
+        },
         "owner": {
           "title": "Owner",
           "type": "string"
@@ -5779,6 +5784,7 @@
         "type",
         "owner",
         "summon",
+        "name",
         "spell",
         "cell"
       ],
@@ -6003,6 +6009,11 @@
     "SummonEnded": {
       "additionalProperties": false,
       "properties": {
+        "name": {
+          "description": "Display name of the summon; a gone summon is not in the view",
+          "title": "Name",
+          "type": "string"
+        },
         "reason": {
           "enum": [
             "expired",
@@ -6026,6 +6037,7 @@
       "required": [
         "type",
         "summon",
+        "name",
         "reason"
       ],
       "title": "SummonEnded",

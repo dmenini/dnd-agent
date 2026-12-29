@@ -3,7 +3,9 @@ from collections.abc import Callable
 import pytest
 
 from dnd.agents.memory import Memory, describe_event
-from dnd.engine import party_view
+from dnd.engine import apply, party_events, party_view
+from dnd.engine.choices import CastChoice
+from dnd.engine.combat import take_damage
 from dnd.engine.dice import D20Result
 from dnd.engine.events import (
     UNKNOWN,
@@ -21,6 +23,7 @@ from dnd.engine.events import (
 )
 from dnd.engine.state import GameState
 from dnd.engine.view import PartyView
+from tests.dnd.conftest import SPELL_ID, Summoner
 
 Arena = Callable[..., tuple[GameState, list[Event]]]
 
@@ -89,11 +92,35 @@ def test_memory_includes_own_plan_note(arena: Arena) -> None:
         (Teleported(actor="wren", from_cell=(1, 1), to=None), "Wren vanishes"),
         (Teleported(actor="wren", from_cell=None, to=(4, 2)), "Wren appears at (4,2)"),
         (
-            SummonAppeared(owner="wren", summon="wolf", spell="conjure_animals", cell=(3, 2)),
-            "Wren summoned Wolf at (3,2) with conjure_animals",
+            SummonAppeared(owner="wren", summon="w.s.1", name="Spectral Wolf", spell="conjure_animals", cell=(3, 2)),
+            "Wren summoned Spectral Wolf at (3,2) with conjure_animals",
         ),
-        (SummonEnded(summon="wolf", reason="concentration"), "Wolf vanished (concentration)"),
+        (
+            SummonAppeared(owner=UNKNOWN, summon=UNKNOWN, name=UNKNOWN, spell="conjure_animals", cell=(3, 2)),
+            "an unseen enemy summoned an unseen enemy at (3,2) with conjure_animals",
+        ),
+        (
+            SummonEnded(summon="w.s.1", name="Spectral Wolf", reason="concentration"),
+            "Spectral Wolf vanished (concentration)",
+        ),
     ],
 )
 def test_describe_event_lines(event: Event, line: str) -> None:
     assert describe_event({"heroes": "Heroes", "wolf": "Wolf", "wren": "Wren"}, event) == line
+
+
+def test_memory_names_a_summon_that_vanished(summoner: Summoner) -> None:
+    state, _, _, _ = summoner()
+    after_cast, cast_events = apply(state, CastChoice(spell=SPELL_ID, slot=1))
+    broken = after_cast.model_copy(deep=True)
+    break_events: list[Event] = []
+    broken.dice.forced = [1]  # a failed concentration save
+    take_damage(broken, broken.creatures["wren"], 1, False, break_events, source=broken.creatures["wolf"])
+    memory = Memory()
+    memory.record(party_view(after_cast, "heroes"), party_events(state, after_cast, "heroes", cast_events))
+    memory.record(party_view(broken, "heroes"), party_events(after_cast, broken, "heroes", break_events))
+    summon_name = after_cast.creatures[f"wren.{SPELL_ID}.1"].name
+    assert all(summon_name not in creature.name for creature in party_view(broken, "heroes").creatures)
+    lines = memory.lines(broken.round)
+    assert f"Wren summoned {summon_name} at" in " ".join(lines)
+    assert f"{summon_name} vanished (concentration)" in lines

@@ -293,10 +293,18 @@ export type Type22 = "teleported";
  * @maxItems 2
  */
 export type Cell = [number, number];
+/**
+ * Display name of the summon; it stays readable after the summon is gone
+ */
+export type Name = string;
 export type Owner = string;
 export type Spell1 = string;
 export type Summon2 = string;
 export type Type23 = "summon_appeared";
+/**
+ * Display name of the summon; a gone summon is not in the view
+ */
+export type Name1 = string;
 export type Reason = "expired" | "concentration" | "killed";
 export type Summon3 = string;
 export type Type24 = "summon_ended";
@@ -739,7 +747,7 @@ export type Id = string;
 /**
  * Display name
  */
-export type Name = string;
+export type Name2 = string;
 /**
  * Who can be targeted
  */
@@ -1028,7 +1036,7 @@ export type DamageType2 =
 export type Id1 = string;
 export type Kind1 = "melee" | "ranged";
 export type LongRangeFt = number | null;
-export type Name1 = string;
+export type Name3 = string;
 export type NormalRangeFt = number | null;
 export type OnHit = (
   | DamageEffect
@@ -1240,7 +1248,7 @@ export type LongRangeFt1 = number | null;
 /**
  * Display name
  */
-export type Name2 = string;
+export type Name4 = string;
 /**
  * Normal range in feet
  */
@@ -1282,7 +1290,7 @@ export type SpeedFt = number;
 export type Health = "unhurt" | "hurt" | "bloodied" | "near_death" | "down";
 export type Id3 = string;
 export type Kind3 = "character" | "monster";
-export type Name3 = string;
+export type Name5 = string;
 export type Party = string;
 /**
  * @minItems 2
@@ -1299,7 +1307,7 @@ export type Height = number;
  */
 export type Cell1 = [number, number];
 export type Creature = string;
-export type Name4 = string;
+export type Name6 = string;
 export type Round3 = number;
 export type LastSeen = SightingView[];
 export type Result1 = "victory" | "disengaged";
@@ -1353,7 +1361,7 @@ export type Effect = "damage" | "heal" | "buff" | "control" | "cure" | "summon" 
 export type Heal = string | null;
 export type Label4 = string;
 export type Level1 = number;
-export type Name5 = string;
+export type Name7 = string;
 export type RangeFt1 = number;
 export type School1 = string;
 export type Shape = "cone" | "cube" | "sphere" | "line" | null;
@@ -1366,7 +1374,7 @@ export type Targets3 = string[];
 export type Type88 = "cast";
 export type Cost5 = "action" | "bonus_action" | "reaction" | "free" | "movement";
 export type Label5 = string;
-export type Name6 = string;
+export type Name8 = string;
 export type SculptMax = number;
 export type Slot2 = number | null;
 export type Spell6 = string;
@@ -1694,12 +1702,14 @@ export interface Teleported {
 }
 export interface SummonAppeared {
   cell: Cell;
+  name: Name;
   owner: Owner;
   spell: Spell1;
   summon: Summon2;
   type: Type23;
 }
 export interface SummonEnded {
+  name: Name1;
   reason: Reason;
   summon: Summon3;
   type: Type24;
@@ -1886,7 +1896,7 @@ export interface CreatureView {
   health: Health;
   id: Id3;
   kind: Kind3;
-  name: Name3;
+  name: Name5;
   party: Party;
   position: Position;
   summon_owner: SummonOwner;
@@ -1915,7 +1925,7 @@ export interface ActionDef {
   description: Description;
   effects: Effects;
   id: Id;
-  name: Name;
+  name: Name2;
   target: Target10;
   uses: Uses;
   when: When;
@@ -2087,7 +2097,7 @@ export interface AttackProfile {
   id: Id1;
   kind: Kind1;
   long_range_ft: LongRangeFt;
-  name: Name1;
+  name: Name3;
   normal_range_ft: NormalRangeFt;
   on_hit: OnHit;
   reach_ft: ReachFt;
@@ -2120,7 +2130,7 @@ export interface WeaponDef {
   id: Id2;
   kind: Kind2;
   long_range_ft: LongRangeFt1;
-  name: Name2;
+  name: Name4;
   normal_range_ft: NormalRangeFt1;
   properties: Properties;
   versatile_damage: VersatileDamage;
@@ -2175,7 +2185,7 @@ export interface ResourcesMax {
 export interface SightingView {
   cell: Cell1;
   creature: Creature;
-  name: Name4;
+  name: Name6;
   round: Round3;
 }
 export interface Outcome1 {
@@ -2242,7 +2252,7 @@ export interface CastOption {
   heal: Heal;
   label: Label4;
   level: Level1;
-  name: Name5;
+  name: Name7;
   range_ft: RangeFt1;
   school: School1;
   shape: Shape;
@@ -2268,7 +2278,7 @@ export interface AimOption {
   cells: Cells;
   cost: Cost5;
   label: Label5;
-  name: Name6;
+  name: Name8;
   sculpt_max: SculptMax;
   slot: Slot2;
   spell: Spell6;

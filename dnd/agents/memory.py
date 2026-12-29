@@ -64,9 +64,10 @@ def describe_event(names: dict[str, str], event: Event) -> str | None:  # noqa: 
             return f"{who(event.target)} is no longer {event.condition}"
         case SummonAppeared():
             x, y = event.cell
-            return f"{who(event.owner)} summoned {who(event.summon)} at ({x},{y}) with {event.spell}"
+            summon = _UNSEEN if event.summon == UNKNOWN else event.name
+            return f"{who(event.owner)} summoned {summon} at ({x},{y}) with {event.spell}"
         case SummonEnded():
-            return f"{who(event.summon)} vanished ({event.reason})"
+            return f"{event.name} vanished ({event.reason})"
         case ConcentrationEnded():
             return f"{who(event.actor)} stopped concentrating on {event.spell}"
         case CreatureDowned():

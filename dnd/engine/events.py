@@ -64,6 +64,7 @@ class SummonAppeared(_Model):
     type: Literal["summon_appeared"] = "summon_appeared"
     owner: str
     summon: str
+    name: str = Field(description="Display name of the summon; it stays readable after the summon is gone")
     spell: str
     cell: Cell
 
@@ -74,6 +75,7 @@ SummonEndReason = Literal["expired", "concentration", "killed"]
 class SummonEnded(_Model):
     type: Literal["summon_ended"] = "summon_ended"
     summon: str
+    name: str = Field(description="Display name of the summon; a gone summon is not in the view")
     reason: SummonEndReason
 
 

@@ -1,5 +1,7 @@
 import { expect, it } from 'vitest';
 import type { LogEntry } from '../../../src/stores/GameStore';
+import { nameLookup } from '../../../src/screen/creatures';
+import { makeCreature, makeView } from '../factories';
 import {
   buildChronicle,
   describeEvent,
@@ -131,15 +133,12 @@ it.each([
     {
       type: 'summon_appeared',
       owner: 'aria',
-      summon: 'wolf_1',
+      summon: 'unknown',
+      name: 'unknown',
       spell: 'conjure_animals',
       cell: [3, 2]
     },
-    'Aria summons Wolf 1 with conjure animals'
-  ],
-  [
-    { type: 'summon_ended', summon: 'wolf_1', reason: 'concentration' },
-    'Wolf 1 vanishes'
+    'Aria summons unknown with conjure animals'
   ],
   [
     { type: 'encounter_ended', result: 'victory', winner: 'heroes', round: 3 },
@@ -260,4 +259,27 @@ it('buildChronicle_maps_a_question_entry_to_a_question_item', () => {
   expect(buildChronicle(log, nameOf)).toEqual([
     { kind: 'question', question, promptId: 3 }
   ]);
+});
+
+it('describeEvent_names_a_summon_that_left_the_view', () => {
+  const view = makeView({ creatures: [makeCreature()] }); // the summon is gone
+  const nameOf = nameLookup(view);
+  const appeared = event({
+    type: 'summon_appeared',
+    owner: 'aria',
+    summon: 'aria.spiritual_weapon.1',
+    name: 'Spiritual Weapon',
+    spell: 'spiritual_weapon',
+    cell: [3, 2]
+  });
+  const ended = event({
+    type: 'summon_ended',
+    summon: 'aria.spiritual_weapon.1',
+    name: 'Spiritual Weapon',
+    reason: 'concentration'
+  });
+  expect(describeEvent(appeared, nameOf)).toBe(
+    'Aria summons Spiritual Weapon with spiritual weapon'
+  );
+  expect(describeEvent(ended, nameOf)).toBe('Spiritual Weapon vanishes');
 });
