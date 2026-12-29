@@ -1,5 +1,6 @@
 import asyncio
 from collections.abc import Iterator
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -13,6 +14,8 @@ from dnd.agents.resolver import KeywordTextResolver
 from dnd.content import default_content
 from dnd.engine.choices import SimpleChoice
 from dnd.engine.events import EncounterEnded
+from dnd.engine.heroes import Hero
+from dnd.engine.saves import ENGINE_VERSION, SaveFile
 from dnd.server.app import create_app
 from dnd.server.games import GameRegistry, basic_npcs
 from dnd.server.protocol import (
@@ -300,3 +303,28 @@ def test_say_over_socket_resolves_typed_text_into_the_choice(client: TestClient)
         assert receive_until(socket, ChatStatus).busy is False
         second = receive_until(socket, Prompt)
     assert second.prompt_id == first.prompt_id + 1
+
+
+@pytest.mark.parametrize(
+    "hero_changes",
+    [{"dead": True}, {"damage_taken": 999}, {"items": {"no_such_item": 1}}],
+)
+def test_a_save_with_bad_heroes_is_incompatible_not_a_crash(client: TestClient, hero_changes: dict[str, Any]) -> None:
+    content = default_content()
+    hero = Hero.fresh(content.characters["aria"]).model_copy(update=hero_changes)
+    save = SaveFile(
+        engine_version=ENGINE_VERSION,
+        content_version=content.version,
+        encounter="wolf_ambush",
+        seed=SEED,
+        choices=[],
+        heroes=[hero],
+        hero_party="heroes",
+    )
+    with client.websocket_connect("/ws") as socket:
+        socket.send_text(f'{{"type": "load", "save": {save.model_dump_json()}}}')
+        message = receive(socket)
+        assert isinstance(message, Error)
+        assert message.code == "incompatible_save"
+        socket.send_text(f'{{"type": "new_game", "seed": {SEED}}}')
+        assert isinstance(receive(socket), Joined)

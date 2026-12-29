@@ -117,13 +117,22 @@ def _with_heroes(
     if len(heroes) > len(start_cells):
         msg = f"more heroes than start cells ({len(heroes)} > {len(start_cells)})"
         raise ValueError(msg)
+    if not heroes:
+        msg = "no heroes"
+        raise ValueError(msg)
     problems: list[str] = []
+    seen_ids: set[str] = set()
     for hero in heroes:
         hero_id = hero.definition.id
+        if hero_id in seen_ids:
+            msg = f"duplicate hero id '{hero_id}'"
+            raise ValueError(msg)
+        seen_ids.add(hero_id)
         if hero_id in other_ids:
             msg = f"hero id clashes with a member id: '{hero_id}'"
             raise ValueError(msg)
         problems.extend(content.character_problems(hero.definition))
+        problems.extend(_item_problems(content, hero))
     if problems:
         msg = "invalid hero: " + "; ".join(problems)
         raise ValueError(msg)
@@ -136,6 +145,15 @@ def _with_heroes(
         for party in encounter.parties
     ]
     return encounter.model_copy(update={"parties": parties})
+
+
+def _item_problems(content: ContentDB, hero: Hero) -> list[str]:
+    prefix = f"hero {hero.definition.id}: items"
+    problems = [
+        f"{prefix}: unknown consumable '{item_id}'" for item_id in hero.items if item_id not in content.consumables
+    ]
+    problems.extend(f"{prefix}: negative count for '{item_id}'" for item_id, count in hero.items.items() if count < 0)
+    return problems
 
 
 def _build_creature(content: ContentDB, member: MemberDef, party_id: str, hero: Hero | None = None) -> Creature:

@@ -450,7 +450,7 @@ class GameRegistry:
                     events = party_events(step.before, step.after, HERO_PARTY, step.events)
                     log.append(_events_record(events, list(step.events)))
                 state = step.after
-        except (IncompatibleSave, IllegalChoice) as error:
+        except (IncompatibleSave, IllegalChoice, ValueError) as error:  # a bad hero raises ValueError
             raise GameError("incompatible_save", str(error)) from error
         return self._start(state, log, ())
 
