@@ -136,7 +136,7 @@ __all__ = [
     "Upcast",
     "WeaponDef",
     "count_at",
-    "slot_row",
     "default_content",
     "load_content",
+    "slot_row",
 ]

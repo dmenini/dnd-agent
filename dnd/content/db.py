@@ -243,11 +243,9 @@ class ContentDB(ContentModel):
         prefix = f"classes.{class_def.id}: creation"
         creation = class_def.creation
         if creation is None:
-            if class_def.spellcasting is not None:
-                yield f"{prefix}: class '{class_def.id}' casts spells and has no creation.spells"
             return
-        if class_def.spellcasting is not None and creation.spells is None:
-            yield f"{prefix}: class '{class_def.id}' casts spells and has no creation.spells"
+        if class_def.spellcasting is None and creation.spells is not None:
+            yield f"{prefix}.spells: class '{class_def.id}' cannot cast spells"
         yield from _skill_pick_problems(prefix, class_def, creation)
         if sorted(creation.recommended_abilities.values()) != sorted(STANDARD_ARRAY) or set(
             creation.recommended_abilities

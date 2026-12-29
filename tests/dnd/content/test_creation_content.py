@@ -68,13 +68,16 @@ def test_package_without_proficiency_is_refused(content: ContentDB) -> None:
         content.extend(classes={"wizard": broken})
 
 
-def test_caster_without_spell_picks_is_refused(content: ContentDB) -> None:
-    wizard = content.classes["wizard"]
-    creation = wizard.creation
-    assert creation is not None
-    broken = wizard.model_copy(update={"creation": creation.model_copy(update={"spells": None})})
-    with pytest.raises(ContentError, match=r"no creation\.spells"):
-        content.extend(classes={"wizard": broken})
+def test_spell_picks_on_a_class_that_cannot_cast_are_refused(content: ContentDB) -> None:
+    wizard_creation = content.classes["wizard"].creation
+    assert wizard_creation is not None
+    fighter = content.classes["fighter"]
+    assert fighter.creation is not None
+    broken = fighter.model_copy(
+        update={"creation": fighter.creation.model_copy(update={"spells": wizard_creation.spells})}
+    )
+    with pytest.raises(ContentError, match="cannot cast spells"):
+        content.extend(classes={"fighter": broken})
 
 
 def test_skill_option_the_class_grants_is_refused(content: ContentDB) -> None:
