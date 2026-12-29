@@ -3,11 +3,13 @@ from collections.abc import Callable
 import pytest
 
 from dnd.agents import BasicPolicy
+from dnd.content import ContentDB
 from dnd.engine import apply, party_view
 from dnd.engine.choices import (
     AimChoice,
     AimOption,
     AttackChoice,
+    AttackOption,
     CastChoice,
     Choice,
     MoveChoice,
@@ -15,12 +17,16 @@ from dnd.engine.choices import (
     PendingChoice,
     SimpleChoice,
     SimpleOption,
+    SummonAttackChoice,
+    SummonMoveChoice,
     UseChoice,
 )
 from dnd.engine.events import AttackRolled, Event
+from dnd.engine.geometry import distance_ft
 from dnd.engine.state import Concentration, GameState, Sighting
 from dnd.engine.view import PartyView
 from dnd.server.session import Step, run_session
+from tests.dnd.conftest import SPELL_ID, Summoner
 
 Arena = Callable[..., tuple[GameState, list[Event]]]
 
@@ -32,7 +38,7 @@ def _duel(hero_at: tuple[int, int], wolf_at: tuple[int, int]) -> list[tuple[str,
     return [("a", "hero", "character", "aria", hero_at), ("b", "wolf", "monster", "wolf", wolf_at)]
 
 
-async def _decide(state: GameState) -> object:
+async def _decide(state: GameState) -> Choice:
     assert state.pending is not None
     actor = state.creatures[state.pending.actor]
     return await BasicPolicy().choose(party_view(state, actor.party), state.pending)
@@ -203,8 +209,9 @@ async def test_policy_skips_area_when_ally_hit(arena: Arena) -> None:
 
 
 @pytest.mark.asyncio
-async def test_policy_uses_fire_bolt_at_range(arena: Arena) -> None:
-    state, _ = arena(SPELL_ROWS, [WREN, _wolf("wolf_1", (6, 3))], forced_rolls=HERO_FIRST)
+async def test_policy_uses_fire_bolt_at_range(content: ContentDB, wren_game: Callable[..., GameState]) -> None:
+    spells = [content.spells[spell] for spell in content.characters["wren"].spells if spell != "find_familiar"]
+    state = wren_game(spells, [WREN, _wolf("wolf_1", (6, 3))], rows=SPELL_ROWS)  # no summon to call first
     choice = await _wren_choice(BasicPolicy(), state)
     assert choice == CastChoice(spell="fire_bolt", targets=["wolf_1"])
 
@@ -395,3 +402,112 @@ async def test_policy_without_cunning_action_moves_instead_of_hiding(arena: Aren
     assert state.pending is not None
     assert any(isinstance(option, SimpleOption) and option.type == "hide" for option in state.pending.options)
     assert isinstance(await _decide(state), MoveChoice)
+
+
+def _after_cast(state: GameState) -> GameState:
+    state, _ = apply(state, CastChoice(spell=SPELL_ID, slot=1))
+    return state
+
+
+@pytest.mark.asyncio
+async def test_basic_policy_attacks_with_commanded_summon(summoner: Summoner) -> None:
+    state, _, _, _ = summoner(control="commanded", targetable=False)
+    state.creatures["wolf"].position = (3, 1)  # next to the summon, out of reach of Wren
+    choice = await _decide(_after_cast(state))
+    assert isinstance(choice, SummonAttackChoice)
+    assert (choice.summon, choice.target) == (f"wren.{SPELL_ID}.1", "wolf")
+
+
+@pytest.mark.asyncio
+async def test_basic_policy_moves_commanded_summon_toward_foes(summoner: Summoner) -> None:
+    state, _, _, _ = summoner(control="commanded", targetable=False)
+    state = _after_cast(state)
+    wolf_at = state.creatures["wolf"].position
+    start = state.creatures[f"wren.{SPELL_ID}.1"].position
+    choice = await _decide(state)
+    if isinstance(choice, MoveChoice):  # Wren walks first; then the summon is commanded
+        state, _ = apply(state, choice)
+        choice = await _decide(state)
+    assert isinstance(choice, SummonMoveChoice)
+    assert distance_ft(choice.to, wolf_at) < distance_ft(start, wolf_at)
+
+
+@pytest.mark.asyncio
+async def test_commanded_summon_commands_end_with_the_turn(summoner: Summoner) -> None:
+    state, _, _, _ = summoner(control="commanded", targetable=False)
+    state = _after_cast(state)
+    for _ in range(12):  # the summon closes in by its speed; no endless commands
+        assert state.pending is not None
+        choice = await _decide(state)
+        if isinstance(choice, SimpleChoice):
+            assert choice.type == "end_turn"
+            return
+        state, _ = apply(state, choice)
+    pytest.fail("the policy kept commanding the summon")
+
+
+@pytest.mark.asyncio
+async def test_familiar_policy_moves_or_ends_turn_when_it_cannot_attack(summoner: Summoner) -> None:
+    state, _, _, _ = summoner(control="own_turn", monster="familiar_owl")
+    summon_id = f"wren.{SPELL_ID}.1"
+    state = _after_cast(state)
+    state, _ = apply(state, SimpleChoice(type="end_turn"))  # Wren ends; the wolf may come before the familiar
+    while state.pending is not None and state.pending.actor != summon_id:
+        state, _ = apply(state, SimpleChoice(type="end_turn"))
+    assert state.pending is not None
+    assert not any(isinstance(option, AttackOption) for option in state.pending.options)
+    choice = await _decide(state)
+    assert isinstance(choice, MoveChoice | SimpleChoice)
+    assert not isinstance(choice, AttackChoice)
+
+
+def _next_wren_turn(state: GameState) -> GameState:
+    state, _ = apply(state, SimpleChoice(type="end_turn"))
+    while state.pending is not None and state.pending.actor != "wren":
+        state, _ = apply(state, SimpleChoice(type="end_turn"))
+    return state
+
+
+@pytest.mark.asyncio
+async def test_basic_policy_calls_a_summon_only_when_it_has_none(summoner: Summoner) -> None:
+    state, _, _, _ = summoner(concentration=False, until={"type": "never"})
+    assert await _decide(state) == CastChoice(spell=SPELL_ID, slot=1)
+    state = _next_wren_turn(_after_cast(state))
+    assert not isinstance(await _decide(state), CastChoice)
+
+
+@pytest.mark.asyncio
+async def test_basic_policy_skips_a_summon_while_concentrating(summoner: Summoner) -> None:
+    state, _, _, _ = summoner()
+    state.creatures["wren"].concentration = Concentration(spell="bless")
+    assert not isinstance(await _decide(state), CastChoice)
+
+
+@pytest.mark.asyncio
+async def test_basic_policy_aims_a_summon_next_to_the_nearest_foe(summoner: Summoner) -> None:
+    state, _, _, _ = summoner(target="cell")
+    policy = BasicPolicy()
+    view = party_view(state, "heroes")
+    assert state.pending is not None
+    choice = await policy.choose(view, state.pending)
+    assert choice == CastChoice(spell=SPELL_ID, slot=1)
+    state, _ = apply(state, choice)
+    assert state.pending is not None
+    assert state.pending.kind == "aim"
+    assert await policy.choose(party_view(state, "heroes"), state.pending) == AimChoice(at=(4, 2))
+
+
+@pytest.mark.asyncio
+async def test_basic_policy_does_not_recast_a_summon_whose_aim_it_cancelled(summoner: Summoner) -> None:
+    state, _, _, _ = summoner(target="cell")
+    policy = BasicPolicy()
+    assert state.pending is not None
+    state, _ = apply(state, await policy.choose(party_view(state, "heroes"), state.pending))
+    assert state.pending is not None
+    view = party_view(state, "heroes")
+    no_foes = view.model_copy(update={"creatures": [c for c in view.creatures if c.party == "heroes"]})
+    cancel = await policy.choose(no_foes, state.pending)
+    assert cancel == SimpleChoice(type="cancel")
+    state, _ = apply(state, cancel)
+    assert state.pending is not None
+    assert not isinstance(await policy.choose(party_view(state, "heroes"), state.pending), CastChoice)

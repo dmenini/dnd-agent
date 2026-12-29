@@ -49,6 +49,39 @@ class RollOutcome:
     crit: bool
 
 
+def is_present(creature: Creature) -> bool:
+    """False once a summon has vanished: it stays in the state for its ids but is out of play."""
+    return not creature.gone
+
+
+def commanded_summons(state: GameState, owner: Creature) -> list[Creature]:
+    """The owner's present, conscious commanded summons, in creature order."""
+    return [
+        creature
+        for creature in state.creatures.values()
+        if creature.summon is not None
+        and creature.summon.control == "commanded"
+        and creature.summon.owner == owner.id
+        and is_present(creature)
+        and creature.is_conscious
+    ]
+
+
+def provides_vision(creature: Creature) -> bool:
+    """Whether the creature adds to its party's sight: conscious, and not a summon that does not see."""
+    return creature.is_conscious and (creature.summon is None or creature.summon.sees)
+
+
+def is_targetable(creature: Creature) -> bool:
+    """Whether an attack, spell or area can pick the creature: present, and not a summon that cannot be targeted."""
+    return is_present(creature) and (creature.summon is None or creature.summon.targetable)
+
+
+def occupies_cell(creature: Creature) -> bool:
+    """Whether the creature takes up its cell: alive (a vanished summon is dead) and not a non-blocking summon."""
+    return creature.is_alive and (creature.summon is None or creature.summon.blocks)
+
+
 def condition_ids(state: GameState, creature: Creature) -> list[str]:
     """Active condition ids plus those they also apply, recursively, deduplicated in first-seen order."""
     found: dict[str, None] = {}
@@ -78,7 +111,12 @@ def is_incapacitated(state: GameState, creature: Creature) -> bool:
 
 
 def can_react(state: GameState, creature: Creature) -> bool:
-    """Whether the creature has its reaction, is not incapacitated and bears no condition that blocks reactions."""
+    """Whether the creature has its reaction, is not incapacitated and bears no condition that blocks reactions.
+
+    A commanded summon never reacts: it has no turn and no controller, and acts only when its owner commands it.
+    """
+    if creature.summon is not None and creature.summon.control == "commanded":
+        return False
     return (
         creature.budget.reaction_available
         and not is_incapacitated(state, creature)
@@ -148,6 +186,7 @@ def evaluate_predicate(  # noqa: C901, PLR0911, PLR0912
             return target is not None and any(
                 ally.id not in (actor.id, target.id)
                 and ally.party == actor.party
+                and is_targetable(ally)
                 and not is_incapacitated(state, ally)
                 and distance_ft(ally.position, target.position) <= ADJACENT_FT
                 for ally in state.creatures.values()

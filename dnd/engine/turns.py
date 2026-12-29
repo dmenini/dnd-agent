@@ -14,6 +14,7 @@ from dnd.engine.events import (
     TurnStarted,
 )
 from dnd.engine.options import turn_options
+from dnd.engine.predicates import commanded_summons
 from dnd.engine.sightings import update_sightings
 from dnd.engine.state import Creature, GameState, Outcome, TurnBudget
 from dnd.engine.stats import speed_ft
@@ -28,12 +29,12 @@ _REVIVE = 20
 
 
 def check_encounter_end(state: GameState, events: list[Event]) -> bool:
-    """End the encounter once a party has no conscious member. Return True if the encounter is over."""
+    """End the encounter once a party has no conscious member; summons do not count. Return True if it is over."""
     if state.outcome is not None:
         return True
     update_sightings(state)
     for party in state.parties:
-        if any(c.is_conscious for c in state.creatures.values() if c.party == party):
+        if any(c.is_conscious for c in state.creatures.values() if c.party == party and c.summon is None):
             continue
         winner = next(other for other in state.parties if other != party)
         _end(state, events, Outcome(winner=winner, round=state.round))
@@ -79,7 +80,7 @@ def _death_save(state: GameState, actor: Creature, events: list[Event]) -> bool:
 
 
 def _skips_turn(actor: Creature) -> bool:
-    """Dead and stable creatures have no turn: no turn events, no choice."""
+    """Dead (vanished summons too), stable creatures have no turn: no turn events, no choice."""
     return actor.dead or actor.death_saves.stable
 
 
@@ -97,6 +98,8 @@ def _begin_turn(state: GameState, events: list[Event]) -> bool:
     dying = actor.hp <= 0
     speed_at_reset = speed_ft(state, actor)
     actor.budget = TurnBudget(movement_left_ft=speed_at_reset)  # before the triggers, which may change it
+    for summon in commanded_summons(state, actor):  # a commanded summon has no turn: it acts on its owner's
+        summon.budget = TurnBudget(movement_left_ft=speed_ft(state, summon))
     fire(state, "turn_start", actor, None, HookContext(), events)
     revived = not skipped and actor.hp <= 0 and dying and _death_save(state, actor, events)
     # a trigger or a revival can change the speed after the reset: carry the difference into the movement

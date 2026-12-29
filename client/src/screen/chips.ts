@@ -54,6 +54,8 @@ function draftsFromOption(option: Option): ChipDraft[] {
     case 'move':
     case 'end_turn':
     case 'aim':
+    case 'summon_move': // commanding a summon has no UI yet
+    case 'summon_attack':
       return [];
     case 'attack':
       return option.targets.length === 0
@@ -197,4 +199,15 @@ export function endTurnChoice(pending: PendingChoice | null): Choice | null {
     (option) => option.type === 'end_turn'
   );
   return hasEndTurn ? { type: 'end_turn', bonus: false } : null;
+}
+
+/** True when the open turn offers commands for a summon, which this client cannot send yet. */
+export function offersSummonCommands(pending: PendingChoice | null): boolean {
+  return (
+    pending?.kind === 'turn' &&
+    pending.options.some(
+      (option) =>
+        option.type === 'summon_move' || option.type === 'summon_attack'
+    )
+  );
 }

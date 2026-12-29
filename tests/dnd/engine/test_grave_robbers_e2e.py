@@ -19,7 +19,10 @@ async def test_grave_robbers_ends_in_a_hero_victory_and_replays(content: Content
     async def emit(step: Step) -> None:
         log.extend(step.events)
 
-    final = await run_session(state, dict.fromkeys(state.creatures, BasicPolicy()), emit)
+    policy = BasicPolicy()
+    final = await run_session(
+        state, dict.fromkeys(state.creatures, policy), emit, controller_for=lambda _state, _creature: policy
+    )
     assert final.outcome is not None
     assert (final.outcome.result, final.outcome.winner) == ("victory", "heroes")
     assert final.round <= MAX_ROUNDS
@@ -27,5 +30,6 @@ async def test_grave_robbers_ends_in_a_hero_victory_and_replays(content: Content
     assert any(event.source in HEROES for event in damage)
     enemy_acted = any(isinstance(event, AttackRolled) and event.actor not in HEROES for event in log)
     assert enemy_acted or any(event.source not in HEROES for event in damage)
-    assert any(isinstance(event, SpellCast) and event.actor == "ione" for event in log)
+    ione_spells = {event.spell for event in log if isinstance(event, SpellCast) and event.actor == "ione"}
+    assert ione_spells - {"spiritual_weapon"}  # a cleric spell, not only her summon
     assert load_game(save_game(final), content).model_dump() == final.model_dump()

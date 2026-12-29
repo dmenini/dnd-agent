@@ -19,6 +19,7 @@ import { buildBanner } from '../screen/banner';
 import {
   buildChips,
   endTurnChoice,
+  offersSummonCommands,
   foeChoiceChips,
   type Chip
 } from '../screen/chips';
@@ -60,6 +61,9 @@ const foeChips = computed(() =>
 );
 const endTurn = computed(() =>
   view.value?.outcome ? null : endTurnChoice(openPending.value)
+);
+const summonCommands = computed(
+  () => !view.value?.outcome && offersSummonCommands(openPending.value)
 );
 const cast = useCastFlow({
   view,
@@ -346,6 +350,9 @@ onBeforeUnmount(() => {
           "
         />
         <div class="compose">
+          <p v-if="summonCommands" class="notice" data-test="summon-notice">
+            {{ STRINGS.summonUnsupported }}
+          </p>
           <CastTray
             v-if="cast.tray.value"
             :model="cast.tray.value"
@@ -448,6 +455,11 @@ onBeforeUnmount(() => {
 }
 .side > :first-child {
   margin: 0 16px;
+}
+.notice {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-bone);
 }
 .compose {
   display: flex;

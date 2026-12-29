@@ -20,7 +20,7 @@ from dnd.agents.resolver import (
     choice_in_options,
     fallback_question,
 )
-from dnd.engine import party_view
+from dnd.engine import apply, party_view
 from dnd.engine.choices import (
     AimChoice,
     AimOption,
@@ -34,6 +34,7 @@ from dnd.engine.choices import (
     PendingChoice,
     SimpleChoice,
     SimpleOption,
+    SummonAttackChoice,
     UseChoice,
     UseOption,
 )
@@ -41,6 +42,7 @@ from dnd.engine.events import Event
 from dnd.engine.geometry import distance_ft
 from dnd.engine.state import GameState
 from dnd.engine.view import PartyView
+from tests.dnd.conftest import SPELL_ID, Summoner
 
 Arena = Callable[..., tuple[GameState, list[Event]]]
 
@@ -557,3 +559,26 @@ def test_choice_in_options_checks_simple_cost() -> None:
     )
     assert choice_in_options(pending, SimpleChoice(type="hide", bonus=True))
     assert not choice_in_options(pending, SimpleChoice(type="hide", bonus=False))
+
+
+def _commanded_state(summoner: Summoner) -> GameState:
+    state, _, _, _ = summoner(control="commanded", targetable=False)
+    state.creatures["wolf"].position = (3, 1)  # next to the summon: an attack option exists
+    state, _ = apply(state, CastChoice(spell=SPELL_ID, slot=1))
+    return state
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "text", ["have the summon attack the wolf", "command it to bite", "order the {name} to hit wolf"]
+)
+async def test_keyword_resolver_asks_about_a_summon_command(summoner: Summoner, text: str) -> None:
+    state = _commanded_state(summoner)
+    assert state.pending is not None
+    summon = state.creatures[f"wren.{SPELL_ID}.1"]
+    view = party_view(state, "heroes")
+    result = await KeywordTextResolver().resolve(view, state.pending, text.format(name=summon.name))
+    assert isinstance(result, Ask)
+    choices = [answer.choice for answer in result.question.answers]
+    assert SummonAttackChoice(summon=summon.id, target="wolf", attack="bite") in choices
+    assert all(choice_in_options(state.pending, choice) for choice in choices)

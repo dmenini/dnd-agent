@@ -17,9 +17,11 @@ from dnd.content import (
     CreatureType,
     DamageType,
     Mark,
+    MonsterDef,
     Rule,
     Skill,
     SpellDef,
+    SummonControl,
     TriggerDef,
     WeaponDef,
 )
@@ -100,6 +102,7 @@ class TurnBudget(_Model):
     cast_bonus_action_spell: bool = False
     cast_leveled_action_spell: bool = False
     attacks_made: int = 0
+    summon_commanded: bool = False  # the owner has spent its bonus action on commanding a summon this turn
 
 
 class DeathSaves(_Model):
@@ -116,6 +119,14 @@ class SourcedRule(_Model):
 class SourcedTrigger(_Model):
     source: str
     trigger: TriggerDef
+
+
+class SummonInfo(_Model):
+    owner: str
+    control: SummonControl
+    targetable: bool
+    sees: bool
+    blocks: bool
 
 
 class Creature(_Model):
@@ -160,6 +171,8 @@ class Creature(_Model):
     dead: bool = False
     marks: list[Mark] = Field(default_factory=list)
     bonus_simple_actions: list[BonusSimpleType] = Field(default_factory=list)
+    summon: SummonInfo | None = None
+    gone: bool = False
 
     def add_mark(self, mark: Mark) -> None:
         if mark not in self.marks:
@@ -228,6 +241,8 @@ class GameState(_Model):
     sightings: dict[str, list[Sighting]] = Field(default_factory=dict)  # party id -> sightings by creature id
     disengage_after_rounds: int = 3  # end as disengaged after this many full rounds without contact
     last_contact_round: int = 0  # last round in which any party knew where a conscious enemy was
+    summon_defs: dict[str, MonsterDef] = Field(default_factory=dict)
+    summon_counter: int = 0
     history: list[Choice] = Field(default_factory=list)
 
     @property

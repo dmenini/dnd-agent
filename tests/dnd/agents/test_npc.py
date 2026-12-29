@@ -23,6 +23,8 @@ from dnd.engine.choices import (
     PendingChoice,
     SimpleChoice,
     SimpleOption,
+    SummonAttackChoice,
+    SummonMoveChoice,
     UseChoice,
     UseOption,
 )
@@ -31,6 +33,7 @@ from dnd.engine.options import turn_options
 from dnd.engine.state import ActiveCondition, GameState
 from dnd.engine.view import PartyView
 from dnd.server.session import Step, run_session
+from tests.dnd.conftest import SPELL_ID, Summoner
 
 Arena = Callable[..., tuple[GameState, list[Event]]]
 
@@ -522,3 +525,24 @@ async def test_npc_hide_step_without_cost_takes_any_offered_option(arena: Arena)
         party_view(state, "a"), only_bonus
     )
     assert choice == SimpleChoice(type="hide", bonus=True)
+
+
+@pytest.mark.asyncio
+async def test_npc_owner_commands_summon_after_the_plan(summoner: Summoner) -> None:
+    state, _, _, _ = summoner(control="commanded", targetable=False)
+    state.creatures["wolf"].position = (3, 1)  # next to the summon
+    state, _ = apply(state, CastChoice(spell=SPELL_ID, slot=1))
+    planner = _FakePlanner([_plan()])
+    npc = NpcController("wren", PERSONA, planner)
+    chosen: list[Choice] = []
+    for _ in range(10):
+        assert state.pending is not None
+        choice = await npc.choose(party_view(state, "heroes"), state.pending)
+        chosen.append(choice)
+        if choice == END:
+            break
+        state, _ = apply(state, choice)
+    assert isinstance(chosen[0], SummonAttackChoice)
+    assert chosen[-1] == END
+    assert all(isinstance(choice, SummonAttackChoice | SummonMoveChoice) for choice in chosen[:-1])
+    assert len(planner.briefs) == 1

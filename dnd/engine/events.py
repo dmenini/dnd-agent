@@ -60,6 +60,25 @@ class Teleported(_Model):
     to: Cell | None = Field(description="None when filtered for a party that did not see the end")
 
 
+class SummonAppeared(_Model):
+    type: Literal["summon_appeared"] = "summon_appeared"
+    owner: str
+    summon: str
+    name: str = Field(description="Display name of the summon; it stays readable after the summon is gone")
+    spell: str
+    cell: Cell
+
+
+SummonEndReason = Literal["expired", "concentration", "killed"]
+
+
+class SummonEnded(_Model):
+    type: Literal["summon_ended"] = "summon_ended"
+    summon: str
+    name: str = Field(description="Display name of the summon; a gone summon is not in the view")
+    reason: SummonEndReason
+
+
 class ActionTaken(_Model):
     type: Literal["action_taken"] = "action_taken"
     actor: str
@@ -216,6 +235,8 @@ Event = Annotated[
     | Moved
     | Pushed
     | Teleported
+    | SummonAppeared
+    | SummonEnded
     | ActionTaken
     | SpellCast
     | AttackRolled

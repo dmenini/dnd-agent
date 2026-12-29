@@ -48,6 +48,43 @@ def evaluate(
     return Evaluated(total=_evaluate_node(tree.body, variables), dice=rolled)
 
 
+def fill_variables(expression: int | str, variables: Mapping[str, int]) -> int | str:
+    """Put the values of `variables` into `expression` and keep its dice, for example `1d8 + wis_mod` -> `1d8 - 1`.
+
+    It rewrites the syntax tree, not the text, so a negative value keeps its meaning next to any operator.
+    """
+    if isinstance(expression, int):
+        return expression
+    check_length(expression)
+    dice_terms: list[str] = []
+
+    def hold_term(match: re.Match[str]) -> str:
+        dice_terms.append(match[0])
+        return f"_dice_{len(dice_terms) - 1}"
+
+    tree = ast.parse(DICE_TERM.sub(hold_term, expression).strip(), mode="eval")
+    filled = ast.unparse(_Filler(variables).visit(tree))
+    return re.sub(r"\b_dice_(\d+)\b", lambda match: dice_terms[int(match[1])], filled)
+
+
+class _Filler(ast.NodeTransformer):
+    """Replaces known names with their values and writes `a + -n` as `a - n` and `a - -n` as `a + n`."""
+
+    def __init__(self, variables: Mapping[str, int]) -> None:
+        self._variables = variables
+
+    def visit_Name(self, node: ast.Name) -> ast.expr:
+        return ast.Constant(self._variables[node.id]) if node.id in self._variables else node
+
+    def visit_BinOp(self, node: ast.BinOp) -> ast.expr:
+        self.generic_visit(node)
+        match node.op, node.right:
+            case ast.Add() | ast.Sub(), ast.Constant(value=int() as value) if value < 0:
+                flipped = ast.Sub() if isinstance(node.op, ast.Add) else ast.Add()
+                return ast.BinOp(left=node.left, op=flipped, right=ast.Constant(-value))
+        return node
+
+
 def _evaluate_node(node: ast.expr, variables: Mapping[str, int]) -> int:
     match node:
         case ast.Constant(value=int() as value):

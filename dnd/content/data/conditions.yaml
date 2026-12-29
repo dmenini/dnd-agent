@@ -118,3 +118,6 @@
 - id: sneak_attacked
   name: Sneak Attacked
   description: Marks that the creature used its once-per-turn Sneak Attack. It ends at the start of the creature's next turn.
+- id: summoned
+  name: Summoned
+  description: A creature called by a spell. It vanishes when the spell ends.

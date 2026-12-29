@@ -11,7 +11,7 @@ from dnd.engine.durations import add_condition
 from dnd.engine.events import ConditionRemoved, DamageDealt, Event
 from dnd.engine.predicates import RollOutcome, condition_ids, evaluate_predicate
 from dnd.engine.profiles import AttackProfile, attack_profiles
-from dnd.engine.state import ActiveCondition, GameState
+from dnd.engine.state import ActiveCondition, GameState, SummonInfo
 
 Arena = Callable[..., tuple[GameState, list[Event]]]
 
@@ -249,3 +249,19 @@ def test_ranged_spell_attack_gets_no_sneak_dice(
         assert trigger.when is not None
         assert evaluate_predicate(state, trigger.when, scout, wolf, weapon_attack, outcome=advantage)
         assert not evaluate_predicate(state, trigger.when, scout, wolf, spell_attack, outcome=advantage)
+
+
+@pytest.mark.parametrize(("targetable", "expected_extra"), [(True, True), (False, False)])
+def test_only_a_targetable_summon_counts_as_an_adjacent_ally(
+    make_game: Callable[..., GameState], targetable: bool, expected_extra: bool
+) -> None:
+    state = make_game("dagger", ally=True)
+    state.creatures["bram"].summon = SummonInfo(
+        owner="scout",
+        control="commanded",
+        targetable=targetable,
+        sees=False,
+        blocks=False,
+    )
+    state, events = _swing(state, "dagger", NORMAL_HIT)
+    assert len(_hits(events)) == 1 + int(expected_extra)

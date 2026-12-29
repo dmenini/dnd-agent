@@ -7,6 +7,8 @@ export const STRINGS = {
   tableTitle: 'Tactical table',
   skipEffects: 'Skip',
   hint: 'Choose an action below, or press its number',
+  summonUnsupported:
+    'Your summon can act, but the browser client cannot command it yet. Use the terminal client, or end your turn.',
   round: (round: number) => `Round ${round}`,
   someone: 'Someone',
   buttons: {
@@ -231,6 +233,9 @@ export const STRINGS = {
       `${name} teleports to ${x},${y}`,
     vanishes: (name: string) => `${name} vanishes`,
     appears: (name: string) => `${name} appears`,
+    summons: (owner: string, summon: string, spell: string) =>
+      `${owner} summons ${summon} with ${spell}`,
+    summonEnds: (name: string) => `${name} vanishes`,
     fightEnds: 'The fight ends'
   }
 } as const;

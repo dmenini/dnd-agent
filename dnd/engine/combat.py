@@ -13,9 +13,10 @@ from dnd.content.schema.effects import (
     RemoveConditionEffect,
     SaveEffect,
     SplitHealEffect,
+    SummonEffect,
     TeleportEffect,
 )
-from dnd.engine import triggers  # a cycle with triggers: use module attributes only
+from dnd.engine import summons, triggers  # a cycle with triggers: use module attributes only
 from dnd.engine.abilities import variables_for
 from dnd.engine.durations import (
     add_condition,
@@ -37,7 +38,7 @@ from dnd.engine.events import (
 from dnd.engine.expressions import Evaluated, evaluate
 from dnd.engine.geometry import FEET_PER_SQUARE, can_step, distance_ft
 from dnd.engine.modifiers import Query, query, roll_mode
-from dnd.engine.predicates import ADJACENT_FT, RollOutcome, is_incapacitated
+from dnd.engine.predicates import ADJACENT_FT, RollOutcome, is_incapacitated, is_targetable, occupies_cell
 from dnd.engine.profiles import AttackProfile
 from dnd.engine.savingthrows import saving_throw
 from dnd.engine.state import ActiveCondition, ActiveRepeatSave, Creature, DeathSaves, GameState
@@ -524,6 +525,11 @@ def apply_effects(  # noqa: C901, PLR0913
                 push(state, source, target, effect.distance_ft, events)
             case TeleportEffect():
                 _teleport(source, at, origin, events)
+            case SummonEffect():
+                if spell is None:
+                    msg = f"{origin} summons but has no spell"
+                    raise ValueError(msg)
+                summons.summon_creatures(state, source, spell, effect, at or source.position, events)
 
 
 def _split_heal(state: GameState, user: Creature, effect: SplitHealEffect, events: list[Event]) -> None:
@@ -533,15 +539,19 @@ def _split_heal(state: GameState, user: Creature, effect: SplitHealEffect, event
     def missing(ally: Creature) -> int:
         return ally.max_hp - ally.hp
 
+    order: dict[str, int] = {}
+    for creature_id in [*state.turn_order, *state.creatures]:  # a commanded summon has no turn: it comes last
+        order.setdefault(creature_id, len(order))
     allies = sorted(
         (
             ally
             for ally in state.creatures.values()
             if ally.party == user.party
             and ally.is_alive
+            and is_targetable(ally)
             and distance_ft(user.position, ally.position) <= effect.range_ft
         ),
-        key=lambda ally: (-missing(ally), state.turn_order.index(ally.id)),
+        key=lambda ally: (-missing(ally), order[ally.id]),
     )
     pool = rolled.total
     for ally in allies:
@@ -574,7 +584,7 @@ def push(state: GameState, source: Creature, target: Creature, distance_ft: int,
     step = (_sign(target.position[0] - source.position[0]), _sign(target.position[1] - source.position[1]))
     if step == (0, 0):
         return
-    occupied = {c.position for c in state.creatures.values() if c.is_alive and c.id != target.id}
+    occupied = {c.position for c in state.creatures.values() if occupies_cell(c) and c.id != target.id}
     path: list[Cell] = []
     position = target.position
     for _ in range(distance_ft // FEET_PER_SQUARE):

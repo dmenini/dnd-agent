@@ -1,10 +1,11 @@
 """Effects, actions and monster attacks."""
 
+from collections.abc import Iterator
 from typing import Annotated, Literal, Self
 
 from pydantic import Field, model_validator
 
-from dnd.content.schema.common import Ability, AttackKind, Boundary, ContentModel, DamageType, Expr
+from dnd.content.schema.common import Ability, AttackKind, Boundary, ContentModel, DamageType, Expr, SummonControl
 from dnd.content.schema.predicates import Predicate
 
 ActionCost = Literal["action", "bonus_action", "reaction", "free"]
@@ -88,6 +89,24 @@ class SaveEffect(ContentModel):
     on_success: list["Effect"] = Field(default=[], description="Effects on a successful save")
 
 
+class SummonEffect(ContentModel):
+    type: Literal["summon"] = Field(description="Summons creatures from a monster stat block")
+    monster: str = Field(description="Monster id of the stat block")
+    count: int = Field(default=1, ge=1, description="Number of creatures summoned")
+    control: SummonControl = Field(
+        description=(
+            "`own_turn`: the summon takes its own turn. `commanded`: the owner commands it; the first command of a "
+            "turn costs the bonus action, except on the turn of a bonus-action cast"
+        )
+    )
+    until: Until = Field(description="When the summons vanish")
+    attack_bonus: Expr | None = Field(default=None, description="Overrides the to-hit of the summon's attacks")
+    damage: Expr | None = Field(default=None, description="Overrides the damage of the summon's attacks")
+    targetable: bool = Field(default=True, description="Enemies may target the summons")
+    sees: bool = Field(default=True, description="The summons share sight with the owner's party")
+    blocks: bool = Field(default=True, description="The summons block movement")
+
+
 Effect = Annotated[
     DamageEffect
     | HealEffect
@@ -97,7 +116,8 @@ Effect = Annotated[
     | GrantActionEffect
     | PushEffect
     | TeleportEffect
-    | SaveEffect,
+    | SaveEffect
+    | SummonEffect,
     Field(discriminator="type"),
 ]
 
@@ -135,3 +155,10 @@ class AttackDef(ContentModel):
             msg = "ranged attacks require normal_range_ft and long_range_ft"
             raise ValueError(msg)
         return self
+
+
+def summon_effects(effects: list[Effect]) -> Iterator[SummonEffect]:
+    """Yield the summon effects of `effects`: top level only, the one place a summon may be."""
+    for effect in effects:
+        if isinstance(effect, SummonEffect):
+            yield effect

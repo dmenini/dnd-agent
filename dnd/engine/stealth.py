@@ -4,7 +4,7 @@ from dnd.engine.checks import passive_score, roll_check
 from dnd.engine.durations import add_condition, remove_conditions
 from dnd.engine.events import Event
 from dnd.engine.geometry import line_of_sight
-from dnd.engine.predicates import is_incapacitated
+from dnd.engine.predicates import is_incapacitated, provides_vision
 from dnd.engine.state import ActiveCondition, Creature, GameState
 
 HIDDEN = "hidden"
@@ -15,12 +15,12 @@ def is_hidden(creature: Creature) -> bool:
 
 
 def _watchers(state: GameState, creature: Creature) -> list[Creature]:
-    """Conscious, non-incapacitated enemies with a line of sight to `creature`."""
+    """Enemies that see (conscious, not a summon that does not see), are not incapacitated and have a line of sight."""
     return [
         enemy
         for enemy in state.creatures.values()
         if enemy.party != creature.party
-        and enemy.is_conscious
+        and provides_vision(enemy)
         and not is_incapacitated(state, enemy)
         and line_of_sight(state.grid, enemy.position, creature.position)
     ]

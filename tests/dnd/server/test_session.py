@@ -1,15 +1,17 @@
 from collections.abc import Callable
 
 import pytest
+from pytest_mock import MockerFixture
 
 from dnd.agents import BasicPolicy, Controller, ScriptedController, ScriptExhausted
 from dnd.content import ContentDB
 from dnd.engine import SaveFile, load_game, new_game, save_game
-from dnd.engine.choices import AttackChoice, Choice, IllegalChoice, MoveChoice, PendingChoice, SimpleChoice
+from dnd.engine.choices import AttackChoice, CastChoice, Choice, IllegalChoice, MoveChoice, PendingChoice, SimpleChoice
 from dnd.engine.events import Event, InitiativeRolled
 from dnd.engine.state import GameState
 from dnd.engine.view import PartyView
 from dnd.server.session import SessionStalled, Step, run_session
+from tests.dnd.conftest import SPELL_ID, Summoner
 
 Arena = Callable[..., tuple[GameState, list[Event]]]
 
@@ -223,3 +225,55 @@ async def test_illegal_choice_without_callback_raises(content: ContentDB) -> Non
     controllers = _hero_script_controllers(state, [AttackChoice(attack="longsword", target="nobody")] * 5)
     with pytest.raises(IllegalChoice):
         await run_session(state, controllers, _noop)
+
+
+def _cast_then_end(spell: str) -> Controller:
+    return ScriptedController([CastChoice(spell=spell, slot=1)] + [SimpleChoice(type="end_turn")] * 20)
+
+
+@pytest.mark.asyncio
+async def test_session_creates_controller_for_new_summon(summoner: Summoner, mocker: MockerFixture) -> None:
+    state, _, _, _ = summoner(control="own_turn")
+    summon_id = f"wren.{SPELL_ID}.1"
+    summon_controller = mocker.Mock()
+    summon_controller.choose = mocker.AsyncMock(return_value=SimpleChoice(type="end_turn"))
+    controller_for = mocker.Mock(return_value=summon_controller)
+    controllers: dict[str, Controller] = {"wren": _cast_then_end(SPELL_ID), "wolf": BasicPolicy()}
+
+    async def emit(step: Step) -> None:
+        pass
+
+    with pytest.raises(SessionStalled):
+        await run_session(state, controllers, emit, max_choices=6, controller_for=controller_for)
+    controller_for.assert_called_once()
+    assert controller_for.call_args.args[1].id == summon_id
+    assert controller_for.call_args.args[0].creatures[summon_id].summon is not None  # the state after the cast
+    summon_controller.choose.assert_awaited()
+    assert summon_id not in controllers
+
+
+@pytest.mark.asyncio
+async def test_session_registers_observing_summon_controller(summoner: Summoner) -> None:
+    state, _, _, _ = summoner(control="own_turn")
+    recorder = _Recorder(ScriptedController([SimpleChoice(type="end_turn")] * 20))
+
+    async def emit(step: Step) -> None:
+        pass
+
+    controllers: dict[str, Controller] = {"wren": _cast_then_end(SPELL_ID), "wolf": BasicPolicy()}
+    with pytest.raises(SessionStalled):
+        await run_session(state, controllers, emit, max_choices=6, controller_for=lambda _state, _creature: recorder)
+    assert recorder.observations
+    assert all(view.party == "heroes" for view, _ in recorder.observations)
+
+
+@pytest.mark.asyncio
+async def test_session_without_factory_raises_a_key_error_naming_the_actor(summoner: Summoner) -> None:
+    state, _, _, _ = summoner(control="own_turn")
+
+    async def emit(step: Step) -> None:
+        pass
+
+    controllers: dict[str, Controller] = {"wren": _cast_then_end(SPELL_ID), "wolf": BasicPolicy()}
+    with pytest.raises(KeyError, match=f"wren.{SPELL_ID}.1"):
+        await run_session(state, controllers, emit, max_choices=10)

@@ -59,6 +59,14 @@ function teleportLine(
 }
 
 /** A short mechanics line for an event, or null for bookkeeping events. */
+/** The event carries the summon's name: a gone summon is no longer in the view. */
+function summonName(
+  event: { summon: string; name: string },
+  nameOf: NameOf
+): string {
+  return event.summon === 'unknown' ? nameOf(event.summon) : event.name;
+}
+
 export function describeEvent(event: Event, nameOf: NameOf): string | null {
   switch (event.type) {
     case 'moved':
@@ -114,6 +122,14 @@ export function describeEvent(event: Event, nameOf: NameOf): string | null {
       );
     case 'teleported':
       return teleportLine(event, nameOf);
+    case 'summon_appeared':
+      return STRINGS.chronicle.summons(
+        nameOf(event.owner),
+        summonName(event, nameOf),
+        event.spell.replace(/_/g, ' ')
+      );
+    case 'summon_ended':
+      return STRINGS.chronicle.summonEnds(summonName(event, nameOf));
     case 'encounter_ended':
       return STRINGS.chronicle.fightEnds;
     default:

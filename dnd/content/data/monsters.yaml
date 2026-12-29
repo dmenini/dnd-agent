@@ -133,3 +133,42 @@
   tactics: Patient ambusher. Keeps out of sight and shoots from cover, and slips away when a hero closes in.
   attacks:
     - {id: shortbow, name: Shortbow, kind: ranged, to_hit: 6, normal_range_ft: 80, long_range_ft: 320, damage: "1d6+4", damage_type: piercing}
+- id: spectral_weapon
+  name: Spiritual Weapon
+  creature_type: construct
+  ac: 10
+  hp: 1
+  speed_ft: 20
+  abilities: {str: 10, dex: 10, con: 10, int: 1, wis: 10, cha: 1}
+  proficiency_bonus: 2
+  tactics: A floating weapon of force. It strikes the foe its caster names.
+  attacks:
+    - {id: strike, name: Strike, kind: melee, to_hit: 0, reach_ft: 5, damage: "1d8", damage_type: force}
+- id: familiar_owl
+  name: Owl
+  creature_type: celestial
+  ac: 11
+  hp: 1
+  speed_ft: 30
+  abilities: {str: 3, dex: 13, con: 8, int: 2, wis: 12, cha: 7}
+  proficiency_bonus: 2
+  skills: [perception, stealth]
+  tactics: A watchful familiar. Keeps out of reach and never attacks.
+  attacks: []
+- id: spectral_wolf
+  name: Spectral Wolf
+  creature_type: fey
+  ac: 13
+  hp: 11
+  speed_ft: 40
+  abilities: {str: 12, dex: 15, con: 12, int: 3, wis: 12, cha: 6}
+  proficiency_bonus: 2
+  tactics: A conjured pack hunter. Flanks the foe nearest to its caster.
+  traits:
+    - id: pack_tactics
+      name: Pack Tactics
+      description: Advantage on attack rolls against a creature if an ally is within 5 ft of it.
+      rules:
+        - {affects: attack_roll, advantage: true, when: {type: ally_adjacent_to_target}}
+  attacks:
+    - {id: bite, name: Bite, kind: melee, to_hit: 4, reach_ft: 5, damage: "2d4+2", damage_type: piercing}

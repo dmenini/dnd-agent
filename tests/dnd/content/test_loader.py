@@ -44,6 +44,9 @@ def test_default_content_has_the_wizard_and_cleric_spells(content: ContentDB) ->
         "shield_of_faith",
         "hold_person",
         "lesser_restoration",
+        "spiritual_weapon",
+        "find_familiar",
+        "conjure_animals",
     }
 
 

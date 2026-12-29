@@ -24,6 +24,10 @@ from dnd.engine.choices import (
     Option,
     PendingChoice,
     SimpleOption,
+    SummonAttackChoice,
+    SummonAttackOption,
+    SummonMoveChoice,
+    SummonMoveOption,
     UseChoice,
     UseOption,
     simple_choice_for,
@@ -153,6 +157,24 @@ def _build_aim(answer: str) -> AimChoice:
     return AimChoice(at=_parse_cell(parts[0]), sculpt=sculpt)
 
 
+def _parse_cells(answer: str) -> list[Cell]:
+    cells = [_parse_cell(part) for part in answer.split()]
+    if not cells:
+        msg = "enter x,y"
+        raise ValueError(msg)
+    return cells
+
+
+def _build_summon_command(
+    option: SummonMoveOption | SummonAttackOption, answer: str
+) -> SummonMoveChoice | SummonAttackChoice:
+    """A summon move answer is cells like a move; a summon attack answer is a target number."""
+    if isinstance(option, SummonMoveOption):
+        cells = _parse_cells(answer)
+        return SummonMoveChoice(summon=option.summon, to=cells[-1], via=cells[:-1])
+    return SummonAttackChoice(summon=option.summon, target=_pick_target(option.targets, answer), attack=option.attack)
+
+
 def build_choice(option: Option, answer: str) -> Choice:  # noqa: PLR0911
     """Turn the player's answer for one option into a choice. Raises `ValueError` for bad input."""
     match option:
@@ -163,11 +185,10 @@ def build_choice(option: Option, answer: str) -> Choice:  # noqa: PLR0911
         case OpportunityAttackOption():
             return OpportunityAttackChoice(attack=option.attack, target=_pick_target([option.target], answer))
         case MoveOption():
-            cells = [_parse_cell(part) for part in answer.split()]
-            if not cells:
-                msg = "enter x,y"
-                raise ValueError(msg)
+            cells = _parse_cells(answer)
             return MoveChoice(to=cells[-1], via=cells[:-1])
+        case SummonMoveOption() | SummonAttackOption():
+            return _build_summon_command(option, answer)
         case CastOption():
             return _build_cast(option, answer)
         case AimOption():

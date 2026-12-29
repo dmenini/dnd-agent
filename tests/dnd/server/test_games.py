@@ -11,7 +11,7 @@ from dnd.agents.plan import EndTurnStep
 from dnd.agents.resolver import Answer, Ask, Matched, NoOptionsError, Question, Resolution, TextResolver
 from dnd.content import ContentDB
 from dnd.engine import apply, new_game, party_events, party_view, preview_move, replay
-from dnd.engine.choices import AttackChoice, Choice, MoveChoice, MoveOption, PendingChoice, SimpleChoice
+from dnd.engine.choices import AttackChoice, CastChoice, Choice, MoveChoice, MoveOption, PendingChoice, SimpleChoice
 from dnd.engine.events import AttackRolled, DamageDealt, Event
 from dnd.engine.state import GameState
 from dnd.engine.view import PartyView
@@ -34,7 +34,9 @@ from dnd.server.protocol import (
     ServerMessage,
     Snapshot,
 )
+from tests.dnd.conftest import SPELL_ID, Summoner
 
+_NO_HOOKS = NpcHooks(on_narration=lambda actor_id, text: None, on_plan=lambda actor_id, report: None)
 SEED = 6  # wolf_ambush: four raiders act before the first hero
 HERO_IDS = {"aria", "bram"}
 END_TURN = SimpleChoice(type="end_turn")
@@ -1129,3 +1131,19 @@ async def test_matched_choice_outside_options_becomes_question(make_registry: Re
     assert game._open_prompt is prompt
     assert isinstance(_party_log(game)[-1], QuestionEntry)
     assert not any(isinstance(message, Error) for message in connection.messages)
+
+
+@pytest.mark.asyncio
+async def test_registry_rebuilds_npc_ids_for_summons(
+    summoner: Summoner, content: ContentDB, keyword_resolver: TextResolver
+) -> None:
+    state, _, _, _ = summoner(control="own_turn")
+    state, _ = apply(state, CastChoice(spell=SPELL_ID, slot=1))
+    summon = state.creatures[f"wren.{SPELL_ID}.1"]
+    assert summon.id not in basic_npcs(state, content, _NO_HOOKS)  # a hero-party summon is not an NPC
+    game = Game(state, content, basic_npcs, resolver=keyword_resolver)
+    assert game._controller_for(state, summon) is game._human
+    foe_summon = summon.model_copy(update={"party": "foes"})
+    state.creatures[foe_summon.id] = foe_summon
+    assert isinstance(basic_npcs(state, content, _NO_HOOKS)[foe_summon.id], BasicPolicy)
+    assert isinstance(game._controller_for(state, foe_summon), BasicPolicy)

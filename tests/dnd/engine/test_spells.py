@@ -155,7 +155,7 @@ def test_options_list_slots_targets_and_counts(arena: Arena) -> None:
     options = {option.spell: option for option in _wren_options(state)}
     assert set(options) == {
         *("fire_bolt", "ray_of_frost", "magic_missile", "scorching_ray"),
-        *("burning_hands", "thunderwave", "shatter", "misty_step"),
+        *("burning_hands", "thunderwave", "shatter", "misty_step", "find_familiar"),
     }
     shatter, misty_step = options["shatter"], options["misty_step"]
     assert (shatter.targets, shatter.count, shatter.shape, shatter.size_ft, shatter.range_ft) == (

@@ -3,7 +3,16 @@
 from pydantic import BaseModel, ConfigDict
 
 from dnd.agents.candidates import Candidate
-from dnd.engine.choices import AttackOption, CastOption, MoveOption, PendingChoice, SimpleOption, UseOption
+from dnd.engine.choices import (
+    AttackOption,
+    CastOption,
+    MoveOption,
+    PendingChoice,
+    SimpleOption,
+    SummonAttackOption,
+    SummonMoveOption,
+    UseOption,
+)
 from dnd.engine.geometry import distance_ft
 from dnd.engine.profiles import AttackProfile
 from dnd.engine.view import ConditionEnd, CreatureView, PartyView, SightingView
@@ -113,6 +122,15 @@ def _attack_option_line(option: AttackOption) -> str:
     return f"- attack {option.attack} ({option.label}{bonus}) on: {targets}"
 
 
+def _summon_option_line(option: SummonAttackOption | SummonMoveOption) -> str:
+    """A commanded summon: the fallback `BasicPolicy` commands it after the plan; a plan step cannot."""
+    cost = "bonus action, once per turn" if option.cost == "bonus_action" else "free"
+    if isinstance(option, SummonAttackOption):
+        targets = ", ".join(option.targets) or "nobody"
+        return f"- your summon {option.summon} can attack with {option.attack} ({cost}; not a plan step) on: {targets}"
+    return f"- your summon {option.summon} can move ({cost}; not a plan step) to one of {len(option.reachable)} cells"
+
+
 def _options_section(pending: PendingChoice) -> list[str]:
     lines = ["# Options now"]
     for option in pending.options:
@@ -123,6 +141,8 @@ def _options_section(pending: PendingChoice) -> list[str]:
             lines.append(f"- use {option.action} ({option.label}{cost}) on: {', '.join(option.targets) or 'nobody'}")
         elif isinstance(option, CastOption):
             lines.append(_cast_line(option))
+        elif isinstance(option, SummonAttackOption | SummonMoveOption):
+            lines.append(_summon_option_line(option))
         elif isinstance(option, SimpleOption):
             bonus = "; set bonus = true" if option.cost == "bonus_action" else ""
             lines.append(f"- {option.type} ({option.label}){bonus}")

@@ -25,6 +25,9 @@ from dnd.engine.choices import (
     PendingChoice,
     SimpleChoice,
     SimpleOption,
+    SummonAttackChoice,
+    SummonAttackOption,
+    SummonMoveOption,
     UseChoice,
     UseOption,
     pick_simple_option,
@@ -45,6 +48,8 @@ _COMPOUND_QUESTION: Final = "That is more than one action. What do you want to d
 _STOP_WORDS: Final = frozenset({"with", "the", "a", "an", "of", "against", "up", "to", "on"})
 _CAST_WORDS: Final = frozenset({"cast", "casts", "spell", "spells", "cantrip"})
 SPELL_QUESTION: Final = "Spells cannot be cast from typed text yet. Pick an answer below."
+SUMMON_QUESTION: Final = "Commanding a summon is not supported from typed text yet. Pick an answer below."
+_COMMAND_WORDS: Final = frozenset({"command", "commands", "order", "orders"})
 AIM_QUESTION: Final = "Aiming a spell is not supported from typed text yet. Cancel the cast."
 
 
@@ -129,6 +134,15 @@ def _aim_allows(option: Option, choice: AimChoice) -> bool:
     return isinstance(option, AimOption) and not choice.sculpt and (key in option.aims or key in option.cells)
 
 
+def _summon_allows(option: Option, choice: SummonAttackChoice) -> bool:
+    return (
+        isinstance(option, SummonAttackOption)
+        and option.summon == choice.summon
+        and option.attack == choice.attack
+        and choice.target in option.targets
+    )
+
+
 def choice_in_options(pending: PendingChoice, choice: Choice) -> bool:
     """Same rules as the engine's validation; a move is legal when its cell is reachable.
 
@@ -138,6 +152,8 @@ def choice_in_options(pending: PendingChoice, choice: Choice) -> bool:
         return is_offered(pending.options, pending.actor, choice)
     if isinstance(choice, AimChoice):
         return any(_aim_allows(option, choice) for option in pending.options)
+    if isinstance(choice, SummonAttackChoice):
+        return any(_summon_allows(option, choice) for option in pending.options)
     return any(_allows(option, choice) for option in pending.options)
 
 
@@ -173,6 +189,11 @@ def _option_pairs(option: Option) -> list[tuple[str, Choice]]:
             return [(target, UseChoice(action=option.action, target=target)) for target in option.targets]
         case OpportunityAttackOption():
             return [(option.target, OpportunityAttackChoice(attack=option.attack, target=option.target))]
+        case SummonAttackOption():
+            return [
+                (target, SummonAttackChoice(summon=option.summon, target=target, attack=option.attack))
+                for target in option.targets
+            ]
     return []
 
 
@@ -273,6 +294,46 @@ def spell_question(view: PartyView, pending: PendingChoice, text: str = "") -> A
     return Ask(question=Question(text=SPELL_QUESTION, answers=answers))
 
 
+def asks_about_summons(view: PartyView, pending: PendingChoice, text: str) -> bool:
+    """True when summons can be commanded and the text names one of them or uses a command word."""
+    commanded = {
+        option.summon for option in pending.options if isinstance(option, SummonAttackOption | SummonMoveOption)
+    }
+    if not commanded:
+        return False
+    phrase_text = _normalised(text)
+    named = any(
+        _contains_phrase(phrase_text, _normalised(creature.name))
+        for creature in view.creatures
+        if creature.id in commanded
+    )
+    return named or bool(_words(text) & _COMMAND_WORDS)
+
+
+def summon_question(view: PartyView, pending: PendingChoice, text: str = "") -> Ask:
+    """A question instead of a summon command: the resolvers do not build commands from text.
+
+    The answers are attacks of the summons, at the creatures the text names (all targets when it names none),
+    else the fallback answers. Raises NoOptionsError when there is nothing to offer.
+    """
+    attacks: list[Option] = [option for option in pending.options if isinstance(option, SummonAttackOption)]
+    mentioned = {creature.id for creature in _mentioned(view, text)}
+    targets = {target for option in attacks for target, _ in _option_pairs(option)}
+    answers = target_answers(attacks, _names(view), MAX_ANSWERS, mentioned if targets & mentioned else None)
+    if not answers:
+        return fallback_question(view, pending, SUMMON_QUESTION)
+    return Ask(question=Question(text=SUMMON_QUESTION, answers=answers))
+
+
+def unsupported_question(view: PartyView, pending: PendingChoice, text: str) -> Ask | None:
+    """The question for text about a spell or a summon command, which the resolvers never build; else `None`."""
+    if asks_about_spells(pending, text):
+        return spell_question(view, pending, text)
+    if asks_about_summons(view, pending, text):
+        return summon_question(view, pending, text)
+    return None
+
+
 def _contains_phrase(text: str, phrase: str) -> bool:
     return re.search(rf"(?<![a-z0-9]){re.escape(phrase)}(?![a-z0-9])", text) is not None
 
@@ -362,8 +423,8 @@ class KeywordTextResolver:
     """Match verbs and creature names by keyword. Anything unclear becomes a question."""
 
     async def resolve(self, view: PartyView, pending: PendingChoice, text: str) -> Resolution:
-        if asks_about_spells(pending, text):
-            return spell_question(view, pending, text)
+        if (question := unsupported_question(view, pending, text)) is not None:
+            return question
         tokens = _words(text)
         mentioned = _mentioned(view, text)
 

@@ -53,6 +53,8 @@ export function choiceFromOption(option: Option): Choice | null {
     }
     case 'cast':
     case 'aim':
+    case 'summon_move':
+    case 'summon_attack':
       return null;
     case 'opportunity_attack':
       return {

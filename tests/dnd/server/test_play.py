@@ -1,8 +1,11 @@
 import pytest
 
+from dnd.agents import BasicPolicy
+from dnd.agents.npc import NpcController
 from dnd.agents.plan import AttackStep, EndTurnStep, MoveStep, PlannerError, SimpleStep, TurnPlan, UseStep
-from dnd.content import ContentDB
-from dnd.engine import new_game
+from dnd.content import ContentDB, default_content
+from dnd.engine import apply, new_game
+from dnd.engine.choices import CastChoice
 from dnd.engine.events import EncounterEnded, Event, TurnStarted
 from dnd.server.play import (
     DEFAULT_MAX_ROUNDS,
@@ -11,8 +14,10 @@ from dnd.server.play import (
     _RoundCapReached,
     check_round_cap,
     parse_args,
+    summon_controllers,
 )
 from dnd.server.session import Step
+from tests.dnd.conftest import SPELL_ID, Summoner
 
 BRIEF = "BRIEF-TEXT-MARKER"
 PLAN = TurnPlan(
@@ -95,3 +100,20 @@ async def test_emitter_prints_disengage(content: ContentDB, capsys: pytest.Captu
 )
 def test_parse_args_encounter(argv: list[str], encounter: str) -> None:
     assert parse_args(argv).encounter == encounter
+
+
+def test_summon_controllers_play_hero_summons_and_plan_raider_summons(summoner: Summoner) -> None:
+    state, _, _, _ = summoner()
+    state, _ = apply(state, CastChoice(spell=SPELL_ID, slot=1))
+    hero_summon = state.creatures[f"wren.{SPELL_ID}.1"]
+    raider_summon = hero_summon.model_copy(
+        update={
+            "id": "wolf.howl.2",
+            "party": "foes",
+            "summon": hero_summon.summon.model_copy(update={"owner": "wolf"}),  # type: ignore[union-attr]
+        }
+    )
+    state.creatures[raider_summon.id] = raider_summon
+    controller_for = summon_controllers(default_content(), _FakePlanner())
+    assert isinstance(controller_for(state, hero_summon), BasicPolicy)
+    assert isinstance(controller_for(state, raider_summon), NpcController)

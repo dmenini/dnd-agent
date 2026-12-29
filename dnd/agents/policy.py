@@ -17,6 +17,10 @@ from dnd.engine.choices import (
     PendingChoice,
     SimpleChoice,
     SimpleOption,
+    SummonAttackChoice,
+    SummonAttackOption,
+    SummonMoveChoice,
+    SummonMoveOption,
     UseChoice,
     UseOption,
     simple_choice_for,
@@ -33,6 +37,7 @@ DEFAULT_REACH_FT = 5
 class BasicPolicy:
     def __init__(self) -> None:
         self._cancelled: set[tuple[str, int, str]] = set()  # (actor id, round, spell) of aims that found no target
+        self._summoning: set[tuple[str, str]] = set()  # (actor id, spell) of summon casts waiting for their aim
 
     async def choose(self, view: PartyView, pending: PendingChoice) -> Choice:
         if pending.kind == "reaction":
@@ -75,14 +80,67 @@ class BasicPolicy:
                 target=target.id,
                 bonus=option.cost == "bonus_action",
             )
+        if (command := self._command_attack(pending, view, enemies)) is not None:
+            return command
 
+        return (
+            self._close_in(pending, view, actor, enemies)
+            or self._command_move(pending, view, enemies)
+            or SimpleChoice(type="end_turn")
+        )
+
+    def _close_in(
+        self, pending: PendingChoice, view: PartyView, actor: CreatureView, enemies: list[CreatureView]
+    ) -> Choice | None:
         move = next((option for option in pending.options if isinstance(option, MoveOption)), None)
         goal = self._goal(actor, enemies, view)
-        if move is not None and goal is not None:
-            destination = self._closing_cell(actor.position, goal, move)
+        if move is None or goal is None:
+            return None
+        destination = self._closing_cell(actor.position, goal, self._reachable_cells(move))
+        return None if destination is None else MoveChoice(to=destination)
+
+    @staticmethod
+    def _command_attack(pending: PendingChoice, view: PartyView, enemies: list[CreatureView]) -> Choice | None:
+        """Command a summon to attack the known foe nearest to it, if any attack option can reach one."""
+        positions = {creature.id: creature.position for creature in view.creatures}
+        candidates = [
+            (option, enemy)
+            for option in pending.options
+            if isinstance(option, SummonAttackOption) and option.summon in positions
+            for enemy in enemies
+            if enemy.id in option.targets
+        ]
+        if not candidates:
+            return None
+        option, target = min(
+            candidates,
+            key=lambda pair: (
+                pair[1].health == "down",
+                distance_ft(positions[pair[0].summon], pair[1].position),
+                pair[1].id,
+                pair[0].attack,
+            ),
+        )
+        return SummonAttackChoice(summon=option.summon, target=target.id, attack=option.attack)
+
+    def _command_move(self, pending: PendingChoice, view: PartyView, enemies: list[CreatureView]) -> Choice | None:
+        """Command a summon to the offered cell nearest to the foe nearest to it. Stops when no cell is nearer."""
+        positions = {creature.id: creature for creature in view.creatures}
+        for option in pending.options:
+            if not isinstance(option, SummonMoveOption) or option.summon not in positions:
+                continue
+            summon = positions[option.summon]
+            goal = self._goal(summon, enemies, view)
+            if goal is None:
+                continue
+            destination = self._closing_cell(summon.position, goal, self._reachable_cells(option))
             if destination is not None:
-                return MoveChoice(to=destination)
-        return SimpleChoice(type="end_turn")
+                return SummonMoveChoice(summon=option.summon, to=destination)
+        return None
+
+    @staticmethod
+    def _reachable_cells(move: MoveOption | SummonMoveOption) -> list[tuple[Cell, int]]:
+        return [(_cell(key), feet) for key, feet in move.reachable.items()]
 
     @staticmethod
     def _hide(pending: PendingChoice, enemies: list[CreatureView], attacks: list[AttackOption]) -> Choice | None:
@@ -140,6 +198,9 @@ class BasicPolicy:
 
     def _aim(self, view: PartyView, pending: PendingChoice) -> Choice:
         option = next(option for option in pending.options if isinstance(option, AimOption))
+        if (pending.actor, option.spell) in self._summoning:
+            self._summoning.discard((pending.actor, option.spell))
+            return self._summon_aim(view, option, pending.actor)
         best = best_aim(view, option, pending.actor)
         if best is None:
             self._cancelled.add((pending.actor, view.round, option.spell))
@@ -149,12 +210,13 @@ class BasicPolicy:
     def _cast(
         self, view: PartyView, pending: PendingChoice, actor: CreatureView, enemies: list[CreatureView]
     ) -> Choice | None:
-        """Heal a bloodied ally, bless a group, cast an area spell that may hit a group, else a damage cantrip."""
+        """Heal a bloodied ally, bless a group, cast an area spell at a group, call a summon, else a damage cantrip."""
         casts = [option for option in pending.options if isinstance(option, CastOption)]
         return (
             self._heal(view, casts, actor)
             or self._bless(casts, actor)
             or self._area(view, casts, actor)
+            or self._summon(view, casts, actor, enemies)
             or self._cantrip(casts, actor, enemies)
         )
 
@@ -175,6 +237,39 @@ class BasicPolicy:
         option = min(heals, key=lambda option: (option.cost != "bonus_action", min(option.slots or [0]), option.spell))
         target = min(wounded.keys() & set(option.targets), key=lambda creature_id: (wounded[creature_id], creature_id))
         return CastChoice(spell=option.spell, slot=min(option.slots) if option.slots else None, targets=[target])
+
+    def _summon(
+        self, view: PartyView, casts: list[CastOption], actor: CreatureView, enemies: list[CreatureView]
+    ) -> Choice | None:
+        """The highest-level summon spell, when a foe is known, the actor has no summon and concentrates on nothing."""
+        if not enemies or actor.details is None or actor.details.concentration is not None:
+            return None
+        if any(creature.summon_owner == actor.id and not creature.dead for creature in view.creatures):
+            return None
+        summons = [
+            option
+            for option in casts
+            if option.effect == "summon"
+            and (option.slots or option.level == 0)
+            and (actor.id, view.round, option.spell) not in self._cancelled
+        ]
+        if not summons:
+            return None
+        option = max(summons, key=lambda option: (option.level, option.spell))
+        if option.target in {"cell", "area"}:
+            self._summoning.add((actor.id, option.spell))
+        return CastChoice(spell=option.spell, slot=min(option.slots) if option.slots else None)
+
+    def _summon_aim(self, view: PartyView, option: AimOption, actor_id: str) -> Choice:
+        """The offered cell nearest to a known foe (then lowest row, then column); cancel when no foe is known."""
+        actor = next(creature for creature in view.creatures if creature.id == actor_id)
+        foes = [creature.position for creature in view.creatures if creature.party != actor.party and not creature.dead]
+        cells = [_cell(key) for key in [*option.aims, *option.cells]]
+        if not foes or not cells:
+            self._cancelled.add((actor_id, view.round, option.spell))
+            return SimpleChoice(type="cancel")
+        best = min(cells, key=lambda cell: (min(distance_ft(cell, foe) for foe in foes), cell[1], cell[0]))
+        return AimChoice(at=best)
 
     @staticmethod
     def _bless(casts: list[CastOption], actor: CreatureView) -> Choice | None:
@@ -230,13 +325,17 @@ class BasicPolicy:
         return SimpleChoice(type="decline")
 
     @staticmethod
-    def _closing_cell(origin: Cell, goal: Cell, move: MoveOption) -> Cell | None:
-        """The reachable cell nearest to `goal` (ties: feet, y, x), if it is nearer than `origin`."""
+    def _closing_cell(origin: Cell, goal: Cell, cells: list[tuple[Cell, int]]) -> Cell | None:
+        """The cell nearest to `goal` (ties: feet, y, x), if it is nearer than `origin`."""
         current = distance_ft(origin, goal)
         best: tuple[int, int, int, int] | None = None
-        for key, feet in move.reachable.items():
-            x, y = (int(part) for part in key.split(","))
+        for (x, y), feet in cells:
             rank = (distance_ft((x, y), goal), feet, y, x)
             if rank[0] < current and (best is None or rank < best):
                 best = rank
         return None if best is None else (best[3], best[2])
+
+
+def _cell(key: str) -> Cell:
+    x, y = key.split(",")
+    return int(x), int(y)

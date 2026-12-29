@@ -11,6 +11,7 @@ from dnd.engine.choices import AttackOption, CastChoice, CastOption, PendingChoi
 from dnd.engine.events import Event
 from dnd.engine.state import ConditionEndPoint, GameState, Sighting
 from dnd.engine.view import ConditionEnd
+from tests.dnd.conftest import SPELL_ID, Summoner
 
 Arena = Callable[..., tuple[GameState, list[Event]]]
 
@@ -227,3 +228,16 @@ def test_brief_lists_hide_with_its_cost(arena: Arena) -> None:
 def test_system_prompt_explains_hidden_creatures() -> None:
     prompt = SYSTEM_PROMPT_PATH.read_text(encoding="utf-8")
     assert "A hidden creature cannot be seen or targeted." in prompt
+
+
+def test_brief_lists_commanded_summon_options(summoner: Summoner) -> None:
+    state, _, _, _ = summoner(control="commanded", targetable=False)
+    state.creatures["wolf"].position = (3, 1)
+    state, _ = apply(state, CastChoice(spell=SPELL_ID, slot=1))
+    text = _brief(state)
+    summon_id = f"wren.{SPELL_ID}.1"
+    assert (
+        f"- your summon {summon_id} can attack with bite (bonus action, once per turn; not a plan step) on: wolf"
+        in text
+    )
+    assert f"- your summon {summon_id} can move (bonus action, once per turn; not a plan step) to one of" in text

@@ -18,13 +18,13 @@ from dnd.agents.resolver import (
     choice_in_options,
     fallback_question,
 )
-from dnd.agents.wiring import npc_controllers
+from dnd.agents.wiring import npc_controllers, summon_controller_factory
 from dnd.content import Cell, ContentDB
 from dnd.engine import IncompatibleSave, SaveFile, new_game, party_events, party_view, preview_move, replay, save_game
 from dnd.engine.choices import Choice, IllegalChoice, PendingChoice
 from dnd.engine.events import Event
 from dnd.engine.movement import MovePreview
-from dnd.engine.state import GameState
+from dnd.engine.state import Creature, GameState
 from dnd.engine.view import PartyView
 from dnd.server.protocol import (
     ChatStatus,
@@ -151,13 +151,19 @@ class Game:
         self._allow_dm_view = allow_dm_view
         self._resolver = resolver
         self._chat_task: asyncio.Task[None] | None = None
+        self._content = content
+        self._npcs = npcs
         self._human = HumanController(self._on_prompt)
         self._prompt_count = 0
         self._open_prompt: Prompt | None = None
         self._plans: dict[str, NpcPlan] = {}
+        self._hooks = NpcHooks(on_narration=self._on_narration, on_plan=self._on_plan)
         self._controllers: dict[str, Controller] = {
             creature.id: self._human for creature in state.creatures.values() if creature.party == HERO_PARTY
-        } | npcs(state, content, NpcHooks(on_narration=self._on_narration, on_plan=self._on_plan))
+        } | npcs(state, content, self._hooks)
+        self._controller_for = summon_controller_factory(
+            human=self._human, hero_party=HERO_PARTY, npc_for=self._npc_for_summon
+        )
         self._settled = asyncio.Event()
         self._connection: Connection | None = None
         self._queue: asyncio.Queue[ServerMessage] | None = None
@@ -277,6 +283,7 @@ class Game:
                 self._emit,
                 initial_events=initial_events,
                 on_illegal=self._on_illegal,
+                controller_for=self._controller_for,
             )
         except asyncio.CancelledError:
             raise
@@ -288,6 +295,10 @@ class Game:
             self.status = "finished"
         finally:
             self._settled.set()
+
+    def _npc_for_summon(self, state: GameState, creature: Creature) -> Controller:
+        """The NPC controller of a summon that appeared mid-game, built from the session's current state."""
+        return self._npcs(state, self._content, self._hooks)[creature.id]
 
     def _log_entry(self, entry: LogEntry) -> None:
         self.log.append(LogRecord(party=entry, dm=entry))

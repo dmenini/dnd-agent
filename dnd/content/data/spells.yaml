@@ -194,3 +194,50 @@
   target: {type: creature, side: ally}
   effects:
     - {type: remove_condition, conditions: [paralyzed, poisoned]}
+- id: spiritual_weapon
+  name: Spiritual Weapon
+  description: A floating spectral weapon appears within 60 feet for up to 10 rounds and makes a melee spell attack for 1d8 + your spellcasting modifier force damage. On later turns, a bonus action moves it 20 feet and repeats the attack. Needs concentration.
+  level: 2
+  school: evocation
+  cost: bonus_action
+  range_ft: 60
+  target: {type: cell}
+  concentration: true
+  effects:
+    - type: summon
+      monster: spectral_weapon
+      control: commanded
+      until: {type: rounds, rounds: 10}
+      attack_bonus: spell_attack
+      damage: "1d8 + wis_mod"
+      targetable: false
+      sees: false
+      blocks: false
+- id: find_familiar
+  name: Find Familiar
+  description: An owl spirit appears next to you and serves as your familiar. It takes its own turns and cannot attack. It stays until it drops to 0 hit points.
+  level: 1
+  school: conjuration
+  cost: action
+  range_ft: 10
+  target: {type: self}
+  effects:
+    - type: summon
+      monster: familiar_owl
+      control: own_turn
+      until: {type: never}
+- id: conjure_animals
+  name: Conjure Animals
+  description: Two spectral wolves appear around a point within 60 feet. They take their turns right after yours and fight your foes. Needs concentration.
+  level: 3
+  school: conjuration
+  cost: action
+  range_ft: 60
+  target: {type: cell}
+  concentration: true
+  effects:
+    - type: summon
+      monster: spectral_wolf
+      control: own_turn
+      count: 2
+      until: {type: rounds, rounds: 100}

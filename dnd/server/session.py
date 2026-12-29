@@ -6,7 +6,7 @@ from dnd.agents.base import Controller, Observer
 from dnd.engine import ReplayStep, apply, party_events, party_view
 from dnd.engine.choices import Choice, IllegalChoice
 from dnd.engine.events import Event
-from dnd.engine.state import GameState
+from dnd.engine.state import Creature, GameState
 
 Step = ReplayStep
 
@@ -26,6 +26,27 @@ def _observers(state: GameState, controllers: Mapping[str, Controller]) -> list[
     return list(found.values())
 
 
+def _register_new(
+    state: GameState,
+    controllers: dict[str, Controller],
+    observers: list[tuple[Observer, str]],
+    controller_for: Callable[[GameState, Creature], Controller] | None,
+) -> None:
+    """Give each creature that has no controller one from the factory; observers join the list for their party.
+
+    Commanded summons never take a turn, so they get none. Without a factory the error comes on the actor's turn.
+    """
+    if controller_for is None:
+        return
+    for creature in state.creatures.values():
+        if creature.id in controllers or (creature.summon is not None and creature.summon.control == "commanded"):
+            continue
+        controller = controller_for(state, creature)
+        controllers[creature.id] = controller
+        if isinstance(controller, Observer) and all(known is not controller for known, _ in observers):
+            observers.append((controller, creature.party))
+
+
 async def run_session(
     state: GameState,
     controllers: Mapping[str, Controller],
@@ -35,10 +56,14 @@ async def run_session(
     debug_view: bool = False,
     max_choices: int = 10_000,
     on_illegal: Callable[[str, Choice, IllegalChoice], Awaitable[None]] | None = None,
+    controller_for: Callable[[GameState, Creature], Controller] | None = None,
 ) -> GameState:
+    """Drive `state` to its end. `controller_for` makes the controller of a creature that appears mid-game."""
+    controllers = dict(controllers)
     if initial_events:
         await emit(Step(state, state, list(initial_events)))
     observers = _observers(state, controllers)
+    _register_new(state, controllers, observers, controller_for)
     for observer, party in observers:
         observer.observe(
             party_view(state, party, debug=debug_view),
@@ -64,6 +89,7 @@ async def run_session(
         before, state = state, after
         made += 1
         await emit(Step(before, state, events))
+        _register_new(state, controllers, observers, controller_for)
         for observer, party in observers:
             observer.observe(
                 party_view(state, party, debug=debug_view),

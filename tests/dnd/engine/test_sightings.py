@@ -3,10 +3,10 @@ from collections.abc import Callable
 import pytest
 
 from dnd.engine import apply, party_view
-from dnd.engine.choices import MoveChoice
+from dnd.engine.choices import MoveChoice, SimpleChoice
 from dnd.engine.events import Event, Moved
 from dnd.engine.sightings import update_sightings
-from dnd.engine.state import GameState, Sighting
+from dnd.engine.state import GameState, Sighting, SummonInfo
 from dnd.engine.view import SightingView
 from dnd.engine.visibility import sees
 
@@ -111,3 +111,39 @@ def test_sighting_follows_enemy_until_it_leaves_sight(arena: Arena) -> None:
     assert party_view(moved, "heroes").last_seen == [
         SightingView(creature="wolf", name="Wolf", cell=last_visible, round=1)
     ]
+
+
+def _add_summon(state: GameState, source_id: str, summon_id: str, at: tuple[int, int], *, sees: bool = True) -> None:
+    source = state.creatures[source_id]
+    info = SummonInfo(owner=source_id, control="own_turn", targetable=True, sees=sees, blocks=True)
+    state.creatures[summon_id] = source.model_copy(deep=True, update={"id": summon_id, "position": at, "summon": info})
+
+
+def test_visible_enemy_summon_is_no_contact_and_no_sighting(arena: Arena) -> None:
+    state = _duel(arena, HIDDEN)
+    _add_summon(state, "wolf", "wolf_summon", SEEN, sees=False)
+    update_sightings(state)
+    assert state.last_contact_round == 0
+    assert state.sightings["heroes"] == []
+
+
+def test_encounter_disengages_with_only_an_enemy_summon_in_sight(arena: Arena) -> None:
+    state = _duel(arena, HIDDEN)
+    _add_summon(state, "wolf", "wolf_summon", SEEN, sees=False)
+    state.disengage_after_rounds = 1
+    state.turn_order.append("wolf_summon")
+    for _ in range(20):  # bounded: a regression must fail, not hang
+        if state.outcome is not None:
+            break
+        state, _ = apply(state, SimpleChoice(type="end_turn"))
+    assert state.outcome is not None
+    assert state.outcome.result == "disengaged"
+
+
+@pytest.mark.parametrize(("sees", "kept"), [(False, True), (True, False)])
+def test_summon_without_sees_does_not_search_a_sighting(arena: Arena, sees: bool, kept: bool) -> None:
+    state = _duel(arena, SEEN)
+    state.creatures["wolf"].position = HIDDEN
+    _add_summon(state, "hero", "pet", (3, 2), sees=sees)
+    update_sightings(state)
+    assert bool(state.sightings["heroes"]) is kept

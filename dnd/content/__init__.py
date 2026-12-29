@@ -13,6 +13,7 @@ from dnd.content.schema.common import (
     Skill,
     SpellSchool,
     SpellTargetKind,
+    SummonControl,
     TargetSide,
 )
 from dnd.content.schema.conditions import ConditionDef
@@ -37,6 +38,7 @@ from dnd.content.schema.effects import (
     RepeatSave,
     RoundsUntil,
     SaveEffect,
+    SummonEffect,
     TurnUntil,
     Until,
 )
@@ -113,6 +115,8 @@ __all__ = [
     "SpellTargetKind",
     "Spellcasting",
     "SubclassDef",
+    "SummonControl",
+    "SummonEffect",
     "TargetSide",
     "TriggerDef",
     "TurnUntil",

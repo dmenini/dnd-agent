@@ -23,6 +23,8 @@ export function makeCreature(
     dead: false,
     conditions: [],
     details: null,
+    summon_owner: null,
+    control: null,
     ...overrides
   };
 }

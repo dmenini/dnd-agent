@@ -115,6 +115,7 @@
                 "remove_condition": "#/$defs/RemoveConditionEffect",
                 "save": "#/$defs/SaveEffect",
                 "split_heal": "#/$defs/SplitHealEffect",
+                "summon": "#/$defs/SummonEffect",
                 "teleport": "#/$defs/TeleportEffect"
               },
               "propertyName": "type"
@@ -146,6 +147,9 @@
               },
               {
                 "$ref": "#/$defs/SaveEffect"
+              },
+              {
+                "$ref": "#/$defs/SummonEffect"
               }
             ]
           },
@@ -684,6 +688,8 @@
               "move": "#/$defs/MoveChoice",
               "opportunity_attack": "#/$defs/OpportunityAttackChoice",
               "stand_up": "#/$defs/SimpleChoice",
+              "summon_attack": "#/$defs/SummonAttackChoice",
+              "summon_move": "#/$defs/SummonMoveChoice",
               "use": "#/$defs/UseChoice"
             },
             "propertyName": "type"
@@ -709,6 +715,12 @@
             },
             {
               "$ref": "#/$defs/OpportunityAttackChoice"
+            },
+            {
+              "$ref": "#/$defs/SummonMoveChoice"
+            },
+            {
+              "$ref": "#/$defs/SummonAttackChoice"
             }
           ],
           "title": "Choice"
@@ -1224,6 +1236,7 @@
                 "remove_condition": "#/$defs/RemoveConditionEffect",
                 "save": "#/$defs/SaveEffect",
                 "split_heal": "#/$defs/SplitHealEffect",
+                "summon": "#/$defs/SummonEffect",
                 "teleport": "#/$defs/TeleportEffect"
               },
               "propertyName": "type"
@@ -1255,6 +1268,9 @@
               },
               {
                 "$ref": "#/$defs/SaveEffect"
+              },
+              {
+                "$ref": "#/$defs/SummonEffect"
               }
             ]
           },
@@ -1636,6 +1652,7 @@
             "buff",
             "control",
             "cure",
+            "summon",
             "other"
           ],
           "title": "Effect",
@@ -1926,6 +1943,8 @@
               "move": "#/$defs/MoveChoice",
               "opportunity_attack": "#/$defs/OpportunityAttackChoice",
               "stand_up": "#/$defs/SimpleChoice",
+              "summon_attack": "#/$defs/SummonAttackChoice",
+              "summon_move": "#/$defs/SummonMoveChoice",
               "use": "#/$defs/UseChoice"
             },
             "propertyName": "type"
@@ -1951,6 +1970,12 @@
             },
             {
               "$ref": "#/$defs/OpportunityAttackChoice"
+            },
+            {
+              "$ref": "#/$defs/SummonMoveChoice"
+            },
+            {
+              "$ref": "#/$defs/SummonAttackChoice"
             }
           ],
           "title": "Choice"
@@ -2350,6 +2375,21 @@
           "title": "Conditions",
           "type": "array"
         },
+        "control": {
+          "anyOf": [
+            {
+              "enum": [
+                "own_turn",
+                "commanded"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Control"
+        },
         "creature_type": {
           "enum": [
             "aberration",
@@ -2428,6 +2468,17 @@
           ],
           "title": "Position",
           "type": "array"
+        },
+        "summon_owner": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Summon Owner"
         }
       },
       "required": [
@@ -2440,6 +2491,8 @@
         "conditions",
         "health",
         "dead",
+        "summon_owner",
+        "control",
         "details"
       ],
       "title": "CreatureView",
@@ -2865,6 +2918,8 @@
                 "resource_spent": "#/$defs/ResourceSpent",
                 "saving_throw_rolled": "#/$defs/SavingThrowRolled",
                 "spell_cast": "#/$defs/SpellCast",
+                "summon_appeared": "#/$defs/SummonAppeared",
+                "summon_ended": "#/$defs/SummonEnded",
                 "teleported": "#/$defs/Teleported",
                 "turn_ended": "#/$defs/TurnEnded",
                 "turn_started": "#/$defs/TurnStarted"
@@ -2886,6 +2941,12 @@
               },
               {
                 "$ref": "#/$defs/Teleported"
+              },
+              {
+                "$ref": "#/$defs/SummonAppeared"
+              },
+              {
+                "$ref": "#/$defs/SummonEnded"
               },
               {
                 "$ref": "#/$defs/ActionTaken"
@@ -2979,6 +3040,8 @@
                 "resource_spent": "#/$defs/ResourceSpent",
                 "saving_throw_rolled": "#/$defs/SavingThrowRolled",
                 "spell_cast": "#/$defs/SpellCast",
+                "summon_appeared": "#/$defs/SummonAppeared",
+                "summon_ended": "#/$defs/SummonEnded",
                 "teleported": "#/$defs/Teleported",
                 "turn_ended": "#/$defs/TurnEnded",
                 "turn_started": "#/$defs/TurnStarted"
@@ -3000,6 +3063,12 @@
               },
               {
                 "$ref": "#/$defs/Teleported"
+              },
+              {
+                "$ref": "#/$defs/SummonAppeared"
+              },
+              {
+                "$ref": "#/$defs/SummonEnded"
               },
               {
                 "$ref": "#/$defs/ActionTaken"
@@ -4143,6 +4212,8 @@
                 "move": "#/$defs/MoveOption",
                 "opportunity_attack": "#/$defs/OpportunityAttackOption",
                 "stand_up": "#/$defs/SimpleOption",
+                "summon_attack": "#/$defs/SummonAttackOption",
+                "summon_move": "#/$defs/SummonMoveOption",
                 "use": "#/$defs/UseOption"
               },
               "propertyName": "type"
@@ -4168,6 +4239,12 @@
               },
               {
                 "$ref": "#/$defs/OpportunityAttackOption"
+              },
+              {
+                "$ref": "#/$defs/SummonMoveOption"
+              },
+              {
+                "$ref": "#/$defs/SummonAttackOption"
               }
             ]
           },
@@ -4929,6 +5006,7 @@
                 "remove_condition": "#/$defs/RemoveConditionEffect",
                 "save": "#/$defs/SaveEffect",
                 "split_heal": "#/$defs/SplitHealEffect",
+                "summon": "#/$defs/SummonEffect",
                 "teleport": "#/$defs/TeleportEffect"
               },
               "propertyName": "type"
@@ -4960,6 +5038,9 @@
               },
               {
                 "$ref": "#/$defs/SaveEffect"
+              },
+              {
+                "$ref": "#/$defs/SummonEffect"
               }
             ]
           },
@@ -4980,6 +5061,7 @@
                 "remove_condition": "#/$defs/RemoveConditionEffect",
                 "save": "#/$defs/SaveEffect",
                 "split_heal": "#/$defs/SplitHealEffect",
+                "summon": "#/$defs/SummonEffect",
                 "teleport": "#/$defs/TeleportEffect"
               },
               "propertyName": "type"
@@ -5011,6 +5093,9 @@
               },
               {
                 "$ref": "#/$defs/SaveEffect"
+              },
+              {
+                "$ref": "#/$defs/SummonEffect"
               }
             ]
           },
@@ -5054,6 +5139,8 @@
                 "move": "#/$defs/MoveChoice",
                 "opportunity_attack": "#/$defs/OpportunityAttackChoice",
                 "stand_up": "#/$defs/SimpleChoice",
+                "summon_attack": "#/$defs/SummonAttackChoice",
+                "summon_move": "#/$defs/SummonMoveChoice",
                 "use": "#/$defs/UseChoice"
               },
               "propertyName": "type"
@@ -5079,6 +5166,12 @@
               },
               {
                 "$ref": "#/$defs/OpportunityAttackChoice"
+              },
+              {
+                "$ref": "#/$defs/SummonMoveChoice"
+              },
+              {
+                "$ref": "#/$defs/SummonAttackChoice"
               }
             ]
           },
@@ -5663,6 +5756,421 @@
       "title": "SplitHealEffect",
       "type": "object"
     },
+    "SummonAppeared": {
+      "additionalProperties": false,
+      "properties": {
+        "cell": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "title": "Cell",
+          "type": "array"
+        },
+        "name": {
+          "description": "Display name of the summon; it stays readable after the summon is gone",
+          "title": "Name",
+          "type": "string"
+        },
+        "owner": {
+          "title": "Owner",
+          "type": "string"
+        },
+        "spell": {
+          "title": "Spell",
+          "type": "string"
+        },
+        "summon": {
+          "title": "Summon",
+          "type": "string"
+        },
+        "type": {
+          "const": "summon_appeared",
+          "default": "summon_appeared",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "owner",
+        "summon",
+        "name",
+        "spell",
+        "cell"
+      ],
+      "title": "SummonAppeared",
+      "type": "object"
+    },
+    "SummonAttackChoice": {
+      "additionalProperties": false,
+      "properties": {
+        "attack": {
+          "title": "Attack",
+          "type": "string"
+        },
+        "summon": {
+          "title": "Summon",
+          "type": "string"
+        },
+        "target": {
+          "title": "Target",
+          "type": "string"
+        },
+        "type": {
+          "const": "summon_attack",
+          "default": "summon_attack",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "summon",
+        "target",
+        "attack"
+      ],
+      "title": "SummonAttackChoice",
+      "type": "object"
+    },
+    "SummonAttackOption": {
+      "additionalProperties": false,
+      "description": "Attack with a commanded summon, one option per attack of the summon, as `AttackOption`.",
+      "properties": {
+        "attack": {
+          "title": "Attack",
+          "type": "string"
+        },
+        "cost": {
+          "default": "bonus_action",
+          "enum": [
+            "action",
+            "bonus_action",
+            "reaction",
+            "free",
+            "movement"
+          ],
+          "title": "Cost",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "modes": {
+          "additionalProperties": {
+            "enum": [
+              "advantage",
+              "disadvantage"
+            ],
+            "type": "string"
+          },
+          "title": "Modes",
+          "type": "object"
+        },
+        "summon": {
+          "title": "Summon",
+          "type": "string"
+        },
+        "targets": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Targets",
+          "type": "array"
+        },
+        "type": {
+          "const": "summon_attack",
+          "default": "summon_attack",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "label",
+        "summon",
+        "cost",
+        "attack",
+        "targets",
+        "modes"
+      ],
+      "title": "SummonAttackOption",
+      "type": "object"
+    },
+    "SummonEffect": {
+      "additionalProperties": false,
+      "properties": {
+        "attack_bonus": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Overrides the to-hit of the summon's attacks",
+          "title": "Attack Bonus"
+        },
+        "blocks": {
+          "default": true,
+          "description": "The summons block movement",
+          "title": "Blocks",
+          "type": "boolean"
+        },
+        "control": {
+          "description": "`own_turn`: the summon takes its own turn. `commanded`: the owner commands it; the first command of a turn costs the bonus action, except on the turn of a bonus-action cast",
+          "enum": [
+            "own_turn",
+            "commanded"
+          ],
+          "title": "Control",
+          "type": "string"
+        },
+        "count": {
+          "default": 1,
+          "description": "Number of creatures summoned",
+          "minimum": 1,
+          "title": "Count",
+          "type": "integer"
+        },
+        "damage": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Overrides the damage of the summon's attacks",
+          "title": "Damage"
+        },
+        "monster": {
+          "description": "Monster id of the stat block",
+          "title": "Monster",
+          "type": "string"
+        },
+        "sees": {
+          "default": true,
+          "description": "The summons share sight with the owner's party",
+          "title": "Sees",
+          "type": "boolean"
+        },
+        "targetable": {
+          "default": true,
+          "description": "Enemies may target the summons",
+          "title": "Targetable",
+          "type": "boolean"
+        },
+        "type": {
+          "const": "summon",
+          "description": "Summons creatures from a monster stat block",
+          "title": "Type",
+          "type": "string"
+        },
+        "until": {
+          "description": "When the summons vanish",
+          "discriminator": {
+            "mapping": {
+              "never": "#/$defs/NeverUntil",
+              "rounds": "#/$defs/RoundsUntil",
+              "turn": "#/$defs/TurnUntil"
+            },
+            "propertyName": "type"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/TurnUntil"
+            },
+            {
+              "$ref": "#/$defs/RoundsUntil"
+            },
+            {
+              "$ref": "#/$defs/NeverUntil"
+            }
+          ],
+          "title": "Until"
+        }
+      },
+      "required": [
+        "type",
+        "monster",
+        "count",
+        "control",
+        "until",
+        "attack_bonus",
+        "damage",
+        "targetable",
+        "sees",
+        "blocks"
+      ],
+      "title": "SummonEffect",
+      "type": "object"
+    },
+    "SummonEnded": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "description": "Display name of the summon; a gone summon is not in the view",
+          "title": "Name",
+          "type": "string"
+        },
+        "reason": {
+          "enum": [
+            "expired",
+            "concentration",
+            "killed"
+          ],
+          "title": "Reason",
+          "type": "string"
+        },
+        "summon": {
+          "title": "Summon",
+          "type": "string"
+        },
+        "type": {
+          "const": "summon_ended",
+          "default": "summon_ended",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "summon",
+        "name",
+        "reason"
+      ],
+      "title": "SummonEnded",
+      "type": "object"
+    },
+    "SummonMoveChoice": {
+      "additionalProperties": false,
+      "properties": {
+        "summon": {
+          "title": "Summon",
+          "type": "string"
+        },
+        "to": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "title": "To",
+          "type": "array"
+        },
+        "type": {
+          "const": "summon_move",
+          "default": "summon_move",
+          "title": "Type",
+          "type": "string"
+        },
+        "via": {
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "type": "array"
+          },
+          "maxItems": 10,
+          "title": "Via",
+          "type": "array"
+        }
+      },
+      "required": [
+        "type",
+        "summon",
+        "to",
+        "via"
+      ],
+      "title": "SummonMoveChoice",
+      "type": "object"
+    },
+    "SummonMoveOption": {
+      "additionalProperties": false,
+      "description": "Move a commanded summon with its own movement. The first command of a turn costs the owner's bonus action.",
+      "properties": {
+        "cost": {
+          "default": "bonus_action",
+          "enum": [
+            "action",
+            "bonus_action",
+            "reaction",
+            "free",
+            "movement"
+          ],
+          "title": "Cost",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "reachable": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "title": "Reachable",
+          "type": "object"
+        },
+        "summon": {
+          "title": "Summon",
+          "type": "string"
+        },
+        "tactics": {
+          "additionalProperties": {
+            "$ref": "#/$defs/CellTactics"
+          },
+          "title": "Tactics",
+          "type": "object"
+        },
+        "type": {
+          "const": "summon_move",
+          "default": "summon_move",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "label",
+        "summon",
+        "cost",
+        "reachable",
+        "tactics"
+      ],
+      "title": "SummonMoveOption",
+      "type": "object"
+    },
     "TargetHasCondition": {
       "additionalProperties": false,
       "properties": {
@@ -5848,6 +6356,11 @@
           "default": true,
           "title": "Reaction Available",
           "type": "boolean"
+        },
+        "summon_commanded": {
+          "default": false,
+          "title": "Summon Commanded",
+          "type": "boolean"
         }
       },
       "required": [
@@ -5858,7 +6371,8 @@
         "disengaged",
         "cast_bonus_action_spell",
         "cast_leveled_action_spell",
-        "attacks_made"
+        "attacks_made",
+        "summon_commanded"
       ],
       "title": "TurnBudget",
       "type": "object"

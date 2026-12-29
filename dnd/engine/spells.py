@@ -1,8 +1,5 @@
 """Spells: attack profiles, cast options, aims, and the resolution of single-target, area and cell spells."""
 
-import re
-from typing import Literal
-
 from dnd.content import (
     ApplyConditionEffect,
     Cell,
@@ -11,6 +8,7 @@ from dnd.content import (
     RoundsUntil,
     SaveEffect,
     SpellDef,
+    SummonEffect,
     TargetSide,
 )
 from dnd.content.schema.spells import (
@@ -24,13 +22,14 @@ from dnd.content.schema.spells import (
 )
 from dnd.engine.abilities import ability_mod, variables_for
 from dnd.engine.areas import DIRECTIONS, Direction, area_cells, blocked_indexes, line_cells, template
-from dnd.engine.choices import AimChoice, AimOption, CastChoice, CastOption, IllegalChoice, Option
+from dnd.engine.choices import AimChoice, AimOption, CastChoice, CastOption, IllegalChoice, Option, SpellEffectKind
 from dnd.engine.combat import apply_damage, apply_effects, deal_damage, heal, resolve_attack, roll_damage, saving_throw
 from dnd.engine.durations import end_concentration, has_linked_instance
 from dnd.engine.events import Contribution, Event, ResourceSpent, SpellCast
-from dnd.engine.expressions import evaluate
+from dnd.engine.expressions import evaluate, fill_variables
 from dnd.engine.geometry import FEET_PER_SQUARE, NEIGHBOR_ORDER, distance_ft, line_of_sight
 from dnd.engine.modifiers import Query, query
+from dnd.engine.predicates import is_targetable, occupies_cell
 from dnd.engine.profiles import AttackProfile
 from dnd.engine.state import Concentration, Creature, GameState
 from dnd.engine.stealth import is_hidden
@@ -148,6 +147,7 @@ def _targets_of(state: GameState, actor: Creature, spell: SpellDef) -> list[str]
         target.id
         for target in state.creatures.values()
         if target.is_alive
+        and is_targetable(target)
         and _on_side(side, actor, target)
         and (not creature_types or target.creature_type in creature_types)
         and _in_spell_range(state, actor, target, spell)
@@ -215,13 +215,10 @@ def _heal_text(actor: Creature, spell: SpellDef) -> str | None:
     """The healing dice with the caster's modifiers filled in, for example "1d8 + 3"."""
     if spell.heal is None:
         return None
-    text = str(spell.heal)
-    for name, value in variables_for(actor).items():
-        text = re.sub(rf"\b{name}\b", str(value), text)
-    return text.replace("+ -", "- ")
+    return str(fill_variables(spell.heal, variables_for(actor)))
 
 
-def _effect_kind(spell: SpellDef) -> Literal["damage", "heal", "buff", "control", "cure", "other"]:
+def _effect_kind(spell: SpellDef) -> SpellEffectKind:  # noqa: PLR0911
     """What the spell is for, so that clients and agents can pick spells without reading spell definitions."""
     if spell.heal is not None:
         return "heal"
@@ -229,6 +226,8 @@ def _effect_kind(spell: SpellDef) -> Literal["damage", "heal", "buff", "control"
         return "damage"
     if _listed_cures(spell):
         return "cure"
+    if any(isinstance(effect, SummonEffect) for effect in spell.effects):
+        return "summon"
     ally_side = isinstance(spell.target, ChosenTarget) and spell.target.side == "ally"
     if spell.concentration and ally_side:
         return "buff"
@@ -457,7 +456,7 @@ def _teleport_cells(state: GameState, actor: Creature, spell: SpellDef) -> list[
     occupied = {
         creature.position
         for creature in state.creatures.values()
-        if creature.is_alive and knows(state, actor.party, creature)
+        if occupies_cell(creature) and knows(state, actor.party, creature)
     }
     return [
         cell
@@ -537,11 +536,15 @@ def resolve_aim(
     Each creature in the area saves on its own: full damage and the spell's effects on a failure, half damage (if the
     spell allows it) on a success. Sculpted creatures are left out, dead ones skipped.
     """
+    if spell.concentration:
+        _begin_concentration(state, actor, spell, events)
     _announce(actor, spell, slot, events)
     if isinstance(spell.target, CellTarget):
         apply_effects(
             state, actor, actor, spell.effects, spell.id, events, at=choice.at, spell=spell, spell_level=slot or 0
         )
+        if spell.concentration and not has_linked_instance(state, actor):
+            end_concentration(state, actor, "no_targets", events)
         return
     cells = hit_cells(state, actor, spell, choice.at)
     level = slot or 0
@@ -553,7 +556,12 @@ def resolve_aim(
     dc = variables_for(actor)["spell_dc"]
     half_on_success = spell.save is not None and spell.save.half_on_success
     for creature in sorted(state.creatures.values(), key=lambda c: c.id):
-        if creature.position not in cells or creature.dead or creature.id in choice.sculpt:
+        if (
+            creature.position not in cells
+            or creature.dead
+            or not is_targetable(creature)
+            or creature.id in choice.sculpt
+        ):
             continue
         saved = spell.save is not None and saving_throw(
             state, creature, spell.save.ability, dc, events, purpose="spell", source=actor

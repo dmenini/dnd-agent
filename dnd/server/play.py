@@ -1,7 +1,7 @@
 """Headless dev runner: heroes on BasicPolicy against raiders planned by a live LLM on Bedrock.
 
 Run `uv run python -m dnd.server.play 7 --brief` to play seed 7 and print each brief sent to the LLM.
-Use `--encounter wolf_pack` to play with the wizard.
+Use `--encounter wolf_pack` to play with the wizard, or `--encounter summoner_trial` for summons.
 """
 
 import argparse
@@ -13,10 +13,11 @@ from collections.abc import Awaitable, Callable
 from dnd.agents import BasicPolicy, Controller, Planner, TurnPlan, describe_event
 from dnd.agents.llm import NpcLlmSettings, StrandsPlanner
 from dnd.agents.plan import AttackStep, CastStep, EndTurnStep, MoveStep, PlanStep, SimpleStep, UseStep
-from dnd.agents.wiring import npc_controllers
-from dnd.content import default_content
+from dnd.agents.wiring import npc_controllers, summon_controller_factory
+from dnd.content import ContentDB, default_content
 from dnd.engine import new_game
 from dnd.engine.events import Event, TurnStarted
+from dnd.engine.state import Creature, GameState
 from dnd.server.session import Step, run_session
 
 DEFAULT_ENCOUNTER = "wolf_ambush"
@@ -84,6 +85,7 @@ def check_round_cap(event: Event, max_rounds: int) -> None:
 
 def _make_emitter(names: dict[str, str], max_rounds: int) -> Callable[[Step], Awaitable[None]]:
     async def emit(step: Step) -> None:
+        names.update({creature.id: creature.name for creature in step.after.creatures.values()})  # new summons
         for event in step.events:
             check_round_cap(event, max_rounds)
             if isinstance(event, TurnStarted):
@@ -94,6 +96,15 @@ def _make_emitter(names: dict[str, str], max_rounds: int) -> Callable[[Step], Aw
                 print(line)
 
     return emit
+
+
+def summon_controllers(content: ContentDB, planner: Planner) -> Callable[[GameState, Creature], Controller]:
+    """The `controller_for` of the run: a hero summon plays `BasicPolicy`, a raider summon is planned by the LLM."""
+
+    def npc_for(state: GameState, creature: Creature) -> Controller:
+        return npc_controllers(state, content, creature.party, planner, on_narration=_narrate)[creature.id]
+
+    return summon_controller_factory(human=BasicPolicy(), hero_party=HEROES, npc_for=npc_for)
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -117,8 +128,9 @@ async def main() -> None:
     }
     controllers.update(npc_controllers(state, content, RAIDERS, planner, on_narration=_narrate))
     emit = _make_emitter(names, args.max_rounds)
+    controller_for = summon_controllers(content, planner)
     try:
-        final = await run_session(state, controllers, emit, initial_events=events)
+        final = await run_session(state, controllers, emit, initial_events=events, controller_for=controller_for)
     except _RoundCapReached:
         print(f"stopped: round cap {args.max_rounds} reached (no winner)")
         return

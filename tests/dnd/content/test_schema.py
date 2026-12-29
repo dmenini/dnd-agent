@@ -416,3 +416,72 @@ def test_weapon_damage_type_is_rejected_in_spells(content: ContentDB, make_spell
     spell = make_spell("edge", damage={"amount": "1d6", "damage_type": "fire"}, effects=[WEAPON_DAMAGE])
     with pytest.raises(ContentError, match="the damage type 'weapon' is allowed only"):
         content.extend(spells={"edge": spell})
+
+
+SUMMON_EFFECT: dict[str, object] = {
+    "type": "summon",
+    "monster": "wolf",
+    "control": "own_turn",
+    "until": {"type": "rounds", "rounds": 10},
+}
+
+
+def test_summon_effect_rejects_unknown_monster(content: ContentDB, make_spell: Callable[..., SpellDef]) -> None:
+    spell = make_spell("call_beast", target={"type": "cell"}, effects=[{**SUMMON_EFFECT, "monster": "griffon"}])
+    with pytest.raises(ContentError, match="griffon"):
+        content.extend(spells={"call_beast": spell})
+
+
+def test_concentration_summon_spell_is_valid(make_spell: Callable[..., SpellDef]) -> None:
+    spell = make_spell("call_beast", level=1, concentration=True, target={"type": "cell"}, effects=[SUMMON_EFFECT])
+    assert spell.concentration
+
+
+def test_concentration_on_cell_needs_a_summon(make_spell: Callable[..., SpellDef]) -> None:
+    with pytest.raises(ValidationError, match="needs a summon effect"):
+        make_spell("call_beast", concentration=True, target={"type": "cell"})
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "path"),
+    [
+        (
+            "traits",
+            [
+                {
+                    "id": "howl",
+                    "name": "Howl",
+                    "description": "x",
+                    "triggers": [{"on": "turn_start", "effects": [SUMMON_EFFECT]}],
+                }
+            ],
+            "traits.0.triggers.0.effects.0",
+        ),
+        (
+            "attacks",
+            [
+                {
+                    "id": "bite",
+                    "name": "Bite",
+                    "kind": "melee",
+                    "to_hit": 4,
+                    "damage": "1d4",
+                    "damage_type": "piercing",
+                    "on_hit": [SUMMON_EFFECT],
+                }
+            ],
+            "attacks.0.on_hit.0",
+        ),
+    ],
+)
+def test_summon_effect_outside_a_spell_is_rejected(content: ContentDB, field: str, value: object, path: str) -> None:
+    howler = MonsterDef.model_validate({**content.monsters["wolf"].model_dump(), "id": "howler", field: value})
+    with pytest.raises(ContentError, match=re.escape(f"monsters.howler: {path}: a summon effect is allowed only")):
+        content.extend(monsters={"howler": howler})
+
+
+def test_summon_nested_in_a_save_outcome_is_rejected(content: ContentDB, make_spell: Callable[..., SpellDef]) -> None:
+    nested = {"type": "save", "ability": "dex", "dc": "10", "on_failure": [SUMMON_EFFECT]}
+    spell = make_spell("call_beast", level=1, target={"type": "cell"}, effects=[nested])
+    with pytest.raises(ContentError, match=re.escape("spells.call_beast: effects.0.on_failure.0: a summon effect")):
+        content.extend(spells={"call_beast": spell})

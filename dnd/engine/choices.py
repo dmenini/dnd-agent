@@ -11,6 +11,7 @@ MAX_WAYPOINTS = 10
 
 SimpleType = Literal["dash", "disengage", "dodge", "hide", "stand_up", "end_turn", "decline", "cancel"]
 OptionCost = Literal[ActionCost, "movement"]
+SpellEffectKind = Literal["damage", "heal", "buff", "control", "cure", "summon", "other"]  # what a spell does
 
 
 class _Model(BaseModel):
@@ -71,7 +72,7 @@ class CastOption(_Model):
     creature_types: list[CreatureType] = Field(default_factory=list)  # allowed creature types; empty means any
     side: TargetSide | None = None  # which creatures a creature or creatures spell can target; None for other spells
     cure_conditions: list[str] = Field(default_factory=list)  # every condition the spell can remove
-    effect: Literal["damage", "heal", "buff", "control", "cure", "other"] = "other"  # what the spell does
+    effect: SpellEffectKind = "other"
     name: str = ""
     school: str = ""
     description: str = ""
@@ -108,8 +109,39 @@ class OpportunityAttackOption(_Model):
     target: str
 
 
+class SummonMoveOption(_Model):
+    """Move a commanded summon with its own movement. The first command of a turn costs the owner's bonus action."""
+
+    type: Literal["summon_move"] = "summon_move"
+    label: str
+    summon: str
+    cost: OptionCost = "bonus_action"  # "free" once the owner has commanded a summon this turn
+    reachable: dict[str, int]  # as `MoveOption`, from the summon's own movement
+    tactics: dict[str, CellTactics] = Field(default_factory=dict)
+
+
+class SummonAttackOption(_Model):
+    """Attack with a commanded summon, one option per attack of the summon, as `AttackOption`."""
+
+    type: Literal["summon_attack"] = "summon_attack"
+    label: str
+    summon: str
+    cost: OptionCost = "bonus_action"  # "free" once the owner has commanded a summon this turn
+    attack: str
+    targets: list[str]
+    modes: dict[str, Literal["advantage", "disadvantage"]] = Field(default_factory=dict)
+
+
 Option = Annotated[
-    MoveOption | AttackOption | UseOption | CastOption | AimOption | SimpleOption | OpportunityAttackOption,
+    MoveOption
+    | AttackOption
+    | UseOption
+    | CastOption
+    | AimOption
+    | SimpleOption
+    | OpportunityAttackOption
+    | SummonMoveOption
+    | SummonAttackOption,
     Field(discriminator="type"),
 ]
 
@@ -173,8 +205,30 @@ class OpportunityAttackChoice(_Model):
     target: str
 
 
+class SummonMoveChoice(_Model):
+    type: Literal["summon_move"] = "summon_move"
+    summon: str
+    to: Cell
+    via: list[Cell] = Field(default_factory=list, max_length=MAX_WAYPOINTS)
+
+
+class SummonAttackChoice(_Model):
+    type: Literal["summon_attack"] = "summon_attack"
+    summon: str
+    target: str
+    attack: str
+
+
 Choice = Annotated[
-    MoveChoice | AttackChoice | UseChoice | CastChoice | AimChoice | SimpleChoice | OpportunityAttackChoice,
+    MoveChoice
+    | AttackChoice
+    | UseChoice
+    | CastChoice
+    | AimChoice
+    | SimpleChoice
+    | OpportunityAttackChoice
+    | SummonMoveChoice
+    | SummonAttackChoice,
     Field(discriminator="type"),
 ]
 
