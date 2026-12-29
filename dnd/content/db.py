@@ -22,6 +22,7 @@ from dnd.content.schema.creatures import (
     PackageDef,
     SpellPicks,
     SubclassDef,
+    slot_row,
 )
 from dnd.content.schema.effects import DamageEffect, summon_effects
 from dnd.content.schema.encounters import EncounterDef, MapDef
@@ -208,7 +209,7 @@ class ContentDB(ContentModel):
             for index, spell_id in enumerate(character.spells):
                 if spell_id in self.spells and spell_id not in pick_options:
                     yield f"{prefix}: spells.{index}: spell not in class list '{spell_id}'"
-        slots = class_def.spellcasting.slots.get(character.level, [])
+        slots = slot_row(class_def, character.level)
         highest = max((level for level, count in enumerate(slots, start=1) if count), default=0)
         for index, spell in known:
             if spell.level > highest:

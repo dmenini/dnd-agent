@@ -32,6 +32,7 @@ from dnd.content.schema.creatures import (
     SpellPicks,
     SubclassDef,
     count_at,
+    slot_row,
 )
 from dnd.content.schema.effects import (
     ActionCost,
@@ -135,6 +136,7 @@ __all__ = [
     "Upcast",
     "WeaponDef",
     "count_at",
+    "slot_row",
     "default_content",
     "load_content",
 ]

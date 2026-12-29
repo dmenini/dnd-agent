@@ -17,6 +17,7 @@ from dnd.content import (
     Skill,
     SpellPicks,
     count_at,
+    slot_row,
 )
 from dnd.content.schema.creatures import ABILITIES
 from dnd.engine.heroes import Hero, HeroProfile
@@ -122,7 +123,9 @@ def _keys(content: ContentDB, draft: CreationDraft) -> list[str]:
         keys.append("expertise")
     keys.append("equipment")
     if creation.spells is not None:
-        keys.extend(["cantrips", "spells"])
+        keys.append("cantrips")
+        if _highest_slot_level(class_def, draft.level) > 0:
+            keys.append("spells")
     keys.extend(f"{_FEATURE_PREFIX}{feature.id}" for feature in _option_features(class_def, draft.level))
     if _has_subclass_step(content, class_def, draft.level):
         keys.append("subclass")
@@ -131,12 +134,7 @@ def _keys(content: ContentDB, draft: CreationDraft) -> list[str]:
 
 
 def _highest_slot_level(class_def: ClassDef, level: int) -> int:
-    if class_def.spellcasting is None:
-        return 0
-    slot_levels = [key for key in class_def.spellcasting.slots if key <= level]
-    if not slot_levels:
-        return 0
-    slots = class_def.spellcasting.slots[max(slot_levels)]
+    slots = slot_row(class_def, level)
     return max((spell_level for spell_level, count in enumerate(slots, start=1) if count), default=0)
 
 

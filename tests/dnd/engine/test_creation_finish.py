@@ -71,5 +71,20 @@ def test_finish_reports_problems_of_a_bad_draft(content: ContentDB) -> None:
         finish(content, draft)
 
 
+@pytest.mark.parametrize(
+    ("class_id", "level", "has_leveled_spells"),
+    [("wizard", 4, False), ("wizard", 5, False), ("cleric", 4, False), ("cleric", 5, True)],
+)
+def test_leveled_spells_follow_the_exact_slot_row(
+    content: ContentDB, class_id: str, level: int, has_leveled_spells: bool
+) -> None:
+    draft = _complete(content, class_id, _rng(1), level=level)
+    assert ("spells" in draft.trail) is has_leveled_spells
+    hero = finish(content, draft)
+    assert content.character_problems(hero.definition) == []
+    has_leveled = any(content.spells[spell_id].level > 0 for spell_id in hero.definition.spells)
+    assert has_leveled is has_leveled_spells
+
+
 def test_wizard_recommended_assignment_keeps_con_above_ten(content: ContentDB) -> None:
     assert recommended_answers(content, "wizard")["con"] >= 12

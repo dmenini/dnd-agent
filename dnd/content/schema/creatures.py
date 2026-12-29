@@ -156,3 +156,10 @@ class MonsterDef(ContentModel):
     def _all_abilities(self) -> Self:
         check_all_abilities(self.abilities)
         return self
+
+
+def slot_row(class_def: ClassDef, level: int) -> list[int]:
+    """The spell slots of a class at exactly `level`: empty for a non-caster or a level the class data lacks."""
+    if class_def.spellcasting is None:
+        return []
+    return class_def.spellcasting.slots.get(level, [])
