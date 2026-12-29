@@ -8,7 +8,7 @@ from pydantic import ValidationError
 from dnd.agents.dm.events import EventLog, render_events
 from dnd.content import Ability
 from dnd.engine.creation import Answer, IllegalAnswer, Step
-from dnd.engine.heroes import HeroProfile
+from dnd.engine.heroes import Hero, HeroProfile
 
 _NO_EVENTS = "No events."
 
@@ -20,15 +20,17 @@ class CreationPort(Protocol):
 
     def view_text(self) -> str: ...
 
-    def choose(self, answer: Answer) -> None: ...
+    def choose(self, answer: Answer) -> object: ...
 
-    def back(self) -> None: ...
+    def back(self) -> object: ...
 
     def step(self) -> Step: ...
 
     def recommended_scores(self) -> dict[Ability, int] | None: ...
 
-    def confirm(self) -> str: ...
+    def confirm(self) -> tuple[str, Hero]:
+        """Add the finished hero to the campaign; returns the campaign id and the hero. Raises `IllegalAnswer`."""
+        ...
 
 
 def render_step(step: Step) -> str:
@@ -132,10 +134,10 @@ def suggest_scores(port: CreationPort) -> str:
 
 def confirm_hero(port: CreationPort) -> str:
     try:
-        name = port.confirm()
+        _, hero = port.confirm()
     except IllegalAnswer as error:
         return _cannot(error)
-    return f"{name} joined the party."
+    return f"{hero.definition.name} joined the party."
 
 
 def load_events(port: CreationPort, since: int = 0, limit: int = 20, kind: str | None = None) -> str:

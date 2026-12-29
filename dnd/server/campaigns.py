@@ -4,12 +4,15 @@ import secrets
 from typing import Final, Literal
 
 from dnd.content import ContentDB
+from dnd.engine.creation import IllegalAnswer
 from dnd.engine.heroes import CAMPAIGN_VERSION, Campaign, Hero
 
 MAX_PARTY: Final = 4
 
 
-class CampaignError(Exception):
+class CampaignError(IllegalAnswer):
+    """A campaign refusal. It is an `IllegalAnswer` too, so the creation tools report it as a message."""
+
     def __init__(self, code: Literal["no_campaign", "party_full", "bad_campaign"], message: str) -> None:
         super().__init__(message)
         self.code = code

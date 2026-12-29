@@ -3,8 +3,9 @@
 from dnd.agents.dm.creation_tools import render_step
 from dnd.agents.dm.events import EventLog
 from dnd.content import Ability, ContentDB
-from dnd.engine.creation import Answer, CreationDraft, IllegalAnswer, Step, answer, back, current_step
+from dnd.engine.creation import Answer, CreationDraft, IllegalAnswer, Step, answer, back, current_step, finish
 from dnd.engine.creation import recommended_answers as engine_recommended
+from dnd.engine.heroes import Hero
 from tests.dnd.engine.creation_helpers import first_legal_answer
 
 
@@ -32,12 +33,12 @@ class FakePort:
             return None
         return engine_recommended(self.content, self.draft.class_id)
 
-    def confirm(self) -> str:
+    def confirm(self) -> tuple[str, Hero]:
         if self.step().kind != "review":
             raise IllegalAnswer("creation is not complete")
         self.confirmed += 1
-        assert self.draft.profile is not None
-        return self.draft.profile.name
+        finished = answer(self.content, self.draft, Answer(kind="review"))
+        return "fake_campaign", finish(self.content, finished)
 
 
 def port_at(content: ContentDB, kind: str, class_id: str = "rogue") -> FakePort:
