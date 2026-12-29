@@ -8,6 +8,7 @@ from pydantic import TypeAdapter
 from websockets.asyncio.client import ClientConnection, connect
 
 from dnd.agents import describe_event
+from dnd.agents.dm.creation_tools import render_step
 from dnd.content import Cell
 from dnd.engine.choices import (
     AimChoice,
@@ -34,12 +35,17 @@ from dnd.engine.choices import (
 )
 from dnd.engine.events import Event, TurnStarted
 from dnd.server.protocol import (
+    CampaignLoaded,
+    CampaignSaved,
     ChatStatus,
     Choose,
+    CreationReply,
+    CreationState,
     EntryMessage,
     Error,
     Events,
     EventsEntry,
+    HeroAdded,
     Join,
     Joined,
     Log,
@@ -222,7 +228,16 @@ def _entry_lines(entry: LogEntry, names: dict[str, str]) -> list[str]:
             return [f"  ? {entry.question.text}", *(f"    - {answer.label}" for answer in entry.question.answers)]
 
 
-def render_message(message: ServerMessage, names: dict[str, str]) -> list[str]:  # noqa: C901, PLR0911
+def _creation_lines(message: CreationState) -> list[str]:
+    lines = render_step(message.view.step).splitlines()
+    if message.view.recommended is not None:
+        lines.append(
+            "recommended: " + ", ".join(f"{ability} {value}" for ability, value in message.view.recommended.items())
+        )
+    return lines
+
+
+def render_message(message: ServerMessage, names: dict[str, str]) -> list[str]:  # noqa: C901, PLR0911, PLR0912
     """Lines to print for one server message."""
     match message:
         case Events():
@@ -261,6 +276,17 @@ def render_message(message: ServerMessage, names: dict[str, str]) -> list[str]: 
         case NpcPlan():
             name = names.get(message.actor, message.actor)
             return [f"  plan {name} ({message.latency_s:.1f}s): {message.plan.narration}"]
+        case CreationState():
+            return _creation_lines(message)
+        case CreationReply():
+            return [f"  DM: {message.text}"]
+        case HeroAdded():
+            return [f"+ {message.hero.definition.name} joined campaign {message.campaign_id}"]
+        case CampaignSaved():
+            count = len(message.campaign.heroes)
+            return [f"campaign {message.campaign_id} saved ({count} hero{'' if count == 1 else 'es'})"]
+        case CampaignLoaded():
+            return [f"campaign {message.campaign_id} loaded"]
 
 
 async def _ask_choice(pending: PendingChoice, read: Callable[[str], str]) -> Choice:

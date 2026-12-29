@@ -677,74 +677,6 @@
       "title": "AllyAdjacentToTarget",
       "type": "object"
     },
-    "Answer": {
-      "additionalProperties": false,
-      "properties": {
-        "choice": {
-          "discriminator": {
-            "mapping": {
-              "aim": "#/$defs/AimChoice",
-              "attack": "#/$defs/AttackChoice",
-              "cancel": "#/$defs/SimpleChoice",
-              "cast": "#/$defs/CastChoice",
-              "dash": "#/$defs/SimpleChoice",
-              "decline": "#/$defs/SimpleChoice",
-              "disengage": "#/$defs/SimpleChoice",
-              "dodge": "#/$defs/SimpleChoice",
-              "end_turn": "#/$defs/SimpleChoice",
-              "hide": "#/$defs/SimpleChoice",
-              "move": "#/$defs/MoveChoice",
-              "opportunity_attack": "#/$defs/OpportunityAttackChoice",
-              "stand_up": "#/$defs/SimpleChoice",
-              "summon_attack": "#/$defs/SummonAttackChoice",
-              "summon_move": "#/$defs/SummonMoveChoice",
-              "use": "#/$defs/UseChoice"
-            },
-            "propertyName": "type"
-          },
-          "oneOf": [
-            {
-              "$ref": "#/$defs/MoveChoice"
-            },
-            {
-              "$ref": "#/$defs/AttackChoice"
-            },
-            {
-              "$ref": "#/$defs/UseChoice"
-            },
-            {
-              "$ref": "#/$defs/CastChoice"
-            },
-            {
-              "$ref": "#/$defs/AimChoice"
-            },
-            {
-              "$ref": "#/$defs/SimpleChoice"
-            },
-            {
-              "$ref": "#/$defs/OpportunityAttackChoice"
-            },
-            {
-              "$ref": "#/$defs/SummonMoveChoice"
-            },
-            {
-              "$ref": "#/$defs/SummonAttackChoice"
-            }
-          ],
-          "title": "Choice"
-        },
-        "label": {
-          "title": "Label",
-          "type": "string"
-        }
-      },
-      "required": [
-        "label",
-        "choice"
-      ],
-      "title": "Answer",
-      "type": "object"
-    },
     "AnyOf": {
       "additionalProperties": false,
       "properties": {
@@ -1532,6 +1464,111 @@
         "ability"
       ],
       "title": "AttackUsesAbility",
+      "type": "object"
+    },
+    "Campaign": {
+      "additionalProperties": false,
+      "properties": {
+        "campaign_version": {
+          "default": "0.1.0",
+          "title": "Campaign Version",
+          "type": "string"
+        },
+        "heroes": {
+          "items": {
+            "$ref": "#/$defs/Hero"
+          },
+          "title": "Heroes",
+          "type": "array"
+        }
+      },
+      "required": [
+        "heroes",
+        "campaign_version"
+      ],
+      "title": "Campaign",
+      "type": "object"
+    },
+    "CampaignLoad": {
+      "additionalProperties": false,
+      "properties": {
+        "campaign": {
+          "$ref": "#/$defs/Campaign"
+        },
+        "type": {
+          "const": "campaign_load",
+          "default": "campaign_load",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "campaign"
+      ],
+      "title": "CampaignLoad",
+      "type": "object"
+    },
+    "CampaignLoaded": {
+      "additionalProperties": false,
+      "properties": {
+        "campaign_id": {
+          "title": "Campaign Id",
+          "type": "string"
+        },
+        "type": {
+          "const": "campaign_loaded",
+          "default": "campaign_loaded",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "campaign_id"
+      ],
+      "title": "CampaignLoaded",
+      "type": "object"
+    },
+    "CampaignSave": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "campaign_save",
+          "default": "campaign_save",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "CampaignSave",
+      "type": "object"
+    },
+    "CampaignSaved": {
+      "additionalProperties": false,
+      "properties": {
+        "campaign": {
+          "$ref": "#/$defs/Campaign"
+        },
+        "campaign_id": {
+          "title": "Campaign Id",
+          "type": "string"
+        },
+        "type": {
+          "const": "campaign_saved",
+          "default": "campaign_saved",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "campaign_id",
+        "campaign"
+      ],
+      "title": "CampaignSaved",
       "type": "object"
     },
     "CastChoice": {
@@ -2452,6 +2489,397 @@
       "title": "Contribution",
       "type": "object"
     },
+    "CreationAnswerMessage": {
+      "additionalProperties": false,
+      "properties": {
+        "answer": {
+          "$ref": "#/$defs/dnd__engine__creation__Answer"
+        },
+        "type": {
+          "const": "creation_answer",
+          "default": "creation_answer",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "answer"
+      ],
+      "title": "CreationAnswerMessage",
+      "type": "object"
+    },
+    "CreationBack": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "creation_back",
+          "default": "creation_back",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "CreationBack",
+      "type": "object"
+    },
+    "CreationConfirm": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "creation_confirm",
+          "default": "creation_confirm",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "CreationConfirm",
+      "type": "object"
+    },
+    "CreationDraft": {
+      "additionalProperties": false,
+      "description": "The answers so far. `trail` lists the answered step keys in order: the kind, or `feature:<id>`.",
+      "properties": {
+        "abilities": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "integer"
+              },
+              "propertyNames": {
+                "enum": [
+                  "str",
+                  "dex",
+                  "con",
+                  "int",
+                  "wis",
+                  "cha"
+                ]
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Abilities"
+        },
+        "cantrips": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Cantrips",
+          "type": "array"
+        },
+        "class_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Class Id"
+        },
+        "expertise": {
+          "default": [],
+          "items": {
+            "enum": [
+              "acrobatics",
+              "animal_handling",
+              "arcana",
+              "athletics",
+              "deception",
+              "history",
+              "insight",
+              "intimidation",
+              "investigation",
+              "medicine",
+              "nature",
+              "perception",
+              "performance",
+              "persuasion",
+              "religion",
+              "sleight_of_hand",
+              "stealth",
+              "survival"
+            ],
+            "type": "string"
+          },
+          "title": "Expertise",
+          "type": "array"
+        },
+        "feature_choices": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Feature Choices",
+          "type": "object"
+        },
+        "level": {
+          "default": 1,
+          "maximum": 20,
+          "minimum": 1,
+          "title": "Level",
+          "type": "integer"
+        },
+        "package_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Package Id"
+        },
+        "profile": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HeroProfile"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "skills": {
+          "default": [],
+          "items": {
+            "enum": [
+              "acrobatics",
+              "animal_handling",
+              "arcana",
+              "athletics",
+              "deception",
+              "history",
+              "insight",
+              "intimidation",
+              "investigation",
+              "medicine",
+              "nature",
+              "perception",
+              "performance",
+              "persuasion",
+              "religion",
+              "sleight_of_hand",
+              "stealth",
+              "survival"
+            ],
+            "type": "string"
+          },
+          "title": "Skills",
+          "type": "array"
+        },
+        "spells": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Spells",
+          "type": "array"
+        },
+        "subclass_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Subclass Id"
+        },
+        "trail": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Trail",
+          "type": "array"
+        }
+      },
+      "required": [
+        "level",
+        "class_id",
+        "abilities",
+        "skills",
+        "expertise",
+        "package_id",
+        "cantrips",
+        "spells",
+        "feature_choices",
+        "subclass_id",
+        "profile",
+        "trail"
+      ],
+      "title": "CreationDraft",
+      "type": "object"
+    },
+    "CreationReply": {
+      "additionalProperties": false,
+      "description": "What the DM said to a typed line.",
+      "properties": {
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "type": {
+          "const": "creation_reply",
+          "default": "creation_reply",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "text"
+      ],
+      "title": "CreationReply",
+      "type": "object"
+    },
+    "CreationSay": {
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        },
+        "type": {
+          "const": "creation_say",
+          "default": "creation_say",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "text"
+      ],
+      "title": "CreationSay",
+      "type": "object"
+    },
+    "CreationStart": {
+      "additionalProperties": false,
+      "description": "Open a creation session; with `campaign_id` the new heroes join that campaign.",
+      "properties": {
+        "campaign_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Campaign Id"
+        },
+        "type": {
+          "const": "creation_start",
+          "default": "creation_start",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "campaign_id"
+      ],
+      "title": "CreationStart",
+      "type": "object"
+    },
+    "CreationState": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "creation_state",
+          "default": "creation_state",
+          "title": "Type",
+          "type": "string"
+        },
+        "view": {
+          "$ref": "#/$defs/CreationView"
+        }
+      },
+      "required": [
+        "type",
+        "view"
+      ],
+      "title": "CreationState",
+      "type": "object"
+    },
+    "CreationView": {
+      "additionalProperties": false,
+      "description": "What a client sees: the step, the draft so far, and what the step needs to be complete.",
+      "properties": {
+        "complete": {
+          "default": false,
+          "title": "Complete",
+          "type": "boolean"
+        },
+        "draft": {
+          "$ref": "#/$defs/CreationDraft"
+        },
+        "party_size": {
+          "default": 0,
+          "title": "Party Size",
+          "type": "integer"
+        },
+        "recommended": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "integer"
+              },
+              "propertyNames": {
+                "enum": [
+                  "str",
+                  "dex",
+                  "con",
+                  "int",
+                  "wis",
+                  "cha"
+                ]
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Recommended"
+        },
+        "step": {
+          "$ref": "#/$defs/Step"
+        }
+      },
+      "required": [
+        "step",
+        "draft",
+        "recommended",
+        "complete",
+        "party_size"
+      ],
+      "title": "CreationView",
+      "type": "object"
+    },
     "CreatureDetails": {
       "additionalProperties": false,
       "properties": {
@@ -3096,7 +3524,13 @@
             "game_over",
             "game_crashed",
             "dm_view_disabled",
-            "chat_busy"
+            "chat_busy",
+            "no_creation",
+            "no_campaign",
+            "party_full",
+            "bad_campaign",
+            "illegal_answer",
+            "dev_only"
           ],
           "title": "Code",
           "type": "string"
@@ -3536,6 +3970,31 @@
         "profile"
       ],
       "title": "Hero",
+      "type": "object"
+    },
+    "HeroAdded": {
+      "additionalProperties": false,
+      "properties": {
+        "campaign_id": {
+          "title": "Campaign Id",
+          "type": "string"
+        },
+        "hero": {
+          "$ref": "#/$defs/Hero"
+        },
+        "type": {
+          "const": "hero_added",
+          "default": "hero_added",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "campaign_id",
+        "hero"
+      ],
+      "title": "HeroAdded",
       "type": "object"
     },
     "HeroProfile": {
@@ -4766,7 +5225,7 @@
       "properties": {
         "answers": {
           "items": {
-            "$ref": "#/$defs/Answer"
+            "$ref": "#/$defs/dnd__agents__resolver__Answer"
           },
           "maxItems": 4,
           "minItems": 1,
@@ -6149,6 +6608,96 @@
       "title": "SplitHealEffect",
       "type": "object"
     },
+    "Step": {
+      "additionalProperties": false,
+      "description": "What the player must answer now. `count` is how many picks; `values` is the score array for abilities.",
+      "properties": {
+        "count": {
+          "default": 1,
+          "title": "Count",
+          "type": "integer"
+        },
+        "feature_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Feature Id"
+        },
+        "kind": {
+          "enum": [
+            "class",
+            "abilities",
+            "skills",
+            "expertise",
+            "equipment",
+            "cantrips",
+            "spells",
+            "feature",
+            "subclass",
+            "profile",
+            "review"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "options": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/StepOption"
+          },
+          "title": "Options",
+          "type": "array"
+        },
+        "values": {
+          "default": [],
+          "items": {
+            "type": "integer"
+          },
+          "title": "Values",
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "options",
+        "count",
+        "feature_id",
+        "values"
+      ],
+      "title": "Step",
+      "type": "object"
+    },
+    "StepOption": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "description"
+      ],
+      "title": "StepOption",
+      "type": "object"
+    },
     "SummonAppeared": {
       "additionalProperties": false,
       "properties": {
@@ -6707,6 +7256,41 @@
       "title": "Teleported",
       "type": "object"
     },
+    "TryFight": {
+      "additionalProperties": false,
+      "description": "Dev only: start `wolf_ambush` with the heroes of a campaign.",
+      "properties": {
+        "campaign_id": {
+          "title": "Campaign Id",
+          "type": "string"
+        },
+        "seed": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Seed"
+        },
+        "type": {
+          "const": "try_fight",
+          "default": "try_fight",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "campaign_id",
+        "seed"
+      ],
+      "title": "TryFight",
+      "type": "object"
+    },
     "TurnBudget": {
       "additionalProperties": false,
       "properties": {
@@ -7192,20 +7776,183 @@
       ],
       "title": "WieldingShield",
       "type": "object"
+    },
+    "dnd__agents__resolver__Answer": {
+      "additionalProperties": false,
+      "properties": {
+        "choice": {
+          "discriminator": {
+            "mapping": {
+              "aim": "#/$defs/AimChoice",
+              "attack": "#/$defs/AttackChoice",
+              "cancel": "#/$defs/SimpleChoice",
+              "cast": "#/$defs/CastChoice",
+              "dash": "#/$defs/SimpleChoice",
+              "decline": "#/$defs/SimpleChoice",
+              "disengage": "#/$defs/SimpleChoice",
+              "dodge": "#/$defs/SimpleChoice",
+              "end_turn": "#/$defs/SimpleChoice",
+              "hide": "#/$defs/SimpleChoice",
+              "move": "#/$defs/MoveChoice",
+              "opportunity_attack": "#/$defs/OpportunityAttackChoice",
+              "stand_up": "#/$defs/SimpleChoice",
+              "summon_attack": "#/$defs/SummonAttackChoice",
+              "summon_move": "#/$defs/SummonMoveChoice",
+              "use": "#/$defs/UseChoice"
+            },
+            "propertyName": "type"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/MoveChoice"
+            },
+            {
+              "$ref": "#/$defs/AttackChoice"
+            },
+            {
+              "$ref": "#/$defs/UseChoice"
+            },
+            {
+              "$ref": "#/$defs/CastChoice"
+            },
+            {
+              "$ref": "#/$defs/AimChoice"
+            },
+            {
+              "$ref": "#/$defs/SimpleChoice"
+            },
+            {
+              "$ref": "#/$defs/OpportunityAttackChoice"
+            },
+            {
+              "$ref": "#/$defs/SummonMoveChoice"
+            },
+            {
+              "$ref": "#/$defs/SummonAttackChoice"
+            }
+          ],
+          "title": "Choice"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        }
+      },
+      "required": [
+        "label",
+        "choice"
+      ],
+      "title": "Answer",
+      "type": "object"
+    },
+    "dnd__engine__creation__Answer": {
+      "additionalProperties": false,
+      "properties": {
+        "abilities": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "integer"
+              },
+              "propertyNames": {
+                "enum": [
+                  "str",
+                  "dex",
+                  "con",
+                  "int",
+                  "wis",
+                  "cha"
+                ]
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Abilities"
+        },
+        "feature_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Feature Id"
+        },
+        "kind": {
+          "enum": [
+            "class",
+            "abilities",
+            "skills",
+            "expertise",
+            "equipment",
+            "cantrips",
+            "spells",
+            "feature",
+            "subclass",
+            "profile",
+            "review"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "picks": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Picks",
+          "type": "array"
+        },
+        "profile": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HeroProfile"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "kind",
+        "picks",
+        "abilities",
+        "profile",
+        "feature_id"
+      ],
+      "title": "Answer",
+      "type": "object"
     }
   },
   "properties": {
     "client": {
       "discriminator": {
         "mapping": {
+          "campaign_load": "#/$defs/CampaignLoad",
+          "campaign_save": "#/$defs/CampaignSave",
           "choose": "#/$defs/Choose",
+          "creation_answer": "#/$defs/CreationAnswerMessage",
+          "creation_back": "#/$defs/CreationBack",
+          "creation_confirm": "#/$defs/CreationConfirm",
+          "creation_say": "#/$defs/CreationSay",
+          "creation_start": "#/$defs/CreationStart",
           "join": "#/$defs/Join",
           "load": "#/$defs/Load",
           "new_game": "#/$defs/NewGame",
           "preview_move": "#/$defs/PreviewMove",
           "save": "#/$defs/Save",
           "say": "#/$defs/Say",
-          "set_view": "#/$defs/SetView"
+          "set_view": "#/$defs/SetView",
+          "try_fight": "#/$defs/TryFight"
         },
         "propertyName": "type"
       },
@@ -7233,6 +7980,30 @@
         },
         {
           "$ref": "#/$defs/SetView"
+        },
+        {
+          "$ref": "#/$defs/CreationStart"
+        },
+        {
+          "$ref": "#/$defs/CreationAnswerMessage"
+        },
+        {
+          "$ref": "#/$defs/CreationBack"
+        },
+        {
+          "$ref": "#/$defs/CreationSay"
+        },
+        {
+          "$ref": "#/$defs/CreationConfirm"
+        },
+        {
+          "$ref": "#/$defs/CampaignSave"
+        },
+        {
+          "$ref": "#/$defs/CampaignLoad"
+        },
+        {
+          "$ref": "#/$defs/TryFight"
         }
       ],
       "title": "Client"
@@ -7240,10 +8011,15 @@
     "server": {
       "discriminator": {
         "mapping": {
+          "campaign_loaded": "#/$defs/CampaignLoaded",
+          "campaign_saved": "#/$defs/CampaignSaved",
           "chat_status": "#/$defs/ChatStatus",
+          "creation_reply": "#/$defs/CreationReply",
+          "creation_state": "#/$defs/CreationState",
           "entry": "#/$defs/EntryMessage",
           "error": "#/$defs/Error",
           "events": "#/$defs/Events",
+          "hero_added": "#/$defs/HeroAdded",
           "joined": "#/$defs/Joined",
           "log": "#/$defs/Log",
           "move_preview": "#/$defs/MovePreviewMessage",
@@ -7288,6 +8064,21 @@
         },
         {
           "$ref": "#/$defs/Saved"
+        },
+        {
+          "$ref": "#/$defs/CreationState"
+        },
+        {
+          "$ref": "#/$defs/CreationReply"
+        },
+        {
+          "$ref": "#/$defs/HeroAdded"
+        },
+        {
+          "$ref": "#/$defs/CampaignSaved"
+        },
+        {
+          "$ref": "#/$defs/CampaignLoaded"
         },
         {
           "$ref": "#/$defs/Error"

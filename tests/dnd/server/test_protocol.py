@@ -5,14 +5,30 @@ import pytest
 from pydantic import ValidationError
 
 from dnd.agents.resolver import Answer, Question
+from dnd.content import default_content
 from dnd.engine.choices import SimpleChoice
 from dnd.engine.dice import D20Result
 from dnd.engine.events import AttackRolled
+from dnd.engine.heroes import Campaign
+from dnd.server.campaigns import CampaignRegistry
+from dnd.server.creation import CreationSession
 from dnd.server.protocol import (
+    CampaignLoad,
+    CampaignLoaded,
+    CampaignSave,
+    CampaignSaved,
     ChatStatus,
     Choose,
+    CreationAnswerMessage,
+    CreationBack,
+    CreationConfirm,
+    CreationReply,
+    CreationSay,
+    CreationStart,
+    CreationState,
     EntryMessage,
     Events,
+    HeroAdded,
     Join,
     Load,
     NewGame,
@@ -21,9 +37,12 @@ from dnd.server.protocol import (
     Save,
     Say,
     SetView,
+    TryFight,
     parse_client_message,
 )
+from tests.dnd.server.hero_helpers import make_hero
 
+HERO = make_hero("Aria")
 SAVE_PAYLOAD: dict[str, Any] = {
     "engine_version": "x",
     "content_version": "y",
@@ -31,6 +50,8 @@ SAVE_PAYLOAD: dict[str, Any] = {
     "seed": 1,
     "choices": [],
 }
+
+HERO_PAYLOAD = json.loads(HERO.model_dump_json())
 
 VALID_MESSAGES = [
     ({"type": "new_game"}, NewGame),
@@ -45,6 +66,15 @@ VALID_MESSAGES = [
     ({"type": "save"}, Save),
     ({"type": "load", "save": SAVE_PAYLOAD}, Load),
     ({"type": "set_view", "debug": True}, SetView),
+    ({"type": "creation_start"}, CreationStart),
+    ({"type": "creation_start", "campaign_id": "abc"}, CreationStart),
+    ({"type": "creation_answer", "answer": {"kind": "class", "picks": ["fighter"]}}, CreationAnswerMessage),
+    ({"type": "creation_back"}, CreationBack),
+    ({"type": "creation_say", "text": "a sneaky knife fighter"}, CreationSay),
+    ({"type": "creation_confirm"}, CreationConfirm),
+    ({"type": "campaign_save"}, CampaignSave),
+    ({"type": "campaign_load", "campaign": {"heroes": [HERO_PAYLOAD]}}, CampaignLoad),
+    ({"type": "try_fight", "campaign_id": "abc", "seed": 3}, TryFight),
 ]
 
 INVALID_MESSAGES = [
@@ -57,6 +87,11 @@ INVALID_MESSAGES = [
     json.dumps({"type": "say", "text": "x" * 501}),
     json.dumps({"type": "say", "text": ""}),
     json.dumps({"type": "say", "text": "   \n"}),
+    json.dumps({"type": "creation_say", "text": "x" * 501}),
+    json.dumps({"type": "creation_say", "text": " "}),
+    json.dumps({"type": "creation_answer", "answer": {"kind": "nope"}}),
+    json.dumps({"type": "try_fight"}),
+    json.dumps({"type": "campaign_load", "campaign": {"heroes": []}}),
 ]
 
 
@@ -106,6 +141,28 @@ QUESTION_ENTRY = QuestionEntry(
     ],
 )
 def test_message_round_trips(message: Events | SetView | EntryMessage | ChatStatus, expected_type: str) -> None:
+    restored = type(message).model_validate_json(message.model_dump_json())
+    assert restored == message
+    assert json.loads(message.model_dump_json())["type"] == expected_type
+
+
+CAMPAIGN = Campaign(heroes=(HERO,))
+CREATION_VIEW = CreationSession(default_content(), CampaignRegistry(default_content()), None, None).view()
+
+
+@pytest.mark.parametrize(
+    ("message", "expected_type"),
+    [
+        (CreationState(view=CREATION_VIEW), "creation_state"),
+        (CreationReply(text="Welcome."), "creation_reply"),
+        (HeroAdded(campaign_id="abc", hero=HERO), "hero_added"),
+        (CampaignSaved(campaign_id="abc", campaign=CAMPAIGN), "campaign_saved"),
+        (CampaignLoaded(campaign_id="abc"), "campaign_loaded"),
+    ],
+)
+def test_creation_messages_round_trip(
+    message: CreationState | CreationReply | HeroAdded | CampaignSaved | CampaignLoaded, expected_type: str
+) -> None:
     restored = type(message).model_validate_json(message.model_dump_json())
     assert restored == message
     assert json.loads(message.model_dump_json())["type"] == expected_type

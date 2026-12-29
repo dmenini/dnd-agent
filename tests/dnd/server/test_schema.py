@@ -23,7 +23,7 @@ def test_committed_schema_is_current() -> None:
     assert committed == protocol_schema(), "client/src/protocol/schema.json is stale: run `make client-schema`"
 
 
-@pytest.mark.parametrize(("side", "union", "count"), [("client", ClientMessage, 8), ("server", ServerMessage, 12)])
+@pytest.mark.parametrize(("side", "union", "count"), [("client", ClientMessage, 16), ("server", ServerMessage, 17)])
 def test_every_message_type_is_in_the_schema(side: str, union: Any, count: int) -> None:
     definitions = _message_definitions(protocol_schema(), side)
     assert {definition["properties"]["type"]["const"] for definition in definitions} == _literal_types(union)

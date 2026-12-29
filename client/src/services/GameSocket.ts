@@ -14,6 +14,11 @@ export const SERVER_MESSAGE_TYPES = [
   'entry',
   'chat_status',
   'saved',
+  'creation_state',
+  'creation_reply',
+  'hero_added',
+  'campaign_saved',
+  'campaign_loaded',
   'error'
 ] as const satisfies readonly ServerMessage['type'][];
 

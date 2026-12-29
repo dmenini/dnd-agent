@@ -8,9 +8,12 @@ from dnd.agents.plan import TurnPlan
 from dnd.agents.resolver import Question
 from dnd.content import Cell
 from dnd.engine.choices import MAX_WAYPOINTS, Choice, PendingChoice
+from dnd.engine.creation import Answer as CreationAnswer
 from dnd.engine.events import Event
+from dnd.engine.heroes import Campaign, Hero
 from dnd.engine.saves import SaveFile
 from dnd.engine.view import PartyView
+from dnd.server.creation import CreationView
 
 ErrorCode = Literal[
     "bad_message",
@@ -22,6 +25,12 @@ ErrorCode = Literal[
     "game_crashed",
     "dm_view_disabled",
     "chat_busy",
+    "no_creation",
+    "no_campaign",
+    "party_full",
+    "bad_campaign",
+    "illegal_answer",
+    "dev_only",
 ]
 
 
@@ -73,8 +82,65 @@ class SetView(_Model):
     debug: bool
 
 
+class CreationStart(_Model):
+    """Open a creation session; with `campaign_id` the new heroes join that campaign."""
+
+    type: Literal["creation_start"] = "creation_start"
+    campaign_id: str | None = None
+
+
+class CreationAnswerMessage(_Model):
+    type: Literal["creation_answer"] = "creation_answer"
+    answer: CreationAnswer
+
+
+class CreationBack(_Model):
+    type: Literal["creation_back"] = "creation_back"
+
+
+class CreationSay(_Model):
+    type: Literal["creation_say"] = "creation_say"
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+
+
+class CreationConfirm(_Model):
+    type: Literal["creation_confirm"] = "creation_confirm"
+
+
+class CampaignSave(_Model):
+    type: Literal["campaign_save"] = "campaign_save"
+
+
+class CampaignLoad(_Model):
+    type: Literal["campaign_load"] = "campaign_load"
+    campaign: Campaign
+
+
+class TryFight(_Model):
+    """Dev only: start `wolf_ambush` with the heroes of a campaign."""
+
+    type: Literal["try_fight"] = "try_fight"
+    campaign_id: str
+    seed: int | None = None
+
+
 ClientMessage = Annotated[
-    NewGame | Join | Choose | PreviewMove | Say | Save | Load | SetView,
+    NewGame
+    | Join
+    | Choose
+    | PreviewMove
+    | Say
+    | Save
+    | Load
+    | SetView
+    | CreationStart
+    | CreationAnswerMessage
+    | CreationBack
+    | CreationSay
+    | CreationConfirm
+    | CampaignSave
+    | CampaignLoad
+    | TryFight,
     Field(discriminator="type"),
 ]
 
@@ -183,6 +249,35 @@ class Saved(_Model):
     save: SaveFile
 
 
+class CreationState(_Model):
+    type: Literal["creation_state"] = "creation_state"
+    view: CreationView
+
+
+class CreationReply(_Model):
+    """What the DM said to a typed line."""
+
+    type: Literal["creation_reply"] = "creation_reply"
+    text: str
+
+
+class HeroAdded(_Model):
+    type: Literal["hero_added"] = "hero_added"
+    campaign_id: str
+    hero: Hero
+
+
+class CampaignSaved(_Model):
+    type: Literal["campaign_saved"] = "campaign_saved"
+    campaign_id: str
+    campaign: Campaign
+
+
+class CampaignLoaded(_Model):
+    type: Literal["campaign_loaded"] = "campaign_loaded"
+    campaign_id: str
+
+
 class Error(_Model):
     type: Literal["error"] = "error"
     code: ErrorCode
@@ -201,6 +296,11 @@ ServerMessage = Annotated[
     | EntryMessage
     | ChatStatus
     | Saved
+    | CreationState
+    | CreationReply
+    | HeroAdded
+    | CampaignSaved
+    | CampaignLoaded
     | Error,
     Field(discriminator="type"),
 ]

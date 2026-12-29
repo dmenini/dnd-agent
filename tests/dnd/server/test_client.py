@@ -1,6 +1,7 @@
 import pytest
 
 from dnd.agents import TurnPlan
+from dnd.content import default_content
 from dnd.engine.choices import (
     AimChoice,
     AimOption,
@@ -21,9 +22,29 @@ from dnd.engine.choices import (
     UseOption,
 )
 from dnd.engine.events import TurnStarted
+from dnd.engine.heroes import Campaign
+from dnd.server.campaigns import CampaignRegistry
 from dnd.server.client import build_choice, option_lines, render_message
-from dnd.server.protocol import Error, Events, EventsEntry, Log, Narration, NarrationEntry, NpcPlan, Prompt, SayEntry
+from dnd.server.creation import CreationSession
+from dnd.server.protocol import (
+    CampaignLoaded,
+    CampaignSaved,
+    CreationReply,
+    CreationState,
+    Error,
+    Events,
+    EventsEntry,
+    HeroAdded,
+    Log,
+    Narration,
+    NarrationEntry,
+    NpcPlan,
+    Prompt,
+    SayEntry,
+)
+from tests.dnd.server.hero_helpers import make_hero
 
+CONTENT = default_content()
 NAMES = {"hero": "Aldric", "wolf1": "Wolf", "wolf2": "Dire Wolf"}
 
 ATTACK = AttackOption(label="Attack (longsword)", attack="longsword", targets=["wolf1", "wolf2"])
@@ -234,3 +255,16 @@ BONUS_ATTACK = AttackOption(label="Attack (greataxe)", cost="bonus_action", atta
 )
 def test_client_attack_answer(option: Option, answer: str, expected: Choice) -> None:
     assert build_choice(option, answer) == expected
+
+
+def test_render_creation_messages() -> None:
+    session = CreationSession(CONTENT, CampaignRegistry(CONTENT), None, None)
+    state = render_message(CreationState(view=session.view()), NAMES)
+    assert state[0] == "Step: class"
+    assert any(line.startswith("1. ") for line in state)
+    assert render_message(CreationReply(text="Welcome."), NAMES) == ["  DM: Welcome."]
+    hero = make_hero("Aria")
+    assert render_message(HeroAdded(campaign_id="abc", hero=hero), NAMES) == ["+ Aria joined campaign abc"]
+    assert render_message(CampaignLoaded(campaign_id="abc"), NAMES) == ["campaign abc loaded"]
+    saved = render_message(CampaignSaved(campaign_id="abc", campaign=Campaign(heroes=(hero,))), NAMES)
+    assert saved == ["campaign abc saved (1 hero)"]

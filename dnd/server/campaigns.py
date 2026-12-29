@@ -21,7 +21,7 @@ class CampaignError(IllegalAnswer):
 
 class CampaignRegistry:
     def __init__(self, content: ContentDB) -> None:
-        self._content = content
+        self.content = content
         self._campaigns: dict[str, Campaign] = {}
 
     def get(self, campaign_id: str) -> Campaign:
@@ -52,9 +52,7 @@ class CampaignRegistry:
             raise CampaignError("bad_campaign", msg)
         if len(campaign.heroes) > MAX_PARTY:
             raise CampaignError("bad_campaign", f"a party has at most {MAX_PARTY} heroes")
-        problems = [
-            problem for hero in campaign.heroes for problem in self._content.character_problems(hero.definition)
-        ]
+        problems = [problem for hero in campaign.heroes for problem in self.content.character_problems(hero.definition)]
         if problems:
             raise CampaignError("bad_campaign", "; ".join(problems))
         campaign_id = secrets.token_hex(4)
