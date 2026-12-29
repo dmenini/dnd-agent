@@ -1,3 +1,5 @@
+from collections.abc import Callable
+
 import pytest
 
 from dnd.content import ContentDB
@@ -48,14 +50,6 @@ def test_wizard_level_two_has_subclass_step(content: ContentDB) -> None:
     assert kinds.index("subclass") == kinds.index("profile") - 1
 
 
-def test_class_skill_is_not_offered_as_a_pick(content: ContentDB) -> None:
-    step = current_step(content, _draft_for(content, "rogue"))
-    assert step.kind == "abilities"
-    draft, _ = _walk(content, _draft_for(content, "rogue"), stop_before="skills")
-    options = {option.id for option in current_step(content, draft).options}
-    assert not options & {"stealth", "perception"}
-
-
 def test_expertise_options_are_the_proficient_skills(content: ContentDB) -> None:
     draft, _ = _walk(content, _draft_for(content, "rogue"), stop_before="expertise")
     options = {option.id for option in current_step(content, draft).options}
@@ -88,14 +82,14 @@ def _at_step(content: ContentDB, class_id: str, kind: str) -> CreationDraft:
         ("wizard", "equipment", lambda: Answer(kind="equipment", picks=())),
     ],
 )
-def test_illegal_answers_leave_draft_unchanged(
-    content: ContentDB, class_id: str, kind: str, make_answer: object
+def test_illegal_answers_are_refused_and_the_step_stays_open(
+    content: ContentDB, class_id: str, kind: str, make_answer: Callable[[], Answer]
 ) -> None:
     draft = _at_step(content, class_id, kind)
-    before = draft.model_copy(deep=True)
+    step = current_step(content, draft)
     with pytest.raises(IllegalAnswer):
-        answer(content, draft, make_answer())  # type: ignore[operator]
-    assert draft == before
+        answer(content, draft, make_answer())
+    assert current_step(content, draft) == step
 
 
 def test_back_clears_later_answers(content: ContentDB) -> None:

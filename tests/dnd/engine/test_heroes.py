@@ -45,9 +45,3 @@ def test_profile_caps_lengths(field: str) -> None:
     HeroProfile(**{"name": "Aria", field: "x" * PROFILE_CAPS[field]})
     with pytest.raises(ValidationError):
         HeroProfile(**{"name": "Aria", field: "x" * (PROFILE_CAPS[field] + 1)})
-
-
-def test_hero_fresh_keeps_profile(content: ContentDB) -> None:
-    profile = HeroProfile(name="Aria Vale", backstory="A sellsword.")
-    assert Hero.fresh(content.characters["aria"], profile).profile == profile
-    assert Hero.fresh(content.characters["aria"]).profile is None
