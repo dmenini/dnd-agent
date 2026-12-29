@@ -20,8 +20,8 @@ from dnd.engine.dice import Dice
 from dnd.engine.events import Event, InitiativeEntry, InitiativeRolled
 from dnd.engine.expressions import evaluate
 from dnd.engine.geometry import GridMap
-from dnd.engine.monsters import build_monster
 from dnd.engine.heroes import Hero
+from dnd.engine.monsters import build_monster
 from dnd.engine.state import ActiveCondition, Creature, GameState, SourcedRule, SourcedTrigger
 from dnd.engine.turns import start_turn
 
@@ -129,7 +129,8 @@ def _with_heroes(
         for hero, at in zip(heroes, start_cells, strict=False)
     ]
     parties = [
-        party.model_copy(update={"members": members}) if party.id == hero_party else party for party in encounter.parties
+        party.model_copy(update={"members": members}) if party.id == hero_party else party
+        for party in encounter.parties
     ]
     return encounter.model_copy(update={"parties": parties})
 
