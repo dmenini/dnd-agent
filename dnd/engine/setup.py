@@ -1,10 +1,11 @@
 """Build a new game from content."""
 
 from collections import Counter
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 
 from dnd.content import (
     BonusSimpleType,
+    Cell,
     CharacterDef,
     ContentDB,
     EncounterDef,
@@ -20,7 +21,8 @@ from dnd.engine.events import Event, InitiativeEntry, InitiativeRolled
 from dnd.engine.expressions import evaluate
 from dnd.engine.geometry import GridMap
 from dnd.engine.monsters import build_monster
-from dnd.engine.state import Creature, GameState, SourcedRule, SourcedTrigger
+from dnd.engine.heroes import Hero
+from dnd.engine.state import ActiveCondition, Creature, GameState, SourcedRule, SourcedTrigger
 from dnd.engine.turns import start_turn
 
 
@@ -30,8 +32,12 @@ def new_game(
     seed: int,
     *,
     forced_rolls: Sequence[int] = (),
+    heroes: Sequence[Hero] | None = None,
+    hero_party: str | None = None,
 ) -> tuple[GameState, list[Event]]:
     encounter_def = content.encounters[encounter] if isinstance(encounter, str) else encounter
+    if heroes is not None:
+        encounter_def = _with_heroes(content, encounter_def, heroes, hero_party)
     dice = Dice(seed=seed, forced=list(forced_rolls))
     monster_names = [
         content.monsters[member.ref].name
@@ -41,10 +47,11 @@ def new_game(
     ]
     name_counts = Counter(monster_names)
     next_number: dict[str, int] = {}
+    hero_by_id = {hero.definition.id: hero for hero in heroes or ()}
     creatures: dict[str, Creature] = {}
     for party in encounter_def.parties:
         for member in party.members:
-            creature = _build_creature(content, member, party.id)
+            creature = _build_creature(content, member, party.id, hero_by_id.get(member.id))
             if creature.kind == "monster" and name_counts[creature.name] > 1:
                 next_number[creature.name] = next_number.get(creature.name, 0) + 1
                 creature = creature.model_copy(update={"name": f"{creature.name} {next_number[creature.name]}"})
@@ -91,9 +98,51 @@ def _summon_defs(content: ContentDB, creatures: Iterable[Creature]) -> dict[str,
     return {monster_id: content.monsters[monster_id] for monster_id in sorted(monster_ids)}
 
 
-def _build_creature(content: ContentDB, member: MemberDef, party_id: str) -> Creature:
+def _with_heroes(
+    content: ContentDB, encounter: EncounterDef, heroes: Sequence[Hero], hero_party: str | None
+) -> EncounterDef:
+    """Return the encounter with the members of `hero_party` replaced by the heroes, on the original start cells."""
+    if hero_party is None:
+        msg = "hero_party is required with heroes"
+        raise ValueError(msg)
+    party_ids = [party.id for party in encounter.parties]
+    if hero_party not in party_ids:
+        msg = f"unknown hero_party '{hero_party}'"
+        raise ValueError(msg)
+    other_ids = {member.id for party in encounter.parties if party.id != hero_party for member in party.members}
+    start_cells = [member.at for party in encounter.parties if party.id == hero_party for member in party.members]
+    if len(heroes) > len(start_cells):
+        msg = f"more heroes than start cells ({len(heroes)} > {len(start_cells)})"
+        raise ValueError(msg)
+    problems: list[str] = []
+    for hero in heroes:
+        hero_id = hero.definition.id
+        if hero_id in other_ids:
+            msg = f"hero id clashes with a member id: '{hero_id}'"
+            raise ValueError(msg)
+        problems.extend(content.character_problems(hero.definition))
+    if problems:
+        msg = "invalid hero: " + "; ".join(problems)
+        raise ValueError(msg)
+    members = [
+        MemberDef(id=hero.definition.id, kind="character", ref=hero.definition.id, at=at)
+        for hero, at in zip(heroes, start_cells, strict=False)
+    ]
+    parties = [
+        party.model_copy(update={"members": members}) if party.id == hero_party else party for party in encounter.parties
+    ]
+    return encounter.model_copy(update={"parties": parties})
+
+
+def _build_creature(content: ContentDB, member: MemberDef, party_id: str, hero: Hero | None = None) -> Creature:
     if member.kind == "character":
-        return _build_character(content, member, party_id)
+        if hero is not None:
+            creature = build_hero(content, hero, party_id, member.at)
+            if creature.hp <= 0:
+                msg = f"hero is dead or at 0 HP: '{hero.definition.id}'"
+                raise ValueError(msg)
+            return creature
+        return build_character(content, content.characters[member.ref], member.id, party_id, member.at)
     return build_monster(content.monsters[member.ref], member, party_id)
 
 
@@ -114,8 +163,34 @@ def _selected_features(features: list[FeatureDef], level: int, choices: dict[str
     return [(source, feature) for source, feature in selected if feature.id not in replaced]
 
 
-def _build_character(content: ContentDB, member: MemberDef, party_id: str) -> Creature:
-    definition: CharacterDef = content.characters[member.ref]
+def build_hero(content: ContentDB, hero: Hero, party_id: str, at: Cell) -> Creature:
+    """Build a creature from a campaign hero: a fresh character with the hero's status applied."""
+    definition = hero.definition
+    creature = build_character(content, definition, definition.id, party_id, at, items=hero.items)
+    resources = dict(creature.max_resources)
+    for resource_id, amount in hero.spent.items():
+        if resource_id in resources:
+            resources[resource_id] = max(0, resources[resource_id] - amount)
+    conditions = [
+        ActiveCondition(condition="exhaustion", source=f"campaign_{level}") for level in range(1, hero.exhaustion + 1)
+    ]
+    hp = 0 if hero.dead else max(0, creature.max_hp - hero.damage_taken)
+    return creature.model_copy(
+        update={"hp": hp, "resources": resources, "items": dict(hero.items), "conditions": conditions}
+    )
+
+
+def build_character(
+    content: ContentDB,
+    definition: CharacterDef,
+    creature_id: str,
+    party_id: str,
+    at: Cell,
+    *,
+    items: Mapping[str, int] | None = None,
+) -> Creature:
+    """Build a fresh character: full HP, full resources. The item actions come from `items`, else the definition."""
+    inventory = dict(definition.items if items is None else items)
     class_def = content.classes[definition.class_id]
     features = list(class_def.features)
     if definition.subclass_id is not None:
@@ -149,7 +224,7 @@ def _build_character(content: ContentDB, member: MemberDef, party_id: str) -> Cr
     resource_defs: list[ResourceDef] = [resource for _, feature in selected for resource in feature.resources]
     actions.extend(
         content.consumables[item_id].use.model_copy(update={"id": item_id})
-        for item_id, count in definition.items.items()
+        for item_id, count in inventory.items()
         if count > 0
     )
     resources = {resource.id: evaluate(resource.max, variables).total for resource in resource_defs}
@@ -157,7 +232,7 @@ def _build_character(content: ContentDB, member: MemberDef, party_id: str) -> Cr
         slots = spellcasting.slots.get(definition.level, [])
         resources.update({f"spell_slot_{level}": count for level, count in enumerate(slots, start=1) if count})
     return Creature(
-        id=member.id,
+        id=creature_id,
         name=definition.name,
         party=party_id,
         kind="character",
@@ -172,7 +247,7 @@ def _build_character(content: ContentDB, member: MemberDef, party_id: str) -> Cr
         max_hp=max_hp,
         hp=max_hp,
         speed_ft=definition.speed_ft,
-        position=member.at,
+        position=at,
         base_ac=None,
         armor=content.armor[definition.armor] if definition.armor else None,
         shield=content.armor[definition.shield] if definition.shield else None,
@@ -185,7 +260,7 @@ def _build_character(content: ContentDB, member: MemberDef, party_id: str) -> Cr
         actions=actions,
         resources=resources,
         max_resources=dict(resources),
-        items=dict(definition.items),
+        items=inventory,
         spells=[content.spells[spell_id] for spell_id in definition.spells],
         spell_ability=None if spellcasting is None else spellcasting.ability,
         resistances=[],

@@ -72,7 +72,7 @@ defineEmits<{ endTurn: []; newFight: [] }>();
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px 12px;
+  gap: var(--space-sm) var(--space-md);
   min-height: var(--size-banner);
   box-sizing: border-box;
   padding: 10px 16px;
@@ -97,7 +97,7 @@ defineEmits<{ endTurn: []; newFight: [] }>();
   background: var(--wash-foe);
 }
 .words {
-  flex: 1 1 160px;
+  flex: 1 1 var(--size-banner-words-min);
   min-width: 0;
 }
 .title {
