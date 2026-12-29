@@ -1,3 +1,5 @@
+from typing import Any
+
 import pytest
 
 from dnd.agents.dm.events import EventLog, render_events
@@ -14,7 +16,7 @@ def _filled_log() -> EventLog:
     return log
 
 
-def test_append_numbers_events_from_zero():
+def test_append_numbers_events_from_zero() -> None:
     log = EventLog()
     first = log.append("player", "a")
     second = log.append("dm", "b")
@@ -22,7 +24,7 @@ def test_append_numbers_events_from_zero():
     assert len(log) == 2
 
 
-def test_page_filters_by_kind_and_since():
+def test_page_filters_by_kind_and_since() -> None:
     log = _filled_log()
     page = log.page(since=1, kind="player")
     assert [event.index for event in page] == [3]
@@ -40,11 +42,11 @@ def test_page_filters_by_kind_and_since():
         ({"limit": -3}, [0]),
     ],
 )
-def test_page_clamps(kwargs, expected):
+def test_page_clamps(kwargs: dict[str, Any], expected: list[int]) -> None:
     assert [event.index for event in _filled_log().page(**kwargs)] == expected
 
 
-def test_render_caps_long_text():
+def test_render_caps_long_text() -> None:
     log = EventLog()
     log.append("note", "x" * LONG_TEXT_LENGTH)
     line = render_events(log.events())
@@ -52,7 +54,7 @@ def test_render_caps_long_text():
     assert len(line) < 330
 
 
-def test_roundtrip_from_events():
+def test_roundtrip_from_events() -> None:
     log = _filled_log()
     copy = EventLog.from_events(log.events())
     assert copy.events() == log.events()
