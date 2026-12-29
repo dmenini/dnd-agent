@@ -24,6 +24,7 @@ from dnd.engine import IncompatibleSave, SaveFile, new_game, party_events, party
 from dnd.engine.choices import Choice, IllegalChoice, PendingChoice
 from dnd.engine.events import Event
 from dnd.engine.movement import MovePreview
+from dnd.engine.setup import check_heroes
 from dnd.engine.state import Creature, GameState
 from dnd.engine.view import PartyView
 from dnd.server.protocol import (
@@ -443,6 +444,10 @@ class GameRegistry:
         if save.encounter not in self.content.encounters:
             msg = f"save is for unknown encounter {save.encounter}"
             raise GameError("incompatible_save", msg)
+        try:
+            check_heroes(self.content, self.content.encounters[save.encounter], save.heroes, save.hero_party)
+        except ValueError as error:
+            raise GameError("incompatible_save", str(error)) from error
         log: list[LogRecord] = []
         try:
             for step in replay(save, self.content):

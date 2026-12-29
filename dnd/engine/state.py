@@ -29,6 +29,7 @@ from dnd.engine.choices import Choice, PendingChoice
 from dnd.engine.dice import Dice
 from dnd.engine.events import EncounterResult, check_winner
 from dnd.engine.geometry import GridMap
+from dnd.engine.heroes import Hero
 
 
 class _Model(BaseModel):
@@ -250,6 +251,8 @@ class GameState(_Model):
     summon_defs: dict[str, MonsterDef] = Field(default_factory=dict)
     summon_counter: int = 0
     history: list[Choice] = Field(default_factory=list)
+    heroes: list[Hero] | None = None  # the campaign heroes that started the fight, kept for saves
+    hero_party: str | None = None
 
     @property
     def current_actor(self) -> Creature:

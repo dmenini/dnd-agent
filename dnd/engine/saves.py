@@ -9,6 +9,7 @@ from dnd.content import ContentDB
 from dnd.engine.apply import apply
 from dnd.engine.choices import Choice
 from dnd.engine.events import Event
+from dnd.engine.heroes import Hero
 from dnd.engine.setup import new_game
 from dnd.engine.state import GameState
 
@@ -27,6 +28,8 @@ class SaveFile(BaseModel):
     encounter: str
     seed: int
     choices: list[Choice]
+    heroes: list[Hero] | None = None
+    hero_party: str | None = None
 
 
 def save_game(state: GameState) -> SaveFile:
@@ -36,6 +39,8 @@ def save_game(state: GameState) -> SaveFile:
         encounter=state.encounter,
         seed=state.seed,
         choices=list(state.history),
+        heroes=state.heroes,
+        hero_party=state.hero_party,
     )
 
 
@@ -52,7 +57,7 @@ def replay(save: SaveFile, content: ContentDB) -> Iterator[ReplayStep]:
             f"running engine {ENGINE_VERSION}/content {content.version}"
         )
         raise IncompatibleSave(msg)
-    state, events = new_game(content, save.encounter, save.seed)
+    state, events = new_game(content, save.encounter, save.seed, heroes=save.heroes, hero_party=save.hero_party)
     yield ReplayStep(state, state, events)
     for choice in save.choices:
         before = state
