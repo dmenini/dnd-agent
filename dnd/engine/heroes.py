@@ -1,0 +1,59 @@
+"""Campaign models: heroes that keep their state between fights. Pure data, no rules."""
+
+from typing import Self
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from dnd.content import CharacterDef
+
+CAMPAIGN_VERSION = "0.1.0"
+
+
+class Hero(BaseModel):
+    """A hero and what a fight did to them. Stored as deltas, so a level-up keeps the damage and grows the pools."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    definition: CharacterDef
+    damage_taken: int = Field(default=0, ge=0)
+    spent: dict[str, int] = Field(default_factory=dict, description="Resource id to amount spent")
+    items: dict[str, int] = Field(description="Consumable id to count; the inventory, not a pool")
+    exhaustion: int = Field(default=0, ge=0)
+    dead: bool = False
+
+    @classmethod
+    def fresh(cls, definition: CharacterDef) -> Self:
+        return cls(definition=definition, items=dict(definition.items))
+
+
+class Campaign(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    heroes: tuple[Hero, ...]
+    campaign_version: str = CAMPAIGN_VERSION
+
+    @model_validator(mode="after")
+    def _heroes_are_unique(self) -> Self:
+        if not self.heroes:
+            msg = "a campaign needs at least one hero"
+            raise ValueError(msg)
+        seen: set[str] = set()
+        for hero in self.heroes:
+            hero_id = hero.definition.id
+            if hero_id in seen:
+                msg = f"duplicate hero id '{hero_id}'"
+                raise ValueError(msg)
+            seen.add(hero_id)
+        return self
+
+    def hero(self, hero_id: str) -> Hero:
+        for hero in self.heroes:
+            if hero.definition.id == hero_id:
+                return hero
+        raise KeyError(hero_id)
+
+    def replace(self, hero: Hero) -> Self:
+        """Return a campaign where the hero with the same id is the given model."""
+        self.hero(hero.definition.id)
+        heroes = tuple(hero if existing.definition.id == hero.definition.id else existing for existing in self.heroes)
+        return self.model_copy(update={"heroes": heroes})
