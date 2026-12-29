@@ -39,6 +39,34 @@ function dashedCircle(graphics: Graphics, radius: number, color: number): void {
   graphics.stroke({ width: 2, color });
 }
 
+/** Concealed floor: a green wash and a few reed strokes, fainter in the fog. */
+function drawReeds(graphics: Graphics, cell: SceneCell): void {
+  const alpha = cell.fog ? 0.35 : 1;
+  const reed = colorOf('good');
+  graphics.rect(0, 0, CELL_SIZE, CELL_SIZE).fill({
+    color: reed,
+    alpha: 0.12 * alpha
+  });
+  const shift = cell.variant * 5;
+  for (const [left, height] of [
+    [14, 20],
+    [27, 28],
+    [40, 22],
+    [52, 26]
+  ] as const) {
+    const base = CELL_SIZE - 10 - ((left + shift) % 7);
+    graphics
+      .moveTo(left + shift / 2, base)
+      .quadraticCurveTo(
+        left + shift / 2 + 3,
+        base - height / 2,
+        left + 6,
+        base - height
+      )
+      .stroke({ width: 2, color: reed, alpha: 0.55 * alpha });
+  }
+}
+
 function drawCell(cell: SceneCell): Graphics {
   const graphics = new Graphics();
   graphics.position.set(cell.x * CELL_SIZE, cell.y * CELL_SIZE);
@@ -73,6 +101,9 @@ function drawCell(cell: SceneCell): Graphics {
     .rect(0, 0, CELL_SIZE, CELL_SIZE)
     .fill(colorOf(cell.fog ? 'fog-floor' : FLOOR_COLORS[cell.variant]))
     .stroke({ width: 0.5, color: colorOf('mortar'), alpha: 0.28 });
+  if (cell.concealed) {
+    drawReeds(graphics, cell);
+  }
   if (cell.shadowTop) {
     graphics.rect(0, 0, CELL_SIZE, 10).fill({
       color: colorOf('mortar'),

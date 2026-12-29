@@ -44,6 +44,14 @@ def test_enemy_behind_wall_is_hidden(arena: Arena) -> None:
     assert view.walls == sorted(state.grid.walls, key=lambda cell: (cell[1], cell[0]))
 
 
+def test_view_lists_concealed_cells_row_major_even_outside_sight(arena: Arena) -> None:
+    rows = ["#######", "#..#,,#", "#,.#..#", "#######"]
+    state, _ = arena(rows, [ARIA, WOLF])
+    view = party_view(state, "hero")
+    assert view.concealed == [(4, 1), (5, 1), (1, 2)]
+    assert (4, 1) not in view.visible_cells
+
+
 def test_fog_is_union_of_conscious_members(arena: Arena) -> None:
     state, _ = arena(ROWS, [ARIA, BRAM, WOLF])
     view = party_view(state, "hero")

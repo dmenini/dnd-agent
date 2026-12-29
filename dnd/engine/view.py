@@ -82,6 +82,7 @@ class PartyView(_Model):
     width: int
     height: int
     walls: list[Cell]
+    concealed: list[Cell]  # concealed floor (`,`): terrain like walls, so the whole map, not only what is in sight
     visible_cells: list[Cell]
     party_visible_cells: list[Cell] | None  # what the party itself sees; only set in the debug view
     creatures: list[CreatureView]
@@ -196,6 +197,7 @@ def party_view(state: GameState, party: str, *, debug: bool = False) -> PartyVie
         width=grid.width,
         height=grid.height,
         walls=sorted(grid.walls, key=_row_major),
+        concealed=sorted(grid.concealed, key=_row_major),
         visible_cells=sorted(visible, key=_row_major),
         party_visible_cells=(
             sorted((cell for cell in floor if sees(state, party, cell)), key=_row_major) if debug else None

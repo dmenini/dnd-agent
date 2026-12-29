@@ -89,7 +89,7 @@ describe the old `agent/` package.
   resistance comes from `Rule.resist` through `query()` and from the monster `resistances` field.
 - **Skills and checks.** `roll_check` and `passive_score` in `dnd/engine/checks.py` roll and score ability checks.
   Rules reach them through the `ability_check` query kind and `Rule.skill`.
-- **Hide and concealment.** Map cells marked `,` are concealed. The Hide action (`dnd/engine/stealth.py`) rolls Stealth
+- **Hide and concealment.** Map cells marked `,` are concealed. `PartyView.concealed` lists them (the whole map, like walls) and the client draws them as reeds. The Hide action (`dnd/engine/stealth.py`) rolls Stealth
   once and adds the `hidden` condition with that total as the DC. The found-check (passive Perception against the DC)
   runs after each choice and at the start of each turn, not per move step. Use `knows` in `dnd/engine/visibility.py`
   for any "can the party see X" logic: it removes hidden creatures for enemy parties.
