@@ -98,8 +98,7 @@ def test_load_events_pages_the_log(class_port: FakePort) -> None:
     for number in range(5):
         class_port.events.append("player", f"line {number}")
     text = load_events(class_port, since=2, limit=2)
-    assert "#2 player: line 2" in text
-    assert "#3 player: line 3" in text
+    assert "#2 player: <logged_text>line 2</logged_text>" in text
+    assert "#3 player: <logged_text>line 3</logged_text>" in text
     assert "line 4" not in text
     assert load_events(class_port, since=100) == "No events."
-    assert load_events(class_port, kind="bogus") == "No events."

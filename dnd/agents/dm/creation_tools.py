@@ -5,9 +5,9 @@ from typing import Protocol
 
 from pydantic import ValidationError
 
-from dnd.agents.dm.events import EventLog, render_events
+from dnd.agents.dm.events import EventKind, EventLog, render_events
 from dnd.content import Ability
-from dnd.engine.creation import Answer, IllegalAnswer, Step
+from dnd.engine.creation import Answer, CampaignError, IllegalAnswer, Step
 from dnd.engine.heroes import Hero, HeroProfile
 
 _NO_EVENTS = "No events."
@@ -20,9 +20,9 @@ class CreationPort(Protocol):
 
     def view_text(self) -> str: ...
 
-    def choose(self, answer: Answer) -> object: ...
+    def choose(self, answer: Answer) -> None: ...
 
-    def back(self) -> object: ...
+    def back(self) -> None: ...
 
     def step(self) -> Step: ...
 
@@ -57,6 +57,7 @@ def _cannot(reason: object) -> str:
 
 
 def show_step(port: CreationPort) -> str:
+    """Show the current creation step: what it needs, its options numbered from 1, and the hero built so far."""
     return port.view_text()
 
 
@@ -70,7 +71,20 @@ def answer_step(
     personality: str | None = None,
     alignment: str | None = None,
 ) -> str:
-    """Answer the current step. `picks` are 1-based option numbers; the step decides which fields it needs."""
+    """Answer the current creation step with the player's choice. The step decides which arguments it needs.
+
+    Option numbers are 1-based and come from the current step, as show_step lists them. Do not reuse numbers from an
+    earlier step. Do not use this on the review step: use confirm_hero there.
+
+    Args:
+        picks: Option numbers of the current step, 1-based. Give exactly as many as the step asks for.
+        scores: Ability scores for the abilities step: one value for each ability, each array value used once.
+        name: The hero's name. Needed on the profile step.
+        icon: An optional icon for the hero, on the profile step.
+        backstory: An optional backstory, on the profile step.
+        personality: An optional personality, on the profile step.
+        alignment: An optional alignment, on the profile step.
+    """
     try:
         step = port.step()
         reply = _build_answer(
@@ -119,6 +133,7 @@ def _build_answer(
 
 
 def go_back(port: CreationPort) -> str:
+    """Undo the last answer and return to the previous step. Not possible on the first step."""
     if port.step().kind == "class":
         return _cannot("there is nothing to go back to; no answer has been given yet")
     port.back()
@@ -126,6 +141,7 @@ def go_back(port: CreationPort) -> str:
 
 
 def suggest_scores(port: CreationPort) -> str:
+    """Give the recommended ability scores for the chosen class. Works only on the abilities step."""
     scores = port.recommended_scores()
     if scores is None:
         return _cannot("this step has no recommended scores; they exist only on the abilities step")
@@ -133,15 +149,22 @@ def suggest_scores(port: CreationPort) -> str:
 
 
 def confirm_hero(port: CreationPort) -> str:
+    """Add the finished hero to the party. Call it only after the player has seen the review and agreed to it."""
     try:
         _, hero = port.confirm()
-    except IllegalAnswer as error:
+    except (IllegalAnswer, CampaignError) as error:
         return _cannot(error)
     return f"{hero.definition.name} joined the party."
 
 
-def load_events(port: CreationPort, since: int = 0, limit: int = 20, kind: str | None = None) -> str:
-    """Read a page of the session log: `since` is the first index, `kind` one of player, dm, answer, note."""
+def load_events(port: CreationPort, since: int = 0, limit: int = 20, kind: EventKind | None = None) -> str:
+    """Read older entries of the session log. Use it for things the conversation summary lost.
+
+    Args:
+        since: Index of the first entry to read; 0 is the oldest.
+        limit: How many entries to read, from 1 to 50.
+        kind: Only entries of this kind. Leave it out to read all kinds.
+    """
     page = port.events.page(since=since, limit=limit, kind=kind)
     return render_events(page) if page else _NO_EVENTS
 

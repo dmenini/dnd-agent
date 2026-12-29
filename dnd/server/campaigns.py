@@ -1,22 +1,15 @@
 """Campaigns in memory by id. A campaign file is the `Campaign` JSON."""
 
 import secrets
-from typing import Final, Literal
+from typing import Final
 
 from dnd.content import ContentDB
-from dnd.engine.creation import IllegalAnswer
+from dnd.engine.creation import CampaignError
 from dnd.engine.heroes import CAMPAIGN_VERSION, Campaign, Hero
 
 MAX_PARTY: Final = 4
 
-
-class CampaignError(IllegalAnswer):
-    """A campaign refusal. It is an `IllegalAnswer` too, so the creation tools report it as a message."""
-
-    def __init__(self, code: Literal["no_campaign", "party_full", "bad_campaign"], message: str) -> None:
-        super().__init__(message)
-        self.code = code
-        self.message = message
+__all__ = ["MAX_PARTY", "CampaignError", "CampaignRegistry"]
 
 
 class CampaignRegistry:

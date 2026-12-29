@@ -7,16 +7,12 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 from strands import Agent, tool
-from strands.agent.conversation_manager import SummarizingConversationManager
-from strands.models import BedrockModel
+from strands.context_manager import ContextManager, Offload
 
 from dnd.agents.dm.brain import DmError, render_player_turn
 from dnd.agents.dm.creation_tools import CREATION_TOOLS, CreationPort
 from dnd.agents.dm.skills import SKILLS, system_prompt
-
-# `proactive_compression` and `pin_first` are left off. Proactive compression needs the context window of the
-# model, which Bedrock does not report here, and the overflow path already summarizes. The system prompt carries the
-# instructions, so the first message is not worth pinning.
+from dnd.agents.llm import build_bedrock_model
 
 
 class DmSettings(BaseModel):
@@ -25,7 +21,7 @@ class DmSettings(BaseModel):
     effort: Literal["low", "medium", "high"] | None = "low"
     max_tokens: int = 1500
     summary_model_id: str = "eu.anthropic.claude-haiku-5-5"
-    summary_ratio: float = 0.3
+    summarize_at: str = "70%"
     preserve_recent_messages: int = 10
 
 
@@ -47,34 +43,24 @@ class StrandsDm:
 
     def __init__(self, settings: DmSettings | None = None) -> None:
         self._settings = settings if settings is not None else DmSettings()
-        extra_fields: dict[str, Any] = {}
-        if self._settings.effort is not None:
-            extra_fields["output_config"] = {"effort": self._settings.effort}
-        self._model = BedrockModel(
-            model_id=self._settings.model_id,
-            region_name=self._settings.region,
-            max_tokens=self._settings.max_tokens,
-            additional_request_fields=extra_fields or None,
+        self._model = build_bedrock_model(
+            self._settings.model_id, self._settings.region, self._settings.max_tokens, self._settings.effort
         )
-        self._summary_model = BedrockModel(
-            model_id=self._settings.summary_model_id,
-            region_name=self._settings.region,
-            max_tokens=self._settings.max_tokens,
+        self._summary_model = build_bedrock_model(
+            self._settings.summary_model_id, self._settings.region, self._settings.max_tokens
         )
         self._agents: dict[int, tuple[str, Agent]] = {}
 
     def _build(self, skill: str, port: CreationPort) -> Agent:
-        summarizer = Agent(model=self._summary_model, callback_handler=None)
-        manager = SummarizingConversationManager(
-            summary_ratio=self._settings.summary_ratio,
-            preserve_recent_messages=self._settings.preserve_recent_messages,
-            summarization_agent=summarizer,
+        # A strategy keeps per-agent state, so each agent gets its own.
+        summarize = Offload.summarize("*", {"model": self._summary_model}).when(
+            context_utilization=self._settings.summarize_at, preserve_recent=self._settings.preserve_recent_messages
         )
         return Agent(
             model=self._model,
             system_prompt=system_prompt(skill),
             tools=[_bind_tool(CREATION_TOOLS[name], port) for name in SKILLS[skill].tools],
-            conversation_manager=manager,
+            context_manager=ContextManager(strategies=[summarize]),
             callback_handler=None,
         )
 
