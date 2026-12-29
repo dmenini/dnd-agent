@@ -119,9 +119,12 @@ class ContentDB(ContentModel):
 
     def _character_problems(self) -> Iterator[str]:
         for character in self.characters.values():
-            yield from self._single_character_problems(character)
+            yield from self.character_problems(character)
 
-    def _single_character_problems(self, character: CharacterDef) -> Iterator[str]:
+    def character_problems(self, character: CharacterDef) -> list[str]:
+        return list(self._character_problem_iter(character))
+
+    def _character_problem_iter(self, character: CharacterDef) -> Iterator[str]:
         prefix = f"characters.{character.id}"
         class_def = self.classes.get(character.class_id)
         if class_def is None:
