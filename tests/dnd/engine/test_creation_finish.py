@@ -86,5 +86,18 @@ def test_leveled_spells_follow_the_exact_slot_row(
     assert has_leveled is has_leveled_spells
 
 
-def test_wizard_recommended_assignment_keeps_con_above_ten(content: ContentDB) -> None:
+@pytest.mark.parametrize("package_id", [None, "no_such_package"])
+def test_finish_refuses_a_missing_or_unknown_package(content: ContentDB, package_id: str | None) -> None:
+    draft = _complete(content, "fighter", _rng(1)).model_copy(update={"package_id": package_id})
+    with pytest.raises(IllegalAnswer, match="equipment package"):
+        finish(content, draft)
+
+
+def test_unknown_class_id_is_an_illegal_answer(content: ContentDB) -> None:
+    draft = CreationDraft(class_id="no_such_class", trail=("class",))
+    with pytest.raises(IllegalAnswer, match="unknown class"):
+        current_step(content, draft)
+
+
+def test_wizard_recommended_constitution_is_at_least_twelve(content: ContentDB) -> None:
     assert recommended_answers(content, "wizard")["con"] >= 12

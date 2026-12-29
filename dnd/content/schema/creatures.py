@@ -1,6 +1,6 @@
 """Classes, features, characters and monsters."""
 
-from typing import Literal, Self
+from typing import Annotated, Literal, Self
 
 from pydantic import Field, model_validator
 
@@ -62,11 +62,11 @@ class PackageDef(ContentModel):
     armor: str | None = Field(description="Worn armor id")
     shield: str | None = Field(description="Shield id")
     weapons: list[str] = Field(description="Weapon ids")
-    items: dict[str, int] = Field(default={}, description="Consumable id to count")
+    items: dict[str, Annotated[int, Field(ge=0)]] = Field(default={}, description="Consumable id to count")
 
 
 class SkillPicks(ContentModel):
-    count: int = Field(description="How many skills the hero picks")
+    count: int = Field(ge=0, description="How many skills the hero picks")
     options: list[Skill] = Field(description="Skills to pick from; never a skill the class already grants")
 
 
@@ -78,7 +78,7 @@ class SpellPicks(ContentModel):
 
 class CreationDef(ContentModel):
     skills: SkillPicks = Field(description="Skill picks")
-    expertise: int = Field(default=0, description="Number of expertise picks")
+    expertise: int = Field(default=0, ge=0, description="Number of expertise picks")
     packages: list[PackageDef] = Field(description="Equipment packages to choose from")
     spells: SpellPicks | None = Field(default=None, description="Spell picks, for casters")
     recommended_abilities: dict[Ability, int] = Field(description="A permutation of the standard array")

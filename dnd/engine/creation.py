@@ -14,6 +14,7 @@ from dnd.content import (
     ContentDB,
     CreationDef,
     FeatureDef,
+    PackageDef,
     Skill,
     SpellPicks,
     count_at,
@@ -97,7 +98,10 @@ def _title(identifier: str) -> str:
 
 
 def _class_and_creation(content: ContentDB, draft: CreationDraft) -> tuple[ClassDef, CreationDef]:
-    class_def = content.classes[draft.class_id or ""]
+    class_def = content.classes.get(draft.class_id or "")
+    if class_def is None:
+        msg = f"unknown class '{draft.class_id}'"
+        raise IllegalAnswer(msg)
     if class_def.creation is None:
         msg = f"class '{class_def.id}' cannot be created"
         raise IllegalAnswer(msg)
@@ -168,9 +172,8 @@ def _abilities_step(_content: ContentDB, _draft: CreationDraft, _class_def: Clas
     return Step(kind="abilities", options=options, count=len(options), values=STANDARD_ARRAY)
 
 
-def _skills_step(_content: ContentDB, _draft: CreationDraft, class_def: ClassDef, creation: CreationDef) -> Step:
-    skills = [skill for skill in creation.skills.options if skill not in class_def.skills]
-    options = tuple(StepOption(id=skill, label=_title(skill)) for skill in skills)
+def _skills_step(_content: ContentDB, _draft: CreationDraft, _class_def: ClassDef, creation: CreationDef) -> Step:
+    options = tuple(StepOption(id=skill, label=_title(skill)) for skill in creation.skills.options)
     return Step(kind="skills", options=options, count=creation.skills.count)
 
 
@@ -247,8 +250,8 @@ def _spell_picks(creation: CreationDef) -> SpellPicks:
     return creation.spells
 
 
-def _package_text(package: object) -> str:
-    parts = [getattr(package, "armor", None), getattr(package, "shield", None), *getattr(package, "weapons", [])]
+def _package_text(package: PackageDef) -> str:
+    parts = [package.armor, package.shield, *package.weapons]
     return ", ".join(_title(part) for part in parts if part)
 
 
@@ -270,53 +273,53 @@ def _check_picks(step: Step, picks: tuple[str, ...]) -> None:
             raise IllegalAnswer(msg)
 
 
-def answer(content: ContentDB, draft: CreationDraft, answer: Answer) -> CreationDraft:
+def answer(content: ContentDB, draft: CreationDraft, reply: Answer) -> CreationDraft:
     """Return the draft with one more answer. A class answer is allowed at any time and resets later answers."""
-    if answer.kind == "class":
-        return _answer_class(content, draft, answer)
+    if reply.kind == "class":
+        return _answer_class(content, draft, reply)
     step = current_step(content, draft)
-    if answer.kind != step.kind or answer.feature_id != step.feature_id:
-        msg = f"expected an answer for step '{step.kind}', got '{answer.kind}'"
+    if reply.kind != step.kind or reply.feature_id != step.feature_id:
+        msg = f"expected an answer for step '{step.kind}', got '{reply.kind}'"
         raise IllegalAnswer(msg)
     update: dict[str, object] = {"trail": (*draft.trail, _step_key(step))}
     if step.kind == "abilities":
-        update["abilities"] = _checked_abilities(answer)
+        update["abilities"] = _checked_abilities(reply)
     elif step.kind == "profile":
-        update["profile"] = _checked_profile(answer)
+        update["profile"] = _checked_profile(reply)
     elif step.kind != "review":
-        _check_picks(step, answer.picks)
-        update.update(_pick_update(step, answer.picks, draft))
+        _check_picks(step, reply.picks)
+        update.update(_pick_update(step, reply.picks, draft))
     return draft.model_copy(update=update)
 
 
-def _answer_class(content: ContentDB, draft: CreationDraft, answer: Answer) -> CreationDraft:
+def _answer_class(content: ContentDB, draft: CreationDraft, reply: Answer) -> CreationDraft:
     step = Step(kind="class", options=current_step(content, CreationDraft(level=draft.level)).options)
-    _check_picks(step, answer.picks)
-    if draft.class_id == answer.picks[0]:
+    _check_picks(step, reply.picks)
+    if draft.class_id == reply.picks[0]:
         return draft
-    return CreationDraft(level=draft.level, class_id=answer.picks[0], trail=("class",))
+    return CreationDraft(level=draft.level, class_id=reply.picks[0], trail=("class",))
 
 
-def _checked_abilities(answer: Answer) -> dict[Ability, int]:
-    abilities = answer.abilities
+def _checked_abilities(reply: Answer) -> dict[Ability, int]:
+    abilities = reply.abilities
     if abilities is None or set(abilities) != set(ABILITIES) or sorted(abilities.values()) != sorted(STANDARD_ARRAY):
         msg = f"abilities must use each of {list(STANDARD_ARRAY)} once"
         raise IllegalAnswer(msg)
     return dict(abilities)
 
 
-def _checked_profile(answer: Answer) -> HeroProfile:
-    if answer.profile is None or not answer.profile.name.strip():
+def _checked_profile(reply: Answer) -> HeroProfile:
+    if reply.profile is None or not reply.profile.name.strip():
         raise IllegalAnswer("a hero needs a name")
-    return answer.profile.model_copy(update={"name": answer.profile.name.strip()})
+    return reply.profile.model_copy(update={"name": reply.profile.name.strip()})
 
 
-_PICK_FIELDS = {"skills": "skills", "expertise": "expertise", "cantrips": "cantrips", "spells": "spells"}
+_PICK_KINDS = ("skills", "expertise", "cantrips", "spells")
 
 
 def _pick_update(step: Step, picks: tuple[str, ...], draft: CreationDraft) -> dict[str, object]:
-    if step.kind in _PICK_FIELDS:
-        return {_PICK_FIELDS[step.kind]: picks}
+    if step.kind in _PICK_KINDS:
+        return {step.kind: picks}
     if step.kind == "equipment":
         return {"package_id": picks[0]}
     if step.kind == "subclass":
@@ -372,15 +375,16 @@ def _hero_id(name: str, taken_ids: Collection[str]) -> str:
 def _count_problems(content: ContentDB, draft: CreationDraft) -> list[str]:
     """Check each pick count against the step that asked for it."""
     problems = []
+    keys = _keys(content, draft)
+    class_def, creation = _class_and_creation(content, draft)
     for kind, picks in (
         ("skills", draft.skills),
         ("expertise", draft.expertise),
         ("cantrips", draft.cantrips),
         ("spells", draft.spells),
     ):
-        key = kind
-        if key in _keys(content, draft):
-            count = _STEP_BUILDERS[key](content, draft, *_class_and_creation(content, draft)).count
+        if kind in keys:
+            count = _STEP_BUILDERS[kind](content, draft, class_def, creation).count
             if len(picks) != count:
                 problems.append(f"{kind}: {len(picks)} picked, {count} needed")
     return problems
@@ -391,7 +395,10 @@ def finish(content: ContentDB, draft: CreationDraft, taken_ids: Collection[str] 
     if "review" not in draft.trail or draft.profile is None or draft.abilities is None:
         raise IllegalAnswer("creation is not complete")
     class_def, creation = _class_and_creation(content, draft)
-    package = next(package for package in creation.packages if package.id == draft.package_id)
+    package = next((package for package in creation.packages if package.id == draft.package_id), None)
+    if package is None:
+        msg = f"unknown equipment package '{draft.package_id}'"
+        raise IllegalAnswer(msg)
     definition = CharacterDef(
         id=_hero_id(draft.profile.name, taken_ids),
         name=draft.profile.name,

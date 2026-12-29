@@ -1,6 +1,7 @@
 from collections.abc import Callable
 
 import pytest
+from pydantic import ValidationError
 
 from dnd.content import ContentDB, ContentError, CreationDef, PackageDef, SkillPicks, count_at
 
@@ -88,3 +89,19 @@ def test_skill_option_the_class_grants_is_refused(content: ContentDB) -> None:
     broken = rogue.model_copy(update={"creation": creation.model_copy(update={"skills": skills})})
     with pytest.raises(ContentError, match="already granted"):
         content.extend(classes={"rogue": broken})
+
+
+def test_negative_package_item_count_is_refused() -> None:
+    with pytest.raises(ValidationError, match="items"):
+        PackageDef(id="bad", name="Bad", armor=None, shield=None, weapons=[], items={"healing_potion": -1})
+
+
+def test_negative_skill_pick_count_is_refused() -> None:
+    with pytest.raises(ValidationError, match="count"):
+        SkillPicks(count=-1, options=[])
+
+
+def test_negative_expertise_count_is_refused(content: ContentDB) -> None:
+    creation = _fighter_creation(content).model_dump()
+    with pytest.raises(ValidationError, match="expertise"):
+        CreationDef.model_validate({**creation, "expertise": -1})
