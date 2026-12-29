@@ -169,8 +169,7 @@ export function foeChoiceChips(
             type: 'attack',
             attack: option.attack,
             target,
-            bonus: option.cost === 'bonus_action',
-            reckless: false
+            bonus: option.cost === 'bonus_action'
           },
           intent: null
         });

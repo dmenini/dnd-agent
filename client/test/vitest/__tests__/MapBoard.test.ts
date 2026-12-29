@@ -188,8 +188,7 @@ it('MapBoard_shows_the_popover_and_forwards_its_events', async () => {
         type: 'attack',
         attack: 'longbow',
         target: 'wolf_1',
-        bonus: false,
-        reckless: false
+        bonus: false
       },
       intent: null
     }
@@ -219,8 +218,7 @@ it('MapBoard_ignores_keys_pressed_inside_the_popover', async () => {
         type: 'attack',
         attack: 'longbow',
         target: 'wolf_1',
-        bonus: false,
-        reckless: false
+        bonus: false
       },
       intent: null
     }
@@ -268,8 +266,7 @@ it('MapBoard_takes_focus_back_when_the_popover_closes', async () => {
         type: 'attack',
         attack: 'longbow',
         target: 'wolf_1',
-        bonus: false,
-        reckless: false
+        bonus: false
       },
       intent: null
     }

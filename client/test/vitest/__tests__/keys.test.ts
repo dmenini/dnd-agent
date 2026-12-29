@@ -69,8 +69,7 @@ it('keyAction_begins_an_intent_for_an_intent_chip', () => {
       label: 'Longsword',
       attack: 'longsword',
       targets: ['wolf_1'],
-      modes: {},
-      reckless: false
+      modes: {}
     }
   };
   const chips: Chip[] = [

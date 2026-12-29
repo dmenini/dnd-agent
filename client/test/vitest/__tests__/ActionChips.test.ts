@@ -15,8 +15,7 @@ const CHIPS: Chip[] = [
       type: 'attack',
       attack: 'longsword',
       target: 'wolf_1',
-      bonus: false,
-      reckless: false
+      bonus: false
     },
     intent: null
   },

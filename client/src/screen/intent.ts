@@ -285,8 +285,7 @@ export function confirmText(state: IntentState): {
           type: 'attack',
           attack: intent.option.attack,
           target: state.targets[0]!,
-          bonus: intent.option.cost === 'bonus_action',
-          reckless: false
+          bonus: intent.option.cost === 'bonus_action'
         },
         missing: 0
       };

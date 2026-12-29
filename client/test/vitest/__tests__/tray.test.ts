@@ -112,8 +112,7 @@ it('trayForIntent_names_the_target_on_an_attack_confirm', () => {
       cost: 'action',
       attack: 'quarterstaff',
       targets: ['wolf_1'],
-      modes: {},
-      reckless: false
+      modes: {}
     }
   };
   const model = trayForIntent(

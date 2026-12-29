@@ -70,7 +70,6 @@ export type Via =
     ];
 export type Attack = string;
 export type Bonus = boolean;
-export type Reckless = boolean;
 export type Target = string;
 export type Type3 = "attack";
 export type Action = string;
@@ -623,6 +622,7 @@ export type When =
   | Marked
   | AttackUsesAbility
   | ActorTurn
+  | FirstAttackOfTurn
   | SourceVisible
   | SelfIncapacitated
   | AttackHit
@@ -737,17 +737,21 @@ export type Type70 = "attack_uses_ability";
  */
 export type Type71 = "actor_turn";
 /**
+ * The actor has made no attack yet this turn
+ */
+export type Type72 = "first_attack_of_turn";
+/**
  * The query has a source the conscious actor itself has a line of sight to
  */
-export type Type72 = "source_visible";
+export type Type73 = "source_visible";
 /**
  * The actor is incapacitated
  */
-export type Type73 = "self_incapacitated";
+export type Type74 = "self_incapacitated";
 /**
  * Only for made_attack: the attack roll hit
  */
-export type Type74 = "attack_hit";
+export type Type75 = "attack_hit";
 /**
  * Roll mode after advantage and disadvantage cancel out
  */
@@ -755,11 +759,11 @@ export type Mode1 = "normal" | "advantage" | "disadvantage";
 /**
  * Only for made_attack: the d20 was rolled in this mode
  */
-export type Type75 = "attack_roll_mode";
+export type Type76 = "attack_roll_mode";
 /**
  * The attack's weapon has the finesse property, or the attack is ranged
  */
-export type Type76 = "attack_is_finesse_or_ranged";
+export type Type77 = "attack_is_finesse_or_ranged";
 /**
  * Sub-predicate
  */
@@ -781,6 +785,7 @@ export type Of3 =
   | Marked
   | AttackUsesAbility
   | ActorTurn
+  | FirstAttackOfTurn
   | SourceVisible
   | SelfIncapacitated
   | AttackHit
@@ -792,7 +797,7 @@ export type Of3 =
 /**
  * The sub-predicate does not hold
  */
-export type Type77 = "not";
+export type Type78 = "not";
 /**
  * Sub-predicates
  */
@@ -814,6 +819,7 @@ export type Of2 = (
   | Marked
   | AttackUsesAbility
   | ActorTurn
+  | FirstAttackOfTurn
   | SourceVisible
   | SelfIncapacitated
   | AttackHit
@@ -826,7 +832,7 @@ export type Of2 = (
 /**
  * Any sub-predicate holds
  */
-export type Type78 = "any";
+export type Type79 = "any";
 /**
  * Sub-predicates
  */
@@ -848,6 +854,7 @@ export type Of1 = (
   | Marked
   | AttackUsesAbility
   | ActorTurn
+  | FirstAttackOfTurn
   | SourceVisible
   | SelfIncapacitated
   | AttackHit
@@ -860,7 +867,7 @@ export type Of1 = (
 /**
  * All sub-predicates hold
  */
-export type Type79 = "all";
+export type Type80 = "all";
 export type Actions = ActionDef[];
 export type Ability5 = "str" | "dex" | "con" | "int" | "wis" | "cha" | null;
 export type Damage = string;
@@ -1040,6 +1047,7 @@ export type When1 =
   | Marked
   | AttackUsesAbility
   | ActorTurn
+  | FirstAttackOfTurn
   | SourceVisible
   | SelfIncapacitated
   | AttackHit
@@ -1167,18 +1175,17 @@ export type Mode2 = "advantage" | "disadvantage";
 export type Target10 = string;
 export type AttackModes = AttackMode[];
 export type Provokes = string[];
-export type Type80 = "move";
+export type Type81 = "move";
 export type Attack4 = string;
 export type Cost2 = "action" | "bonus_action" | "reaction" | "free" | "movement";
 export type Label2 = string;
-export type Reckless1 = boolean;
 export type Targets1 = string[];
-export type Type81 = "attack";
+export type Type82 = "attack";
 export type Action2 = string;
 export type Cost3 = "action" | "bonus_action" | "reaction" | "free" | "movement";
 export type Label3 = string;
 export type Targets2 = string[];
-export type Type82 = "use";
+export type Type83 = "use";
 export type Cost4 = "action" | "bonus_action" | "reaction" | "free" | "movement";
 export type CreatureTypes = (
   | "aberration"
@@ -1214,7 +1221,7 @@ export type Slots = number[];
 export type Spell4 = string;
 export type Target11 = "self" | "creature" | "creatures" | "area" | "cell";
 export type Targets3 = string[];
-export type Type83 = "cast";
+export type Type84 = "cast";
 export type Cost5 = "action" | "bonus_action" | "reaction" | "free" | "movement";
 export type Label5 = string;
 export type Name6 = string;
@@ -1222,15 +1229,15 @@ export type SculptMax = number;
 export type Slot2 = number | null;
 export type Spell5 = string;
 export type Template = [number, number][];
-export type Type84 = "aim";
+export type Type85 = "aim";
 export type Cost6 = "action" | "bonus_action" | "reaction" | "free" | "movement";
 export type Label6 = string;
-export type Type85 = "dash" | "disengage" | "dodge" | "hide" | "stand_up" | "end_turn" | "decline" | "cancel";
+export type Type86 = "dash" | "disengage" | "dodge" | "hide" | "stand_up" | "end_turn" | "decline" | "cancel";
 export type Attack5 = string;
 export type Cost7 = "action" | "bonus_action" | "reaction" | "free" | "movement";
 export type Label7 = string;
 export type Target12 = string;
-export type Type86 = "opportunity_attack";
+export type Type87 = "opportunity_attack";
 export type Options = (
   MoveOption | AttackOption | UseOption | CastOption | AimOption | SimpleOption | OpportunityAttackOption
 )[];
@@ -1262,16 +1269,16 @@ export type Events2 = (
   | TurnEnded
   | EncounterEnded
 )[];
-export type Type87 = "events";
+export type Type88 = "events";
 export type PromptId2 = number;
-export type Type88 = "prompt";
+export type Type89 = "prompt";
 export type Feet2 = number;
 export type Path2 = [number, number][];
 export type Provokes1 = string[];
-export type Type89 = "move_preview";
+export type Type90 = "move_preview";
 export type Actor17 = string;
 export type Text4 = string;
-export type Type90 = "narration";
+export type Type91 = "narration";
 export type Actor18 = string;
 export type LatencyS = number;
 /**
@@ -1298,10 +1305,6 @@ export type Attack6 = string;
  * Step kind: attack a target
  */
 export type Kind6 = "attack";
-/**
- * True to attack recklessly, if the brief offers it
- */
-export type Reckless2 = boolean;
 /**
  * Creature id of the target, as listed in the brief
  */
@@ -1353,7 +1356,7 @@ export type Kind9 = "simple";
 /**
  * Which simple action to take
  */
-export type Type91 = "dash" | "disengage" | "dodge" | "hide" | "stand_up";
+export type Type92 = "dash" | "disengage" | "dodge" | "hide" | "stand_up";
 /**
  * Step kind: end the turn
  */
@@ -1362,12 +1365,12 @@ export type Kind10 = "end_turn";
  * Ordered steps to take this turn
  */
 export type Steps = (MoveStep | AttackStep | UseStep | CastStep | SimpleStep | EndTurnStep)[];
-export type Type92 = "npc_plan";
+export type Type93 = "npc_plan";
 export type Entry = EventsEntry | NarrationEntry | SayEntry | QuestionEntry;
-export type Type93 = "entry";
+export type Type94 = "entry";
 export type Busy = boolean;
-export type Type94 = "chat_status";
-export type Type95 = "saved";
+export type Type95 = "chat_status";
+export type Type96 = "saved";
 export type Code =
   | "bad_message"
   | "no_game"
@@ -1379,7 +1382,7 @@ export type Code =
   | "dm_view_disabled"
   | "chat_busy";
 export type Message = string;
-export type Type96 = "error";
+export type Type97 = "error";
 
 export interface Protocol {
   client: ClientMessage;
@@ -1407,7 +1410,6 @@ export interface MoveChoice {
 export interface AttackChoice {
   attack: Attack;
   bonus: Bonus;
-  reckless: Reckless;
   target: Target;
   type: Type3;
 }
@@ -1844,33 +1846,36 @@ export interface AttackUsesAbility {
 export interface ActorTurn {
   type: Type71;
 }
-export interface SourceVisible {
+export interface FirstAttackOfTurn {
   type: Type72;
 }
-export interface SelfIncapacitated {
+export interface SourceVisible {
   type: Type73;
 }
-export interface AttackHit {
+export interface SelfIncapacitated {
   type: Type74;
+}
+export interface AttackHit {
+  type: Type75;
 }
 export interface AttackRollMode {
   mode: Mode1;
-  type: Type75;
+  type: Type76;
 }
 export interface AttackIsFinesseOrRanged {
-  type: Type76;
+  type: Type77;
 }
 export interface AllOf {
   of: Of1;
-  type: Type79;
+  type: Type80;
 }
 export interface AnyOf {
   of: Of2;
-  type: Type78;
+  type: Type79;
 }
 export interface Not {
   of: Of3;
-  type: Type77;
+  type: Type78;
 }
 export interface AttackProfile {
   ability: Ability5;
@@ -1985,7 +1990,7 @@ export interface MoveOption {
   label: Label1;
   reachable: Reachable;
   tactics: Tactics;
-  type: Type80;
+  type: Type81;
 }
 export interface Reachable {
   [k: string]: number;
@@ -2007,9 +2012,8 @@ export interface AttackOption {
   cost: Cost2;
   label: Label2;
   modes: Modes;
-  reckless: Reckless1;
   targets: Targets1;
-  type: Type81;
+  type: Type82;
 }
 export interface Modes {
   [k: string]: "advantage" | "disadvantage";
@@ -2019,7 +2023,7 @@ export interface UseOption {
   cost: Cost3;
   label: Label3;
   targets: Targets2;
-  type: Type82;
+  type: Type83;
 }
 export interface CastOption {
   cost: Cost4;
@@ -2044,7 +2048,7 @@ export interface CastOption {
   spell: Spell4;
   target: Target11;
   targets: Targets3;
-  type: Type83;
+  type: Type84;
 }
 export interface Count {
   [k: string]: number;
@@ -2065,7 +2069,7 @@ export interface AimOption {
   slot: Slot2;
   spell: Spell5;
   template: Template;
-  type: Type84;
+  type: Type85;
 }
 export interface Aims {
   [k: string]: number[];
@@ -2076,34 +2080,34 @@ export interface Cells {
 export interface SimpleOption {
   cost: Cost6;
   label: Label6;
-  type: Type85;
+  type: Type86;
 }
 export interface OpportunityAttackOption {
   attack: Attack5;
   cost: Cost7;
   label: Label7;
   target: Target12;
-  type: Type86;
+  type: Type87;
 }
 export interface Events1 {
   events: Events2;
-  type: Type87;
+  type: Type88;
 }
 export interface Prompt {
   pending: PendingChoice;
   prompt_id: PromptId2;
-  type: Type88;
+  type: Type89;
 }
 export interface MovePreviewMessage {
   feet: Feet2;
   path: Path2;
   provokes: Provokes1;
-  type: Type89;
+  type: Type90;
 }
 export interface Narration {
   actor: Actor17;
   text: Text4;
-  type: Type90;
+  type: Type91;
 }
 /**
  * The last valid plan of an NPC. DM view only: a plan can name creatures the heroes do not see.
@@ -2112,7 +2116,7 @@ export interface NpcPlan {
   actor: Actor18;
   latency_s: LatencyS;
   plan: TurnPlan;
-  type: Type92;
+  type: Type93;
 }
 export interface TurnPlan {
   intent: Intent;
@@ -2126,7 +2130,6 @@ export interface MoveStep {
 export interface AttackStep {
   attack: Attack6;
   kind: Kind6;
-  reckless: Reckless2;
   target: Target13;
 }
 export interface UseStep {
@@ -2145,7 +2148,7 @@ export interface CastStep {
 export interface SimpleStep {
   bonus: Bonus2;
   kind: Kind9;
-  type: Type91;
+  type: Type92;
 }
 export interface EndTurnStep {
   kind: Kind10;
@@ -2155,21 +2158,21 @@ export interface EndTurnStep {
  */
 export interface EntryMessage {
   entry: Entry;
-  type: Type93;
+  type: Type94;
 }
 /**
  * Whether a typed line is being resolved. The client blocks `say` while `busy`.
  */
 export interface ChatStatus {
   busy: Busy;
-  type: Type94;
+  type: Type95;
 }
 export interface Saved {
   save: SaveFile;
-  type: Type95;
+  type: Type96;
 }
 export interface Error {
   code: Code;
   message: Message;
-  type: Type96;
+  type: Type97;
 }
