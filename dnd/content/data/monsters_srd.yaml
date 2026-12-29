@@ -115,6 +115,13 @@
   proficiency_bonus: 2
   skills:
   - stealth
+  traits:
+  - id: nimble_escape
+    name: Nimble Escape
+    description: Take the Disengage or Hide action as a bonus action.
+    bonus_actions:
+    - disengage
+    - hide
   attacks:
   - id: dagger
     name: Dagger
@@ -320,6 +327,13 @@
   skills:
   - perception
   - stealth
+  traits:
+  - id: nimble_escape
+    name: Nimble Escape
+    description: Take the Disengage or Hide action as a bonus action.
+    bonus_actions:
+    - disengage
+    - hide
   attacks:
   - id: rend
     name: Rend
@@ -830,6 +844,11 @@
   proficiency_bonus: 2
   skills: [perception, stealth]
   tactics: Ambush predator. Stalks from cover and bowls over a lone hero before mauling it.
+  traits:
+    - id: nimble_escape
+      name: Nimble Escape
+      description: Take the Disengage or Hide action as a bonus action.
+      bonus_actions: [disengage, hide]
   attacks:
     - id: rend
       name: Rend
@@ -947,3 +966,211 @@
       damage_type: piercing
       on_hit:
         - {type: damage, amount: 2d6, damage_type: poison}
+- id: baboon
+  name: Baboon
+  creature_type: beast
+  ac: 12
+  hp: 3
+  speed_ft: 30
+  abilities:
+    str: 8
+    dex: 14
+    con: 11
+    int: 4
+    wis: 12
+    cha: 6
+  proficiency_bonus: 2
+  attacks:
+  - id: bite
+    name: Bite
+    kind: melee
+    to_hit: 1
+    damage: 1d4-1
+    damage_type: piercing
+    reach_ft: 5
+  traits:
+  - id: pack_tactics
+    name: Pack Tactics
+    description: Advantage on attack rolls against a creature if an ally is within 5 ft of it.
+    rules:
+    - affects: attack_roll
+      advantage: true
+      when:
+        type: ally_adjacent_to_target
+  tactics: Troop scavenger. Swarms the nearest hero with the pack and bites.
+- id: hyena
+  name: Hyena
+  creature_type: beast
+  ac: 11
+  hp: 5
+  speed_ft: 50
+  abilities:
+    str: 11
+    dex: 13
+    con: 12
+    int: 2
+    wis: 12
+    cha: 5
+  proficiency_bonus: 2
+  skills:
+  - perception
+  attacks:
+  - id: bite
+    name: Bite
+    kind: melee
+    to_hit: 2
+    damage: 1d6
+    damage_type: piercing
+    reach_ft: 5
+  traits:
+  - id: pack_tactics
+    name: Pack Tactics
+    description: Advantage on attack rolls against a creature if an ally is within 5 ft of it.
+    rules:
+    - affects: attack_roll
+      advantage: true
+      when:
+        type: ally_adjacent_to_target
+  tactics: Scavenging pack hunter. Picks on wounded heroes and runs when the pack thins.
+- id: vulture
+  name: Vulture
+  creature_type: beast
+  ac: 10
+  hp: 5
+  speed_ft: 10
+  abilities:
+    str: 7
+    dex: 10
+    con: 13
+    int: 2
+    wis: 12
+    cha: 4
+  proficiency_bonus: 2
+  skills:
+  - perception
+  attacks:
+  - id: beak
+    name: Beak
+    kind: melee
+    to_hit: 2
+    damage: 1d4
+    damage_type: piercing
+    reach_ft: 5
+  traits:
+  - id: pack_tactics
+    name: Pack Tactics
+    description: Advantage on attack rolls against a creature if an ally is within 5 ft of it.
+    rules:
+    - affects: attack_roll
+      advantage: true
+      when:
+        type: ally_adjacent_to_target
+  tactics: Carrion bird. Circles the weakest hero and pecks once it is down or wounded.
+- id: giant_rat
+  name: Giant Rat
+  creature_type: beast
+  ac: 13
+  hp: 7
+  speed_ft: 30
+  abilities:
+    str: 7
+    dex: 16
+    con: 11
+    int: 2
+    wis: 10
+    cha: 4
+  proficiency_bonus: 2
+  saves:
+  - dex
+  skills:
+  - perception
+  attacks:
+  - id: bite
+    name: Bite
+    kind: melee
+    to_hit: 5
+    damage: 1d4+3
+    damage_type: piercing
+    reach_ft: 5
+  traits:
+  - id: pack_tactics
+    name: Pack Tactics
+    description: Advantage on attack rolls against a creature if an ally is within 5 ft of it.
+    rules:
+    - affects: attack_roll
+      advantage: true
+      when:
+        type: ally_adjacent_to_target
+  tactics: Disease-ridden vermin. Swarms the nearest hero in numbers.
+- id: warrior_infantry
+  name: Warrior Infantry
+  creature_type: humanoid
+  ac: 13
+  hp: 9
+  speed_ft: 30
+  abilities:
+    str: 13
+    dex: 11
+    con: 11
+    int: 8
+    wis: 11
+    cha: 8
+  proficiency_bonus: 2
+  attacks:
+  - id: spear
+    name: Spear
+    kind: melee
+    to_hit: 3
+    damage: 1d6+1
+    damage_type: piercing
+    reach_ft: 5
+  traits:
+  - id: pack_tactics
+    name: Pack Tactics
+    description: Advantage on attack rolls against a creature if an ally is within 5 ft of it.
+    rules:
+    - affects: attack_roll
+      advantage: true
+      when:
+        type: ally_adjacent_to_target
+  tactics: Rank-and-file soldier. Fights shoulder to shoulder and focuses the hero its friends are already hitting.
+- id: tough
+  name: Tough
+  creature_type: humanoid
+  ac: 12
+  hp: 32
+  speed_ft: 30
+  abilities:
+    str: 15
+    dex: 12
+    con: 14
+    int: 10
+    wis: 10
+    cha: 11
+  proficiency_bonus: 2
+  attacks:
+  - id: mace
+    name: Mace
+    kind: melee
+    to_hit: 4
+    damage: 1d6+2
+    damage_type: bludgeoning
+    reach_ft: 5
+  - id: heavy_crossbow
+    name: Heavy Crossbow
+    kind: ranged
+    to_hit: 3
+    damage: 1d10+1
+    damage_type: piercing
+    normal_range_ft: 100
+    long_range_ft: 400
+  traits:
+  - id: pack_tactics
+    name: Pack Tactics
+    description: Advantage on attack rolls against a creature if an ally is within 5 ft of it.
+    rules:
+    - affects: attack_roll
+      advantage: true
+      when:
+        type: ally_adjacent_to_target
+  tactics: Hired thug. Gangs up on one hero and flees when the leader falls.

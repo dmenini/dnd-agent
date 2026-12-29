@@ -6,11 +6,13 @@ import yaml
 from dnd.content import ContentDB, default_content
 from dnd.content.loader import DEFAULT_CONTENT_DIRECTORY
 from dnd.engine import apply
-from dnd.engine.choices import AttackChoice, SimpleChoice
+from dnd.engine.choices import AttackChoice, SimpleChoice, SimpleOption
 from dnd.engine.events import AttackRolled, Event
 from dnd.engine.state import GameState
 
-MIN_SRD_MONSTERS = 35
+MIN_SRD_MONSTERS = 41
+NIMBLE_ESCAPE_MONSTERS = ["goblin_minion", "panther", "tiger"]
+PACK_TACTICS_MONSTERS = ["baboon", "hyena", "vulture", "giant_rat", "warrior_infantry", "tough"]
 Arena = Callable[..., tuple[GameState, list[Event]]]
 NATURAL_TWENTY = 20
 SURVIVES_A_CRIT_HP = 500
@@ -51,3 +53,21 @@ def test_every_srd_attack_resolves_against_a_hero_and_a_hero_hits_back(
     state, _ = apply(state, SimpleChoice(type="end_turn"))
     state, events = apply(state, AttackChoice(attack=attack_id, target="hero"))
     assert any(isinstance(event, AttackRolled) and event.actor == "foe" for event in events)
+
+
+@pytest.mark.parametrize("monster_id", NIMBLE_ESCAPE_MONSTERS)
+def test_nimble_escape_monsters_can_disengage_as_a_bonus_action(arena: Arena, monster_id: str) -> None:
+    members = [("a", "hero", "character", "aria", (2, 2)), ("b", "foe", "monster", monster_id, (6, 2))]
+    state, _ = arena(ROWS, members, forced_rolls=[1, 20])
+    assert "disengage" in state.creatures["foe"].bonus_simple_actions
+    assert any(
+        isinstance(option, SimpleOption) and (option.type, option.cost) == ("disengage", "bonus_action")
+        for option in state.pending.options  # type: ignore[union-attr]
+    )
+
+
+@pytest.mark.parametrize("monster_id", PACK_TACTICS_MONSTERS)
+def test_pack_tactics_monsters_carry_the_rule(arena: Arena, monster_id: str) -> None:
+    members = [("a", "hero", "character", "aria", (2, 2)), ("b", "foe", "monster", monster_id, (6, 2))]
+    state, _ = arena(ROWS, members, forced_rolls=[1, 20])
+    assert [rule.source for rule in state.creatures["foe"].rules] == ["pack_tactics"]
