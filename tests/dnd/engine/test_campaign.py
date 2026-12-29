@@ -4,9 +4,10 @@ import pytest
 
 from dnd.content import ContentDB
 from dnd.engine import new_game
-from dnd.engine.campaign import settle_fight
+from dnd.engine.campaign import heal_hero, rest, settle_fight
 from dnd.engine.events import EncounterResult
 from dnd.engine.heroes import Campaign, Hero
+from dnd.engine.setup import resource_recharge
 from dnd.engine.state import ActiveCondition, Creature, GameState, Outcome, SummonInfo
 
 ENCOUNTER = "wolf_ambush"
@@ -130,3 +131,46 @@ def test_exhaustion_carries(content: ContentDB, levels: int) -> None:
     conditions.append(ActiveCondition(condition="hidden", source="aria", stealth_dc=12))
     state = _fight(content, campaign, {"aria": {"conditions": conditions}})
     assert settle_fight(campaign, state).campaign.hero("aria").exhaustion == levels
+
+
+def test_resource_recharge_kinds(content: ContentDB) -> None:
+    fighter = resource_recharge(content, content.characters["aria"])
+    assert fighter["second_wind"] == "short_rest"
+    assert fighter["action_surge"] == "short_rest"
+    wizard = resource_recharge(content, content.characters["wren"])
+    assert wizard["spell_slot_1"] == "long_rest"
+
+
+def test_heal_hero_floors_at_zero(content: ContentDB) -> None:
+    hurt = _campaign(content).replace(Hero.fresh(content.characters["aria"]).model_copy(update={"damage_taken": 5}))
+    assert heal_hero(hurt, "aria", 3).hero("aria").damage_taken == 2
+    assert heal_hero(hurt, "aria", 50).hero("aria").damage_taken == 0
+    assert hurt.hero("aria").damage_taken == 5
+
+
+def test_heal_dead_hero_raises(content: ContentDB) -> None:
+    dead = _campaign(content).replace(Hero.fresh(content.characters["aria"]).model_copy(update={"dead": True}))
+    with pytest.raises(ValueError, match="dead"):
+        heal_hero(dead, "aria", 3)
+
+
+def _worn(content: ContentDB) -> Campaign:
+    aria = Hero.fresh(content.characters["aria"]).model_copy(
+        update={"damage_taken": 6, "spent": {"second_wind": 1}, "exhaustion": 2}
+    )
+    wren = Hero.fresh(content.characters["wren"]).model_copy(update={"spent": {"spell_slot_1": 2}, "exhaustion": 0})
+    return Campaign(heroes=(aria, wren))
+
+
+def test_long_rest_restores_everything_and_lowers_exhaustion(content: ContentDB) -> None:
+    rested = rest(_worn(content), content, "long")
+    aria, wren = rested.hero("aria"), rested.hero("wren")
+    assert (aria.damage_taken, aria.spent, aria.exhaustion) == (0, {}, 1)
+    assert (wren.spent, wren.exhaustion) == ({}, 0)
+
+
+def test_short_rest_refills_only_short_rest_resources_and_does_not_heal(content: ContentDB) -> None:
+    rested = rest(_worn(content), content, "short")
+    aria, wren = rested.hero("aria"), rested.hero("wren")
+    assert (aria.damage_taken, aria.spent, aria.exhaustion) == (6, {}, 2)
+    assert wren.spent == {"spell_slot_1": 2}

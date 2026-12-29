@@ -2,6 +2,7 @@
 
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
+from typing import Literal
 
 from dnd.content import (
     BonusSimpleType,
@@ -166,6 +167,27 @@ def _selected_features(features: list[FeatureDef], level: int, choices: dict[str
     return [(source, feature) for source, feature in selected if feature.id not in replaced]
 
 
+def _character_features(content: ContentDB, definition: CharacterDef) -> list[tuple[str, FeatureDef]]:
+    features = list(content.classes[definition.class_id].features)
+    if definition.subclass_id is not None:
+        features.extend(content.subclasses[definition.subclass_id].features)
+    return _selected_features(features, definition.level, definition.choices)
+
+
+def resource_recharge(content: ContentDB, definition: CharacterDef) -> dict[str, Literal["short_rest", "long_rest"]]:
+    """Map each resource id of the character to when it refills. A built creature does not keep this."""
+    recharge: dict[str, Literal["short_rest", "long_rest"]] = {
+        resource.id: resource.recharge
+        for _, feature in _character_features(content, definition)
+        for resource in feature.resources
+    }
+    spellcasting = content.classes[definition.class_id].spellcasting
+    if spellcasting is not None:
+        slots = spellcasting.slots.get(definition.level, [])
+        recharge.update({f"spell_slot_{level}": "long_rest" for level, count in enumerate(slots, start=1) if count})
+    return recharge
+
+
 def build_hero(content: ContentDB, hero: Hero, party_id: str, at: Cell) -> Creature:
     """Build a creature from a campaign hero: a fresh character with the hero's status applied."""
     definition = hero.definition
@@ -195,10 +217,7 @@ def build_character(
     """Build a fresh character: full HP, full resources. The item actions come from `items`, else the definition."""
     inventory = dict(definition.items if items is None else items)
     class_def = content.classes[definition.class_id]
-    features = list(class_def.features)
-    if definition.subclass_id is not None:
-        features.extend(content.subclasses[definition.subclass_id].features)
-    selected = _selected_features(features, definition.level, definition.choices)
+    selected = _character_features(content, definition)
 
     bonus = proficiency_bonus(definition.level)
     spellcasting = class_def.spellcasting

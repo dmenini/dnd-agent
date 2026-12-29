@@ -1,8 +1,12 @@
 """Campaign rules between fights: settle a fight, heal and rest. The death and restart policy lives only here."""
 
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict
 
+from dnd.content import ContentDB
 from dnd.engine.heroes import Campaign, Hero
+from dnd.engine.setup import resource_recharge
 from dnd.engine.state import Creature, GameState
 
 EXHAUSTION = "exhaustion"
@@ -56,3 +60,28 @@ def _settle_hero(hero: Hero, creature: Creature) -> Hero:
             "dead": False,
         }
     )
+
+
+def heal_hero(campaign: Campaign, hero_id: str, amount: int) -> Campaign:
+    """Lower the damage a hero has taken. A dead hero cannot be healed."""
+    hero = campaign.hero(hero_id)
+    if hero.dead:
+        msg = f"hero '{hero_id}' is dead"
+        raise ValueError(msg)
+    return campaign.replace(hero.model_copy(update={"damage_taken": max(0, hero.damage_taken - amount)}))
+
+
+def rest(campaign: Campaign, content: ContentDB, kind: Literal["short", "long"]) -> Campaign:
+    """A long rest heals all damage, refills all resources and lowers exhaustion by one level.
+
+    A short rest refills only the resources with a short-rest recharge. It does not heal until hit dice exist.
+    """
+    rested = campaign
+    for hero in campaign.heroes:
+        if kind == "long":
+            update = {"damage_taken": 0, "spent": {}, "exhaustion": max(0, hero.exhaustion - 1), "dead": False}
+        else:
+            recharge = resource_recharge(content, hero.definition)
+            update = {"spent": {key: amount for key, amount in hero.spent.items() if recharge.get(key) != "short_rest"}}
+        rested = rested.replace(hero.model_copy(update=update))
+    return rested
