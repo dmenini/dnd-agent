@@ -155,3 +155,11 @@ def test_nimble_escape_grants_bonus_disengage_and_hide() -> None:
 
 def test_monsters_without_traits_have_no_traits_key() -> None:
     assert "traits" not in convert_monster(_raw(BITE))
+
+
+def test_converted_monsters_do_not_share_trait_objects() -> None:
+    pack = [{"name": "Pack Tactics", "desc": "x"}]
+    first = convert_monster(_raw(BITE, special_abilities=pack))
+    second = convert_monster(_raw(BITE, special_abilities=pack))
+    assert first["traits"][0] is not second["traits"][0]
+    assert "&id" not in yaml.safe_dump([first, second])

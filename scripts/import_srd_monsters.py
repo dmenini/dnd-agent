@@ -6,6 +6,7 @@ do not re-run over hand-edited YAML.
 """
 
 import argparse
+import copy
 import json
 import re
 from pathlib import Path
@@ -98,7 +99,7 @@ def convert_monster(raw: dict[str, Any]) -> dict[str, Any]:
         if entry["name"] not in KNOWN_TRAITS:
             msg = f"trait {entry['name']} is not modelled"
             raise Unsupported(msg)
-        traits.append(KNOWN_TRAITS[entry["name"]])
+        traits.append(copy.deepcopy(KNOWN_TRAITS[entry["name"]]))
     for kind in UNSUPPORTED_ACTION_KINDS:
         if raw.get(kind):
             msg = f"has {kind.replace('_', ' ')}"
