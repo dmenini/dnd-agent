@@ -90,6 +90,22 @@ it('GameScreen_starts_a_game_once_when_the_socket_opens', async () => {
   expect(newGame).toHaveBeenCalledTimes(1);
 });
 
+it('GameScreen_starts_the_encounter_named_in_the_url_and_drops_the_stored_game', async () => {
+  window.history.pushState({}, '', '/?encounter=briar_hollow&seed=3');
+  const { store, newGame, forgetGame } = setup();
+  expect(forgetGame).toHaveBeenCalledTimes(1);
+  expect(window.location.search).toBe('');
+  store.status = 'open';
+  await flushPromises();
+  expect(newGame).toHaveBeenCalledWith('briar_hollow', 3);
+});
+
+it('GameScreen_keeps_a_stored_game_when_the_url_names_no_encounter', () => {
+  window.history.pushState({}, '', '/');
+  const { forgetGame } = setup();
+  expect(forgetGame).not.toHaveBeenCalled();
+});
+
 it('GameScreen_restarts_after_a_stale_game_id', async () => {
   const { store, newGame, forgetGame } = setup();
   store.gameId = 'old';
