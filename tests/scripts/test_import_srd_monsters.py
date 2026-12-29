@@ -99,6 +99,7 @@ def test_multiattack_sets_attacks_per_action(text: str, swings: int) -> None:
     "raw",
     [
         _raw(BITE, special_abilities=[{"name": "Spider Climb", "desc": "x"}]),
+        _raw(BITE, bonus_actions=[{"name": "Shape-Shift", "desc": "x"}]),
         _raw(BITE, SAVE_ACTION),
         _raw({"name": "Multiattack", "desc": "The aboleth makes two Tentacle attacks and uses Dominate Mind."}, BITE),
         _raw(BITE, type="swarm of tiny beasts"),
@@ -130,7 +131,7 @@ def test_multiattack_sums_mixed_clauses(text: str, swings: int) -> None:
     assert convert_monster(_raw({"name": "Multiattack", "desc": text}, BITE))["attacks_per_action"] == swings
 
 
-@pytest.mark.parametrize("key", ["bonus_actions", "reactions", "legendary_actions"])
+@pytest.mark.parametrize("key", ["reactions", "legendary_actions"])
 def test_monsters_with_other_action_kinds_are_refused(key: str) -> None:
     with pytest.raises(Unsupported):
         convert_monster(_raw(BITE, **{key: [{"name": "Shape-Shift", "desc": "x"}]}))

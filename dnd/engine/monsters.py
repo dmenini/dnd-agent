@@ -1,23 +1,14 @@
 """Build a creature from a monster stat block."""
 
 from dnd.content import MemberDef, MonsterDef
-from dnd.content.schema.creatures import BonusSimpleType
-from dnd.engine.abilities import ability_mod
-from dnd.engine.expressions import evaluate
-from dnd.engine.state import Creature, SourcedRule, SourcedTrigger
+from dnd.engine.abilities import expression_variables
+from dnd.engine.features import fold_features
+from dnd.engine.state import Creature
 
 
 def build_monster(definition: MonsterDef, member: MemberDef, party_id: str) -> Creature:
-    variables = {"level": 0, "proficiency_bonus": definition.proficiency_bonus, "spell_level": 0, "damage": 0}
-    variables.update({f"{ability}_mod": ability_mod(score) for ability, score in definition.abilities.items()})
-    resources = {
-        resource.id: evaluate(resource.max, variables).total
-        for trait in definition.traits
-        for resource in trait.resources
-    }
-    bonus_simple_actions: list[BonusSimpleType] = list(
-        dict.fromkeys(action for trait in definition.traits for action in trait.bonus_actions)
-    )
+    variables = expression_variables(definition.abilities, 0, definition.proficiency_bonus)
+    grants = fold_features([(trait.id, trait) for trait in definition.traits], variables)
     return Creature(
         id=member.id,
         name=definition.name,
@@ -43,16 +34,12 @@ def build_monster(definition: MonsterDef, member: MemberDef, party_id: str) -> C
         armor_proficiencies=[],
         attacks=list(definition.attacks),
         attacks_per_action=definition.attacks_per_action,
-        rules=[SourcedRule(source=trait.id, rule=rule) for trait in definition.traits for rule in trait.rules],
-        triggers=[
-            SourcedTrigger(source=trait.id, trigger=trigger)
-            for trait in definition.traits
-            for trigger in trait.triggers
-        ],
-        actions=[action for trait in definition.traits for action in trait.actions],
-        resources=resources,
-        max_resources=dict(resources),
-        bonus_simple_actions=bonus_simple_actions,
+        rules=grants.rules,
+        triggers=grants.triggers,
+        actions=grants.actions,
+        resources=grants.resources,
+        max_resources=dict(grants.resources),
+        bonus_simple_actions=grants.bonus_simple_actions,
         items={},
         resistances=list(definition.resistances),
         immunities=list(definition.immunities),

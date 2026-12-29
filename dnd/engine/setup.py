@@ -4,23 +4,21 @@ from collections import Counter
 from collections.abc import Iterable, Sequence
 
 from dnd.content import (
-    BonusSimpleType,
     CharacterDef,
     ContentDB,
     EncounterDef,
     FeatureDef,
     MemberDef,
     MonsterDef,
-    ResourceDef,
 )
 from dnd.content.schema.effects import summon_effects
-from dnd.engine.abilities import ability_mod, proficiency_bonus, spell_bonuses
+from dnd.engine.abilities import ability_mod, expression_variables, proficiency_bonus
 from dnd.engine.dice import Dice
 from dnd.engine.events import Event, InitiativeEntry, InitiativeRolled
-from dnd.engine.expressions import evaluate
+from dnd.engine.features import fold_features
 from dnd.engine.geometry import GridMap
 from dnd.engine.monsters import build_monster
-from dnd.engine.state import Creature, GameState, SourcedRule, SourcedTrigger
+from dnd.engine.state import Creature, GameState
 from dnd.engine.turns import start_turn
 
 
@@ -124,35 +122,22 @@ def _build_character(content: ContentDB, member: MemberDef, party_id: str) -> Cr
 
     bonus = proficiency_bonus(definition.level)
     spellcasting = class_def.spellcasting
-    casting_mod = None if spellcasting is None else ability_mod(definition.abilities[spellcasting.ability])
-    spell_attack, spell_dc = spell_bonuses(bonus, casting_mod)
-    variables = {
-        "level": definition.level,
-        "proficiency_bonus": bonus,
-        "spell_attack": spell_attack,
-        "spell_dc": spell_dc,
-        "spell_level": 0,
-        "damage": 0,
-    }
-    variables.update({f"{ability}_mod": ability_mod(score) for ability, score in definition.abilities.items()})
+    variables = expression_variables(
+        definition.abilities, definition.level, bonus, None if spellcasting is None else spellcasting.ability
+    )
     con_mod = variables["con_mod"]
     max_hp = class_def.hit_die + con_mod + (definition.level - 1) * (class_def.hit_die // 2 + 1 + con_mod)
 
-    rules = [SourcedRule(source=source, rule=rule) for source, feature in selected for rule in feature.rules]
-    triggers = [
-        SourcedTrigger(source=source, trigger=trigger) for source, feature in selected for trigger in feature.triggers
+    grants = fold_features(selected, variables)
+    actions = [
+        *grants.actions,
+        *(
+            content.consumables[item_id].use.model_copy(update={"id": item_id})
+            for item_id, count in definition.items.items()
+            if count > 0
+        ),
     ]
-    actions = [action for _, feature in selected for action in feature.actions]
-    bonus_simple_actions: list[BonusSimpleType] = list(
-        dict.fromkeys(action for _, feature in selected for action in feature.bonus_actions)
-    )
-    resource_defs: list[ResourceDef] = [resource for _, feature in selected for resource in feature.resources]
-    actions.extend(
-        content.consumables[item_id].use.model_copy(update={"id": item_id})
-        for item_id, count in definition.items.items()
-        if count > 0
-    )
-    resources = {resource.id: evaluate(resource.max, variables).total for resource in resource_defs}
+    resources = dict(grants.resources)
     if spellcasting is not None:
         slots = spellcasting.slots.get(definition.level, [])
         resources.update({f"spell_slot_{level}": count for level, count in enumerate(slots, start=1) if count})
@@ -180,8 +165,8 @@ def _build_character(content: ContentDB, member: MemberDef, party_id: str) -> Cr
         weapon_proficiencies=list(class_def.weapon_proficiencies),
         armor_proficiencies=list(class_def.armor_proficiencies),
         attacks=[],
-        rules=rules,
-        triggers=triggers,
+        rules=grants.rules,
+        triggers=grants.triggers,
         actions=actions,
         resources=resources,
         max_resources=dict(resources),
@@ -191,5 +176,5 @@ def _build_character(content: ContentDB, member: MemberDef, party_id: str) -> Cr
         resistances=[],
         immunities=[],
         vulnerabilities=[],
-        bonus_simple_actions=bonus_simple_actions,
+        bonus_simple_actions=grants.bonus_simple_actions,
     )

@@ -13,6 +13,7 @@ Arena = Callable[..., tuple[GameState, list[Event]]]
 ROWS = ["########", "#......#", "#......#", "#......#", "########"]
 MEMBERS = [("a", "hero", "character", "aria", (2, 2)), ("b", "foe", "monster", "foe", (5, 2))]
 FOE_FIRST = [1, 20]
+WOLF_WIS_MOD = 1  # wis 12; a monster has no spellcasting ability, so the spell DC is 0
 NIMBLE = FeatureDef(id="nimble", name="Nimble", description="Disengage or Hide.", bonus_actions=["disengage", "hide"])
 POUNCE = FeatureDef.model_validate(
     {
@@ -81,3 +82,15 @@ def test_existing_monsters_build_without_trait_extras(arena: Arena, monster_id: 
     state, _ = arena(ROWS, members, forced_rolls=FOE_FIRST)
     foe = state.creatures["foe"]
     assert (foe.actions, foe.resources, foe.bonus_simple_actions) == ([], {}, [])
+
+
+def test_trait_resources_see_the_same_variables_as_class_features(arena: Arena, content: ContentDB) -> None:
+    uses = FeatureDef.model_validate(
+        {
+            "id": "rally",
+            "name": "Rally",
+            "description": "Uses equal to the spell DC.",
+            "resources": [{"id": "rally", "max": "spell_dc + wis_mod", "recharge": "long_rest"}],
+        }
+    )
+    assert _foe_game(arena, content, uses).creatures["foe"].resources == {"rally": WOLF_WIS_MOD}

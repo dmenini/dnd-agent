@@ -116,10 +116,12 @@
   skills:
   - stealth
   traits:
-    - id: nimble_escape
-      name: Nimble Escape
-      description: Take the Disengage or Hide action as a bonus action.
-      bonus_actions: [disengage, hide]
+  - id: nimble_escape
+    name: Nimble Escape
+    description: Take the Disengage or Hide action as a bonus action.
+    bonus_actions:
+    - disengage
+    - hide
   attacks:
   - id: dagger
     name: Dagger
@@ -326,10 +328,12 @@
   - perception
   - stealth
   traits:
-    - id: nimble_escape
-      name: Nimble Escape
-      description: Take the Disengage or Hide action as a bonus action.
-      bonus_actions: [disengage, hide]
+  - id: nimble_escape
+    name: Nimble Escape
+    description: Take the Disengage or Hide action as a bonus action.
+    bonus_actions:
+    - disengage
+    - hide
   attacks:
   - id: rend
     name: Rend
