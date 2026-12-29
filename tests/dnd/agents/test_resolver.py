@@ -477,6 +477,23 @@ async def test_keyword_resolver_prefers_a_named_ability_over_the_attack_verb(are
     assert result == Matched(choice=UseChoice(action="reckless_attack", target="hero"))
 
 
+RAGE_TURN = PendingChoice(
+    actor="hero",
+    kind="turn",
+    options=[
+        UseOption(label="Rage", cost="bonus_action", action="rage", targets=["hero"]),
+        AttackOption(label="Greataxe", attack="greataxe", targets=["wolf"]),
+    ],
+)
+
+
+@pytest.mark.asyncio
+async def test_keyword_resolver_keeps_the_attack_when_a_costed_ability_is_also_named(arena: Arena) -> None:
+    view, _ = _setup(arena, DUEL)
+    result = await KeywordTextResolver().resolve(view, RAGE_TURN, "rage and attack the wolf")
+    assert result == Matched(choice=AttackChoice(attack="greataxe", target="wolf"))
+
+
 TWO_WOLF_TURN = PendingChoice(
     actor="hero",
     kind="turn",

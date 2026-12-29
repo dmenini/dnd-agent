@@ -389,23 +389,25 @@ class KeywordTextResolver:
     def _targeted(
         view: PartyView, pending: PendingChoice, tokens: set[str], phrase_text: str, mentioned: list[CreatureView]
     ) -> Resolution | None:
-        named_uses = [
-            option for option in pending.options if isinstance(option, UseOption) and _named_in(option, tokens)
+        free_self: list[Option] = [
+            option
+            for option in pending.options
+            if isinstance(option, UseOption)
+            and option.cost == "free"
+            and option.targets == [pending.actor]
+            and _named_in(option, tokens)
         ]
+        if free_self:  # a named free self ability ("reckless attack") wins over the attack verb and a creature mention
+            return Matched(choice=_text_pairs(free_self, tokens)[0][1])
         usable: list[Option] = [
             option
             for option in pending.options
             if (isinstance(option, AttackOption | OpportunityAttackOption) and _verb_used(phrase_text, _ATTACK_VERBS))
             or (isinstance(option, UseOption) and _named_in(option, tokens))
         ]
-        if named_uses:  # an ability named in the text ("reckless attack") wins over the plain attack verb
-            usable = [*named_uses]
         if not usable:
             return None
         pairs = _text_pairs(usable, tokens)
-        free_self = [option for option in named_uses if option.cost == "free" and option.targets == [pending.actor]]
-        if free_self and len(free_self) == len(usable):  # a free self ability: a named creature is its attack's target
-            return Matched(choice=pairs[0][1])
         mentioned_ids = {creature.id for creature in mentioned}
         named = [pair for pair in pairs if pair[0] in mentioned_ids]
         if mentioned and not named:
