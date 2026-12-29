@@ -59,6 +59,15 @@ class:
       description: You can take the Dash, Disengage or Hide action as a bonus action on each of your turns.
       level: 2
       bonus_actions: [dash, disengage, hide]
+  creation:
+    skills:
+      count: 4
+      options: [acrobatics, athletics, deception, insight, intimidation, investigation, performance, persuasion, sleight_of_hand]
+    expertise: 2
+    packages:
+      - {id: duelist, name: Duelist, armor: leather, shield: null, weapons: [shortsword, dagger]}
+      - {id: skirmisher, name: Skirmisher, armor: leather, shield: null, weapons: [shortsword, light_crossbow]}
+    recommended_abilities: {str: 8, dex: 15, con: 14, int: 12, wis: 13, cha: 10}
 subclasses:
   - id: thief
     class_id: rogue

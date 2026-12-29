@@ -21,6 +21,7 @@ from dnd.content import (
     Skill,
     Spellcasting,
     SpellDef,
+    SpellPicks,
     TriggerDef,
     WeaponDef,
 )
@@ -205,7 +206,10 @@ def test_valid_spell() -> None:
 
 
 def _wizard_with_slots(content: ContentDB, slots: dict[int, list[int]]) -> ContentDB:
-    wizard = content.classes["fighter"].model_copy(update={"spellcasting": Spellcasting(ability="int", slots=slots)})
+    fighter = content.classes["fighter"]
+    assert fighter.creation is not None
+    creation = fighter.creation.model_copy(update={"spells": SpellPicks(cantrips={}, known={}, options=[])})
+    wizard = fighter.model_copy(update={"spellcasting": Spellcasting(ability="int", slots=slots), "creation": creation})
     return content.extend(classes={"fighter": wizard}, spells={"fire_bolt": SpellDef.model_validate(FIRE_BOLT)})
 
 

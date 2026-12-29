@@ -17,6 +17,18 @@ class:
       name: Arcane Recovery
       description: Once per day after a short rest, regain expended spell slots with a combined level up to half your wizard level.
       level: 1
+  creation:
+    skills:
+      count: 2
+      options: [arcana, history, insight, investigation, medicine, religion]
+    packages:
+      - {id: staff, name: Quarterstaff, armor: null, shield: null, weapons: [quarterstaff]}
+      - {id: crossbow, name: Crossbow, armor: null, shield: null, weapons: [dagger, light_crossbow]}
+    spells:
+      cantrips: {1: 3}
+      known: {1: 4}
+      options: [fire_bolt, ray_of_frost, shocking_grasp, magic_missile, burning_hands, thunderwave, find_familiar, scorching_ray, shatter, misty_step]
+    recommended_abilities: {str: 8, dex: 14, con: 13, int: 15, wis: 12, cha: 10}
 subclasses:
   - id: evocation
     class_id: wizard

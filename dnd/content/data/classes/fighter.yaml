@@ -65,6 +65,14 @@ class:
           target: self
           effects:
             - {type: grant_action}
+  creation:
+    skills:
+      count: 2
+      options: [acrobatics, animal_handling, athletics, history, insight, intimidation, perception, survival]
+    packages:
+      - {id: knight, name: Knight, armor: chain_mail, shield: shield, weapons: [longsword]}
+      - {id: archer, name: Archer, armor: leather, shield: null, weapons: [longbow, shortsword], items: {potion_of_healing: 1}}
+    recommended_abilities: {str: 15, dex: 13, con: 14, int: 8, wis: 12, cha: 10}
 subclasses:
   - id: champion
     class_id: fighter

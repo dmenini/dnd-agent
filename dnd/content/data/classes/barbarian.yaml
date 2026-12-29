@@ -60,6 +60,14 @@ class:
           when:
             type: all
             of: [{type: source_visible}, {type: not, of: {type: self_incapacitated}}]
+  creation:
+    skills:
+      count: 2
+      options: [animal_handling, athletics, intimidation, nature, perception, survival]
+    packages:
+      - {id: axeman, name: Axeman, armor: null, shield: null, weapons: [greataxe]}
+      - {id: swordsman, name: Swordsman, armor: null, shield: shield, weapons: [longsword]}
+    recommended_abilities: {str: 15, dex: 13, con: 14, int: 8, wis: 12, cha: 10}
 subclasses:
   - id: berserker
     class_id: barbarian

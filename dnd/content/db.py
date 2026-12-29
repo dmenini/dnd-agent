@@ -11,7 +11,18 @@ from pydantic.fields import FieldInfo
 
 from dnd.content.schema.common import ContentModel, Expr
 from dnd.content.schema.conditions import ConditionDef
-from dnd.content.schema.creatures import CharacterDef, ClassDef, FeatureDef, MonsterDef, SubclassDef
+from dnd.content.schema.creatures import (
+    ABILITIES,
+    STANDARD_ARRAY,
+    CharacterDef,
+    ClassDef,
+    CreationDef,
+    FeatureDef,
+    MonsterDef,
+    PackageDef,
+    SpellPicks,
+    SubclassDef,
+)
 from dnd.content.schema.effects import DamageEffect, summon_effects
 from dnd.content.schema.encounters import EncounterDef, MapDef
 from dnd.content.schema.items import ArmorDef, ConsumableDef, WeaponDef
@@ -190,6 +201,62 @@ class ContentDB(ContentModel):
             for index, entry in enumerate(class_def.weapon_proficiencies):
                 if entry not in ("simple", "martial") and entry not in self.weapons:
                     yield f"classes.{class_def.id}: weapon_proficiencies.{index}: unknown weapon '{entry}'"
+            yield from self._creation_problems(class_def)
+
+    def _creation_problems(self, class_def: ClassDef) -> Iterator[str]:
+        prefix = f"classes.{class_def.id}: creation"
+        creation = class_def.creation
+        if creation is None:
+            if class_def.spellcasting is not None:
+                yield f"{prefix}: class '{class_def.id}' casts spells and has no creation.spells"
+            return
+        if class_def.spellcasting is not None and creation.spells is None:
+            yield f"{prefix}: class '{class_def.id}' casts spells and has no creation.spells"
+        yield from _skill_pick_problems(prefix, class_def, creation)
+        if sorted(creation.recommended_abilities.values()) != sorted(STANDARD_ARRAY) or set(
+            creation.recommended_abilities
+        ) != set(ABILITIES):
+            yield f"{prefix}.recommended_abilities: not a permutation of the standard array"
+        for package in creation.packages:
+            yield from self._package_problems(f"{prefix}.packages.{package.id}", class_def, package)
+        if creation.spells is not None:
+            yield from self._spell_pick_problems(prefix, creation.spells)
+
+    def _package_problems(self, prefix: str, class_def: ClassDef, package: PackageDef) -> Iterator[str]:
+        for field, armor_id in (("armor", package.armor), ("shield", package.shield)):
+            if armor_id is None:
+                continue
+            armor = self.armor.get(armor_id)
+            if armor is None:
+                yield f"{prefix}.{field}: unknown armor '{armor_id}'"
+            elif armor.category not in class_def.armor_proficiencies:
+                yield f"{prefix}.{field}: the class has no proficiency for '{armor_id}'"
+        for weapon_id in package.weapons:
+            weapon = self.weapons.get(weapon_id)
+            if weapon is None:
+                yield f"{prefix}.weapons: unknown weapon '{weapon_id}'"
+            elif (
+                weapon.category not in class_def.weapon_proficiencies
+                and weapon_id not in class_def.weapon_proficiencies
+            ):
+                yield f"{prefix}.weapons: the class has no proficiency for '{weapon_id}'"
+        for item_id in package.items:
+            if item_id not in self.consumables:
+                yield f"{prefix}.items: unknown item '{item_id}'"
+
+    def _spell_pick_problems(self, prefix: str, picks: SpellPicks) -> Iterator[str]:
+        for spell_id in picks.options:
+            if spell_id not in self.spells:
+                yield f"{prefix}.spells.options: unknown spell '{spell_id}'"
+        known = [self.spells[spell_id] for spell_id in picks.options if spell_id in self.spells]
+        cantrip_options = sum(1 for spell in known if spell.level == 0)
+        leveled_options = sum(1 for spell in known if spell.level == 1)
+        for level, count in picks.cantrips.items():
+            if count > cantrip_options:
+                yield f"{prefix}.spells.cantrips: {count} at level {level} is above the {cantrip_options} options"
+        for level, count in picks.known.items():
+            if count > leveled_options:
+                yield f"{prefix}.spells.known: {count} at level {level} is above the {leveled_options} options"
 
     def _subclass_problems(self) -> Iterator[str]:
         for subclass in self.subclasses.values():
@@ -221,6 +288,16 @@ class ContentDB(ContentModel):
                     if member.at in seen_cells:
                         yield f"{prefix}: {path}.at: {member.at} is shared with another member"
                     seen_cells.add(member.at)
+
+
+def _skill_pick_problems(prefix: str, class_def: ClassDef, creation: CreationDef) -> Iterator[str]:
+    for skill in creation.skills.options:
+        if skill in class_def.skills:
+            yield f"{prefix}.skills.options: '{skill}' is already granted by the class"
+    if creation.skills.count > len(creation.skills.options):
+        yield f"{prefix}.skills.count: {creation.skills.count} is above the {len(creation.skills.options)} options"
+    if creation.expertise > len(class_def.skills) + creation.skills.count:
+        yield f"{prefix}.expertise: {creation.expertise} is above the skills a hero can hold"
 
 
 def _is_floor(map_def: MapDef, cell: tuple[int, int]) -> bool:

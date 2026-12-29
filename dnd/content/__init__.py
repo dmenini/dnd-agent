@@ -18,14 +18,20 @@ from dnd.content.schema.common import (
 )
 from dnd.content.schema.conditions import ConditionDef
 from dnd.content.schema.creatures import (
+    STANDARD_ARRAY,
     BonusSimpleType,
     CharacterDef,
     ClassDef,
+    CreationDef,
     FeatureDef,
     MonsterDef,
+    PackageDef,
     ResourceDef,
+    SkillPicks,
     Spellcasting,
+    SpellPicks,
     SubclassDef,
+    count_at,
 )
 from dnd.content.schema.effects import (
     ActionCost,
@@ -62,6 +68,7 @@ from dnd.content.schema.triggers import Hook, TriggerDef
 
 __all__ = [
     "SKILL_ABILITY",
+    "STANDARD_ARRAY",
     "Ability",
     "ActionCost",
     "ActionDef",
@@ -81,6 +88,7 @@ __all__ = [
     "ConsumableDef",
     "ContentDB",
     "ContentError",
+    "CreationDef",
     "CreatureTarget",
     "CreatureType",
     "CreaturesTarget",
@@ -95,6 +103,7 @@ __all__ = [
     "MemberDef",
     "MonsterDef",
     "NeverUntil",
+    "PackageDef",
     "PartyDef",
     "Predicate",
     "QueryKind",
@@ -107,8 +116,10 @@ __all__ = [
     "SaveEffect",
     "SelfTarget",
     "Skill",
+    "SkillPicks",
     "SpellDamage",
     "SpellDef",
+    "SpellPicks",
     "SpellSave",
     "SpellSchool",
     "SpellTarget",
@@ -123,6 +134,7 @@ __all__ = [
     "Until",
     "Upcast",
     "WeaponDef",
+    "count_at",
     "default_content",
     "load_content",
 ]

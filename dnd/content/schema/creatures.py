@@ -10,6 +10,7 @@ from dnd.content.schema.rules import Rule
 from dnd.content.schema.triggers import TriggerDef
 
 ABILITIES: tuple[str, ...] = ("str", "dex", "con", "int", "wis", "cha")
+STANDARD_ARRAY: tuple[int, ...] = (15, 14, 13, 12, 10, 8)
 
 
 def check_all_abilities(abilities: dict[Ability, int]) -> None:
@@ -55,6 +56,40 @@ class Spellcasting(ContentModel):
     )
 
 
+class PackageDef(ContentModel):
+    id: str = Field(description="Package id")
+    name: str = Field(description="Display name")
+    armor: str | None = Field(description="Worn armor id")
+    shield: str | None = Field(description="Shield id")
+    weapons: list[str] = Field(description="Weapon ids")
+    items: dict[str, int] = Field(default={}, description="Consumable id to count")
+
+
+class SkillPicks(ContentModel):
+    count: int = Field(description="How many skills the hero picks")
+    options: list[Skill] = Field(description="Skills to pick from; never a skill the class already grants")
+
+
+class SpellPicks(ContentModel):
+    cantrips: dict[int, int] = Field(description="Class level to the number of cantrips known")
+    known: dict[int, int] = Field(description="Class level to the number of leveled spells known")
+    options: list[str] = Field(description="Every spell id the class may hold, of any level")
+
+
+class CreationDef(ContentModel):
+    skills: SkillPicks = Field(description="Skill picks")
+    expertise: int = Field(default=0, description="Number of expertise picks")
+    packages: list[PackageDef] = Field(description="Equipment packages to choose from")
+    spells: SpellPicks | None = Field(default=None, description="Spell picks, for casters")
+    recommended_abilities: dict[Ability, int] = Field(description="A permutation of the standard array")
+
+
+def count_at(counts: dict[int, int], level: int) -> int:
+    """The value at the highest key at or below `level`, else 0."""
+    keys = [key for key in counts if key <= level]
+    return counts[max(keys)] if keys else 0
+
+
 class ClassDef(ContentModel):
     id: str = Field(description="Class id")
     name: str = Field(description="Display name")
@@ -66,6 +101,7 @@ class ClassDef(ContentModel):
     subclass_level: int = Field(description="Level at which a subclass is chosen")
     skills: list[Skill] = Field(default=[], description="Skills every member of the class is proficient in")
     spellcasting: Spellcasting | None = Field(default=None, description="Spellcasting, if the class casts spells")
+    creation: CreationDef | None = Field(default=None, description="What a player picks when creating a hero")
 
 
 class SubclassDef(ContentModel):

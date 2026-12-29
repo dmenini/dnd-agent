@@ -9,7 +9,7 @@ UNION = ["athletics", "perception", "stealth"]
 def test_creature_gets_class_and_chosen_skills(content: ContentDB) -> None:
     character_id = "aria"
     definition = content.characters[character_id]
-    class_def = content.classes[definition.class_id].model_copy(update={"skills": CLASS_SKILLS})
+    class_def = content.classes[definition.class_id].model_copy(update={"skills": CLASS_SKILLS, "creation": None})
     updated = definition.model_copy(update={"skills": CHOSEN_SKILLS, "expertise": ["stealth"]})
     extended = content.extend(classes={class_def.id: class_def}, characters={character_id: updated})
     members = {
