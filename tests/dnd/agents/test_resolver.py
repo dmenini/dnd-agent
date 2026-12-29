@@ -106,10 +106,9 @@ BONUS_ONLY = PendingChoice(
     [
         (AttackChoice(attack="greataxe", target="wolf", bonus=True), True),
         (AttackChoice(attack="greataxe", target="wolf"), False),
-        (AttackChoice(attack="greataxe", target="wolf", bonus=True, reckless=True), False),
     ],
 )
-def test_choice_in_options_checks_attack_cost_and_reckless(choice: Choice, expected: bool) -> None:
+def test_choice_in_options_checks_attack_cost(choice: Choice, expected: bool) -> None:
     assert choice_in_options(BONUS_ONLY, choice) is expected
 
 
@@ -443,7 +442,7 @@ GREATAXE_TURN = PendingChoice(
     actor="hero",
     kind="turn",
     options=[
-        AttackOption(label="Greataxe", attack="greataxe", targets=["wolf"], reckless=True),
+        AttackOption(label="Greataxe", attack="greataxe", targets=["wolf"]),
         AttackOption(label="Greataxe", cost="bonus_action", attack="greataxe", targets=["wolf"]),
     ],
 )
@@ -451,28 +450,38 @@ GREATAXE_TURN = PendingChoice(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    ("text", "bonus", "reckless"),
-    [
-        ("attack the wolf", False, False),
-        ("attack the wolf with a bonus attack", True, False),
-        ("reckless attack on the wolf", False, True),
-        ("bonus reckless attack on the wolf", True, False),
-        ("recklessly attack the wolf", False, True),
-    ],
+    ("text", "bonus"),
+    [("attack the wolf", False), ("attack the wolf with a bonus attack", True)],
 )
-async def test_keyword_resolver_picks_action_or_bonus_and_reckless(
-    arena: Arena, text: str, bonus: bool, reckless: bool
-) -> None:
+async def test_keyword_resolver_picks_action_or_bonus(arena: Arena, text: str, bonus: bool) -> None:
     view, _ = _setup(arena, DUEL)
     result = await KeywordTextResolver().resolve(view, GREATAXE_TURN, text)
-    assert result == Matched(choice=AttackChoice(attack="greataxe", target="wolf", bonus=bonus, reckless=reckless))
+    assert result == Matched(choice=AttackChoice(attack="greataxe", target="wolf", bonus=bonus))
+
+
+RECKLESS_TURN = PendingChoice(
+    actor="hero",
+    kind="turn",
+    options=[
+        UseOption(label="Reckless Attack", cost="free", action="reckless_attack", targets=["hero"]),
+        AttackOption(label="Greataxe", attack="greataxe", targets=["wolf"]),
+    ],
+)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("text", ["reckless attack", "reckless attack on the wolf"])
+async def test_keyword_resolver_prefers_a_named_ability_over_the_attack_verb(arena: Arena, text: str) -> None:
+    view, _ = _setup(arena, DUEL)
+    result = await KeywordTextResolver().resolve(view, RECKLESS_TURN, text)
+    assert result == Matched(choice=UseChoice(action="reckless_attack", target="hero"))
 
 
 TWO_WOLF_TURN = PendingChoice(
     actor="hero",
     kind="turn",
     options=[
-        AttackOption(label="Greataxe", attack="greataxe", targets=["wolf_1", "wolf_2"], reckless=True),
+        AttackOption(label="Greataxe", attack="greataxe", targets=["wolf_1", "wolf_2"]),
         AttackOption(label="Greataxe", cost="bonus_action", attack="greataxe", targets=["wolf_1", "wolf_2"]),
     ],
 )
@@ -480,18 +489,15 @@ TWO_WOLF_TURN = PendingChoice(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    ("text", "bonus", "reckless"),
-    [("attack", False, False), ("bonus attack", True, False), ("reckless attack", False, True)],
+    ("text", "bonus"),
+    [("attack", False), ("bonus attack", True)],
 )
-async def test_ambiguous_target_question_keeps_bonus_and_reckless(
-    arena: Arena, text: str, bonus: bool, reckless: bool
-) -> None:
+async def test_ambiguous_target_question_keeps_bonus(arena: Arena, text: str, bonus: bool) -> None:
     view, _ = _setup(arena, ADJACENT_PACK)
     result = await KeywordTextResolver().resolve(view, TWO_WOLF_TURN, text)
     assert isinstance(result, Ask)
     assert [answer.choice for answer in result.question.answers] == [
-        AttackChoice(attack="greataxe", target=target, bonus=bonus, reckless=reckless)
-        for target in ["wolf_1", "wolf_2"]
+        AttackChoice(attack="greataxe", target=target, bonus=bonus) for target in ["wolf_1", "wolf_2"]
     ]
 
 

@@ -109,14 +109,8 @@ def _cast_line(option: CastOption) -> str:
 
 def _attack_option_line(option: AttackOption) -> str:
     bonus = ", bonus action" if option.cost == "bonus_action" else ""
-    reckless = (
-        "; set reckless = true for advantage on your attacks, and enemies get advantage against you "
-        "until your next turn"
-        if option.reckless
-        else ""
-    )
     targets = ", ".join(option.targets) or "nobody"
-    return f"- attack {option.attack} ({option.label}{bonus}) on: {targets}{reckless}"
+    return f"- attack {option.attack} ({option.label}{bonus}) on: {targets}"
 
 
 def _options_section(pending: PendingChoice) -> list[str]:

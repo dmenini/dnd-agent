@@ -229,43 +229,6 @@ def test_build_resolution_reply_with_a_move_and_no_cell_asks(
     assert isinstance(result, Ask)
 
 
-def _with_reckless_attack(pending: PendingChoice, *, reckless: bool) -> tuple[PendingChoice, int]:
-    """The pending choice with its attack option's `reckless` flag set, and that option's number."""
-    attack = _number(pending, AttackOption)
-    options = list(pending.options)
-    options[attack - 1] = options[attack - 1].model_copy(update={"reckless": reckless})
-    return pending.model_copy(update={"options": options}), attack
-
-
-@pytest.mark.parametrize(
-    ("option_reckless", "reply_reckless", "expected"), [(True, True, True), (False, True, False), (True, False, False)]
-)
-def test_build_resolution_sets_reckless_only_where_the_option_allows(
-    arena: Callable[..., tuple[GameState, list[Event]]],
-    option_reckless: bool,
-    reply_reckless: bool,
-    expected: bool,
-) -> None:
-    view, pending = _arena_view(arena)
-    pending, attack = _with_reckless_attack(pending, reckless=option_reckless)
-    result = build_resolution(ResolverReply(option=attack, target="wolf_2", reckless=reply_reckless), view, pending)
-    assert isinstance(result, Matched)
-    assert isinstance(result.choice, AttackChoice)
-    assert result.choice.reckless is expected
-
-
-@pytest.mark.parametrize("reckless", [True, False])
-def test_resolver_brief_marks_reckless_attack_options(
-    arena: Callable[..., tuple[GameState, list[Event]]],
-    reckless: bool,
-) -> None:
-    view, pending = _arena_view(arena)
-    pending, attack = _with_reckless_attack(pending, reckless=reckless)
-    brief = render_resolver_brief(view, pending, PLAYER_TEXT)
-    (attack_line,) = [line for line in brief.splitlines() if line.startswith(f"{attack}. ")]
-    assert ("reckless allowed" in attack_line) is reckless
-
-
 def test_resolver_brief_lists_options_creatures_and_cells(arena: Callable[..., tuple[GameState, list[Event]]]) -> None:
     view, pending = _arena_view(arena)
     brief = render_resolver_brief(view, pending, PLAYER_TEXT)

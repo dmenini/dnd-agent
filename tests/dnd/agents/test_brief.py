@@ -187,19 +187,13 @@ def test_cast_line_for_cleric_spells(option: CastOption, expected: str) -> None:
     assert expected in _cast_line(option)
 
 
-def test_brief_mentions_reckless_and_the_bonus_attack(arena: Arena) -> None:
+def test_brief_marks_the_bonus_attack(arena: Arena) -> None:
     members = [("a", "torva", "character", "torva", (2, 2)), ("b", "wolf", "monster", "wolf", (3, 2))]
     state, _ = arena(ROWS, members, forced_rolls=[20, 1])
-    swing = AttackOption(label="Attack with Greataxe", attack="greataxe", targets=["wolf"], reckless=True)
     extra = AttackOption(label="Bonus attack with Greataxe", cost="bonus_action", attack="greataxe", targets=["wolf"])
-    state.pending = PendingChoice(actor="torva", kind="turn", options=[swing, extra])
-    lines = _brief(state).splitlines()
-    (swing_line,) = [line for line in lines if "(Attack with Greataxe" in line]
-    (extra_line,) = [line for line in lines if "(Bonus attack with Greataxe" in line]
-    assert "reckless" in swing_line
-    assert "advantage" in swing_line
+    state.pending = PendingChoice(actor="torva", kind="turn", options=[extra])
+    (extra_line,) = [line for line in _brief(state).splitlines() if "(Bonus attack with Greataxe" in line]
     assert "(Bonus attack with Greataxe, bonus action) on: wolf" in extra_line
-    assert "reckless" not in extra_line
 
 
 def test_brief_lists_ability_descriptions(arena: Arena) -> None:

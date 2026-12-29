@@ -100,7 +100,6 @@ class ResolverReply(BaseModel):
     cell: str | None = None  # a candidate label such as P3
     question: str | None = None
     answers: list[int] = []
-    reckless: bool = False  # only for an attack option the brief marks "reckless allowed"
 
 
 def _single_target(option: Option) -> str | None:
@@ -122,7 +121,6 @@ def _build_choice(reply: ResolverReply, option: Option, view: PartyView, pending
                 attack=option.attack,
                 target=target,
                 bonus=option.cost == "bonus_action",
-                reckless=reply.reckless and option.reckless,
             )
         case UseOption() if target is not None:
             return UseChoice(action=option.action, target=target)
@@ -183,8 +181,6 @@ def render_resolver_brief(view: PartyView, pending: PendingChoice, text: str) ->
             case AttackOption() | UseOption():
                 targets = ", ".join(f"{target} ({names.get(target, target)})" for target in option.targets)
                 line += f" targets: {targets}"
-                if isinstance(option, AttackOption) and option.reckless:
-                    line += ", reckless allowed"
             case OpportunityAttackOption():
                 line += f" target: {option.target} ({names.get(option.target, option.target)})"
             case MoveOption():

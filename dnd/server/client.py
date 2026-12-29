@@ -55,7 +55,6 @@ from dnd.server.protocol import (
 )
 
 DEFAULT_URL = "ws://127.0.0.1:8000/ws"
-RECKLESS_WORD = "reckless"
 _SERVER_MESSAGE_ADAPTER: TypeAdapter[ServerMessage] = TypeAdapter(ServerMessage)
 
 
@@ -70,8 +69,6 @@ def option_lines(pending: PendingChoice, names: dict[str, str]) -> list[str]:
         if isinstance(option, AttackOption | UseOption | CastOption):
             if option.targets:
                 line += f" -> {_target_names(option.targets, names)}"
-            if isinstance(option, AttackOption) and option.reckless:
-                line += f" (answer: [target number] [{RECKLESS_WORD}])"
             if isinstance(option, CastOption) and option.cures:
                 line += " cures: " + "; ".join(
                     f"{names.get(target, target)}: {', '.join(found)}" for target, found in option.cures.items()
@@ -107,18 +104,11 @@ def _pick_target(targets: list[str], answer: str) -> str:
 
 
 def _build_attack(option: AttackOption, answer: str) -> AttackChoice:
-    """An attack answer is a target number; the word `reckless`, in any position and case, sets the flag."""
-    words = answer.split()
-    parts = [word for word in words if word.lower() != RECKLESS_WORD]
-    reckless = len(parts) < len(words)
-    if reckless and not option.reckless:
-        msg = "this attack cannot be reckless"
-        raise ValueError(msg)
+    """An attack answer is a target number."""
     return AttackChoice(
         attack=option.attack,
-        target=_pick_target(option.targets, " ".join(parts)),
+        target=_pick_target(option.targets, answer),
         bonus=option.cost == "bonus_action",
-        reckless=reckless,
     )
 
 
@@ -262,7 +252,6 @@ async def _ask_choice(pending: PendingChoice, read: Callable[[str], str]) -> Cho
         needs_answer = (
             isinstance(option, MoveOption | AimOption)
             or (isinstance(option, AttackOption | UseOption) and len(option.targets) > 1)
-            or (isinstance(option, AttackOption) and option.reckless)
             or (isinstance(option, CastOption) and (bool(option.slots) or option.target in {"creature", "creatures"}))
         )
         answer = await asyncio.to_thread(read, "> answer: ") if needs_answer else ""

@@ -110,7 +110,6 @@ def _match_attack(step: AttackStep, pending: PendingChoice) -> Choice | None:
         attack=step.attack,
         target=step.target,
         bonus=option.cost == "bonus_action",
-        reckless=step.reckless and option.reckless,
     )
 
 

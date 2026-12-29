@@ -463,20 +463,16 @@ def test_npc_passes_the_cure_condition(arena: Arena, condition: str | None, expe
 
 
 @pytest.mark.parametrize(
-    ("planned", "allowed", "cost", "expected"),
+    ("cost", "expected"),
     [
-        (True, True, "action", AttackChoice(attack="axe", target="wolf", reckless=True)),
-        (True, False, "action", AttackChoice(attack="axe", target="wolf", reckless=False)),
-        (False, True, "action", AttackChoice(attack="axe", target="wolf", reckless=False)),
-        (False, False, "bonus_action", AttackChoice(attack="axe", target="wolf", bonus=True)),
+        ("action", AttackChoice(attack="axe", target="wolf")),
+        ("bonus_action", AttackChoice(attack="axe", target="wolf", bonus=True)),
     ],
 )
-def test_attack_step_sets_reckless_and_bonus_from_the_option(
-    planned: bool, allowed: bool, cost: OptionCost, expected: AttackChoice
-) -> None:
-    option = AttackOption(label="Axe", cost=cost, attack="axe", targets=["wolf"], reckless=allowed)
+def test_attack_step_takes_the_bonus_flag_from_the_option(cost: OptionCost, expected: AttackChoice) -> None:
+    option = AttackOption(label="Axe", cost=cost, attack="axe", targets=["wolf"])
     pending = PendingChoice(actor="torva", kind="turn", options=[option])
-    step = AttackStep(attack="axe", target="wolf", reckless=planned)
+    step = AttackStep(attack="axe", target="wolf")
     assert _match(step, pending, {}) == expected
 
 

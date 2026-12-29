@@ -115,7 +115,6 @@ def _allows(option: Option, choice: Choice) -> bool:
                 option.attack == choice.attack
                 and choice.target in option.targets
                 and option.cost == ("bonus_action" if choice.bonus else "action")
-                and (option.reckless or not choice.reckless)
             )
         case UseChoice(), UseOption():
             return option.action == choice.action and choice.target in option.targets
@@ -186,7 +185,7 @@ def target_answers(
 ) -> list[Answer]:
     """One answer per target of the given options, in option order; only targets in `only` when given.
 
-    `tokens` are the words of the typed text: they choose between action and bonus attacks and can set `reckless`.
+    `tokens` are the words of the typed text: they choose between action and bonus attacks.
     """
     answers: list[Answer] = []
     seen: set[str] = set()
@@ -390,15 +389,23 @@ class KeywordTextResolver:
     def _targeted(
         view: PartyView, pending: PendingChoice, tokens: set[str], phrase_text: str, mentioned: list[CreatureView]
     ) -> Resolution | None:
+        named_uses = [
+            option for option in pending.options if isinstance(option, UseOption) and _named_in(option, tokens)
+        ]
         usable: list[Option] = [
             option
             for option in pending.options
             if (isinstance(option, AttackOption | OpportunityAttackOption) and _verb_used(phrase_text, _ATTACK_VERBS))
             or (isinstance(option, UseOption) and _named_in(option, tokens))
         ]
+        if named_uses:  # an ability named in the text ("reckless attack") wins over the plain attack verb
+            usable = [*named_uses]
         if not usable:
             return None
         pairs = _text_pairs(usable, tokens)
+        free_self = [option for option in named_uses if option.cost == "free" and option.targets == [pending.actor]]
+        if free_self and len(free_self) == len(usable):  # a free self ability: a named creature is its attack's target
+            return Matched(choice=pairs[0][1])
         mentioned_ids = {creature.id for creature in mentioned}
         named = [pair for pair in pairs if pair[0] in mentioned_ids]
         if mentioned and not named:
@@ -416,10 +423,10 @@ class KeywordTextResolver:
 
 
 def _text_triples(options: list[Option], tokens: set[str]) -> list[tuple[Option, str, Choice]]:
-    """The (option, target, choice) triples of the options, with the text deciding two things.
+    """The (option, target, choice) triples of the options, with the text deciding one thing.
 
     When an action option and a bonus option offer the same (target, attack), only one triple stays: the action one,
-    unless the text says "bonus". A word that starts with "reckless" sets `reckless` on an attack that allows it.
+    unless the text says "bonus".
     """
     attacks = [option for option in options if isinstance(option, AttackOption)]
     both = {
@@ -435,11 +442,13 @@ def _text_triples(options: list[Option], tokens: set[str]) -> list[tuple[Option,
     triples: list[tuple[Option, str, Choice]] = []
     for option in options:
         for target, choice in _option_pairs(option):
-            if isinstance(option, AttackOption) and isinstance(choice, AttackChoice):
-                if (target, option.attack) in both and (option.cost == "bonus_action") != wants_bonus:
-                    continue
-                if option.reckless and any(token.startswith("reckless") for token in tokens):
-                    choice = choice.model_copy(update={"reckless": True})  # noqa: PLW2901
+            if (
+                isinstance(option, AttackOption)
+                and isinstance(choice, AttackChoice)
+                and (target, option.attack) in both
+                and (option.cost == "bonus_action") != wants_bonus
+            ):
+                continue
             triples.append((option, target, choice))
     return triples
 
