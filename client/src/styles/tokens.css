@@ -83,6 +83,20 @@
   --size-banner: 73px;
   --size-table-column: 1000px;
   --size-input: 52px;
+  --size-side-compact: 260px;
+  --size-side-stacked: 480px;
+  --size-banner-words-min: 160px;
+  --size-map-min: 320px;
+  --size-map-max: 620px;
+  --size-map-stacked: clamp(var(--size-map-min), 62vw, var(--size-map-max));
+  --size-hairline: 1px;
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 12px;
+  --space-lg: 16px;
+  --space-xl: 20px;
+  --breakpoint-compact: 1100px;
+  --breakpoint-stacked: 900px;
   --font-display: 'Marcellus', serif;
   --font-body: 'Source Serif 4', serif;
 }

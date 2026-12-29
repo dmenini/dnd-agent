@@ -71,8 +71,9 @@ defineEmits<{ endTurn: []; newFight: [] }>();
 .banner {
   display: flex;
   align-items: center;
-  gap: 12px;
-  height: var(--size-banner);
+  flex-wrap: wrap;
+  gap: var(--space-sm) var(--space-md);
+  min-height: var(--size-banner);
   box-sizing: border-box;
   padding: 10px 16px;
   border-radius: 10px;
@@ -96,7 +97,7 @@ defineEmits<{ endTurn: []; newFight: [] }>();
   background: var(--wash-foe);
 }
 .words {
-  flex: 1;
+  flex: 1 1 var(--size-banner-words-min);
   min-width: 0;
 }
 .title {
@@ -119,6 +120,7 @@ defineEmits<{ endTurn: []; newFight: [] }>();
 }
 .economy {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
 }
 .dots i {

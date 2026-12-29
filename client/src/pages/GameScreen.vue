@@ -15,6 +15,7 @@ import TurnBanner from '../components/TurnBanner.vue';
 import type { Choice } from '../protocol/protocol';
 import { nextStartAction } from '../screen/autostart';
 import { startParamsFrom } from '../screen/startParams';
+import { useLayoutMode } from '../screen/useLayoutMode';
 import { isDistinct } from '../screen/intent';
 import { buildBanner } from '../screen/banner';
 import {
@@ -34,6 +35,7 @@ import { useBoardInteraction } from '../screen/useBoardInteraction';
 import { useGameStore } from '../stores/GameStore';
 
 const store = useGameStore();
+const layout = useLayoutMode();
 // A URL naming an encounter starts it at once, over any stored game. The address is then cleaned,
 // so a reload rejoins the game instead of starting it again.
 const urlParams = startParamsFrom(window.location.search);
@@ -318,7 +320,10 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="screen">
+  <div
+    class="screen"
+    :class="{ compact: layout !== 'wide', stacked: layout === 'stacked' }"
+  >
     <header class="top">
       <div class="brand">{{ STRINGS.tableTitle }}</div>
       <InitiativeStrip :entries="initiative" :round="view?.round ?? 1" />
@@ -484,5 +489,63 @@ onBeforeUnmount(() => {
   gap: 10px;
   padding: 10px 16px 16px;
   border-top: 1px solid var(--line);
+}
+.top :deep(.strip) {
+  min-width: 0;
+  overflow-x: auto;
+}
+.hint {
+  flex-wrap: wrap;
+  gap: var(--space-xs) var(--space-xl);
+}
+
+/* Compact: the header columns and the side panel give up some width. */
+.compact .brand {
+  width: auto;
+  flex: none;
+}
+.compact .top {
+  gap: var(--space-lg);
+}
+.compact .top :deep(.status) {
+  width: auto;
+  flex: none;
+}
+.compact .side {
+  min-width: var(--size-side-compact);
+}
+
+/* Stacked: the side panel goes under the map and the body scrolls. */
+.stacked {
+  height: 100dvh;
+}
+.stacked .top {
+  padding: 0 var(--space-lg);
+}
+.stacked .body {
+  flex-direction: column;
+  overflow-y: auto;
+}
+.stacked .table {
+  flex: none;
+  padding: var(--space-md) var(--space-lg);
+}
+.stacked .boardwrap {
+  flex: none;
+  height: var(--size-map-stacked);
+}
+.stacked .side {
+  flex: none;
+  min-width: 0;
+  min-height: var(--size-side-stacked);
+  border-left: none;
+  border-top: var(--size-hairline) solid var(--line);
+}
+/* The actions stay in reach while the map and the sheet scroll. */
+.stacked .compose {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  background: var(--color-side);
 }
 </style>

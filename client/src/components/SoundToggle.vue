@@ -77,5 +77,6 @@ function toggle(): void {
 }
 .credits {
   color: var(--color-muted);
+  white-space: nowrap;
 }
 </style>
