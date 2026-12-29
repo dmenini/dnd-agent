@@ -51,5 +51,14 @@ class EventLog:
         return len(self._events)
 
 
+def escape_markup(text: str) -> str:
+    """Escape `<` and `>`, so player text cannot close the tag it sits in."""
+    return text.replace("<", "&lt;").replace(">", "&gt;")
+
+
 def render_events(events: Sequence[LoggedEvent]) -> str:
-    return "\n".join(f"#{event.index} {event.kind}: {event.text[:_TEXT_CAP]}" for event in events)
+    """Events as lines. The text may hold player words, so it is escaped and tagged as data."""
+    return "\n".join(
+        f"#{event.index} {event.kind}: <logged_text>{escape_markup(event.text[:_TEXT_CAP])}</logged_text>"
+        for event in events
+    )

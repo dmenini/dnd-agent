@@ -3,6 +3,7 @@
 from typing import Protocol
 
 from dnd.agents.dm.creation_tools import CreationPort
+from dnd.agents.dm.events import escape_markup
 
 
 class DmError(RuntimeError):
@@ -14,8 +15,11 @@ class DmBrain(Protocol):
         """The DM's reply to what the player typed. Raises `DmError` on any failure."""
         ...
 
+    def forget(self, port: CreationPort) -> None:
+        """Drop what the brain keeps for this port. Called when the session closes."""
+        ...
+
 
 def render_player_turn(text: str) -> str:
     """Player text as data: `<` and `>` are escaped, so the text cannot leave the tag."""
-    escaped = text.replace("<", "&lt;").replace(">", "&gt;")
-    return f"<player_text>{escaped}</player_text>"
+    return f"<player_text>{escape_markup(text)}</player_text>"
