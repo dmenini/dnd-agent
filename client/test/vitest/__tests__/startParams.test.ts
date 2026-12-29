@@ -9,7 +9,8 @@ it.each([
   ['?encounter=&seed=', { encounter: undefined, seed: undefined }],
   ['?seed=abc', { encounter: undefined, seed: undefined }],
   ['?seed=-2', { encounter: undefined, seed: undefined }],
-  ['?seed=1.5', { encounter: undefined, seed: undefined }]
+  ['?seed=1.5', { encounter: undefined, seed: undefined }],
+  ['?seed=99999999999999999999', { encounter: undefined, seed: undefined }]
 ])('startParamsFrom_reads_%s', (search, expected) => {
   expect(startParamsFrom(search)).toEqual(expected);
 });

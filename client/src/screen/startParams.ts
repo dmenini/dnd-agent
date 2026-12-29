@@ -11,8 +11,9 @@ export function startParamsFrom(search: string): StartParams {
   const query = new URLSearchParams(search);
   const encounter = query.get('encounter') || undefined;
   const seedText = query.get('seed') ?? '';
+  const seed = /^\d+$/.test(seedText) ? Number(seedText) : undefined;
   return {
     encounter,
-    seed: /^\d+$/.test(seedText) ? Number(seedText) : undefined
+    seed: seed !== undefined && Number.isSafeInteger(seed) ? seed : undefined
   };
 }

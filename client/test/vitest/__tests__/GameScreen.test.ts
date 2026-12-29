@@ -100,6 +100,35 @@ it('GameScreen_starts_the_encounter_named_in_the_url_and_drops_the_stored_game',
   expect(newGame).toHaveBeenCalledWith('briar_hollow', 3);
 });
 
+it('GameScreen_keeps_the_router_history_state_when_it_cleans_the_url', () => {
+  window.history.pushState({ position: 5 }, '', '/?encounter=briar_hollow');
+  setup();
+  expect(window.history.state).toEqual({ position: 5 });
+});
+
+it('GameScreen_starts_with_the_seed_alone_over_a_stored_game', async () => {
+  window.history.pushState({}, '', '/?seed=7');
+  const { store, newGame, forgetGame } = setup();
+  store.status = 'open';
+  await flushPromises();
+  expect(forgetGame).toHaveBeenCalledTimes(1);
+  expect(newGame).toHaveBeenCalledWith(undefined, 7);
+});
+
+it('GameScreen_new_fight_starts_the_url_encounter_and_seed_again', async () => {
+  window.history.pushState({}, '', '/?encounter=briar_hollow&seed=3');
+  const { store, wrapper, newGame, forgetGame } = setup(playing);
+  store.view = {
+    ...heroTurnView(),
+    pending: null,
+    outcome: { result: 'victory', winner: 'heroes', round: 3 }
+  };
+  await flushPromises();
+  await wrapper.find('[data-test="new-fight"]').trigger('click');
+  expect(forgetGame).toHaveBeenCalledTimes(2);
+  expect(newGame).toHaveBeenCalledWith('briar_hollow', 3);
+});
+
 it('GameScreen_keeps_a_stored_game_when_the_url_names_no_encounter', () => {
   window.history.pushState({}, '', '/');
   const { forgetGame } = setup();

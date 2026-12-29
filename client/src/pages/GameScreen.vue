@@ -39,7 +39,11 @@ const store = useGameStore();
 const urlParams = startParamsFrom(window.location.search);
 if (urlParams.encounter !== undefined || urlParams.seed !== undefined) {
   store.forgetGame();
-  window.history.replaceState(null, '', window.location.pathname);
+  window.history.replaceState(
+    window.history.state,
+    '',
+    window.location.pathname
+  );
 }
 const startRequested = ref(false);
 const sheetHeroId = ref<string | null>(null);
