@@ -23,6 +23,7 @@ from dnd.engine.predicates import (
     commanded_summons,
     condition_ids,
     evaluate_predicate,
+    has_bonus_attack,
     is_incapacitated,
     is_targetable,
 )
@@ -182,15 +183,7 @@ def attack_options(state: GameState, actor: Creature) -> list[AttackOption]:
     """
     options: list[AttackOption] = []
     can_attack = actor.budget.actions >= 1
-    can_bonus = (
-        actor.budget.bonus_actions >= 1
-        and state.current_actor.id == actor.id
-        and any(
-            state.conditions[condition].bonus_attack == "melee_weapon"
-            for condition in condition_ids(state, actor)
-            if condition in state.conditions
-        )
-    )
+    can_bonus = has_bonus_attack(state, actor)
     if not (can_attack or can_bonus):
         return options
     scratch: GameState | None = None

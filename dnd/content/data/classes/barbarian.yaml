@@ -45,6 +45,7 @@ class:
             type: all
             of:
               - {type: first_attack_of_turn}
+              - {type: attack_available}
               - {type: not, of: {type: self_has_condition, condition: reckless}}
           effects:
             - {type: apply_condition, condition: reckless, until: {type: turn, boundary: start, of: caster}}

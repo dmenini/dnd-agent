@@ -22,6 +22,7 @@ from dnd.engine.choices import (
     MoveChoice,
     OpportunityAttackChoice,
     SimpleChoice,
+    SimpleType,
     UseChoice,
     UseOption,
 )
@@ -320,6 +321,22 @@ def test_reckless_only_before_the_first_attack(surge_game: GameState) -> None:
     assert not _reckless_offered(state)
     with pytest.raises(IllegalChoice, match="not among the pending options"):
         apply(state, UseChoice(action="reckless_attack", target="torva"))
+
+
+@pytest.mark.parametrize("simple_type", ["dash", "dodge"])
+def test_reckless_is_not_offered_when_no_attack_is_left(game: GameState, simple_type: SimpleType) -> None:
+    game, _ = apply(game, SimpleChoice(type=simple_type))
+    assert not _reckless_offered(game)
+
+
+def test_reckless_is_offered_when_only_the_frenzy_bonus_attack_is_left(game: GameState) -> None:
+    game = _rage(game, "frenzied_rage")
+    game, _ = _swing(game, [MISS])
+    game, _ = _end_turn(game)
+    game, _ = _end_turn(game)
+    game, _ = apply(game, SimpleChoice(type="dash"))
+    assert [option.cost for option in _attack_options(game)] == ["bonus_action"]
+    assert _reckless_offered(game)
 
 
 def test_reckless_is_not_offered_twice(game: GameState) -> None:

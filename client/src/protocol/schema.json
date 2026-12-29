@@ -197,6 +197,7 @@
                   "all": "#/$defs/AllOf",
                   "ally_adjacent_to_target": "#/$defs/AllyAdjacentToTarget",
                   "any": "#/$defs/AnyOf",
+                  "attack_available": "#/$defs/AttackAvailable",
                   "attack_hit": "#/$defs/AttackHit",
                   "attack_is_finesse_or_ranged": "#/$defs/AttackIsFinesseOrRanged",
                   "attack_is_melee": "#/$defs/AttackIsMelee",
@@ -276,6 +277,9 @@
                 },
                 {
                   "$ref": "#/$defs/FirstAttackOfTurn"
+                },
+                {
+                  "$ref": "#/$defs/AttackAvailable"
                 },
                 {
                   "$ref": "#/$defs/SourceVisible"
@@ -530,6 +534,7 @@
                 "all": "#/$defs/AllOf",
                 "ally_adjacent_to_target": "#/$defs/AllyAdjacentToTarget",
                 "any": "#/$defs/AnyOf",
+                "attack_available": "#/$defs/AttackAvailable",
                 "attack_hit": "#/$defs/AttackHit",
                 "attack_is_finesse_or_ranged": "#/$defs/AttackIsFinesseOrRanged",
                 "attack_is_melee": "#/$defs/AttackIsMelee",
@@ -609,6 +614,9 @@
               },
               {
                 "$ref": "#/$defs/FirstAttackOfTurn"
+              },
+              {
+                "$ref": "#/$defs/AttackAvailable"
               },
               {
                 "$ref": "#/$defs/SourceVisible"
@@ -749,6 +757,7 @@
                 "all": "#/$defs/AllOf",
                 "ally_adjacent_to_target": "#/$defs/AllyAdjacentToTarget",
                 "any": "#/$defs/AnyOf",
+                "attack_available": "#/$defs/AttackAvailable",
                 "attack_hit": "#/$defs/AttackHit",
                 "attack_is_finesse_or_ranged": "#/$defs/AttackIsFinesseOrRanged",
                 "attack_is_melee": "#/$defs/AttackIsMelee",
@@ -828,6 +837,9 @@
               },
               {
                 "$ref": "#/$defs/FirstAttackOfTurn"
+              },
+              {
+                "$ref": "#/$defs/AttackAvailable"
               },
               {
                 "$ref": "#/$defs/SourceVisible"
@@ -932,6 +944,22 @@
         "repeat_save"
       ],
       "title": "ApplyConditionEffect",
+      "type": "object"
+    },
+    "AttackAvailable": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "attack_available",
+          "description": "The actor has an action left, or a bonus action with a bonus attack to take",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "AttackAvailable",
       "type": "object"
     },
     "AttackChoice": {
@@ -3768,6 +3796,7 @@
               "all": "#/$defs/AllOf",
               "ally_adjacent_to_target": "#/$defs/AllyAdjacentToTarget",
               "any": "#/$defs/AnyOf",
+              "attack_available": "#/$defs/AttackAvailable",
               "attack_hit": "#/$defs/AttackHit",
               "attack_is_finesse_or_ranged": "#/$defs/AttackIsFinesseOrRanged",
               "attack_is_melee": "#/$defs/AttackIsMelee",
@@ -3847,6 +3876,9 @@
             },
             {
               "$ref": "#/$defs/FirstAttackOfTurn"
+            },
+            {
+              "$ref": "#/$defs/AttackAvailable"
             },
             {
               "$ref": "#/$defs/SourceVisible"
@@ -4815,6 +4847,7 @@
                   "all": "#/$defs/AllOf",
                   "ally_adjacent_to_target": "#/$defs/AllyAdjacentToTarget",
                   "any": "#/$defs/AnyOf",
+                  "attack_available": "#/$defs/AttackAvailable",
                   "attack_hit": "#/$defs/AttackHit",
                   "attack_is_finesse_or_ranged": "#/$defs/AttackIsFinesseOrRanged",
                   "attack_is_melee": "#/$defs/AttackIsMelee",
@@ -4894,6 +4927,9 @@
                 },
                 {
                   "$ref": "#/$defs/FirstAttackOfTurn"
+                },
+                {
+                  "$ref": "#/$defs/AttackAvailable"
                 },
                 {
                   "$ref": "#/$defs/SourceVisible"

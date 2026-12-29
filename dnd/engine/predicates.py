@@ -8,6 +8,7 @@ from dnd.content.schema.predicates import (
     AllOf,
     AllyAdjacentToTarget,
     AnyOf,
+    AttackAvailable,
     AttackHit,
     AttackIsFinesseOrRanged,
     AttackIsMelee,
@@ -80,6 +81,19 @@ def is_targetable(creature: Creature) -> bool:
 def occupies_cell(creature: Creature) -> bool:
     """Whether the creature takes up its cell: alive (a vanished summon is dead) and not a non-blocking summon."""
     return creature.is_alive and (creature.summon is None or creature.summon.blocks)
+
+
+def has_bonus_attack(state: GameState, actor: Creature) -> bool:
+    """True on the actor's own turn with a bonus action left and a `bonus_attack` condition (Frenzy)."""
+    return (
+        actor.budget.bonus_actions >= 1
+        and state.current_actor.id == actor.id
+        and any(
+            state.conditions[condition].bonus_attack == "melee_weapon"
+            for condition in condition_ids(state, actor)
+            if condition in state.conditions
+        )
+    )
 
 
 def condition_ids(state: GameState, creature: Creature) -> list[str]:
@@ -201,6 +215,8 @@ def evaluate_predicate(  # noqa: C901, PLR0911, PLR0912
             return state.current_actor.id == actor.id
         case FirstAttackOfTurn():
             return actor.budget.attacks_made == 0
+        case AttackAvailable():
+            return actor.budget.actions >= 1 or has_bonus_attack(state, actor)
         case SourceVisible():
             return (
                 source is not None and actor.is_conscious and line_of_sight(state.grid, actor.position, source.position)
