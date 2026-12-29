@@ -2,14 +2,17 @@ import random
 
 import pytest
 
-from dnd.content import ContentDB
-from dnd.engine import new_game
+from dnd.agents.policy import BasicPolicy
+from dnd.content import ContentDB, default_content
+from dnd.engine import apply, new_game, party_view
 from dnd.engine.creation import Answer, CreationDraft, IllegalAnswer, answer, current_step, finish, recommended_answers
-from dnd.engine.heroes import HeroProfile
+from dnd.engine.heroes import Hero, HeroProfile
 from tests.dnd.engine.creation_helpers import first_legal_answer
 
 CLASS_IDS = ["fighter", "rogue", "barbarian", "wizard", "cleric"]
-SEEDS = [1, 2, 3]
+LEVELS = [1, 2, 3]
+BRANCH_KINDS = ("equipment", "feature", "subclass")
+PLAYED_CHOICES = 6
 
 
 def _rng(seed: int) -> random.Random:
@@ -26,21 +29,65 @@ def _complete(content: ContentDB, class_id: str, rng: random.Random, level: int 
         draft = answer(content, draft, first_legal_answer(content, draft, rng))
 
 
-@pytest.mark.parametrize("seed", SEEDS)
-@pytest.mark.parametrize("class_id", CLASS_IDS)
-def test_every_class_path_makes_a_valid_hero(content: ContentDB, class_id: str, seed: int) -> None:
-    hero = finish(content, _complete(content, class_id, _rng(seed)))
-    assert content.character_problems(hero.definition) == []
-    assert hero.profile is not None
+def _complete_with(
+    content: ContentDB, class_id: str, level: int, rng: random.Random, forced: dict[str, str]
+) -> CreationDraft:
+    """Complete a draft; a step key in `forced` (equipment, `feature:<id>` or subclass) takes that option."""
+    draft = answer(content, CreationDraft(level=level), Answer(kind="class", picks=(class_id,)))
+    while True:
+        try:
+            step = current_step(content, draft)
+        except IllegalAnswer:
+            return draft
+        reply = first_legal_answer(content, draft, rng)
+        key = f"feature:{step.feature_id}" if step.kind == "feature" else step.kind
+        if key in forced:
+            reply = reply.model_copy(update={"picks": (forced[key],)})
+        draft = answer(content, draft, reply)
+
+
+def _branch_cases() -> list[tuple[str, int, str | None, str | None]]:
+    """Every (class, level, step key, option) whose option is a branch: package, feature option or subclass."""
+    content = default_content()
+    cases: list[tuple[str, int, str | None, str | None]] = []
+    for class_id in CLASS_IDS:
+        for level in LEVELS:
+            cases.append((class_id, level, None, None))
+            draft = answer(content, CreationDraft(level=level), Answer(kind="class", picks=(class_id,)))
+            while True:
+                try:
+                    step = current_step(content, draft)
+                except IllegalAnswer:
+                    break
+                if step.kind in BRANCH_KINDS:
+                    key = f"feature:{step.feature_id}" if step.kind == "feature" else step.kind
+                    cases.extend((class_id, level, key, option.id) for option in step.options)
+                draft = answer(content, draft, first_legal_answer(content, draft))
+    return cases
+
+
+async def _play_a_few_choices(content: ContentDB, hero: Hero) -> None:
     state, _ = new_game(content, "wolf_ambush", 1, heroes=[hero], hero_party="heroes")
     assert state.creatures[hero.definition.id].hp > 0
+    policy = BasicPolicy()
+    for _ in range(PLAYED_CHOICES):
+        if state.pending is None:
+            return
+        actor = state.creatures[state.pending.actor]
+        state, _ = apply(state, await policy.choose(party_view(state, actor.party), state.pending))
 
 
-@pytest.mark.parametrize("class_id", ["wizard", "cleric", "rogue"])
-def test_level_two_path_makes_a_valid_hero(content: ContentDB, class_id: str) -> None:
-    hero = finish(content, _complete(content, class_id, _rng(1), level=2))
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("class_id", "level", "key", "option_id"), _branch_cases())
+async def test_every_creation_branch_makes_a_playable_hero(
+    content: ContentDB, class_id: str, level: int, key: str | None, option_id: str | None
+) -> None:
+    forced = {} if key is None or option_id is None else {key: option_id}
+    draft = _complete_with(content, class_id, level, _rng(level), forced)
+    hero = finish(content, draft)
     assert content.character_problems(hero.definition) == []
-    assert hero.definition.level == 2
+    assert hero.definition.level == level
+    await _play_a_few_choices(content, hero)
 
 
 @pytest.mark.parametrize(
