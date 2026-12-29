@@ -1,6 +1,7 @@
 """The hero creation step machine. Pure: it knows content and rules, never an LLM or a client."""
 
-from collections.abc import Callable
+import re
+from collections.abc import Callable, Collection
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -8,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from dnd.content import (
     STANDARD_ARRAY,
     Ability,
+    CharacterDef,
     ClassDef,
     ContentDB,
     CreationDef,
@@ -17,7 +19,7 @@ from dnd.content import (
     count_at,
 )
 from dnd.content.schema.creatures import ABILITIES
-from dnd.engine.heroes import HeroProfile
+from dnd.engine.heroes import Hero, HeroProfile
 
 StepKind = Literal[
     "class",
@@ -33,6 +35,7 @@ StepKind = Literal[
     "review",
 ]
 _FEATURE_PREFIX = "feature:"
+_SLUG_LENGTH = 24
 
 
 class IllegalAnswer(ValueError):  # noqa: N818
@@ -342,3 +345,73 @@ def back(draft: CreationDraft) -> CreationDraft:
     elif key in ("skills", "expertise", "cantrips", "spells"):
         update[key] = ()
     return draft.model_copy(update=update)
+
+
+def recommended_answers(content: ContentDB, class_id: str) -> dict[Ability, int]:
+    """The class's recommended ability assignment."""
+    creation = content.classes[class_id].creation
+    if creation is None:
+        msg = f"class '{class_id}' cannot be created"
+        raise IllegalAnswer(msg)
+    return dict(creation.recommended_abilities)
+
+
+def _slug(name: str) -> str:
+    slug = re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_")[:_SLUG_LENGTH].strip("_")
+    return slug or "hero"
+
+
+def _hero_id(name: str, taken_ids: Collection[str]) -> str:
+    base = f"hero_{_slug(name)}"
+    hero_id = base
+    number = 2
+    while hero_id in taken_ids:
+        hero_id = f"{base}_{number}"
+        number += 1
+    return hero_id
+
+
+def _count_problems(content: ContentDB, draft: CreationDraft) -> list[str]:
+    """Check each pick count against the step that asked for it."""
+    problems = []
+    for kind, picks in (
+        ("skills", draft.skills),
+        ("expertise", draft.expertise),
+        ("cantrips", draft.cantrips),
+        ("spells", draft.spells),
+    ):
+        key = kind
+        if key in _keys(content, draft):
+            count = _STEP_BUILDERS[key](content, draft, *_class_and_creation(content, draft)).count
+            if len(picks) != count:
+                problems.append(f"{kind}: {len(picks)} picked, {count} needed")
+    return problems
+
+
+def finish(content: ContentDB, draft: CreationDraft, taken_ids: Collection[str] = ()) -> Hero:
+    """Build the hero of a complete draft. `taken_ids` are the hero ids already in the campaign."""
+    if "review" not in draft.trail or draft.profile is None or draft.abilities is None:
+        raise IllegalAnswer("creation is not complete")
+    class_def, creation = _class_and_creation(content, draft)
+    package = next(package for package in creation.packages if package.id == draft.package_id)
+    definition = CharacterDef(
+        id=_hero_id(draft.profile.name, taken_ids),
+        name=draft.profile.name,
+        class_id=class_def.id,
+        subclass_id=draft.subclass_id,
+        level=draft.level,
+        abilities=draft.abilities,
+        armor=package.armor,
+        shield=package.shield,
+        weapons=list(package.weapons),
+        items=dict(package.items),
+        choices=dict(draft.feature_choices),
+        spells=[*draft.cantrips, *draft.spells],
+        skills=list(draft.skills),
+        expertise=list(draft.expertise),
+    )
+    problems = [*_count_problems(content, draft), *content.character_problems(definition)]
+    if problems:
+        msg = "the hero is not legal: " + "; ".join(problems)
+        raise IllegalAnswer(msg)
+    return Hero.fresh(definition, draft.profile)
