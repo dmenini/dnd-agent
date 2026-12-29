@@ -8,7 +8,7 @@ from dnd.engine.campaign import heal_hero, rest, settle_fight
 from dnd.engine.events import EncounterResult
 from dnd.engine.heroes import Campaign, Hero
 from dnd.engine.setup import resource_recharge
-from dnd.engine.state import ActiveCondition, Creature, GameState, Outcome, SummonInfo
+from dnd.engine.state import ActiveCondition, Concentration, Creature, GameState, Outcome, SummonInfo
 
 ENCOUNTER = "wolf_ambush"
 SEED = 1
@@ -118,7 +118,12 @@ def test_conditions_concentration_and_summons_do_not_carry(content: ContentDB) -
             "summon": SummonInfo(owner="aria", control="own_turn", targetable=True, sees=True, blocks=False),
         }
     )
-    changes = {"aria": {"conditions": [ActiveCondition(condition="hidden", source="aria", stealth_dc=12)]}}
+    changes = {
+        "aria": {
+            "conditions": [ActiveCondition(condition="hidden", source="aria", stealth_dc=12)],
+            "concentration": Concentration(spell="bless"),
+        }
+    }
     settlement = settle_fight(campaign, _fight(content, campaign, changes, extra={"familiar": summon}))
     assert settlement.campaign.hero("aria") == campaign.hero("aria")
     assert [hero.definition.id for hero in settlement.campaign.heroes] == list(HERO_IDS)
@@ -174,3 +179,50 @@ def test_short_rest_refills_only_short_rest_resources_and_does_not_heal(content:
     aria, wren = rested.hero("aria"), rested.hero("wren")
     assert (aria.damage_taken, aria.spent, aria.exhaustion) == (6, {}, 2)
     assert wren.spent == {"spell_slot_1": 2}
+
+
+def test_settle_only_the_heroes_that_fought(content: ContentDB) -> None:
+    campaign = Campaign(heroes=tuple(Hero.fresh(content.characters[hero_id]) for hero_id in ("aria", "wren", "bram")))
+    bram = campaign.hero("bram").model_copy(update={"damage_taken": 4, "exhaustion": 1})
+    campaign = campaign.replace(bram)
+    fighting = Campaign(heroes=(campaign.hero("aria"), campaign.hero("wren")))
+    state = _fight(content, fighting, {"aria": {"hp": 1}})
+    settled = settle_fight(campaign, state).campaign
+    assert settled.hero("bram") == bram
+    assert settled.hero("aria").damage_taken == state.creatures["aria"].max_hp - 1
+    assert [hero.definition.id for hero in settled.heroes] == ["aria", "wren", "bram"]
+
+
+def test_settle_raises_when_a_fought_hero_is_not_in_the_campaign(content: ContentDB) -> None:
+    campaign = _campaign(content)
+    state = _fight(content, campaign)
+    other = Campaign(heroes=(Hero.fresh(content.characters["aria"]), Hero.fresh(content.characters["bram"])))
+    with pytest.raises(ValueError, match="wren"):
+        settle_fight(other, state)
+
+
+def test_negative_heal_raises(content: ContentDB) -> None:
+    with pytest.raises(ValueError, match="negative"):
+        heal_hero(_campaign(content), "aria", -1)
+
+
+def test_rest_with_unknown_class_raises_value_error(content: ContentDB) -> None:
+    definition = content.characters["aria"].model_copy(update={"class_id": "no_such_class"})
+    campaign = Campaign(heroes=(Hero.fresh(definition),))
+    with pytest.raises(ValueError, match="unknown class 'no_such_class'"):
+        rest(campaign, content, "short")
+
+
+def test_exhaustion_settles_back_and_a_fight_gain_adds_one(content: ContentDB) -> None:
+    aria = Hero.fresh(content.characters["aria"]).model_copy(update={"exhaustion": 2})
+    campaign = Campaign(heroes=(aria, Hero.fresh(content.characters["wren"])))
+    state = _fight(content, campaign)
+    carried = state.creatures["aria"].conditions
+    assert [(active.condition, active.source) for active in carried] == [
+        ("exhaustion", "campaign_1"),
+        ("exhaustion", "campaign_2"),
+    ]
+    assert settle_fight(campaign, state).campaign.hero("aria").exhaustion == 2
+    gained = [*carried, ActiveCondition(condition="exhaustion", source="frenzy")]
+    state = _fight(content, campaign, {"aria": {"conditions": gained}})
+    assert settle_fight(campaign, state).campaign.hero("aria").exhaustion == 3

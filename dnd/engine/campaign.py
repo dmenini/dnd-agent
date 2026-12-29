@@ -37,8 +37,12 @@ def settle_fight(campaign: Campaign, state: GameState) -> FightSettlement:
     if outcome.result != "disengaged" and outcome.winner != state.hero_party:
         return FightSettlement(campaign=campaign, restart=True)
     settled = campaign
-    for hero in campaign.heroes:
-        settled = settled.replace(_settle_hero(hero, state.creatures[hero.definition.id]))
+    for hero in state.heroes or ():
+        hero_id = hero.definition.id
+        if not any(existing.definition.id == hero_id for existing in campaign.heroes):
+            msg = f"hero '{hero_id}' fought but is not in the campaign"
+            raise ValueError(msg)
+        settled = settled.replace(_settle_hero(campaign.hero(hero_id), state.creatures[hero_id]))
     return FightSettlement(campaign=settled, restart=False)
 
 
@@ -50,6 +54,8 @@ def _settle_hero(hero: Hero, creature: Creature) -> Hero:
         for resource_id, maximum in creature.max_resources.items()
         if maximum - creature.resources.get(resource_id, maximum) > 0
     }
+    # Limit: `add_condition` refreshes an instance with the same (caster, source), so two exhaustion gains from one
+    # source in a fight count once here.
     exhaustion = sum(1 for active in creature.conditions if active.condition == EXHAUSTION)
     return hero.model_copy(
         update={
@@ -64,6 +70,9 @@ def _settle_hero(hero: Hero, creature: Creature) -> Hero:
 
 def heal_hero(campaign: Campaign, hero_id: str, amount: int) -> Campaign:
     """Lower the damage a hero has taken. A dead hero cannot be healed."""
+    if amount < 0:
+        msg = f"cannot heal a negative amount ({amount})"
+        raise ValueError(msg)
     hero = campaign.hero(hero_id)
     if hero.dead:
         msg = f"hero '{hero_id}' is dead"
@@ -78,6 +87,9 @@ def rest(campaign: Campaign, content: ContentDB, kind: Literal["short", "long"])
     """
     rested = campaign
     for hero in campaign.heroes:
+        if hero.definition.class_id not in content.classes:
+            msg = f"hero '{hero.definition.id}' has unknown class '{hero.definition.class_id}'"
+            raise ValueError(msg)
         if kind == "long":
             update = {"damage_taken": 0, "spent": {}, "exhaustion": max(0, hero.exhaustion - 1), "dead": False}
         else:
