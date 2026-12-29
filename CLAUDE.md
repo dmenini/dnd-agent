@@ -126,6 +126,7 @@ describe the old `agent/` package.
   (`check_heroes` in `dnd/engine/setup.py` rejects unfit heroes, including those at 0 HP), and a save carries them.
   `settle_fight`, `heal_hero` and `rest` (`dnd/engine/campaign.py`) hold the soft-death and rest policy: a dead hero
   returns at 1 HP, and a defeat gives `restart=True` with the campaign unchanged.
+- **Creation.** `ClassDef.creation` holds the picks per class (skills, packages, spells, recommended scores). `dnd/engine/creation.py` is a pure step machine: `current_step`, `answer`, `back` and `finish` turn legal answers into a `Hero` with a `HeroProfile`. `level` is a draft parameter, so level-up can reuse the steps. The LLM voice and the server session come in later plans.
 - **Client.** `client/` is a Vue 3 browser client. `/` is the game screen and `/debug` is the raw debug page. Fixed UI text lives in `client/src/strings.ts`. For demos and tests, `/?encounter=briar_hollow&seed=3` starts that encounter; the fixed encounters are demo data, and the DM layer will generate real ones. `client/src/protocol/protocol.ts` is generated from the server
   protocol schema: run `make client-types` after you change a protocol model. Only this target regenerates it.
   `make client-test` and the pytest guard fail when `schema.json` or `protocol.ts` is stale.
