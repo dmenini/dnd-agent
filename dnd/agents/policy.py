@@ -132,14 +132,14 @@ class BasicPolicy:
             goal = self._goal(summon, enemies, view)
             if goal is None:
                 continue
-            destination = self._closing_cell(summon.position, goal, [(cell, 0) for cell in option.cells])
+            destination = self._closing_cell(summon.position, goal, self._reachable_cells(option))
             if destination is not None:
-                return SummonMoveChoice(summon=option.summon, path=[destination])
+                return SummonMoveChoice(summon=option.summon, to=destination)
         return None
 
     @staticmethod
-    def _reachable_cells(move: MoveOption) -> list[tuple[Cell, int]]:
-        return [((int(key.split(",")[0]), int(key.split(",")[1])), feet) for key, feet in move.reachable.items()]
+    def _reachable_cells(move: MoveOption | SummonMoveOption) -> list[tuple[Cell, int]]:
+        return [(_cell(key), feet) for key, feet in move.reachable.items()]
 
     @staticmethod
     def _hide(pending: PendingChoice, enemies: list[CreatureView], attacks: list[AttackOption]) -> Choice | None:

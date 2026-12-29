@@ -85,6 +85,7 @@ def check_round_cap(event: Event, max_rounds: int) -> None:
 
 def _make_emitter(names: dict[str, str], max_rounds: int) -> Callable[[Step], Awaitable[None]]:
     async def emit(step: Step) -> None:
+        names.update({creature.id: creature.name for creature in step.after.creatures.values()})  # new summons
         for event in step.events:
             check_round_cap(event, max_rounds)
             if isinstance(event, TurnStarted):
@@ -97,14 +98,11 @@ def _make_emitter(names: dict[str, str], max_rounds: int) -> Callable[[Step], Aw
     return emit
 
 
-def summon_controllers(
-    content: ContentDB, planner: Planner, current_state: Callable[[], GameState]
-) -> Callable[[Creature], Controller]:
+def summon_controllers(content: ContentDB, planner: Planner) -> Callable[[GameState, Creature], Controller]:
     """The `controller_for` of the run: a hero summon plays `BasicPolicy`, a raider summon is planned by the LLM."""
 
-    def npc_for(creature: Creature) -> Controller:
-        npcs = npc_controllers(current_state(), content, creature.party, planner, on_narration=_narrate)
-        return npcs[creature.id]
+    def npc_for(state: GameState, creature: Creature) -> Controller:
+        return npc_controllers(state, content, creature.party, planner, on_narration=_narrate)[creature.id]
 
     return summon_controller_factory(human=BasicPolicy(), hero_party=HEROES, npc_for=npc_for)
 
@@ -129,15 +127,8 @@ async def main() -> None:
         creature.id: BasicPolicy() for creature in state.creatures.values() if creature.party == HEROES
     }
     controllers.update(npc_controllers(state, content, RAIDERS, planner, on_narration=_narrate))
-    printer = _make_emitter(names, args.max_rounds)
-    latest = [state]
-
-    async def emit(step: Step) -> None:
-        latest[0] = step.after
-        names.update({creature.id: creature.name for creature in step.after.creatures.values()})  # new summons
-        await printer(step)
-
-    controller_for = summon_controllers(content, planner, lambda: latest[0])
+    emit = _make_emitter(names, args.max_rounds)
+    controller_for = summon_controllers(content, planner)
     try:
         final = await run_session(state, controllers, emit, initial_events=events, controller_for=controller_for)
     except _RoundCapReached:

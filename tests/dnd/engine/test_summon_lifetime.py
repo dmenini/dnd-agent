@@ -1,5 +1,3 @@
-import pytest
-
 from dnd.engine.apply import apply
 from dnd.engine.choices import CastChoice, SimpleChoice
 from dnd.engine.combat import take_damage
@@ -7,6 +5,7 @@ from dnd.engine.durations import add_condition, turn_boundary
 from dnd.engine.events import ConcentrationEnded, Event, SummonEnded, TurnStarted
 from dnd.engine.perception import party_events
 from dnd.engine.state import ActiveCondition, ConditionEndPoint, GameState
+from dnd.engine.summons import vanish
 from dnd.engine.view import party_view
 from tests.dnd.conftest import SPELL_ID, Summoner
 
@@ -114,11 +113,9 @@ def test_condition_applied_by_gone_summon_still_expires(summoner: Summoner) -> N
     assert [active.condition for active in wolf.conditions] == []
 
 
-@pytest.mark.parametrize("dead", [True, False], ids=["dead", "gone_only"])
-def test_gone_summon_skipped_in_turn_loop(summoner: Summoner, dead: bool) -> None:
+def test_gone_summon_skipped_in_turn_loop(summoner: Summoner) -> None:
     state, _ = _cast(summoner)
-    state.creatures[FIRST].gone = True
-    state.creatures[FIRST].dead = dead
+    vanish(state, state.creatures[FIRST], "expired", [])
     state, events = apply(state, SimpleChoice(type="end_turn"))
     started = [event.actor for event in events if isinstance(event, TurnStarted)]
     assert FIRST not in started

@@ -6,7 +6,7 @@ from dnd.engine.events import Event, SpellCast, SummonAppeared
 from dnd.engine.expressions import evaluate
 from dnd.engine.geometry import GridMap
 from dnd.engine.perception import party_events
-from dnd.engine.summons import insert_after, summon_creatures
+from dnd.engine.summons import insert_after, summon_creatures, vanish
 from tests.dnd.conftest import SPELL_ID, WREN_SPELL_ATTACK, WREN_WIS_MOD, Summoner
 
 
@@ -68,12 +68,6 @@ def test_attack_expressions_use_caster_variables(summoner: Summoner) -> None:
     assert state.summon_defs["wolf"].attacks[0].to_hit != WREN_SPELL_ATTACK  # the shared def is untouched
 
 
-def test_can_attack_false_leaves_no_attacks(summoner: Summoner) -> None:
-    state, wren, spell, effect = summoner(can_attack=False)
-    created = summon_creatures(state, wren, spell, effect, (3, 1), [])
-    assert created[0].attacks == []
-
-
 def test_marker_condition_carries_concentration_and_end(summoner: Summoner) -> None:
     state, wren, spell, effect = summoner()
     created = summon_creatures(state, wren, spell, effect, (3, 1), [])
@@ -88,7 +82,7 @@ def test_marker_condition_carries_concentration_and_end(summoner: Summoner) -> N
     assert (marker.end.of, marker.end.round) == ("wren", state.round + 10)
     summon = created[0].summon
     assert summon is not None
-    assert (summon.owner, summon.spell, summon.control) == ("wren", SPELL_ID, "own_turn")
+    assert (summon.owner, summon.control) == ("wren", "own_turn")
     assert created[0].party == wren.party
 
 
@@ -96,8 +90,7 @@ def test_names_numbered_across_living_creatures(summoner: Summoner) -> None:
     state, wren, spell, effect = summoner(count=2)
     single = summon_creatures(state, wren, spell, summoner()[3], (3, 1), [])
     assert single[0].name == "Wolf 2"  # a plain Wolf already fights on the other side
-    state.creatures[single[0].id].hp = 0
-    state.creatures[single[0].id].gone = True
+    vanish(state, state.creatures[single[0].id], "killed", [])
     again = summon_creatures(state, wren, spell, effect, (3, 2), [])
     assert [creature.name for creature in again] == ["Wolf 2", "Wolf 3"]
 
@@ -160,3 +153,11 @@ def test_negative_modifier_gives_a_sane_damage_expression(
     assert filled == text
     state.dice.forced = [DIE]
     assert evaluate(filled, {}, state.dice).total == total
+
+
+def test_extra_summons_stay_on_the_aimed_side_of_a_wall(summoner: Summoner) -> None:
+    state, wren, spell, effect = summoner(count=6)
+    state.grid = GridMap.from_rows(["#########", "#...#...#", "#...#...#", "#########"])
+    state.creatures["wolf"].position = (7, 2)
+    created = summon_creatures(state, wren, spell, effect, (3, 1), [])
+    assert [creature.position for creature in created] == [(3, 1), (2, 1), (2, 2), (3, 2), (1, 2)]

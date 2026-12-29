@@ -18,7 +18,7 @@ async def test_wolf_pack_ends_with_basic_policy(content: ContentDB, seed: int) -
 
     policy = BasicPolicy()
     final = await run_session(
-        state, dict.fromkeys(state.creatures, policy), emit, controller_for=lambda _creature: policy
+        state, dict.fromkeys(state.creatures, policy), emit, controller_for=lambda _state, _creature: policy
     )
     assert final.outcome is not None
     assert final.outcome.result in {"victory", "disengaged"}

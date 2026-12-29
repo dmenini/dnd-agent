@@ -101,13 +101,66 @@ export type Type7 = "dash" | "disengage" | "dodge" | "hide" | "stand_up" | "end_
 export type Attack1 = string;
 export type Target2 = string;
 export type Type8 = "opportunity_attack";
-/**
- * @minItems 1
- * @maxItems 24
- */
-export type Path = [[number, number], ...[number, number][]];
 export type Summon = string;
+/**
+ * @minItems 2
+ * @maxItems 2
+ */
+export type To1 = [number, number];
 export type Type9 = "summon_move";
+/**
+ * @maxItems 10
+ */
+export type Via1 =
+  | []
+  | [[number, number]]
+  | [[number, number], [number, number]]
+  | [[number, number], [number, number], [number, number]]
+  | [[number, number], [number, number], [number, number], [number, number]]
+  | [[number, number], [number, number], [number, number], [number, number], [number, number]]
+  | [[number, number], [number, number], [number, number], [number, number], [number, number], [number, number]]
+  | [
+      [number, number],
+      [number, number],
+      [number, number],
+      [number, number],
+      [number, number],
+      [number, number],
+      [number, number]
+    ]
+  | [
+      [number, number],
+      [number, number],
+      [number, number],
+      [number, number],
+      [number, number],
+      [number, number],
+      [number, number],
+      [number, number]
+    ]
+  | [
+      [number, number],
+      [number, number],
+      [number, number],
+      [number, number],
+      [number, number],
+      [number, number],
+      [number, number],
+      [number, number],
+      [number, number]
+    ]
+  | [
+      [number, number],
+      [number, number],
+      [number, number],
+      [number, number],
+      [number, number],
+      [number, number],
+      [number, number],
+      [number, number],
+      [number, number],
+      [number, number]
+    ];
 export type Attack2 = string;
 export type Summon1 = string;
 export type Target3 = string;
@@ -118,12 +171,12 @@ export type Type11 = "choose";
  * @minItems 2
  * @maxItems 2
  */
-export type To1 = [number, number];
+export type To2 = [number, number];
 export type Type12 = "preview_move";
 /**
  * @maxItems 10
  */
-export type Via1 =
+export type Via2 =
   | []
   | [[number, number]]
   | [[number, number], [number, number]]
@@ -219,11 +272,11 @@ export type Round = number;
 export type Type19 = "turn_started";
 export type Actor2 = string;
 export type Feet = number;
-export type Path1 = [number, number][];
+export type Path = [number, number][];
 export type Type20 = "moved";
 export type Actor3 = string;
 export type By = string;
-export type Path2 = [number, number][];
+export type Path1 = [number, number][];
 export type Type21 = "pushed";
 export type Actor4 = string;
 /**
@@ -233,7 +286,7 @@ export type FromCell = [number, number] | null;
 /**
  * None when filtered for a party that did not see the end
  */
-export type To2 = [number, number] | null;
+export type To3 = [number, number] | null;
 export type Type22 = "teleported";
 /**
  * @minItems 2
@@ -244,7 +297,7 @@ export type Owner = string;
 export type Spell1 = string;
 export type Summon2 = string;
 export type Type23 = "summon_appeared";
-export type Reason = "expired" | "concentration" | "dismissed" | "killed";
+export type Reason = "expired" | "concentration" | "killed";
 export type Summon3 = string;
 export type Type24 = "summon_ended";
 export type Action1 = string;
@@ -599,15 +652,7 @@ export type AttackBonus = number | string | null;
  */
 export type Blocks = boolean;
 /**
- * The summons can attack
- */
-export type CanAttack = boolean;
-/**
- * A commanded summon: the cast is the turn's first command, so the summons can act at once
- */
-export type CommandOnCast = boolean;
-/**
- * `own_turn`: the summon takes its own turn. `commanded`: the owner spends actions to command it
+ * `own_turn`: the summon takes its own turn. `commanded`: the owner commands it; the first command of a turn costs the bonus action, except on the turn of a bonus-action cast
  */
 export type Control1 = "own_turn" | "commanded";
 /**
@@ -1335,7 +1380,6 @@ export type Cost7 = "action" | "bonus_action" | "reaction" | "free" | "movement"
 export type Label7 = string;
 export type Target13 = string;
 export type Type91 = "opportunity_attack";
-export type Cells1 = [number, number][];
 export type Cost8 = "action" | "bonus_action" | "reaction" | "free" | "movement";
 export type Label8 = string;
 export type Summon4 = string;
@@ -1391,7 +1435,7 @@ export type Type94 = "events";
 export type PromptId2 = number;
 export type Type95 = "prompt";
 export type Feet2 = number;
-export type Path3 = [number, number][];
+export type Path2 = [number, number][];
 export type Provokes1 = string[];
 export type Type96 = "move_preview";
 export type Actor17 = string;
@@ -1563,9 +1607,10 @@ export interface OpportunityAttackChoice {
   type: Type8;
 }
 export interface SummonMoveChoice {
-  path: Path;
   summon: Summon;
+  to: To1;
   type: Type9;
+  via: Via1;
 }
 export interface SummonAttackChoice {
   attack: Attack2;
@@ -1574,9 +1619,9 @@ export interface SummonAttackChoice {
   type: Type10;
 }
 export interface PreviewMove {
-  to: To1;
+  to: To2;
   type: Type12;
-  via: Via1;
+  via: Via2;
 }
 export interface Say {
   text: Text;
@@ -1632,19 +1677,19 @@ export interface TurnStarted {
 export interface Moved {
   actor: Actor2;
   feet: Feet;
-  path: Path1;
+  path: Path;
   type: Type20;
 }
 export interface Pushed {
   actor: Actor3;
   by: By;
-  path: Path2;
+  path: Path1;
   type: Type21;
 }
 export interface Teleported {
   actor: Actor4;
   from_cell: FromCell;
-  to: To2;
+  to: To3;
   type: Type22;
 }
 export interface SummonAppeared {
@@ -1939,8 +1984,6 @@ export interface SaveEffect {
 export interface SummonEffect {
   attack_bonus: AttackBonus;
   blocks: Blocks;
-  can_attack: CanAttack;
-  command_on_cast: CommandOnCast;
   control: Control1;
   count: Count;
   damage: Damage;
@@ -2254,11 +2297,18 @@ export interface OpportunityAttackOption {
  * Move a commanded summon with its own movement. The first command of a turn costs the owner's bonus action.
  */
 export interface SummonMoveOption {
-  cells: Cells1;
   cost: Cost8;
   label: Label8;
+  reachable: Reachable1;
   summon: Summon4;
+  tactics: Tactics1;
   type: Type92;
+}
+export interface Reachable1 {
+  [k: string]: number;
+}
+export interface Tactics1 {
+  [k: string]: CellTactics;
 }
 /**
  * Attack with a commanded summon, one option per attack of the summon, as `AttackOption`.
@@ -2286,7 +2336,7 @@ export interface Prompt {
 }
 export interface MovePreviewMessage {
   feet: Feet2;
-  path: Path3;
+  path: Path2;
   provokes: Provokes1;
   type: Type96;
 }

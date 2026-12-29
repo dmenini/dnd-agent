@@ -85,6 +85,7 @@ CreatureType = Literal[
     "undead",
 ]
 TargetSide = Literal["enemy", "ally", "any"]
+SummonControl = Literal["own_turn", "commanded"]
 
 SpellSchool = Literal[
     "abjuration", "conjuration", "divination", "enchantment", "evocation", "illusion", "necromancy", "transmutation"

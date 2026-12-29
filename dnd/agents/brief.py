@@ -129,12 +129,12 @@ def _attack_option_line(option: AttackOption) -> str:
 
 
 def _summon_option_line(option: SummonAttackOption | SummonMoveOption) -> str:
-    """A commanded summon: the owner's tactics policy commands it after the plan; a plan step cannot."""
+    """A commanded summon: the fallback `BasicPolicy` commands it after the plan; a plan step cannot."""
     cost = "bonus action, once per turn" if option.cost == "bonus_action" else "free"
     if isinstance(option, SummonAttackOption):
         targets = ", ".join(option.targets) or "nobody"
         return f"- your summon {option.summon} can attack with {option.attack} ({cost}; not a plan step) on: {targets}"
-    return f"- your summon {option.summon} can move ({cost}; not a plan step) to one of {len(option.cells)} cells"
+    return f"- your summon {option.summon} can move ({cost}; not a plan step) to one of {len(option.reachable)} cells"
 
 
 def _options_section(pending: PendingChoice) -> list[str]:

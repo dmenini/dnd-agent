@@ -138,7 +138,7 @@ def test_replay_is_exact_with_summons(content: ContentDB) -> None:
     while state.pending is not None:
         actor = state.creatures[state.pending.actor]
         state, _ = apply(state, asyncio.run(policy.choose(party_view(state, actor.party), state.pending)))
-    assert {creature.summon.spell for creature in state.creatures.values() if creature.summon is not None} == {
+    assert {creature_id.split(".")[1] for creature_id, creature in state.creatures.items() if creature.summon} == {
         "conjure_animals",
         "find_familiar",
     }
@@ -155,7 +155,7 @@ async def test_basic_policy_session_with_summoner_trial_finishes(content: Conten
     async def emit(step: Step) -> None:
         log.extend(step.events)
 
-    def controller_for(_creature: Creature) -> Controller:
+    def controller_for(_state: GameState, _creature: Creature) -> Controller:
         return policy
 
     final = await run_session(state, dict.fromkeys(state.creatures, policy), emit, controller_for=controller_for)

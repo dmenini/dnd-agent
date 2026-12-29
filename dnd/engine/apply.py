@@ -101,15 +101,15 @@ def _summon_offered(state: GameState, pending: PendingChoice, choice: SummonMove
     """Whether the owner was offered this command; raises `IllegalChoice` for a path the summon cannot walk."""
     if isinstance(choice, SummonAttackChoice):
         return any(
-            isinstance(o, SummonAttackOption)
-            and o.summon == choice.summon
-            and o.attack == choice.attack
-            and choice.target in o.targets
-            for o in pending.options
+            isinstance(option, SummonAttackOption)
+            and option.summon == choice.summon
+            and option.attack == choice.attack
+            and choice.target in option.targets
+            for option in pending.options
         )
-    if not any(isinstance(o, SummonMoveOption) and o.summon == choice.summon for o in pending.options):
+    if not any(isinstance(option, SummonMoveOption) and option.summon == choice.summon for option in pending.options):
         return False
-    preview_move(state, choice.summon, choice.path[-1], choice.path[:-1])
+    preview_move(state, choice.summon, choice.to, choice.via)
     return True
 
 
@@ -173,7 +173,7 @@ def _command(
     if isinstance(choice, SummonAttackChoice):
         _attack(state, summon, AttackChoice(attack=choice.attack, target=choice.target), events)
         return False
-    preview = preview_move(state, summon.id, choice.path[-1], choice.path[:-1])
+    preview = preview_move(state, summon.id, choice.to, choice.via)
     return walk(state, summon.id, preview.path, events)
 
 

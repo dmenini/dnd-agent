@@ -10,13 +10,8 @@ MEMBERS = [("heroes", "wren", "character", "wren", (1, 1)), ("foes", "wolf", "mo
 def test_new_game_copies_referenced_stat_blocks(
     make_spell: Callable[..., SpellDef], wren_game: Callable[..., GameState]
 ) -> None:
-    nested = {
-        "type": "save",
-        "ability": "dex",
-        "dc": "10",
-        "on_failure": [{"type": "summon", "monster": "wolf", "control": "commanded", "until": {"type": "never"}}],
-    }
-    spell = make_spell("call_beast", level=1, target={"type": "cell"}, effects=[nested])
+    summon = {"type": "summon", "monster": "wolf", "control": "commanded", "until": {"type": "never"}}
+    spell = make_spell("call_beast", level=1, target={"type": "cell"}, effects=[summon])
     state = wren_game([spell], MEMBERS, rows=ROWS)
     assert set(state.summon_defs) == {"wolf"}
     assert state.summon_defs["wolf"].id == "wolf"

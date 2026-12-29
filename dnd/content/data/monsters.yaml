@@ -154,8 +154,7 @@
   proficiency_bonus: 2
   skills: [perception, stealth]
   tactics: A watchful familiar. Keeps out of reach and never attacks.
-  attacks:
-    - {id: talons, name: Talons, kind: melee, to_hit: 3, reach_ft: 5, damage: "1", damage_type: slashing}
+  attacks: []
 - id: spectral_wolf
   name: Spectral Wolf
   creature_type: fey

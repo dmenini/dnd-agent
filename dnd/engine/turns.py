@@ -80,8 +80,8 @@ def _death_save(state: GameState, actor: Creature, events: list[Event]) -> bool:
 
 
 def _skips_turn(actor: Creature) -> bool:
-    """Dead, stable and vanished creatures have no turn: no turn events, no choice."""
-    return actor.dead or actor.gone or actor.death_saves.stable
+    """Dead (vanished summons too), stable creatures have no turn: no turn events, no choice."""
+    return actor.dead or actor.death_saves.stable
 
 
 def _begin_turn(state: GameState, events: list[Event]) -> bool:

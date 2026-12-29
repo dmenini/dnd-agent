@@ -296,9 +296,9 @@ class Game:
         finally:
             self._settled.set()
 
-    def _npc_for_summon(self, creature: Creature) -> Controller:
-        """The NPC controller of a summon that appeared mid-game: the factory builds it from the current state."""
-        return self._npcs(self.state, self._content, self._hooks)[creature.id]
+    def _npc_for_summon(self, state: GameState, creature: Creature) -> Controller:
+        """The NPC controller of a summon that appeared mid-game, built from the session's current state."""
+        return self._npcs(state, self._content, self._hooks)[creature.id]
 
     def _log_entry(self, entry: LogEntry) -> None:
         self.log.append(LogRecord(party=entry, dm=entry))

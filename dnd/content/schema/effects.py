@@ -5,7 +5,7 @@ from typing import Annotated, Literal, Self
 
 from pydantic import Field, model_validator
 
-from dnd.content.schema.common import Ability, AttackKind, Boundary, ContentModel, DamageType, Expr
+from dnd.content.schema.common import Ability, AttackKind, Boundary, ContentModel, DamageType, Expr, SummonControl
 from dnd.content.schema.predicates import Predicate
 
 ActionCost = Literal["action", "bonus_action", "reaction", "free"]
@@ -93,8 +93,11 @@ class SummonEffect(ContentModel):
     type: Literal["summon"] = Field(description="Summons creatures from a monster stat block")
     monster: str = Field(description="Monster id of the stat block")
     count: int = Field(default=1, ge=1, description="Number of creatures summoned")
-    control: Literal["own_turn", "commanded"] = Field(
-        description="`own_turn`: the summon takes its own turn. `commanded`: the owner spends actions to command it"
+    control: SummonControl = Field(
+        description=(
+            "`own_turn`: the summon takes its own turn. `commanded`: the owner commands it; the first command of a "
+            "turn costs the bonus action, except on the turn of a bonus-action cast"
+        )
     )
     until: Until = Field(description="When the summons vanish")
     attack_bonus: Expr | None = Field(default=None, description="Overrides the to-hit of the summon's attacks")
@@ -102,11 +105,6 @@ class SummonEffect(ContentModel):
     targetable: bool = Field(default=True, description="Enemies may target the summons")
     sees: bool = Field(default=True, description="The summons share sight with the owner's party")
     blocks: bool = Field(default=True, description="The summons block movement")
-    can_attack: bool = Field(default=True, description="The summons can attack")
-    command_on_cast: bool = Field(
-        default=False,
-        description="A commanded summon: the cast is the turn's first command, so the summons can act at once",
-    )
 
 
 Effect = Annotated[
@@ -160,10 +158,7 @@ class AttackDef(ContentModel):
 
 
 def summon_effects(effects: list[Effect]) -> Iterator[SummonEffect]:
-    """Yield every summon effect in `effects`, including those nested in save outcomes."""
+    """Yield the summon effects of `effects`: top level only, the one place a summon may be."""
     for effect in effects:
         if isinstance(effect, SummonEffect):
             yield effect
-        elif isinstance(effect, SaveEffect):
-            yield from summon_effects(effect.on_failure)
-            yield from summon_effects(effect.on_success)

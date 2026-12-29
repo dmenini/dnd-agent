@@ -77,8 +77,8 @@ def is_targetable(creature: Creature) -> bool:
 
 
 def occupies_cell(creature: Creature) -> bool:
-    """Whether the creature takes up its cell: alive, present, and not a summon that does not block."""
-    return creature.is_alive and is_present(creature) and (creature.summon is None or creature.summon.blocks)
+    """Whether the creature takes up its cell: alive (a vanished summon is dead) and not a non-blocking summon."""
+    return creature.is_alive and (creature.summon is None or creature.summon.blocks)
 
 
 def condition_ids(state: GameState, creature: Creature) -> list[str]:

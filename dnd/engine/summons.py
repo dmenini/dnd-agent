@@ -7,6 +7,7 @@ from dnd.engine.abilities import variables_for
 from dnd.engine.durations import SUMMONED, add_condition, instance_for, remove_conditions
 from dnd.engine.events import Event, SummonAppeared, SummonEnded, SummonEndReason
 from dnd.engine.expressions import evaluate, fill_variables
+from dnd.engine.geometry import FEET_PER_SQUARE, reachable_cells
 from dnd.engine.monsters import build_monster
 from dnd.engine.state import Creature, GameState, SummonInfo, TurnBudget
 from dnd.engine.stats import speed_ft
@@ -72,15 +73,13 @@ def summon_creatures(
         creature = creature.model_copy(
             update={
                 "name": name,
-                "attacks": attacks if effect.can_attack else [],
+                "attacks": attacks,
                 "summon": SummonInfo(
                     owner=caster.id,
-                    spell=spell.id,
                     control=effect.control,
                     targetable=effect.targetable,
                     sees=effect.sees,
                     blocks=effect.blocks,
-                    can_attack=effect.can_attack,
                 ),
             }
         )
@@ -90,7 +89,7 @@ def summon_creatures(
             anchor = summon_id
         else:  # a commanded summon can be commanded at once; its budget resets on its owner's turns
             creature.budget = TurnBudget(movement_left_ft=speed_ft(state, creature))
-            if effect.command_on_cast:
+            if spell.cost == "bonus_action":  # the cast spent the bonus action; it counts as this turn's command
                 caster.budget.summon_commanded = True
         marker = instance_for(state, effect.until, condition=SUMMONED, source=spell.id, caster=caster, target=creature)
         add_condition(state, creature, marker.model_copy(update={"concentration": spell.concentration}), events)
@@ -100,16 +99,13 @@ def summon_creatures(
 
 
 def _free_cells(state: GameState, at: Cell, count: int) -> list[Cell]:
-    """The `count` floor cells nearest to `at` with no creature on them: by distance, then row, then column."""
-    occupied = {creature.position for creature in state.creatures.values() if creature.is_alive and not creature.gone}
+    """The `count` free floor cells nearest to `at` by walking (walls in the way count): by feet, then row, column."""
+    occupied = {creature.position for creature in state.creatures.values() if creature.is_alive}
     grid = state.grid
-    free = [
-        (x, y)
-        for y in range(grid.height)
-        for x in range(grid.width)
-        if grid.is_floor((x, y)) and (x, y) not in occupied
-    ]
-    free.sort(key=lambda cell: (max(abs(cell[0] - at[0]), abs(cell[1] - at[1])), cell[1], cell[0]))
+    budget_ft = grid.width * grid.height * FEET_PER_SQUARE
+    feet = {at: 0, **reachable_cells(grid, at, budget_ft, lambda _from, _to: (0, FEET_PER_SQUARE))}
+    free = [cell for cell in feet if grid.is_floor(cell) and cell not in occupied]
+    free.sort(key=lambda cell: (feet[cell], cell[1], cell[0]))
     return free[:count]
 
 
@@ -117,7 +113,7 @@ def _names(state: GameState, base: str, count: int) -> list[str]:
     """Display names for new summons. A name shared with a living creature is numbered from the lowest free number."""
     taken: set[int] = set()
     for creature in state.creatures.values():
-        if creature.dead or creature.gone:
+        if creature.dead:  # a vanished summon is dead too
             continue
         if creature.name == base:
             taken.add(1)

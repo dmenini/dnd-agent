@@ -21,7 +21,7 @@ async def test_grave_robbers_ends_in_a_hero_victory_and_replays(content: Content
 
     policy = BasicPolicy()
     final = await run_session(
-        state, dict.fromkeys(state.creatures, policy), emit, controller_for=lambda _creature: policy
+        state, dict.fromkeys(state.creatures, policy), emit, controller_for=lambda _state, _creature: policy
     )
     assert final.outcome is not None
     assert (final.outcome.result, final.outcome.winner) == ("victory", "heroes")

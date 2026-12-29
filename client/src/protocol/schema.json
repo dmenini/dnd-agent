@@ -5906,20 +5906,8 @@
           "title": "Blocks",
           "type": "boolean"
         },
-        "can_attack": {
-          "default": true,
-          "description": "The summons can attack",
-          "title": "Can Attack",
-          "type": "boolean"
-        },
-        "command_on_cast": {
-          "default": false,
-          "description": "A commanded summon: the cast is the turn's first command, so the summons can act at once",
-          "title": "Command On Cast",
-          "type": "boolean"
-        },
         "control": {
-          "description": "`own_turn`: the summon takes its own turn. `commanded`: the owner spends actions to command it",
+          "description": "`own_turn`: the summon takes its own turn. `commanded`: the owner commands it; the first command of a turn costs the bonus action, except on the turn of a bonus-action cast",
           "enum": [
             "own_turn",
             "commanded"
@@ -6007,9 +5995,7 @@
         "damage",
         "targetable",
         "sees",
-        "blocks",
-        "can_attack",
-        "command_on_cast"
+        "blocks"
       ],
       "title": "SummonEffect",
       "type": "object"
@@ -6021,7 +6007,6 @@
           "enum": [
             "expired",
             "concentration",
-            "dismissed",
             "killed"
           ],
           "title": "Reason",
@@ -6049,7 +6034,31 @@
     "SummonMoveChoice": {
       "additionalProperties": false,
       "properties": {
-        "path": {
+        "summon": {
+          "title": "Summon",
+          "type": "string"
+        },
+        "to": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "title": "To",
+          "type": "array"
+        },
+        "type": {
+          "const": "summon_move",
+          "default": "summon_move",
+          "title": "Type",
+          "type": "string"
+        },
+        "via": {
           "items": {
             "maxItems": 2,
             "minItems": 2,
@@ -6063,26 +6072,16 @@
             ],
             "type": "array"
           },
-          "maxItems": 24,
-          "minItems": 1,
-          "title": "Path",
+          "maxItems": 10,
+          "title": "Via",
           "type": "array"
-        },
-        "summon": {
-          "title": "Summon",
-          "type": "string"
-        },
-        "type": {
-          "const": "summon_move",
-          "default": "summon_move",
-          "title": "Type",
-          "type": "string"
         }
       },
       "required": [
         "type",
         "summon",
-        "path"
+        "to",
+        "via"
       ],
       "title": "SummonMoveChoice",
       "type": "object"
@@ -6091,23 +6090,6 @@
       "additionalProperties": false,
       "description": "Move a commanded summon with its own movement. The first command of a turn costs the owner's bonus action.",
       "properties": {
-        "cells": {
-          "items": {
-            "maxItems": 2,
-            "minItems": 2,
-            "prefixItems": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "integer"
-              }
-            ],
-            "type": "array"
-          },
-          "title": "Cells",
-          "type": "array"
-        },
         "cost": {
           "default": "bonus_action",
           "enum": [
@@ -6124,9 +6106,23 @@
           "title": "Label",
           "type": "string"
         },
+        "reachable": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "title": "Reachable",
+          "type": "object"
+        },
         "summon": {
           "title": "Summon",
           "type": "string"
+        },
+        "tactics": {
+          "additionalProperties": {
+            "$ref": "#/$defs/CellTactics"
+          },
+          "title": "Tactics",
+          "type": "object"
         },
         "type": {
           "const": "summon_move",
@@ -6140,7 +6136,8 @@
         "label",
         "summon",
         "cost",
-        "cells"
+        "reachable",
+        "tactics"
       ],
       "title": "SummonMoveOption",
       "type": "object"

@@ -68,7 +68,7 @@ class SummonAppeared(_Model):
     cell: Cell
 
 
-SummonEndReason = Literal["expired", "concentration", "dismissed", "killed"]
+SummonEndReason = Literal["expired", "concentration", "killed"]
 
 
 class SummonEnded(_Model):

@@ -180,7 +180,8 @@ def _build_summon_command(
 ) -> SummonMoveChoice | SummonAttackChoice:
     """A summon move answer is cells like a move; a summon attack answer is a target number."""
     if isinstance(option, SummonMoveOption):
-        return SummonMoveChoice(summon=option.summon, path=_parse_cells(answer))
+        cells = _parse_cells(answer)
+        return SummonMoveChoice(summon=option.summon, to=cells[-1], via=cells[:-1])
     return SummonAttackChoice(summon=option.summon, target=_pick_target(option.targets, answer), attack=option.attack)
 
 

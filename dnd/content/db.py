@@ -91,10 +91,10 @@ class ContentDB(ContentModel):
         for name in self._collection_names():
             for entry_id, entry in getattr(self, name).items():
                 dumped = entry.model_dump(mode="json")
-                if name == "spells":
-                    dumped.pop("effects", None)  # the one place a summon may be
+                if name == "spells":  # the one place a summon may be: the top level of a spell's effects
+                    dumped["effects"] = [None if effect["type"] == "summon" else effect for effect in dumped["effects"]]
                 for path in _summon_paths(dumped, ""):
-                    yield f"{name}.{entry_id}: {path}: a summon effect is allowed only in a spell's effects"
+                    yield f"{name}.{entry_id}: {path}: a summon effect is allowed only at the top of a spell's effects"
 
     def _condition_problems(self) -> Iterator[str]:
         for name in self._collection_names():

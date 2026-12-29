@@ -114,6 +114,14 @@ export function describeEvent(event: Event, nameOf: NameOf): string | null {
       );
     case 'teleported':
       return teleportLine(event, nameOf);
+    case 'summon_appeared':
+      return STRINGS.chronicle.summons(
+        nameOf(event.owner),
+        nameOf(event.summon),
+        event.spell.replace(/_/g, ' ')
+      );
+    case 'summon_ended':
+      return STRINGS.chronicle.summonEnds(nameOf(event.summon));
     case 'encounter_ended':
       return STRINGS.chronicle.fightEnds;
     default:

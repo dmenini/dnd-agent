@@ -213,7 +213,6 @@
       targetable: false
       sees: false
       blocks: false
-      command_on_cast: true
 - id: find_familiar
   name: Find Familiar
   description: An owl spirit appears next to you and serves as your familiar. It takes its own turns and cannot attack. It stays until it drops to 0 hit points.
@@ -227,7 +226,6 @@
       monster: familiar_owl
       control: own_turn
       until: {type: never}
-      can_attack: false
 - id: conjure_animals
   name: Conjure Animals
   description: Two spectral wolves appear around a point within 60 feet. They take their turns right after yours and fight your foes. Needs concentration.

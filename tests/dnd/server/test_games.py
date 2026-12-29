@@ -1142,9 +1142,8 @@ async def test_registry_rebuilds_npc_ids_for_summons(
     summon = state.creatures[f"wren.{SPELL_ID}.1"]
     assert summon.id not in basic_npcs(state, content, _NO_HOOKS)  # a hero-party summon is not an NPC
     game = Game(state, content, basic_npcs, resolver=keyword_resolver)
-    assert game._controller_for(summon) is game._human
+    assert game._controller_for(state, summon) is game._human
     foe_summon = summon.model_copy(update={"party": "foes"})
     state.creatures[foe_summon.id] = foe_summon
     assert isinstance(basic_npcs(state, content, _NO_HOOKS)[foe_summon.id], BasicPolicy)
-    game.state = state
-    assert isinstance(game._controller_for(foe_summon), BasicPolicy)
+    assert isinstance(game._controller_for(state, foe_summon), BasicPolicy)

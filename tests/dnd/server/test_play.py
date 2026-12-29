@@ -114,6 +114,6 @@ def test_summon_controllers_play_hero_summons_and_plan_raider_summons(summoner: 
         }
     )
     state.creatures[raider_summon.id] = raider_summon
-    controller_for = summon_controllers(default_content(), _FakePlanner(), lambda: state)
-    assert isinstance(controller_for(hero_summon), BasicPolicy)
-    assert isinstance(controller_for(raider_summon), NpcController)
+    controller_for = summon_controllers(default_content(), _FakePlanner())
+    assert isinstance(controller_for(state, hero_summon), BasicPolicy)
+    assert isinstance(controller_for(state, raider_summon), NpcController)

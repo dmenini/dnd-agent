@@ -21,6 +21,7 @@ from dnd.content import (
     Rule,
     Skill,
     SpellDef,
+    SummonControl,
     TriggerDef,
     WeaponDef,
 )
@@ -122,12 +123,10 @@ class SourcedTrigger(_Model):
 
 class SummonInfo(_Model):
     owner: str
-    spell: str
-    control: Literal["own_turn", "commanded"]
+    control: SummonControl
     targetable: bool
     sees: bool
     blocks: bool
-    can_attack: bool
 
 
 class Creature(_Model):

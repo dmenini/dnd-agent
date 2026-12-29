@@ -128,6 +128,20 @@ it.each([
     'Aria teleports'
   ],
   [
+    {
+      type: 'summon_appeared',
+      owner: 'aria',
+      summon: 'wolf_1',
+      spell: 'conjure_animals',
+      cell: [3, 2]
+    },
+    'Aria summons Wolf 1 with conjure animals'
+  ],
+  [
+    { type: 'summon_ended', summon: 'wolf_1', reason: 'concentration' },
+    'Wolf 1 vanishes'
+  ],
+  [
     { type: 'encounter_ended', result: 'victory', winner: 'heroes', round: 3 },
     'The fight ends'
   ]

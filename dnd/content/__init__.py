@@ -13,6 +13,7 @@ from dnd.content.schema.common import (
     Skill,
     SpellSchool,
     SpellTargetKind,
+    SummonControl,
     TargetSide,
 )
 from dnd.content.schema.conditions import ConditionDef
@@ -114,6 +115,7 @@ __all__ = [
     "SpellTargetKind",
     "Spellcasting",
     "SubclassDef",
+    "SummonControl",
     "SummonEffect",
     "TargetSide",
     "TriggerDef",

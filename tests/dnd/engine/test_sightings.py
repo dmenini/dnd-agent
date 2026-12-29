@@ -115,9 +115,7 @@ def test_sighting_follows_enemy_until_it_leaves_sight(arena: Arena) -> None:
 
 def _add_summon(state: GameState, source_id: str, summon_id: str, at: tuple[int, int], *, sees: bool = True) -> None:
     source = state.creatures[source_id]
-    info = SummonInfo(
-        owner=source_id, spell="s", control="own_turn", targetable=True, sees=sees, blocks=True, can_attack=True
-    )
+    info = SummonInfo(owner=source_id, control="own_turn", targetable=True, sees=sees, blocks=True)
     state.creatures[summon_id] = source.model_copy(deep=True, update={"id": summon_id, "position": at, "summon": info})
 
 

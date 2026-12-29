@@ -8,7 +8,6 @@ from pydantic import BaseModel, ConfigDict, Field
 from dnd.content import ActionCost, AreaShape, Cell, CreatureType, SpellTargetKind, TargetSide
 
 MAX_WAYPOINTS = 10
-MAX_SUMMON_PATH = 24  # cells; enough for 120 ft of single steps
 
 SimpleType = Literal["dash", "disengage", "dodge", "hide", "stand_up", "end_turn", "decline", "cancel"]
 OptionCost = Literal[ActionCost, "movement"]
@@ -118,7 +117,8 @@ class SummonMoveOption(_Model):
     label: str
     summon: str
     cost: OptionCost = "bonus_action"  # "free" once the owner has commanded a summon this turn
-    cells: list[Cell]  # cells the summon can end its move on
+    reachable: dict[str, int]  # as `MoveOption`, from the summon's own movement
+    tactics: dict[str, CellTactics] = Field(default_factory=dict)
 
 
 class SummonAttackOption(_Model):
@@ -210,7 +210,8 @@ class OpportunityAttackChoice(_Model):
 class SummonMoveChoice(_Model):
     type: Literal["summon_move"] = "summon_move"
     summon: str
-    path: list[Cell] = Field(min_length=1, max_length=MAX_SUMMON_PATH)  # waypoints; the last cell is the destination
+    to: Cell
+    via: list[Cell] = Field(default_factory=list, max_length=MAX_WAYPOINTS)
 
 
 class SummonAttackChoice(_Model):

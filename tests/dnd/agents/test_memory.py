@@ -14,6 +14,8 @@ from dnd.engine.events import (
     Event,
     Moved,
     Pushed,
+    SummonAppeared,
+    SummonEnded,
     Teleported,
     TurnStarted,
 )
@@ -86,6 +88,11 @@ def test_memory_includes_own_plan_note(arena: Arena) -> None:
         (Teleported(actor="wren", from_cell=(1, 1), to=(4, 2)), "Wren teleported to (4,2)"),
         (Teleported(actor="wren", from_cell=(1, 1), to=None), "Wren vanishes"),
         (Teleported(actor="wren", from_cell=None, to=(4, 2)), "Wren appears at (4,2)"),
+        (
+            SummonAppeared(owner="wren", summon="wolf", spell="conjure_animals", cell=(3, 2)),
+            "Wren summoned Wolf at (3,2) with conjure_animals",
+        ),
+        (SummonEnded(summon="wolf", reason="concentration"), "Wolf vanished (concentration)"),
     ],
 )
 def test_describe_event_lines(event: Event, line: str) -> None:

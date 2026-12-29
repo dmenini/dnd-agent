@@ -77,12 +77,10 @@ def turn_options(state: GameState, actor: Creature) -> list[Option]:
 
 
 def summon_options(state: GameState, owner: Creature) -> list[SummonMoveOption | SummonAttackOption]:
-    """Move and attack options of the owner's commanded summons, from each summon's own budget.
+    """Move and attack options of the owner's commanded summons; `owner` must be the current actor.
 
     The first command of a turn costs the owner's bonus action; later commands that turn are free.
     """
-    if state.current_actor.id != owner.id:
-        return []
     if owner.budget.summon_commanded:
         cost: OptionCost = "free"
     elif owner.budget.bonus_actions >= 1:
@@ -93,10 +91,17 @@ def summon_options(state: GameState, owner: Creature) -> list[SummonMoveOption |
     for summon in commanded_summons(state, owner):
         if is_incapacitated(state, summon):
             continue
-        cells = sorted(reachable_for(state, summon), key=lambda cell: (cell[1], cell[0]))
-        if cells:
-            label = f"Move {summon.name} (up to {summon.budget.movement_left_ft} ft)"
-            options.append(SummonMoveOption(label=label, summon=summon.id, cost=cost, cells=cells))
+        reachable = reachable_for(state, summon)
+        if reachable:
+            options.append(
+                SummonMoveOption(
+                    label=f"Move {summon.name} (up to {summon.budget.movement_left_ft} ft)",
+                    summon=summon.id,
+                    cost=cost,
+                    reachable={f"{x},{y}": feet for (x, y), feet in reachable.items()},
+                    tactics=_move_tactics(state, summon, list(reachable)),
+                )
+            )
         options.extend(
             SummonAttackOption(
                 label=f"{summon.name}: {option.label}",

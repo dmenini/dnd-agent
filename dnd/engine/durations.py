@@ -138,7 +138,7 @@ def remove_conditions(
     still_in_effect = set(condition_ids(state, target))
     announced = dict.fromkeys(active.condition for active in removed if active.condition not in still_in_effect)
     events.extend(ConditionRemoved(target=target.id, condition=condition) for condition in announced)
-    # A module-level import would be circular: triggers imports combat, which imports this module.
+    # Module-level imports would be circular: triggers imports combat, and summons imports this module.
     from dnd.engine.summons import vanish  # noqa: PLC0415
     from dnd.engine.triggers import HookContext, fire  # noqa: PLC0415
 
@@ -170,9 +170,7 @@ def remove_conditions(
 def _vanish_reason(summon: Creature, marker: ActiveCondition, reason: ConcentrationReason) -> SummonEndReason:
     if summon.dead:
         return "killed"
-    if reason == "expired":
-        return "expired"
-    return "concentration" if marker.concentration else "dismissed"
+    return "concentration" if marker.concentration and reason != "expired" else "expired"
 
 
 def end_linked_on_death(state: GameState, creature: Creature, events: list[Event]) -> None:

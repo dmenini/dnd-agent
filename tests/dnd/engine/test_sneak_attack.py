@@ -258,12 +258,10 @@ def test_only_a_targetable_summon_counts_as_an_adjacent_ally(
     state = make_game("dagger", ally=True)
     state.creatures["bram"].summon = SummonInfo(
         owner="scout",
-        spell="spiritual_weapon",
         control="commanded",
         targetable=targetable,
         sees=False,
         blocks=False,
-        can_attack=True,
     )
     state, events = _swing(state, "dagger", NORMAL_HIT)
     assert len(_hits(events)) == 1 + int(expected_extra)

@@ -421,7 +421,7 @@ async def test_basic_policy_moves_commanded_summon_toward_foes(summoner: Summone
         state, _ = apply(state, choice)
         choice = await _decide(state)
     assert isinstance(choice, SummonMoveChoice)
-    assert distance_ft(choice.path[-1], wolf_at) < distance_ft(start, wolf_at)
+    assert distance_ft(choice.to, wolf_at) < distance_ft(start, wolf_at)
 
 
 @pytest.mark.asyncio
@@ -440,7 +440,7 @@ async def test_commanded_summon_commands_end_with_the_turn(summoner: Summoner) -
 
 @pytest.mark.asyncio
 async def test_familiar_policy_moves_or_ends_turn_when_it_cannot_attack(summoner: Summoner) -> None:
-    state, _, _, _ = summoner(control="own_turn", can_attack=False)
+    state, _, _, _ = summoner(control="own_turn", monster="familiar_owl")
     summon_id = f"wren.{SPELL_ID}.1"
     state = _after_cast(state)
     state, _ = apply(state, SimpleChoice(type="end_turn"))  # Wren ends; the wolf may come before the familiar

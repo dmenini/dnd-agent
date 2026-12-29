@@ -1,5 +1,4 @@
 from collections.abc import Callable, Mapping, Sequence
-from typing import Literal
 
 import pytest
 
@@ -13,6 +12,7 @@ from dnd.content import (
     MonsterDef,
     PartyDef,
     SpellDef,
+    SummonControl,
     SummonEffect,
     default_content,
 )
@@ -136,7 +136,6 @@ SPELL_ID = "call_pack"
 WREN_SPELL_ATTACK = 5
 WREN_WIS_MOD = 1
 
-Control = Literal["own_turn", "commanded"]
 Summoner = Callable[..., tuple[GameState, Creature, SpellDef, SummonEffect]]
 
 
@@ -145,7 +144,7 @@ def summoner(make_spell: Callable[..., SpellDef], wren_game: Callable[..., GameS
     """A game where Wren knows a summon spell. Returns the state, Wren, the spell and its summon effect."""
 
     def build(
-        control: Control = "own_turn",
+        control: SummonControl = "own_turn",
         count: int = 1,
         target: str = "self",
         concentration: bool = True,

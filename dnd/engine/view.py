@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from dnd.content import Ability, ActionDef, Cell, CreatureType
+from dnd.content import Ability, ActionDef, Cell, CreatureType, SummonControl
 from dnd.engine.choices import PendingChoice
 from dnd.engine.predicates import condition_ids, is_present
 from dnd.engine.profiles import AttackProfile, attack_profiles
@@ -62,7 +62,7 @@ class CreatureView(_Model):
     health: HealthState
     dead: bool
     summon_owner: str | None
-    control: Literal["own_turn", "commanded"] | None
+    control: SummonControl | None
     details: CreatureDetails | None
 
 

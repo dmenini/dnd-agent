@@ -478,3 +478,10 @@ def test_summon_effect_outside_a_spell_is_rejected(content: ContentDB, field: st
     howler = MonsterDef.model_validate({**content.monsters["wolf"].model_dump(), "id": "howler", field: value})
     with pytest.raises(ContentError, match=re.escape(f"monsters.howler: {path}: a summon effect is allowed only")):
         content.extend(monsters={"howler": howler})
+
+
+def test_summon_nested_in_a_save_outcome_is_rejected(content: ContentDB, make_spell: Callable[..., SpellDef]) -> None:
+    nested = {"type": "save", "ability": "dex", "dc": "10", "on_failure": [SUMMON_EFFECT]}
+    spell = make_spell("call_beast", level=1, target={"type": "cell"}, effects=[nested])
+    with pytest.raises(ContentError, match=re.escape("spells.call_beast: effects.0.on_failure.0: a summon effect")):
+        content.extend(spells={"call_beast": spell})

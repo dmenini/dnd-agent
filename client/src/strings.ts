@@ -233,6 +233,9 @@ export const STRINGS = {
       `${name} teleports to ${x},${y}`,
     vanishes: (name: string) => `${name} vanishes`,
     appears: (name: string) => `${name} appears`,
+    summons: (owner: string, summon: string, spell: string) =>
+      `${owner} summons ${summon} with ${spell}`,
+    summonEnds: (name: string) => `${name} vanishes`,
     fightEnds: 'The fight ends'
   }
 } as const;
