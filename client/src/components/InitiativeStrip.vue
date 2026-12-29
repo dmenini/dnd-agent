@@ -33,6 +33,7 @@ defineProps<{ entries: InitiativeEntry[]; round: number }>();
   display: flex;
   align-items: center;
   gap: 6px;
+  white-space: nowrap;
 }
 .round {
   margin-right: 8px;

@@ -485,4 +485,66 @@ onBeforeUnmount(() => {
   padding: 10px 16px 16px;
   border-top: 1px solid var(--line);
 }
+.top :deep(.strip) {
+  min-width: 0;
+  overflow-x: auto;
+}
+.hint {
+  flex-wrap: wrap;
+  gap: 4px 20px;
+}
+
+/* Wide tablets: the header columns and the side panel give up some width. */
+@media (max-width: 1100px) {
+  .brand {
+    width: auto;
+    flex: none;
+  }
+  .top {
+    gap: 16px;
+  }
+  .top :deep(.status) {
+    width: auto;
+    flex: none;
+  }
+  .side {
+    min-width: 260px;
+  }
+}
+
+/* Tablets, upright: the side panel stacks under the map and the body scrolls. */
+@media (max-width: 900px) {
+  .screen {
+    height: 100dvh;
+  }
+  .top {
+    padding: 0 16px;
+  }
+  .body {
+    flex-direction: column;
+    overflow-y: auto;
+  }
+  .table {
+    flex: none;
+    padding: 12px 16px;
+  }
+  .boardwrap {
+    flex: none;
+    height: clamp(320px, 62vw, 620px);
+  }
+  .side {
+    flex: none;
+    min-width: 0;
+    min-height: 480px;
+    border-left: none;
+    border-top: 1px solid var(--line);
+  }
+  /* The actions stay in reach while the map and the sheet scroll. */
+  .compose {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    background: var(--color-side);
+  }
+}
 </style>
