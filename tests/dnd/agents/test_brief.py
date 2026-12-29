@@ -241,3 +241,10 @@ def test_brief_lists_commanded_summon_options(summoner: Summoner) -> None:
         in text
     )
     assert f"- your summon {summon_id} can move (bonus action, once per turn; not a plan step) to one of" in text
+
+
+@pytest.mark.parametrize(("monster_id", "expected"), [("owlbear", True), ("wolf", False)])
+def test_brief_tells_a_multiattack_monster_its_swings(arena: Arena, monster_id: str, expected: bool) -> None:
+    members = [("a", "hero", "character", "aria", (2, 2)), ("b", "foe", "monster", monster_id, (4, 2))]
+    state, _ = arena(ROWS, members, forced_rolls=[1, 20])
+    assert ("Attacks per Attack action: 2" in _brief(state)) is expected

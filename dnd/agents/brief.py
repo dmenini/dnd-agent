@@ -75,6 +75,9 @@ def _you_section(actor: CreatureView, persona: Persona, pending: PendingChoice) 
     lines.append("Attacks:")
     attacks = actor.details.attacks if actor.details is not None else []
     lines.extend(_attack_line(profile) for profile in attacks)
+    swings = actor.details.attacks_per_action if actor.details is not None else 1
+    if swings > 1:
+        lines.append(f"Attacks per Attack action: {swings} (use up to that many attack steps, any listed attack)")
     actions = actor.details.actions if actor.details is not None else []
     if actions:
         lines.append("Abilities:")

@@ -2291,6 +2291,10 @@
           "title": "Attacks",
           "type": "array"
         },
+        "attacks_per_action": {
+          "title": "Attacks Per Action",
+          "type": "integer"
+        },
         "budget": {
           "$ref": "#/$defs/TurnBudget"
         },
@@ -2359,6 +2363,7 @@
         "items",
         "death_saves",
         "attacks",
+        "attacks_per_action",
         "actions",
         "budget",
         "condition_ends",

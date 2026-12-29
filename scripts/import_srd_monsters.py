@@ -22,9 +22,10 @@ ATTACK_START = re.compile(
 )
 REACH = re.compile(r"reach (\d+) ft")
 RANGE = re.compile(r"range (\d+)(?:/(\d+))? ft")
-MULTIATTACK = re.compile(
-    r"^The [\w ]+? makes (one|two|three|four) (?:[A-Z][\w ]*? )?attacks?(?:, using [\w ,]+ in any combination)?\.$"
-)
+SWINGS = r"(one|two|three|four) (?:[A-Z]\w*(?: [A-Z]\w*)* )?attacks?"
+SWING_CLAUSE = re.compile(SWINGS)
+MULTIATTACK = re.compile(rf"^The [\w ]+? makes {SWINGS}(?:(?:,| and) {SWINGS})*(?:, using [\w ,]+ in any combination)?\.$")
+UNSUPPORTED_ACTION_KINDS = ("bonus_actions", "reactions", "legendary_actions")
 SKILL_PREFIX = "skill-"
 SAVE_PREFIX = "saving-throw-"
 
@@ -81,6 +82,10 @@ def convert_monster(raw: dict[str, Any]) -> dict[str, Any]:
     if raw.get("special_abilities"):
         msg = "has special abilities"
         raise Unsupported(msg)
+    for kind in UNSUPPORTED_ACTION_KINDS:
+        if raw.get(kind):
+            msg = f"has {kind.replace('_', ' ')}"
+            raise Unsupported(msg)
     attacks: list[dict[str, Any]] = []
     swings = 1
     for action in raw.get("actions", []):
@@ -89,7 +94,7 @@ def convert_monster(raw: dict[str, Any]) -> dict[str, Any]:
             if found is None:
                 msg = f"Multiattack text: {action['desc'][:60]}"
                 raise Unsupported(msg)
-            swings = NUMBER_WORDS[found.group(1)]
+            swings = sum(NUMBER_WORDS[word] for word in SWING_CLAUSE.findall(action["desc"].split(", using")[0]))
             continue
         parsed = parse_attack(action)
         if parsed is None:

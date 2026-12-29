@@ -116,3 +116,21 @@ def test_main_skips_known_ids_and_reports(tmp_path: Path) -> None:
     text, skipped = main(source, ["test-beast", "other", "web"], skip_ids={"other"})
     assert [monster["id"] for monster in yaml.safe_load(text)] == ["test_beast"]
     assert {skipped_id for skipped_id, _ in skipped} == {"other", "web"}
+
+
+@pytest.mark.parametrize(
+    ("text", "swings"),
+    [
+        ("The bear makes one Bite attack and one Claw attack.", 2),
+        ("The scorpion makes two Claw attacks and one Sting attack.", 3),
+        ("The wyvern makes one Bite attack and one Sting attack.", 2),
+    ],
+)
+def test_multiattack_sums_mixed_clauses(text: str, swings: int) -> None:
+    assert convert_monster(_raw({"name": "Multiattack", "desc": text}, BITE))["attacks_per_action"] == swings
+
+
+@pytest.mark.parametrize("key", ["bonus_actions", "reactions", "legendary_actions"])
+def test_monsters_with_other_action_kinds_are_refused(key: str) -> None:
+    with pytest.raises(Unsupported):
+        convert_monster(_raw(BITE, **{key: [{"name": "Nimble Escape", "desc": "x"}]}))
