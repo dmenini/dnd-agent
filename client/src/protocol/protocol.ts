@@ -242,6 +242,97 @@ export type Choices = (
 export type ContentVersion = string;
 export type Encounter1 = string;
 export type EngineVersion = string;
+export type HeroParty = string | null;
+export type Heroes = Hero[] | null;
+export type DamageTaken = number;
+export type Dead = boolean;
+/**
+ * Worn armor id
+ */
+export type Armor = string | null;
+/**
+ * Class id
+ */
+export type ClassId = string;
+/**
+ * Skills with doubled proficiency; each needs proficiency
+ */
+export type Expertise = (
+  | "acrobatics"
+  | "animal_handling"
+  | "arcana"
+  | "athletics"
+  | "deception"
+  | "history"
+  | "insight"
+  | "intimidation"
+  | "investigation"
+  | "medicine"
+  | "nature"
+  | "perception"
+  | "performance"
+  | "persuasion"
+  | "religion"
+  | "sleight_of_hand"
+  | "stealth"
+  | "survival"
+)[];
+/**
+ * Character id
+ */
+export type Id = string;
+/**
+ * Character level
+ */
+export type Level = number;
+/**
+ * Display name
+ */
+export type Name = string;
+/**
+ * Shield id
+ */
+export type Shield = string | null;
+/**
+ * Skill proficiencies besides the class skills
+ */
+export type Skills = (
+  | "acrobatics"
+  | "animal_handling"
+  | "arcana"
+  | "athletics"
+  | "deception"
+  | "history"
+  | "insight"
+  | "intimidation"
+  | "investigation"
+  | "medicine"
+  | "nature"
+  | "perception"
+  | "performance"
+  | "persuasion"
+  | "religion"
+  | "sleight_of_hand"
+  | "stealth"
+  | "survival"
+)[];
+/**
+ * Walking speed in feet
+ */
+export type SpeedFt = number;
+/**
+ * Known spell ids
+ */
+export type Spells = string[];
+/**
+ * Subclass id
+ */
+export type SubclassId = string | null;
+/**
+ * Weapon ids
+ */
+export type Weapons = string[];
+export type Exhaustion = number;
 export type Seed1 = number;
 export type Type15 = "load";
 export type Debug = boolean;
@@ -295,7 +386,7 @@ export type Cell = [number, number];
 /**
  * Display name of the summon; it stays readable after the summon is gone
  */
-export type Name = string;
+export type Name1 = string;
 export type Owner = string;
 export type Spell1 = string;
 export type Summon2 = string;
@@ -303,7 +394,7 @@ export type Type23 = "summon_appeared";
 /**
  * Display name of the summon; a gone summon is not in the view
  */
-export type Name1 = string;
+export type Name2 = string;
 export type Reason = "expired" | "concentration" | "killed";
 export type Summon3 = string;
 export type Type24 = "summon_ended";
@@ -427,7 +518,7 @@ export type Actor12 = string;
 export type Against = string;
 export type Trigger = "opportunity_attack";
 export type Type36 = "reaction_offered";
-export type Dead = boolean;
+export type Dead1 = boolean;
 export type Target9 = string;
 export type Type37 = "creature_downed";
 export type Actor13 = string;
@@ -515,7 +606,7 @@ export type CreatureType =
   | "ooze"
   | "plant"
   | "undead";
-export type Dead1 = boolean;
+export type Dead2 = boolean;
 export type Ac = number;
 /**
  * Action economy cost
@@ -743,11 +834,11 @@ export type Effects = (
 /**
  * Action id
  */
-export type Id = string;
+export type Id1 = string;
 /**
  * Display name
  */
-export type Name2 = string;
+export type Name3 = string;
 /**
  * Who can be targeted
  */
@@ -867,7 +958,7 @@ export type Type72 = "spell_is_area";
 /**
  * Minimum spell level
  */
-export type Level = number;
+export type Level1 = number;
 /**
  * The spell's own level (not the slot) is at least `level`
  */
@@ -1049,10 +1140,10 @@ export type DamageType2 =
   | "radiant"
   | "slashing"
   | "thunder";
-export type Id1 = string;
+export type Id2 = string;
 export type Kind1 = "melee" | "ranged";
 export type LongRangeFt = number | null;
-export type Name3 = string;
+export type Name4 = string;
 export type NormalRangeFt = number | null;
 export type OnHit = (
   | DamageEffect
@@ -1254,7 +1345,7 @@ export type DamageType3 =
 /**
  * Weapon id
  */
-export type Id2 = string;
+export type Id3 = string;
 /**
  * Melee or ranged
  */
@@ -1266,7 +1357,7 @@ export type LongRangeFt1 = number | null;
 /**
  * Display name
  */
-export type Name4 = string;
+export type Name5 = string;
 /**
  * Normal range in feet
  */
@@ -1304,11 +1395,11 @@ export type Stable = boolean;
 export type Successes1 = number;
 export type Hp = number;
 export type MaxHp = number;
-export type SpeedFt = number;
+export type SpeedFt1 = number;
 export type Health = "unhurt" | "hurt" | "bloodied" | "near_death" | "down";
-export type Id3 = string;
+export type Id4 = string;
 export type Kind3 = "character" | "monster";
-export type Name5 = string;
+export type Name6 = string;
 export type Party = string;
 /**
  * @minItems 2
@@ -1325,7 +1416,7 @@ export type Height = number;
  */
 export type Cell1 = [number, number];
 export type Creature = string;
-export type Name6 = string;
+export type Name7 = string;
 export type Round3 = number;
 export type LastSeen = SightingView[];
 export type Result1 = "victory" | "disengaged";
@@ -1377,8 +1468,8 @@ export type Distinct = boolean;
 export type Effect = "damage" | "heal" | "buff" | "control" | "cure" | "summon" | "other";
 export type Heal = string | null;
 export type Label4 = string;
-export type Level1 = number;
-export type Name7 = string;
+export type Level2 = number;
+export type Name8 = string;
 export type RangeFt1 = number;
 export type School1 = string;
 export type Shape = "cone" | "cube" | "sphere" | "line" | null;
@@ -1391,7 +1482,7 @@ export type Targets3 = string[];
 export type Type90 = "cast";
 export type Cost5 = "action" | "bonus_action" | "reaction" | "free" | "movement";
 export type Label5 = string;
-export type Name8 = string;
+export type Name9 = string;
 export type SculptMax = number;
 export type Slot2 = number | null;
 export type Spell6 = string;
@@ -1659,7 +1750,67 @@ export interface SaveFile {
   content_version: ContentVersion;
   encounter: Encounter1;
   engine_version: EngineVersion;
+  hero_party: HeroParty;
+  heroes: Heroes;
   seed: Seed1;
+}
+/**
+ * A hero and what a fight did to them. Stored as deltas, so a level-up keeps the damage and grows the pools.
+ */
+export interface Hero {
+  damage_taken: DamageTaken;
+  dead: Dead;
+  definition: CharacterDef;
+  exhaustion: Exhaustion;
+  items: Items1;
+  spent: Spent;
+}
+export interface CharacterDef {
+  abilities: Abilities;
+  armor: Armor;
+  choices: Choices1;
+  class_id: ClassId;
+  expertise: Expertise;
+  id: Id;
+  items: Items;
+  level: Level;
+  name: Name;
+  shield: Shield;
+  skills: Skills;
+  speed_ft: SpeedFt;
+  spells: Spells;
+  subclass_id: SubclassId;
+  weapons: Weapons;
+}
+/**
+ * Ability scores (all six)
+ */
+export interface Abilities {
+  [k: string]: number;
+}
+/**
+ * Feature id to chosen option id
+ */
+export interface Choices1 {
+  [k: string]: string;
+}
+/**
+ * Consumable id to count
+ */
+export interface Items {
+  [k: string]: number;
+}
+/**
+ * Consumable id to count; the inventory, not a pool
+ */
+export interface Items1 {
+  [k: string]: number;
+}
+/**
+ * Resource id to amount spent
+ */
+export interface Spent {
+  [k: string]: number;
 }
 /**
  * Switch the game between the party view and the DM view (exact stats, all creatures, all events).
@@ -1714,14 +1865,14 @@ export interface Teleported {
 }
 export interface SummonAppeared {
   cell: Cell;
-  name: Name;
+  name: Name1;
   owner: Owner;
   spell: Spell1;
   summon: Summon2;
   type: Type23;
 }
 export interface SummonEnded {
-  name: Name1;
+  name: Name2;
   reason: Reason;
   summon: Summon3;
   type: Type24;
@@ -1828,7 +1979,7 @@ export interface ReactionOffered {
   type: Type36;
 }
 export interface CreatureDowned {
-  dead: Dead;
+  dead: Dead1;
   target: Target9;
   type: Type37;
 }
@@ -1904,18 +2055,18 @@ export interface CreatureView {
   conditions: Conditions;
   control: Control;
   creature_type: CreatureType;
-  dead: Dead1;
+  dead: Dead2;
   details: CreatureDetails | null;
   health: Health;
-  id: Id3;
+  id: Id4;
   kind: Kind3;
-  name: Name5;
+  name: Name6;
   party: Party;
   position: Position;
   summon_owner: SummonOwner;
 }
 export interface CreatureDetails {
-  abilities: Abilities;
+  abilities: Abilities1;
   ac: Ac;
   actions: Actions;
   attacks: Attacks;
@@ -1924,21 +2075,21 @@ export interface CreatureDetails {
   condition_ends: ConditionEnds;
   death_saves: DeathSaves;
   hp: Hp;
-  items: Items;
+  items: Items2;
   max_hp: MaxHp;
   resources: Resources;
   resources_max: ResourcesMax;
-  speed_ft: SpeedFt;
+  speed_ft: SpeedFt1;
 }
-export interface Abilities {
+export interface Abilities1 {
   [k: string]: number;
 }
 export interface ActionDef {
   cost: Cost;
   description: Description;
   effects: Effects;
-  id: Id;
-  name: Name2;
+  id: Id1;
+  name: Name3;
   target: Target10;
   uses: Uses;
   when: When;
@@ -2060,7 +2211,7 @@ export interface SpellIsArea {
   type: Type72;
 }
 export interface SpellMinLevel {
-  level: Level;
+  level: Level1;
   type: Type73;
 }
 export interface Marked {
@@ -2113,10 +2264,10 @@ export interface AttackProfile {
   damage: Damage1;
   damage_parts: DamageParts;
   damage_type: DamageType2;
-  id: Id1;
+  id: Id2;
   kind: Kind1;
   long_range_ft: LongRangeFt;
-  name: Name3;
+  name: Name4;
   normal_range_ft: NormalRangeFt;
   on_hit: OnHit;
   reach_ft: ReachFt;
@@ -2146,10 +2297,10 @@ export interface WeaponDef {
   category: Category;
   damage: Damage2;
   damage_type: DamageType3;
-  id: Id2;
+  id: Id3;
   kind: Kind2;
   long_range_ft: LongRangeFt1;
-  name: Name4;
+  name: Name5;
   normal_range_ft: NormalRangeFt1;
   properties: Properties;
   versatile_damage: VersatileDamage;
@@ -2192,7 +2343,7 @@ export interface DeathSaves {
   stable: Stable;
   successes: Successes1;
 }
-export interface Items {
+export interface Items2 {
   [k: string]: number;
 }
 export interface Resources {
@@ -2204,7 +2355,7 @@ export interface ResourcesMax {
 export interface SightingView {
   cell: Cell1;
   creature: Creature;
-  name: Name6;
+  name: Name7;
   round: Round3;
 }
 export interface Outcome1 {
@@ -2269,8 +2420,8 @@ export interface CastOption {
   effect: Effect;
   heal: Heal;
   label: Label4;
-  level: Level1;
-  name: Name7;
+  level: Level2;
+  name: Name8;
   range_ft: RangeFt1;
   school: School1;
   shape: Shape;
@@ -2296,7 +2447,7 @@ export interface AimOption {
   cells: Cells;
   cost: Cost5;
   label: Label5;
-  name: Name8;
+  name: Name9;
   sculpt_max: SculptMax;
   slot: Slot2;
   spell: Spell6;

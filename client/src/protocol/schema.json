@@ -1930,6 +1930,205 @@
       "title": "CellTactics",
       "type": "object"
     },
+    "CharacterDef": {
+      "additionalProperties": false,
+      "properties": {
+        "abilities": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "description": "Ability scores (all six)",
+          "propertyNames": {
+            "enum": [
+              "str",
+              "dex",
+              "con",
+              "int",
+              "wis",
+              "cha"
+            ]
+          },
+          "title": "Abilities",
+          "type": "object"
+        },
+        "armor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Worn armor id",
+          "title": "Armor"
+        },
+        "choices": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {},
+          "description": "Feature id to chosen option id",
+          "title": "Choices",
+          "type": "object"
+        },
+        "class_id": {
+          "description": "Class id",
+          "title": "Class Id",
+          "type": "string"
+        },
+        "expertise": {
+          "default": [],
+          "description": "Skills with doubled proficiency; each needs proficiency",
+          "items": {
+            "enum": [
+              "acrobatics",
+              "animal_handling",
+              "arcana",
+              "athletics",
+              "deception",
+              "history",
+              "insight",
+              "intimidation",
+              "investigation",
+              "medicine",
+              "nature",
+              "perception",
+              "performance",
+              "persuasion",
+              "religion",
+              "sleight_of_hand",
+              "stealth",
+              "survival"
+            ],
+            "type": "string"
+          },
+          "title": "Expertise",
+          "type": "array"
+        },
+        "id": {
+          "description": "Character id",
+          "title": "Id",
+          "type": "string"
+        },
+        "items": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "default": {},
+          "description": "Consumable id to count",
+          "title": "Items",
+          "type": "object"
+        },
+        "level": {
+          "description": "Character level",
+          "maximum": 20,
+          "minimum": 1,
+          "title": "Level",
+          "type": "integer"
+        },
+        "name": {
+          "description": "Display name",
+          "title": "Name",
+          "type": "string"
+        },
+        "shield": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Shield id",
+          "title": "Shield"
+        },
+        "skills": {
+          "default": [],
+          "description": "Skill proficiencies besides the class skills",
+          "items": {
+            "enum": [
+              "acrobatics",
+              "animal_handling",
+              "arcana",
+              "athletics",
+              "deception",
+              "history",
+              "insight",
+              "intimidation",
+              "investigation",
+              "medicine",
+              "nature",
+              "perception",
+              "performance",
+              "persuasion",
+              "religion",
+              "sleight_of_hand",
+              "stealth",
+              "survival"
+            ],
+            "type": "string"
+          },
+          "title": "Skills",
+          "type": "array"
+        },
+        "speed_ft": {
+          "default": 30,
+          "description": "Walking speed in feet",
+          "title": "Speed Ft",
+          "type": "integer"
+        },
+        "spells": {
+          "default": [],
+          "description": "Known spell ids",
+          "items": {
+            "type": "string"
+          },
+          "title": "Spells",
+          "type": "array"
+        },
+        "subclass_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Subclass id",
+          "title": "Subclass Id"
+        },
+        "weapons": {
+          "description": "Weapon ids",
+          "items": {
+            "type": "string"
+          },
+          "title": "Weapons",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "class_id",
+        "subclass_id",
+        "level",
+        "abilities",
+        "armor",
+        "shield",
+        "weapons",
+        "items",
+        "choices",
+        "speed_ft",
+        "spells",
+        "skills",
+        "expertise"
+      ],
+      "title": "CharacterDef",
+      "type": "object"
+    },
     "ChatStatus": {
       "additionalProperties": false,
       "description": "Whether a typed line is being resolved. The client blocks `say` while `busy`.",
@@ -3277,6 +3476,58 @@
         "dice"
       ],
       "title": "Healed",
+      "type": "object"
+    },
+    "Hero": {
+      "additionalProperties": false,
+      "description": "A hero and what a fight did to them. Stored as deltas, so a level-up keeps the damage and grows the pools.",
+      "properties": {
+        "damage_taken": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Damage Taken",
+          "type": "integer"
+        },
+        "dead": {
+          "default": false,
+          "title": "Dead",
+          "type": "boolean"
+        },
+        "definition": {
+          "$ref": "#/$defs/CharacterDef"
+        },
+        "exhaustion": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Exhaustion",
+          "type": "integer"
+        },
+        "items": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "description": "Consumable id to count; the inventory, not a pool",
+          "title": "Items",
+          "type": "object"
+        },
+        "spent": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "description": "Resource id to amount spent",
+          "title": "Spent",
+          "type": "object"
+        }
+      },
+      "required": [
+        "definition",
+        "damage_taken",
+        "spent",
+        "items",
+        "exhaustion",
+        "dead"
+      ],
+      "title": "Hero",
       "type": "object"
     },
     "InitiativeEntry": {
@@ -5244,6 +5495,33 @@
           "title": "Engine Version",
           "type": "string"
         },
+        "hero_party": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Hero Party"
+        },
+        "heroes": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/Hero"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Heroes"
+        },
         "seed": {
           "title": "Seed",
           "type": "integer"
@@ -5254,7 +5532,9 @@
         "content_version",
         "encounter",
         "seed",
-        "choices"
+        "choices",
+        "heroes",
+        "hero_party"
       ],
       "title": "SaveFile",
       "type": "object"

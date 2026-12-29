@@ -80,6 +80,8 @@ def new_game(
         pending=None,
         disengage_after_rounds=encounter_def.disengage_after_rounds,
         summon_defs=_summon_defs(content, creatures.values()),
+        heroes=None if heroes is None else list(heroes),
+        hero_party=hero_party if heroes is not None else None,
     )
     # Rebuild from plain data once per game: deep copies share content defs, so this keeps a game from sharing them
     # with the content.
