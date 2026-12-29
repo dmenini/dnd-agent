@@ -30,7 +30,7 @@ async def test_two_fights_with_one_campaign(content: ContentDB) -> None:
     first = await _play(content, campaign, FIRST_SEED)
     assert first.outcome is not None
     assert load_game(save_game(first), content).model_dump() == first.model_dump()
-    settlement = settle_fight(campaign, first)
+    settlement = settle_fight(campaign, first, content=content)
     assert not settlement.restart
     carried = settlement.campaign
     assert any(hero.damage_taken or hero.spent for hero in carried.heroes)

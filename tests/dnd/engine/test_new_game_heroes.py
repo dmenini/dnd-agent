@@ -76,8 +76,7 @@ def _kwargs(content: ContentDB, *ids: str, **update: Any) -> dict[str, Any]:
     [
         (("aria", "bram", "wren"), {}, {}, "more heroes than start cells"),
         (("aria",), {}, {"definition": "clash"}, "hero id clashes with a member id"),
-        (("aria",), {}, {"damage_taken": 999}, "hero is dead or at 0 HP"),
-        (("aria",), {}, {"dead": True}, "hero is dead or at 0 HP"),
+        (("aria",), {}, {"damage_taken": 999}, "hero is at 0 HP"),
         (("aria",), {"hero_party": "nobody"}, {}, "unknown hero_party"),
         (("aria",), {"hero_party": None}, {}, "hero_party is required with heroes"),
         (("aria",), {}, {"definition": "weapon"}, "unknown weapon 'no_such_weapon'"),
@@ -100,6 +99,11 @@ def _aria(content: ContentDB, **changes: Any) -> Hero:
     return Hero.fresh(content.characters["aria"]).model_copy(update=changes)
 
 
+def test_new_game_rejects_hero_party_without_heroes(content: ContentDB) -> None:
+    with pytest.raises(ValueError, match="hero_party needs heroes"):
+        new_game(content, ENCOUNTER, SEED, hero_party=HERO_PARTY)
+
+
 def test_new_game_rejects_no_heroes(content: ContentDB) -> None:
     with pytest.raises(ValueError, match="no heroes"):
         new_game(content, ENCOUNTER, SEED, heroes=[], hero_party=HERO_PARTY)
@@ -112,7 +116,7 @@ def test_new_game_rejects_duplicate_hero_ids(content: ContentDB) -> None:
 
 @pytest.mark.parametrize(
     ("items", "message"),
-    [({"no_such_item": 1}, "unknown consumable 'no_such_item'"), ({"potion_of_healing": -1}, "negative count")],
+    [({"no_such_item": 1}, "unknown consumable 'no_such_item'")],
 )
 def test_new_game_rejects_bad_items(content: ContentDB, items: dict[str, int], message: str) -> None:
     hero = Hero.model_construct(**{**_aria(content).__dict__, "items": items})

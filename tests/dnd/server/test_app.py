@@ -307,7 +307,7 @@ def test_say_over_socket_resolves_typed_text_into_the_choice(client: TestClient)
 
 @pytest.mark.parametrize(
     "hero_changes",
-    [{"dead": True}, {"damage_taken": 999}, {"items": {"no_such_item": 1}}],
+    [{"damage_taken": 999}, {"items": {"no_such_item": 1}}],
 )
 def test_a_save_with_bad_heroes_is_incompatible_not_a_crash(client: TestClient, hero_changes: dict[str, Any]) -> None:
     content = default_content()

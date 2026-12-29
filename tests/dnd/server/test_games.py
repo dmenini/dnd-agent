@@ -13,6 +13,8 @@ from dnd.content import ContentDB
 from dnd.engine import apply, new_game, party_events, party_view, preview_move, replay
 from dnd.engine.choices import AttackChoice, CastChoice, Choice, MoveChoice, MoveOption, PendingChoice, SimpleChoice
 from dnd.engine.events import AttackRolled, DamageDealt, Event
+from dnd.engine.heroes import Hero
+from dnd.engine.saves import ENGINE_VERSION, SaveFile
 from dnd.engine.state import GameState
 from dnd.engine.view import PartyView
 from dnd.server.games import HERO_PARTY, Game, GameError, GameRegistry, NpcFactory, NpcHooks, basic_npcs, llm_npcs
@@ -1147,3 +1149,35 @@ async def test_registry_rebuilds_npc_ids_for_summons(
     state.creatures[foe_summon.id] = foe_summon
     assert isinstance(basic_npcs(state, content, _NO_HOOKS)[foe_summon.id], BasicPolicy)
     assert isinstance(game._controller_for(state, foe_summon), BasicPolicy)
+
+
+def _hero_save(content: ContentDB, **hero_changes: object) -> SaveFile:
+    hero = Hero.fresh(content.characters["aria"]).model_copy(update=hero_changes)
+    return SaveFile(
+        engine_version=ENGINE_VERSION,
+        content_version=content.version,
+        encounter="wolf_ambush",
+        seed=SEED,
+        choices=[],
+        heroes=[hero],
+        hero_party=HERO_PARTY,
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("hero_changes", [{"damage_taken": 999}, {"items": {"no_such_item": 1}}])
+async def test_load_save_with_unfit_hero_is_incompatible(
+    make_registry: RegistryMaker, content: ContentDB, hero_changes: dict[str, object]
+) -> None:
+    with pytest.raises(GameError) as error:
+        make_registry().load(_hero_save(content, **hero_changes))
+    assert error.value.code == "incompatible_save"
+
+
+@pytest.mark.asyncio
+async def test_load_does_not_map_a_value_error_from_replay(
+    make_registry: RegistryMaker, content: ContentDB, mocker: MockerFixture
+) -> None:
+    mocker.patch("dnd.server.games.replay", side_effect=ValueError("boom"))
+    with pytest.raises(ValueError, match="boom"):
+        make_registry().load(_hero_save(content))

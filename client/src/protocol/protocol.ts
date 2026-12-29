@@ -245,7 +245,6 @@ export type EngineVersion = string;
 export type HeroParty = string | null;
 export type Heroes = Hero[] | null;
 export type DamageTaken = number;
-export type Dead = boolean;
 /**
  * Worn armor id
  */
@@ -518,7 +517,7 @@ export type Actor12 = string;
 export type Against = string;
 export type Trigger = "opportunity_attack";
 export type Type36 = "reaction_offered";
-export type Dead1 = boolean;
+export type Dead = boolean;
 export type Target9 = string;
 export type Type37 = "creature_downed";
 export type Actor13 = string;
@@ -606,7 +605,7 @@ export type CreatureType =
   | "ooze"
   | "plant"
   | "undead";
-export type Dead2 = boolean;
+export type Dead1 = boolean;
 export type Ac = number;
 /**
  * Action economy cost
@@ -1759,7 +1758,6 @@ export interface SaveFile {
  */
 export interface Hero {
   damage_taken: DamageTaken;
-  dead: Dead;
   definition: CharacterDef;
   exhaustion: Exhaustion;
   items: Items1;
@@ -1979,7 +1977,7 @@ export interface ReactionOffered {
   type: Type36;
 }
 export interface CreatureDowned {
-  dead: Dead1;
+  dead: Dead;
   target: Target9;
   type: Type37;
 }
@@ -2055,7 +2053,7 @@ export interface CreatureView {
   conditions: Conditions;
   control: Control;
   creature_type: CreatureType;
-  dead: Dead2;
+  dead: Dead1;
   details: CreatureDetails | null;
   health: Health;
   id: Id4;

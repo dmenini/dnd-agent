@@ -17,10 +17,10 @@ def test_campaign_rejects_duplicate_hero_ids(content: ContentDB) -> None:
 
 
 def test_hero_fresh_copies_items(content: ContentDB) -> None:
-    definition = content.characters["aria"].model_copy(update={"items": {"healing_potion": 1}})
+    definition = content.characters["aria"].model_copy(update={"items": {"potion_of_healing": 1}})
     hero = Hero.fresh(definition)
-    definition.items["healing_potion"] = 5
-    assert hero.items == {"healing_potion": 1}
+    definition.items["potion_of_healing"] = 5
+    assert hero.items == {"potion_of_healing": 1}
 
 
 def test_replace_returns_new_campaign(content: ContentDB) -> None:

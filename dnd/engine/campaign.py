@@ -21,7 +21,7 @@ class FightSettlement(BaseModel):
     restart: bool
 
 
-def settle_fight(campaign: Campaign, state: GameState) -> FightSettlement:
+def settle_fight(campaign: Campaign, state: GameState, *, content: ContentDB) -> FightSettlement:
     """Take the result of a finished fight back into the campaign.
 
     Only HP, resources, items and exhaustion carry over. Conditions, concentration, summons and positions do not.
@@ -36,6 +36,7 @@ def settle_fight(campaign: Campaign, state: GameState) -> FightSettlement:
         raise ValueError(msg)
     if outcome.result != "disengaged" and outcome.winner != state.hero_party:
         return FightSettlement(campaign=campaign, restart=True)
+    _check_heroes(campaign, content)
     settled = campaign
     for hero in state.heroes or ():
         hero_id = hero.definition.id
@@ -44,6 +45,13 @@ def settle_fight(campaign: Campaign, state: GameState) -> FightSettlement:
             raise ValueError(msg)
         settled = settled.replace(_settle_hero(campaign.hero(hero_id), state.creatures[hero_id]))
     return FightSettlement(campaign=settled, restart=False)
+
+
+def _check_heroes(campaign: Campaign, content: ContentDB) -> None:
+    problems = [problem for hero in campaign.heroes for problem in content.character_problems(hero.definition)]
+    if problems:
+        msg = "invalid hero: " + "; ".join(problems)
+        raise ValueError(msg)
 
 
 def _settle_hero(hero: Hero, creature: Creature) -> Hero:
@@ -63,20 +71,16 @@ def _settle_hero(hero: Hero, creature: Creature) -> Hero:
             "spent": spent,
             "items": dict(creature.items),
             "exhaustion": exhaustion,
-            "dead": False,
         }
     )
 
 
 def heal_hero(campaign: Campaign, hero_id: str, amount: int) -> Campaign:
-    """Lower the damage a hero has taken. A dead hero cannot be healed."""
+    """Lower the damage a hero has taken."""
     if amount < 0:
         msg = f"cannot heal a negative amount ({amount})"
         raise ValueError(msg)
     hero = campaign.hero(hero_id)
-    if hero.dead:
-        msg = f"hero '{hero_id}' is dead"
-        raise ValueError(msg)
     return campaign.replace(hero.model_copy(update={"damage_taken": max(0, hero.damage_taken - amount)}))
 
 
@@ -85,13 +89,11 @@ def rest(campaign: Campaign, content: ContentDB, kind: Literal["short", "long"])
 
     A short rest refills only the resources with a short-rest recharge. It does not heal until hit dice exist.
     """
+    _check_heroes(campaign, content)
     rested = campaign
     for hero in campaign.heroes:
-        if hero.definition.class_id not in content.classes:
-            msg = f"hero '{hero.definition.id}' has unknown class '{hero.definition.class_id}'"
-            raise ValueError(msg)
         if kind == "long":
-            update = {"damage_taken": 0, "spent": {}, "exhaustion": max(0, hero.exhaustion - 1), "dead": False}
+            update = {"damage_taken": 0, "spent": {}, "exhaustion": max(0, hero.exhaustion - 1)}
         else:
             recharge = resource_recharge(content, hero.definition)
             update = {"spent": {key: amount for key, amount in hero.spent.items() if recharge.get(key) != "short_rest"}}

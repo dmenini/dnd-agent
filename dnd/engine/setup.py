@@ -37,8 +37,9 @@ def new_game(
     hero_party: str | None = None,
 ) -> tuple[GameState, list[Event]]:
     encounter_def = content.encounters[encounter] if isinstance(encounter, str) else encounter
+    check_heroes(content, encounter_def, heroes, hero_party)
     if heroes is not None:
-        encounter_def = _with_heroes(content, encounter_def, heroes, hero_party)
+        encounter_def = _with_heroes(encounter_def, heroes, hero_party)
     dice = Dice(seed=seed, forced=list(forced_rolls))
     monster_names = [
         content.monsters[member.ref].name
@@ -101,15 +102,19 @@ def _summon_defs(content: ContentDB, creatures: Iterable[Creature]) -> dict[str,
     return {monster_id: content.monsters[monster_id] for monster_id in sorted(monster_ids)}
 
 
-def _with_heroes(
-    content: ContentDB, encounter: EncounterDef, heroes: Sequence[Hero], hero_party: str | None
-) -> EncounterDef:
-    """Return the encounter with the members of `hero_party` replaced by the heroes, on the original start cells."""
+def check_heroes(
+    content: ContentDB, encounter: EncounterDef, heroes: Sequence[Hero] | None, hero_party: str | None
+) -> None:
+    """Raise ValueError when the heroes cannot start the encounter in `hero_party`. `new_game` runs this first."""
+    if heroes is None:
+        if hero_party is not None:
+            msg = "hero_party needs heroes"
+            raise ValueError(msg)
+        return
     if hero_party is None:
         msg = "hero_party is required with heroes"
         raise ValueError(msg)
-    party_ids = [party.id for party in encounter.parties]
-    if hero_party not in party_ids:
+    if hero_party not in [party.id for party in encounter.parties]:
         msg = f"unknown hero_party '{hero_party}'"
         raise ValueError(msg)
     other_ids = {member.id for party in encounter.parties if party.id != hero_party for member in party.members}
@@ -120,6 +125,14 @@ def _with_heroes(
     if not heroes:
         msg = "no heroes"
         raise ValueError(msg)
+    _check_hero_models(content, heroes, other_ids)
+    for hero, at in zip(heroes, start_cells, strict=False):
+        if build_hero(content, hero, hero_party, at).hp <= 0:
+            msg = f"hero is at 0 HP: '{hero.definition.id}'"
+            raise ValueError(msg)
+
+
+def _check_hero_models(content: ContentDB, heroes: Sequence[Hero], other_ids: set[str]) -> None:
     problems: list[str] = []
     seen_ids: set[str] = set()
     for hero in heroes:
@@ -136,6 +149,11 @@ def _with_heroes(
     if problems:
         msg = "invalid hero: " + "; ".join(problems)
         raise ValueError(msg)
+
+
+def _with_heroes(encounter: EncounterDef, heroes: Sequence[Hero], hero_party: str | None) -> EncounterDef:
+    """Return the encounter with the members of `hero_party` replaced by the heroes, on the original start cells."""
+    start_cells = [member.at for party in encounter.parties if party.id == hero_party for member in party.members]
     members = [
         MemberDef(id=hero.definition.id, kind="character", ref=hero.definition.id, at=at)
         for hero, at in zip(heroes, start_cells, strict=False)
@@ -149,21 +167,13 @@ def _with_heroes(
 
 def _item_problems(content: ContentDB, hero: Hero) -> list[str]:
     prefix = f"hero {hero.definition.id}: items"
-    problems = [
-        f"{prefix}: unknown consumable '{item_id}'" for item_id in hero.items if item_id not in content.consumables
-    ]
-    problems.extend(f"{prefix}: negative count for '{item_id}'" for item_id, count in hero.items.items() if count < 0)
-    return problems
+    return [f"{prefix}: unknown consumable '{item_id}'" for item_id in hero.items if item_id not in content.consumables]
 
 
 def _build_creature(content: ContentDB, member: MemberDef, party_id: str, hero: Hero | None = None) -> Creature:
     if member.kind == "character":
         if hero is not None:
-            creature = build_hero(content, hero, party_id, member.at)
-            if creature.hp <= 0:
-                msg = f"hero is dead or at 0 HP: '{hero.definition.id}'"
-                raise ValueError(msg)
-            return creature
+            return build_hero(content, hero, party_id, member.at)
         return build_character(content, content.characters[member.ref], member.id, party_id, member.at)
     return build_monster(content.monsters[member.ref], member, party_id)
 
@@ -217,7 +227,7 @@ def build_hero(content: ContentDB, hero: Hero, party_id: str, at: Cell) -> Creat
     conditions = [
         ActiveCondition(condition="exhaustion", source=f"campaign_{level}") for level in range(1, hero.exhaustion + 1)
     ]
-    hp = 0 if hero.dead else max(0, creature.max_hp - hero.damage_taken)
+    hp = max(0, creature.max_hp - hero.damage_taken)
     return creature.model_copy(
         update={"hp": hp, "resources": resources, "items": dict(hero.items), "conditions": conditions}
     )

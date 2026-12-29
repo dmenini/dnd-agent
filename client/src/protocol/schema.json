@@ -3488,11 +3488,6 @@
           "title": "Damage Taken",
           "type": "integer"
         },
-        "dead": {
-          "default": false,
-          "title": "Dead",
-          "type": "boolean"
-        },
         "definition": {
           "$ref": "#/$defs/CharacterDef"
         },
@@ -3526,8 +3521,7 @@
         "damage_taken",
         "spent",
         "items",
-        "exhaustion",
-        "dead"
+        "exhaustion"
       ],
       "title": "Hero",
       "type": "object"

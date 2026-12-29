@@ -1,4 +1,5 @@
 from collections.abc import Mapping
+from typing import Literal
 
 import pytest
 
@@ -43,14 +44,14 @@ def test_settle_requires_outcome(content: ContentDB) -> None:
     campaign = _campaign(content)
     state, _ = new_game(content, ENCOUNTER, SEED, heroes=campaign.heroes, hero_party=HERO_PARTY)
     with pytest.raises(ValueError, match="the fight is not over"):
-        settle_fight(campaign, state)
+        settle_fight(campaign, state, content=content)
 
 
 def test_settle_requires_a_campaign_fight(content: ContentDB) -> None:
     state, _ = new_game(content, ENCOUNTER, SEED)
     ended = state.model_copy(update={"outcome": Outcome(winner=HERO_PARTY, round=1)})
     with pytest.raises(ValueError, match="did not start from campaign heroes"):
-        settle_fight(_campaign(content), ended)
+        settle_fight(_campaign(content), ended, content=content)
 
 
 def test_win_carries_hp_spent_items(content: ContentDB) -> None:
@@ -65,7 +66,7 @@ def test_win_carries_hp_spent_items(content: ContentDB) -> None:
         },
         "wren": {"resources": {**wren.resources, "spell_slot_1": wren.resources["spell_slot_1"] - 2}},
     }
-    settlement = settle_fight(campaign, _fight(content, campaign, changes))
+    settlement = settle_fight(campaign, _fight(content, campaign, changes), content=content)
     assert not settlement.restart
     assert settlement.campaign.hero("aria").damage_taken == 7
     assert settlement.campaign.hero("aria").spent == {"second_wind": 1}
@@ -80,22 +81,21 @@ def test_dead_hero_returns_at_one_hp(content: ContentDB) -> None:
         new_game(content, ENCOUNTER, SEED, heroes=campaign.heroes, hero_party=HERO_PARTY)[0].creatures["aria"].max_hp
     )
     state = _fight(content, campaign, {"aria": {"hp": 0, "dead": True}})
-    hero = settle_fight(campaign, state).campaign.hero("aria")
-    assert (hero.damage_taken, hero.dead) == (max_hp - 1, False)
+    hero = settle_fight(campaign, state, content=content).campaign.hero("aria")
+    assert hero.damage_taken == max_hp - 1
 
 
 def test_hero_at_zero_hp_is_stabilized_at_zero(content: ContentDB) -> None:
     campaign = _campaign(content)
     state = _fight(content, campaign, {"aria": {"hp": 0}})
-    hero = settle_fight(campaign, state).campaign.hero("aria")
+    hero = settle_fight(campaign, state, content=content).campaign.hero("aria")
     assert hero.damage_taken == state.creatures["aria"].max_hp
-    assert not hero.dead
 
 
 def test_defeat_restarts_with_unchanged_campaign(content: ContentDB) -> None:
     campaign = _campaign(content)
     state = _fight(content, campaign, {"aria": {"hp": 0}}, winner="raiders")
-    settlement = settle_fight(campaign, state)
+    settlement = settle_fight(campaign, state, content=content)
     assert settlement.restart
     assert settlement.campaign == campaign
 
@@ -103,7 +103,7 @@ def test_defeat_restarts_with_unchanged_campaign(content: ContentDB) -> None:
 def test_disengaged_counts_as_survival(content: ContentDB) -> None:
     campaign = _campaign(content)
     state = _fight(content, campaign, {"aria": {"hp": 1}}, result="disengaged", winner=None)
-    settlement = settle_fight(campaign, state)
+    settlement = settle_fight(campaign, state, content=content)
     assert not settlement.restart
     assert settlement.campaign.hero("aria").damage_taken == state.creatures["aria"].max_hp - 1
 
@@ -115,6 +115,10 @@ def test_conditions_concentration_and_summons_do_not_carry(content: ContentDB) -
     summon = aria.model_copy(
         update={
             "id": "familiar",
+            "hp": 1,
+            "resources": dict.fromkeys(aria.resources, 0),
+            "items": {},
+            "conditions": [ActiveCondition(condition="exhaustion", source="familiar")],
             "summon": SummonInfo(owner="aria", control="own_turn", targetable=True, sees=True, blocks=False),
         }
     )
@@ -124,9 +128,13 @@ def test_conditions_concentration_and_summons_do_not_carry(content: ContentDB) -
             "concentration": Concentration(spell="bless"),
         }
     }
-    settlement = settle_fight(campaign, _fight(content, campaign, changes, extra={"familiar": summon}))
-    assert settlement.campaign.hero("aria") == campaign.hero("aria")
-    assert [hero.definition.id for hero in settlement.campaign.heroes] == list(HERO_IDS)
+    fight = _fight(content, campaign, changes, extra={"familiar": summon})
+    assert "familiar" in fight.creatures
+    settled = settle_fight(campaign, fight, content=content).campaign
+    assert [hero.definition.id for hero in settled.heroes] == list(HERO_IDS)
+    assert settled.hero("aria") == campaign.hero("aria")
+    assert settled.hero("aria").exhaustion == 0
+    assert settled.hero("aria").spent == {}
 
 
 @pytest.mark.parametrize("levels", [1, 2])
@@ -135,7 +143,7 @@ def test_exhaustion_carries(content: ContentDB, levels: int) -> None:
     conditions = [ActiveCondition(condition="exhaustion", source=f"s{level}") for level in range(levels)]
     conditions.append(ActiveCondition(condition="hidden", source="aria", stealth_dc=12))
     state = _fight(content, campaign, {"aria": {"conditions": conditions}})
-    assert settle_fight(campaign, state).campaign.hero("aria").exhaustion == levels
+    assert settle_fight(campaign, state, content=content).campaign.hero("aria").exhaustion == levels
 
 
 def test_resource_recharge_kinds(content: ContentDB) -> None:
@@ -151,12 +159,6 @@ def test_heal_hero_floors_at_zero(content: ContentDB) -> None:
     assert heal_hero(hurt, "aria", 3).hero("aria").damage_taken == 2
     assert heal_hero(hurt, "aria", 50).hero("aria").damage_taken == 0
     assert hurt.hero("aria").damage_taken == 5
-
-
-def test_heal_dead_hero_raises(content: ContentDB) -> None:
-    dead = _campaign(content).replace(Hero.fresh(content.characters["aria"]).model_copy(update={"dead": True}))
-    with pytest.raises(ValueError, match="dead"):
-        heal_hero(dead, "aria", 3)
 
 
 def _worn(content: ContentDB) -> Campaign:
@@ -187,7 +189,7 @@ def test_settle_only_the_heroes_that_fought(content: ContentDB) -> None:
     campaign = campaign.replace(bram)
     fighting = Campaign(heroes=(campaign.hero("aria"), campaign.hero("wren")))
     state = _fight(content, fighting, {"aria": {"hp": 1}})
-    settled = settle_fight(campaign, state).campaign
+    settled = settle_fight(campaign, state, content=content).campaign
     assert settled.hero("bram") == bram
     assert settled.hero("aria").damage_taken == state.creatures["aria"].max_hp - 1
     assert [hero.definition.id for hero in settled.heroes] == ["aria", "wren", "bram"]
@@ -198,7 +200,7 @@ def test_settle_raises_when_a_fought_hero_is_not_in_the_campaign(content: Conten
     state = _fight(content, campaign)
     other = Campaign(heroes=(Hero.fresh(content.characters["aria"]), Hero.fresh(content.characters["bram"])))
     with pytest.raises(ValueError, match="wren"):
-        settle_fight(other, state)
+        settle_fight(other, state, content=content)
 
 
 def test_negative_heal_raises(content: ContentDB) -> None:
@@ -206,11 +208,30 @@ def test_negative_heal_raises(content: ContentDB) -> None:
         heal_hero(_campaign(content), "aria", -1)
 
 
-def test_rest_with_unknown_class_raises_value_error(content: ContentDB) -> None:
-    definition = content.characters["aria"].model_copy(update={"class_id": "no_such_class"})
+@pytest.mark.parametrize("field", ["class_id", "subclass_id"])
+@pytest.mark.parametrize("kind", ["short", "long"])
+def test_rest_with_unknown_content_raises_value_error(
+    content: ContentDB, field: str, kind: Literal["short", "long"]
+) -> None:
+    definition = content.characters["aria"].model_copy(update={field: "nope"})
     campaign = Campaign(heroes=(Hero.fresh(definition),))
-    with pytest.raises(ValueError, match="unknown class 'no_such_class'"):
-        rest(campaign, content, "short")
+    with pytest.raises(ValueError, match=r"invalid hero.*'nope'"):
+        rest(campaign, content, kind)
+
+
+def test_settle_with_unknown_content_raises_value_error(content: ContentDB) -> None:
+    campaign = _campaign(content)
+    state = _fight(content, campaign)
+    broken = Campaign(
+        heroes=(
+            campaign.heroes[0].model_copy(
+                update={"definition": content.characters["aria"].model_copy(update={"subclass_id": "nope"})}
+            ),
+            campaign.heroes[1],
+        )
+    )
+    with pytest.raises(ValueError, match="invalid hero"):
+        settle_fight(broken, state, content=content)
 
 
 def test_exhaustion_settles_back_and_a_fight_gain_adds_one(content: ContentDB) -> None:
@@ -222,7 +243,7 @@ def test_exhaustion_settles_back_and_a_fight_gain_adds_one(content: ContentDB) -
         ("exhaustion", "campaign_1"),
         ("exhaustion", "campaign_2"),
     ]
-    assert settle_fight(campaign, state).campaign.hero("aria").exhaustion == 2
+    assert settle_fight(campaign, state, content=content).campaign.hero("aria").exhaustion == 2
     gained = [*carried, ActiveCondition(condition="exhaustion", source="frenzy")]
     state = _fight(content, campaign, {"aria": {"conditions": gained}})
-    assert settle_fight(campaign, state).campaign.hero("aria").exhaustion == 3
+    assert settle_fight(campaign, state, content=content).campaign.hero("aria").exhaustion == 3

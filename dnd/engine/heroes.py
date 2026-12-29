@@ -21,7 +21,6 @@ class Hero(BaseModel):
     spent: dict[str, Count] = Field(default_factory=dict, description="Resource id to amount spent")
     items: dict[str, Count] = Field(description="Consumable id to count; the inventory, not a pool")
     exhaustion: int = Field(default=0, ge=0)
-    dead: bool = False
 
     @classmethod
     def fresh(cls, definition: CharacterDef) -> Self:
