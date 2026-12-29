@@ -35,7 +35,19 @@ class:
       name: Reckless Attack
       description: When you make your first attack on your turn, you can decide to attack recklessly. You have advantage on Strength melee attack rolls during this turn, but attack rolls against you have advantage until your next turn.
       level: 2
-      reckless_attack: reckless
+      actions:
+        - id: reckless_attack
+          name: Reckless Attack
+          description: Attack recklessly this turn. Strength melee attacks have advantage, and attacks against you have advantage until your next turn.
+          cost: free
+          target: self
+          when:
+            type: all
+            of:
+              - {type: first_attack_of_turn}
+              - {type: not, of: {type: self_has_condition, condition: reckless}}
+          effects:
+            - {type: apply_condition, condition: reckless, until: {type: turn, boundary: start, of: caster}}
     - id: danger_sense
       name: Danger Sense
       description: You have advantage on Dexterity saving throws against effects that you can see, such as traps and spells. You do not gain this benefit while incapacitated.

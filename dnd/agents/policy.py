@@ -25,6 +25,7 @@ from dnd.engine.geometry import distance_ft
 from dnd.engine.view import CreatureView, PartyView
 
 MIN_BLESSED = 2  # allies a buff must reach to be worth a concentration
+RECKLESS_ACTION = "reckless_attack"  # offered only before the first attack of the turn
 RAGE_ACTION = "rage"  # the plain rage; Frenzied Rage costs a level of exhaustion, so the policy never picks it
 DEFAULT_REACH_FT = 5
 
@@ -44,6 +45,7 @@ class BasicPolicy:
         attacks = [option for option in pending.options if isinstance(option, AttackOption)]
         prepared = (
             self._rage(pending, actor, enemies)
+            or self._reckless(pending, actor, enemies, attacks)
             or self._cast(view, pending, actor, enemies)
             or self._hide(pending, enemies, attacks)
         )
@@ -72,7 +74,6 @@ class BasicPolicy:
                 attack=option.attack,
                 target=target.id,
                 bonus=option.cost == "bonus_action",
-                reckless=option.reckless and self._healthy(actor),
             )
 
         move = next((option for option in pending.options if isinstance(option, MoveOption)), None)
@@ -97,6 +98,21 @@ class BasicPolicy:
         if any(enemy_ids & set(option.targets) for option in attacks):
             return None
         return simple_choice_for(offered[0])
+
+    @classmethod
+    def _reckless(
+        cls, pending: PendingChoice, actor: CreatureView, enemies: list[CreatureView], attacks: list[AttackOption]
+    ) -> Choice | None:
+        """Attack recklessly above half hit points, when an attack can reach an enemy."""
+        option = next(
+            (item for item in pending.options if isinstance(item, UseOption) and item.action == RECKLESS_ACTION), None
+        )
+        if option is None or not option.targets or not cls._healthy(actor):
+            return None
+        enemy_ids = {enemy.id for enemy in enemies}
+        if not any(enemy_ids & set(attack.targets) for attack in attacks):
+            return None
+        return UseChoice(action=RECKLESS_ACTION, target=option.targets[0])
 
     @staticmethod
     def _healthy(actor: CreatureView) -> bool:

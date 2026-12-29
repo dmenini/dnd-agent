@@ -8,7 +8,7 @@ from pydantic import ValidationError
 from dnd.agents import BasicPolicy, Controller, NpcController, Persona, PlannerError, PlanReport, TurnPlan
 from dnd.agents.candidates import candidate_cells
 from dnd.agents.npc import _match
-from dnd.agents.plan import AttackStep, CastStep, EndTurnStep, MoveStep, SimpleStep
+from dnd.agents.plan import AttackStep, CastStep, EndTurnStep, MoveStep, SimpleStep, UseStep
 from dnd.content import Cell, ContentDB
 from dnd.engine import apply, load_game, new_game, party_view, save_game
 from dnd.engine.choices import (
@@ -23,6 +23,8 @@ from dnd.engine.choices import (
     PendingChoice,
     SimpleChoice,
     SimpleOption,
+    UseChoice,
+    UseOption,
 )
 from dnd.engine.events import DamageDealt, Event
 from dnd.engine.options import turn_options
@@ -463,21 +465,24 @@ def test_npc_passes_the_cure_condition(arena: Arena, condition: str | None, expe
 
 
 @pytest.mark.parametrize(
-    ("planned", "allowed", "cost", "expected"),
+    ("cost", "expected"),
     [
-        (True, True, "action", AttackChoice(attack="axe", target="wolf", reckless=True)),
-        (True, False, "action", AttackChoice(attack="axe", target="wolf", reckless=False)),
-        (False, True, "action", AttackChoice(attack="axe", target="wolf", reckless=False)),
-        (False, False, "bonus_action", AttackChoice(attack="axe", target="wolf", bonus=True)),
+        ("action", AttackChoice(attack="axe", target="wolf")),
+        ("bonus_action", AttackChoice(attack="axe", target="wolf", bonus=True)),
     ],
 )
-def test_attack_step_sets_reckless_and_bonus_from_the_option(
-    planned: bool, allowed: bool, cost: OptionCost, expected: AttackChoice
-) -> None:
-    option = AttackOption(label="Axe", cost=cost, attack="axe", targets=["wolf"], reckless=allowed)
+def test_attack_step_takes_the_bonus_flag_from_the_option(cost: OptionCost, expected: AttackChoice) -> None:
+    option = AttackOption(label="Axe", cost=cost, attack="axe", targets=["wolf"])
     pending = PendingChoice(actor="torva", kind="turn", options=[option])
-    step = AttackStep(attack="axe", target="wolf", reckless=planned)
+    step = AttackStep(attack="axe", target="wolf")
     assert _match(step, pending, {}) == expected
+
+
+def test_a_free_self_use_step_is_matched_like_any_use_option() -> None:
+    option = UseOption(label="Reckless Attack", cost="free", action="reckless_attack", targets=["torva"])
+    pending = PendingChoice(actor="torva", kind="turn", options=[option])
+    step = UseStep(action="reckless_attack", target="torva")
+    assert _match(step, pending, {}) == UseChoice(action="reckless_attack", target="torva")
 
 
 HIDE_ROWS = ["############", "#..........#", "#,,........#", "#..........#", "############"]

@@ -40,10 +40,6 @@ class FeatureDef(ContentModel):
     replaces: str | None = Field(
         default=None, description="Id of a feature of the same class or subclass that this one replaces when selected"
     )
-    reckless_attack: str | None = Field(
-        default=None,
-        description="Condition id applied until the bearer's next turn when it attacks recklessly first",
-    )
     bonus_actions: list[BonusSimpleType] = Field(
         default=[], description="Simple actions the bearer may also take as a bonus action"
     )

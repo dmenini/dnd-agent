@@ -159,7 +159,6 @@ class Creature(_Model):
     death_saves: DeathSaves = Field(default_factory=DeathSaves)
     dead: bool = False
     marks: list[Mark] = Field(default_factory=list)
-    reckless_condition: str | None = None
     bonus_simple_actions: list[BonusSimpleType] = Field(default_factory=list)
 
     def add_mark(self, mark: Mark) -> None:

@@ -42,8 +42,7 @@ export function choiceFromOption(option: Option): Choice | null {
             type: 'attack',
             attack: option.attack,
             target,
-            bonus: option.cost === 'bonus_action',
-            reckless: false
+            bonus: option.cost === 'bonus_action'
           };
     }
     case 'use': {

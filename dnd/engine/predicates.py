@@ -15,6 +15,7 @@ from dnd.content.schema.predicates import (
     AttackIsWeapon,
     AttackRollMode,
     AttackUsesAbility,
+    FirstAttackOfTurn,
     Marked,
     Not,
     Predicate,
@@ -159,6 +160,8 @@ def evaluate_predicate(  # noqa: C901, PLR0911, PLR0912
             return attack is not None and attack.ability == ability
         case ActorTurn():
             return state.current_actor.id == actor.id
+        case FirstAttackOfTurn():
+            return actor.budget.attacks_made == 0
         case SourceVisible():
             return (
                 source is not None and actor.is_conscious and line_of_sight(state.grid, actor.position, source.position)

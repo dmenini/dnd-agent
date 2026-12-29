@@ -90,6 +90,10 @@ class ActorTurn(ContentModel):
     type: Literal["actor_turn"] = Field(description="It is the actor's own turn")
 
 
+class FirstAttackOfTurn(ContentModel):
+    type: Literal["first_attack_of_turn"] = Field(description="The actor has made no attack yet this turn")
+
+
 class SourceVisible(ContentModel):
     type: Literal["source_visible"] = Field(
         description="The query has a source the conscious actor itself has a line of sight to"
@@ -148,6 +152,7 @@ Predicate = Annotated[
     | Marked
     | AttackUsesAbility
     | ActorTurn
+    | FirstAttackOfTurn
     | SourceVisible
     | SelfIncapacitated
     | AttackHit

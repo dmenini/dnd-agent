@@ -7,7 +7,7 @@ from dnd.agents.candidates import candidate_cells
 from dnd.agents.llm import SYSTEM_PROMPT_PATH
 from dnd.content import ContentDB
 from dnd.engine import apply, party_view
-from dnd.engine.choices import AttackOption, CastChoice, CastOption, PendingChoice
+from dnd.engine.choices import AttackOption, CastChoice, CastOption, PendingChoice, UseOption
 from dnd.engine.events import Event
 from dnd.engine.state import ConditionEndPoint, GameState, Sighting
 from dnd.engine.view import ConditionEnd
@@ -187,19 +187,24 @@ def test_cast_line_for_cleric_spells(option: CastOption, expected: str) -> None:
     assert expected in _cast_line(option)
 
 
-def test_brief_mentions_reckless_and_the_bonus_attack(arena: Arena) -> None:
+def test_brief_shows_the_cost_of_a_use_option_unless_it_is_an_action(arena: Arena) -> None:
     members = [("a", "torva", "character", "torva", (2, 2)), ("b", "wolf", "monster", "wolf", (3, 2))]
     state, _ = arena(ROWS, members, forced_rolls=[20, 1])
-    swing = AttackOption(label="Attack with Greataxe", attack="greataxe", targets=["wolf"], reckless=True)
-    extra = AttackOption(label="Bonus attack with Greataxe", cost="bonus_action", attack="greataxe", targets=["wolf"])
-    state.pending = PendingChoice(actor="torva", kind="turn", options=[swing, extra])
+    reckless = UseOption(label="Reckless Attack", cost="free", action="reckless_attack", targets=["torva"])
+    potion = UseOption(label="Potion", cost="action", action="potion", targets=["torva"])
+    state.pending = PendingChoice(actor="torva", kind="turn", options=[reckless, potion])
     lines = _brief(state).splitlines()
-    (swing_line,) = [line for line in lines if "(Attack with Greataxe" in line]
-    (extra_line,) = [line for line in lines if "(Bonus attack with Greataxe" in line]
-    assert "reckless" in swing_line
-    assert "advantage" in swing_line
+    assert "- use reckless_attack (Reckless Attack, free) on: torva" in lines
+    assert "- use potion (Potion) on: torva" in lines
+
+
+def test_brief_marks_the_bonus_attack(arena: Arena) -> None:
+    members = [("a", "torva", "character", "torva", (2, 2)), ("b", "wolf", "monster", "wolf", (3, 2))]
+    state, _ = arena(ROWS, members, forced_rolls=[20, 1])
+    extra = AttackOption(label="Bonus attack with Greataxe", cost="bonus_action", attack="greataxe", targets=["wolf"])
+    state.pending = PendingChoice(actor="torva", kind="turn", options=[extra])
+    (extra_line,) = [line for line in _brief(state).splitlines() if "(Bonus attack with Greataxe" in line]
     assert "(Bonus attack with Greataxe, bonus action) on: wolf" in extra_line
-    assert "reckless" not in extra_line
 
 
 def test_brief_lists_ability_descriptions(arena: Arena) -> None:

@@ -200,6 +200,7 @@
                   "attack_is_weapon": "#/$defs/AttackIsWeapon",
                   "attack_roll_mode": "#/$defs/AttackRollMode",
                   "attack_uses_ability": "#/$defs/AttackUsesAbility",
+                  "first_attack_of_turn": "#/$defs/FirstAttackOfTurn",
                   "marked": "#/$defs/Marked",
                   "not": "#/$defs/Not",
                   "self_has_condition": "#/$defs/SelfHasCondition",
@@ -268,6 +269,9 @@
                 },
                 {
                   "$ref": "#/$defs/ActorTurn"
+                },
+                {
+                  "$ref": "#/$defs/FirstAttackOfTurn"
                 },
                 {
                   "$ref": "#/$defs/SourceVisible"
@@ -529,6 +533,7 @@
                 "attack_is_weapon": "#/$defs/AttackIsWeapon",
                 "attack_roll_mode": "#/$defs/AttackRollMode",
                 "attack_uses_ability": "#/$defs/AttackUsesAbility",
+                "first_attack_of_turn": "#/$defs/FirstAttackOfTurn",
                 "marked": "#/$defs/Marked",
                 "not": "#/$defs/Not",
                 "self_has_condition": "#/$defs/SelfHasCondition",
@@ -597,6 +602,9 @@
               },
               {
                 "$ref": "#/$defs/ActorTurn"
+              },
+              {
+                "$ref": "#/$defs/FirstAttackOfTurn"
               },
               {
                 "$ref": "#/$defs/SourceVisible"
@@ -736,6 +744,7 @@
                 "attack_is_weapon": "#/$defs/AttackIsWeapon",
                 "attack_roll_mode": "#/$defs/AttackRollMode",
                 "attack_uses_ability": "#/$defs/AttackUsesAbility",
+                "first_attack_of_turn": "#/$defs/FirstAttackOfTurn",
                 "marked": "#/$defs/Marked",
                 "not": "#/$defs/Not",
                 "self_has_condition": "#/$defs/SelfHasCondition",
@@ -804,6 +813,9 @@
               },
               {
                 "$ref": "#/$defs/ActorTurn"
+              },
+              {
+                "$ref": "#/$defs/FirstAttackOfTurn"
               },
               {
                 "$ref": "#/$defs/SourceVisible"
@@ -922,11 +934,6 @@
           "title": "Bonus",
           "type": "boolean"
         },
-        "reckless": {
-          "default": false,
-          "title": "Reckless",
-          "type": "boolean"
-        },
         "target": {
           "title": "Target",
           "type": "string"
@@ -942,8 +949,7 @@
         "type",
         "attack",
         "target",
-        "bonus",
-        "reckless"
+        "bonus"
       ],
       "title": "AttackChoice",
       "type": "object"
@@ -1090,11 +1096,6 @@
           "title": "Modes",
           "type": "object"
         },
-        "reckless": {
-          "default": false,
-          "title": "Reckless",
-          "type": "boolean"
-        },
         "targets": {
           "items": {
             "type": "string"
@@ -1115,8 +1116,7 @@
         "cost",
         "attack",
         "targets",
-        "modes",
-        "reckless"
+        "modes"
       ],
       "title": "AttackOption",
       "type": "object"
@@ -1446,12 +1446,6 @@
           "title": "Kind",
           "type": "string"
         },
-        "reckless": {
-          "default": false,
-          "description": "True to attack recklessly, if the brief offers it",
-          "title": "Reckless",
-          "type": "boolean"
-        },
         "target": {
           "description": "Creature id of the target, as listed in the brief",
           "title": "Target",
@@ -1461,8 +1455,7 @@
       "required": [
         "kind",
         "attack",
-        "target",
-        "reckless"
+        "target"
       ],
       "title": "AttackStep",
       "type": "object"
@@ -3075,6 +3068,22 @@
       "title": "EventsEntry",
       "type": "object"
     },
+    "FirstAttackOfTurn": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "first_attack_of_turn",
+          "description": "The actor has made no attack yet this turn",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "FirstAttackOfTurn",
+      "type": "object"
+    },
     "GrantActionEffect": {
       "additionalProperties": false,
       "properties": {
@@ -3697,6 +3706,7 @@
               "attack_is_weapon": "#/$defs/AttackIsWeapon",
               "attack_roll_mode": "#/$defs/AttackRollMode",
               "attack_uses_ability": "#/$defs/AttackUsesAbility",
+              "first_attack_of_turn": "#/$defs/FirstAttackOfTurn",
               "marked": "#/$defs/Marked",
               "not": "#/$defs/Not",
               "self_has_condition": "#/$defs/SelfHasCondition",
@@ -3765,6 +3775,9 @@
             },
             {
               "$ref": "#/$defs/ActorTurn"
+            },
+            {
+              "$ref": "#/$defs/FirstAttackOfTurn"
             },
             {
               "$ref": "#/$defs/SourceVisible"
@@ -4732,6 +4745,7 @@
                   "attack_is_weapon": "#/$defs/AttackIsWeapon",
                   "attack_roll_mode": "#/$defs/AttackRollMode",
                   "attack_uses_ability": "#/$defs/AttackUsesAbility",
+                  "first_attack_of_turn": "#/$defs/FirstAttackOfTurn",
                   "marked": "#/$defs/Marked",
                   "not": "#/$defs/Not",
                   "self_has_condition": "#/$defs/SelfHasCondition",
@@ -4800,6 +4814,9 @@
                 },
                 {
                   "$ref": "#/$defs/ActorTurn"
+                },
+                {
+                  "$ref": "#/$defs/FirstAttackOfTurn"
                 },
                 {
                   "$ref": "#/$defs/SourceVisible"

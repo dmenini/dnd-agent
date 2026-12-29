@@ -224,8 +224,7 @@ it.each([
       type: 'attack',
       attack: 'longsword',
       target: 'wolf_a',
-      bonus: false,
-      reckless: false
+      bonus: false
     }
   ],
   [

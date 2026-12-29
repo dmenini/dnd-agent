@@ -188,8 +188,7 @@ it('a popover entry sends the attack choice and closes the popover', () => {
       type: 'attack',
       attack: 'shortsword',
       target: 'wolf_1',
-      bonus: false,
-      reckless: false
+      bonus: false
     }
   ]);
   expect(board.popover.value).toBeNull();

@@ -97,8 +97,7 @@ it('buildTooltip_for_an_attack_reads_to_hit_and_damage', () => {
         cost: 'action',
         attack: 'quarterstaff',
         targets: ['wolf_1'],
-        modes: {},
-        reckless: false
+        modes: {}
       }
     }
   });

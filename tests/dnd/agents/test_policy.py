@@ -287,7 +287,7 @@ async def test_policy_does_not_rage_for_a_downed_foe(torva_game: TorvaGame) -> N
     state = torva_game((2, 2), (10, 2))
     state.creatures["wolf"].hp = 0
     choice = await _decide(state)
-    assert choice == AttackChoice(attack="greataxe", target="wolf", reckless=True)  # no rage first
+    assert choice == UseChoice(action="reckless_attack", target="torva")  # no rage first
 
 
 @pytest.mark.asyncio
@@ -297,13 +297,19 @@ async def test_policy_does_not_frenzy(torva_game: TorvaGame) -> None:
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(("hp_share", "reckless"), [(1.0, True), (0.4, False)], ids=["full hp", "40 percent"])
-async def test_policy_attacks_recklessly_above_half_hp(torva_game: TorvaGame, hp_share: float, reckless: bool) -> None:
+@pytest.mark.parametrize(
+    ("hp_share", "expected"),
+    [
+        (1.0, UseChoice(action="reckless_attack", target="torva")),
+        (0.4, AttackChoice(attack="greataxe", target="wolf")),
+    ],
+    ids=["full hp", "40 percent"],
+)
+async def test_policy_goes_reckless_above_half_hp(torva_game: TorvaGame, hp_share: float, expected: Choice) -> None:
     state = torva_game((2, 2))
     state.creatures["torva"].hp = int(state.creatures["torva"].max_hp * hp_share)
     state, _ = apply(state, UseChoice(action="rage", target="torva"))
-    choice = await _decide(state)
-    assert choice == AttackChoice(attack="greataxe", target="wolf", reckless=reckless)
+    assert await _decide(state) == expected
 
 
 @pytest.mark.asyncio
@@ -315,9 +321,11 @@ async def test_policy_takes_a_bonus_attack(torva_game: TorvaGame) -> None:
     state, _ = apply(state, AttackChoice(attack="greataxe", target="wolf"))
     state, _ = apply(state, SimpleChoice(type="end_turn"))
     state, _ = apply(state, SimpleChoice(type="end_turn"))  # the wolf's turn
-    action_attack = await _decide(state)  # a turn with both an action attack and a frenzy bonus attack on offer
-    assert action_attack == AttackChoice(attack="greataxe", target="wolf", reckless=True)
-    assert isinstance(action_attack, AttackChoice)
+    reckless = await _decide(state)  # a turn with both an action attack and a frenzy bonus attack on offer
+    assert reckless == UseChoice(action="reckless_attack", target="torva")
+    state, _ = apply(state, reckless)
+    action_attack = await _decide(state)
+    assert action_attack == AttackChoice(attack="greataxe", target="wolf")
     state, _ = apply(state, action_attack)
     assert await _decide(state) == AttackChoice(attack="greataxe", target="wolf", bonus=True)
 

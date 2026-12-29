@@ -49,6 +49,22 @@ it('buildChips_hides_the_action_cost', () => {
   expect(chips.map((chip) => chip.cost)).toEqual(['', 'bonus action']);
 });
 
+it('buildChips_offers_a_free_use_option_as_a_chip_with_its_cost', () => {
+  const reckless = {
+    type: 'use',
+    cost: 'free',
+    label: 'Reckless Attack',
+    action: 'reckless_attack',
+    targets: ['torva']
+  };
+  const chips = buildChips(pendingWith(reckless, ATTACK), nameOf, false);
+  expect(chips.map((chip) => [chip.label, chip.cost])).toEqual([
+    ['Reckless Attack', 'free'],
+    ['Longsword', '']
+  ]);
+  expect(chips[0]!.intent).toMatchObject({ kind: 'use' });
+});
+
 const CAST = {
   type: 'cast',
   cost: 'action',

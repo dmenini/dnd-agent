@@ -287,8 +287,6 @@ def _own_references(node: dict[str, Any], path: str) -> Iterator[tuple[str, str]
         yield f"{path}.ends_when.{index}".lstrip("."), condition_id
     if "on" in node and node.get("condition") is not None:  # a TriggerDef
         yield f"{path}.condition".lstrip("."), node["condition"]
-    if node.get("reckless_attack") is not None:
-        yield f"{path}.reckless_attack".lstrip("."), node["reckless_attack"]
 
 
 def _condition_references(node: object, path: str) -> Iterator[tuple[str, str]]:
