@@ -178,11 +178,15 @@ def _command(
 
 def _attack(state: GameState, actor: Creature, choice: AttackChoice, events: list[Event]) -> None:
     """Spend the action or bonus action and resolve the attack."""
+    budget = actor.budget
     if choice.bonus:
-        actor.budget.bonus_actions -= 1
+        budget.bonus_actions -= 1
+    elif budget.attacks_left > 0:
+        budget.attacks_left -= 1
     else:
-        actor.budget.actions -= 1
-    actor.budget.attacks_made += 1
+        budget.actions -= 1
+        budget.attacks_left = actor.attacks_per_action - 1
+    budget.attacks_made += 1
     resolve_attack(state, actor, state.creatures[choice.target], _profile(actor, choice.attack), events)
 
 
@@ -238,6 +242,7 @@ def spend_cost(budget: TurnBudget, cost: ActionCost) -> None:
     match cost:
         case "action":
             budget.actions -= 1
+            budget.attacks_left = 0
         case "bonus_action":
             budget.bonus_actions -= 1
         case "reaction":
@@ -291,6 +296,7 @@ def _spend_action(budget: TurnBudget, choice: SimpleChoice) -> None:
         budget.bonus_actions -= 1
     else:
         budget.actions -= 1
+        budget.attacks_left = 0
 
 
 def _simple_action(state: GameState, actor: Creature, choice: SimpleChoice, events: list[Event]) -> None:

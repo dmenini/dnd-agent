@@ -6376,6 +6376,11 @@
           "title": "Actions",
           "type": "integer"
         },
+        "attacks_left": {
+          "default": 0,
+          "title": "Attacks Left",
+          "type": "integer"
+        },
         "attacks_made": {
           "default": 0,
           "title": "Attacks Made",
@@ -6426,6 +6431,7 @@
         "cast_bonus_action_spell",
         "cast_leveled_action_spell",
         "attacks_made",
+        "attacks_left",
         "summon_commanded"
       ],
       "title": "TurnBudget",

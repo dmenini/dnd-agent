@@ -120,7 +120,7 @@ def summon_options(state: GameState, owner: Creature) -> list[SummonMoveOption |
 def _move_tactics(state: GameState, actor: Creature, cells: list[Cell]) -> dict[str, CellTactics]:
     """Per reachable and current cell: enemies that get an opportunity attack, attacks that roll with (dis)advantage."""
     provokers = provokers_by_cell(state, actor, cells)
-    profiles = attack_profiles(actor) if actor.budget.actions >= 1 else []
+    profiles = attack_profiles(actor) if actor.budget.can_attack else []
     targets = _known_hostiles(state, actor)
     scratch = state.model_copy(deep=True) if profiles and targets else None
     tactics: dict[str, CellTactics] = {}
@@ -182,7 +182,7 @@ def attack_options(state: GameState, actor: Creature) -> list[AttackOption]:
     A bearer of a `bonus_attack` condition with a bonus action left also gets one bonus option per melee weapon profile.
     """
     options: list[AttackOption] = []
-    can_attack = actor.budget.actions >= 1
+    can_attack = actor.budget.can_attack
     can_bonus = has_bonus_attack(state, actor)
     if not (can_attack or can_bonus):
         return options

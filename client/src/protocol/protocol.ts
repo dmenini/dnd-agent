@@ -1283,6 +1283,7 @@ export type Properties = (
 export type VersatileDamage = string | null;
 export type Attacks = AttackProfile[];
 export type Actions1 = number;
+export type AttacksLeft = number;
 export type AttacksMade = number;
 export type BonusActions = number;
 export type CastBonusActionSpell = boolean;
@@ -2156,6 +2157,7 @@ export interface WeaponDef {
 }
 export interface TurnBudget {
   actions: Actions1;
+  attacks_left: AttacksLeft;
   attacks_made: AttacksMade;
   bonus_actions: BonusActions;
   cast_bonus_action_spell: CastBonusActionSpell;
