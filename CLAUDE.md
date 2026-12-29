@@ -121,6 +121,10 @@ describe the old `agent/` package.
   condition. The win check ignores summons, and `run_session` makes their controllers with `controller_for`. Proof
   spells: `spiritual_weapon`, `find_familiar`, `conjure_animals` (encounter `summoner_trial`).
 - **Spell effects.** `CastOption.effect` types a spell.
+- **Campaign state.** `Hero` and `Campaign` (`dnd/engine/heroes.py`) hold heroes between fights as deltas (damage,
+  spent resources, items, exhaustion). `new_game(..., heroes=, hero_party=)` builds a fight from them, and a save
+  carries them. `settle_fight`, `heal_hero` and `rest` (`dnd/engine/campaign.py`) are the only code that knows the
+  policy: a dead hero returns at 1 HP, and a defeat gives `restart=True` with the campaign unchanged.
 - **Client.** `client/` is a Vue 3 browser client. `/` is the game screen and `/debug` is the raw debug page. Fixed UI text lives in `client/src/strings.ts`. For demos and tests, `/?encounter=briar_hollow&seed=3` starts that encounter; the fixed encounters are demo data, and the DM layer will generate real ones. `client/src/protocol/protocol.ts` is generated from the server
   protocol schema: run `make client-types` after you change a protocol model. Only this target regenerates it.
   `make client-test` and the pytest guard fail when `schema.json` or `protocol.ts` is stale.
