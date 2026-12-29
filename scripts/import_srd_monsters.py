@@ -25,7 +25,21 @@ RANGE = re.compile(r"range (\d+)(?:/(\d+))? ft")
 SWINGS = r"(one|two|three|four) (?:[A-Z]\w*(?: [A-Z]\w*)* )?attacks?"
 SWING_CLAUSE = re.compile(SWINGS)
 MULTIATTACK = re.compile(rf"^The [\w ]+? makes {SWINGS}(?:(?:,| and) {SWINGS})*(?:, using [\w ,]+ in any combination)?\.$")
-UNSUPPORTED_ACTION_KINDS = ("bonus_actions", "reactions", "legendary_actions")
+UNSUPPORTED_ACTION_KINDS = ("reactions", "legendary_actions")
+KNOWN_TRAITS: dict[str, dict[str, Any]] = {
+    "Pack Tactics": {
+        "id": "pack_tactics",
+        "name": "Pack Tactics",
+        "description": "Advantage on attack rolls against a creature if an ally is within 5 ft of it.",
+        "rules": [{"affects": "attack_roll", "advantage": True, "when": {"type": "ally_adjacent_to_target"}}],
+    },
+    "Nimble Escape": {
+        "id": "nimble_escape",
+        "name": "Nimble Escape",
+        "description": "Take the Disengage or Hide action as a bonus action.",
+        "bonus_actions": ["disengage", "hide"],
+    },
+}
 SKILL_PREFIX = "skill-"
 SAVE_PREFIX = "saving-throw-"
 
@@ -79,9 +93,12 @@ def convert_monster(raw: dict[str, Any]) -> dict[str, Any]:
     if raw["type"] not in get_args(CreatureType):
         msg = f"creature type {raw['type']}"
         raise Unsupported(msg)
-    if raw.get("special_abilities"):
-        msg = "has special abilities"
-        raise Unsupported(msg)
+    traits: list[dict[str, Any]] = []
+    for entry in [*raw.get("special_abilities", []), *raw.get("bonus_actions", [])]:
+        if entry["name"] not in KNOWN_TRAITS:
+            msg = f"trait {entry['name']} is not modelled"
+            raise Unsupported(msg)
+        traits.append(KNOWN_TRAITS[entry["name"]])
     for kind in UNSUPPORTED_ACTION_KINDS:
         if raw.get(kind):
             msg = f"has {kind.replace('_', ' ')}"
@@ -133,6 +150,8 @@ def convert_monster(raw: dict[str, Any]) -> dict[str, Any]:
     }
     if swings > 1:
         converted["attacks_per_action"] = swings
+    if traits:
+        converted["traits"] = traits
     converted["tactics"] = ""
     return {key: value for key, value in converted.items() if value not in ([], "") or key == "tactics"}
 

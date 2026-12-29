@@ -98,7 +98,7 @@ def test_multiattack_sets_attacks_per_action(text: str, swings: int) -> None:
 @pytest.mark.parametrize(
     "raw",
     [
-        _raw(BITE, special_abilities=[{"name": "Pack Tactics", "desc": "x"}]),
+        _raw(BITE, special_abilities=[{"name": "Spider Climb", "desc": "x"}]),
         _raw(BITE, SAVE_ACTION),
         _raw({"name": "Multiattack", "desc": "The aboleth makes two Tentacle attacks and uses Dominate Mind."}, BITE),
         _raw(BITE, type="swarm of tiny beasts"),
@@ -133,4 +133,25 @@ def test_multiattack_sums_mixed_clauses(text: str, swings: int) -> None:
 @pytest.mark.parametrize("key", ["bonus_actions", "reactions", "legendary_actions"])
 def test_monsters_with_other_action_kinds_are_refused(key: str) -> None:
     with pytest.raises(Unsupported):
-        convert_monster(_raw(BITE, **{key: [{"name": "Nimble Escape", "desc": "x"}]}))
+        convert_monster(_raw(BITE, **{key: [{"name": "Shape-Shift", "desc": "x"}]}))
+
+
+def test_pack_tactics_becomes_the_shared_rule() -> None:
+    converted = convert_monster(_raw(BITE, special_abilities=[{"name": "Pack Tactics", "desc": "x"}]))
+    MonsterDef.model_validate(converted)
+    (trait,) = converted["traits"]
+    assert trait["id"] == "pack_tactics"
+    assert trait["rules"] == [
+        {"affects": "attack_roll", "advantage": True, "when": {"type": "ally_adjacent_to_target"}}
+    ]
+
+
+def test_nimble_escape_grants_bonus_disengage_and_hide() -> None:
+    converted = convert_monster(_raw(BITE, bonus_actions=[{"name": "Nimble Escape", "desc": "x"}]))
+    MonsterDef.model_validate(converted)
+    (trait,) = converted["traits"]
+    assert (trait["id"], trait["bonus_actions"]) == ("nimble_escape", ["disengage", "hide"])
+
+
+def test_monsters_without_traits_have_no_traits_key() -> None:
+    assert "traits" not in convert_monster(_raw(BITE))
