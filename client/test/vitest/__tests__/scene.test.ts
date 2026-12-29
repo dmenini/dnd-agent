@@ -14,6 +14,18 @@ it('buildScene_marks_walls_and_fog', () => {
   expect(findCell(view, 2, 0).fog).toBe(true);
 });
 
+it('buildScene_marks_concealed_floor_also_in_the_fog', () => {
+  const view = makeView({ concealed: [[2, 1]], visible_cells: [[1, 0]] });
+  expect(findCell(view, 2, 1).concealed).toBe(true);
+  expect(findCell(view, 2, 1).fog).toBe(true);
+  expect(findCell(view, 1, 0).concealed).toBe(false);
+});
+
+it('buildScene_never_marks_a_wall_as_concealed', () => {
+  const view = makeView({ walls: [[2, 1]], concealed: [[2, 1]] });
+  expect(findCell(view, 2, 1).concealed).toBe(false);
+});
+
 it('buildScene_fogs_everything_when_nothing_is_visible', () => {
   const scene = buildScene(makeView({ visible_cells: [] }));
   expect(scene.cells).toHaveLength(WIDTH * HEIGHT);

@@ -4072,6 +4072,23 @@
           ],
           "title": "Active Actor"
         },
+        "concealed": {
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "type": "array"
+          },
+          "title": "Concealed",
+          "type": "array"
+        },
         "creatures": {
           "items": {
             "$ref": "#/$defs/CreatureView"
@@ -4201,6 +4218,7 @@
         "width",
         "height",
         "walls",
+        "concealed",
         "visible_cells",
         "party_visible_cells",
         "creatures",

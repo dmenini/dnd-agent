@@ -497,6 +497,7 @@ export type Entries = (EventsEntry | NarrationEntry | SayEntry | QuestionEntry)[
 export type Type45 = "log";
 export type Type46 = "snapshot";
 export type ActiveActor = string | null;
+export type Concealed = [number, number][];
 export type Conditions = string[];
 export type Control = "own_turn" | "commanded" | null;
 export type CreatureType =
@@ -1884,6 +1885,7 @@ export interface Snapshot {
 }
 export interface PartyView {
   active_actor: ActiveActor;
+  concealed: Concealed;
   creatures: Creatures;
   debug: Debug1;
   height: Height;

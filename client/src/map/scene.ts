@@ -16,6 +16,7 @@ export interface SceneCell {
   kind: 'floor' | 'wall';
   variant: 0 | 1 | 2;
   fog: boolean;
+  concealed: boolean;
   shadowTop: boolean;
   shadowLeft: boolean;
 }
@@ -65,6 +66,7 @@ function touchesSeenFloor(x: number, y: number, seen: Set<string>): boolean {
 
 function buildCells(view: PartyView): SceneCell[] {
   const walls = new Set(view.walls.map(([x, y]) => cellKey(x, y)));
+  const concealed = new Set(view.concealed.map(([x, y]) => cellKey(x, y)));
   const seen = partySight(view);
   const cells: SceneCell[] = [];
   for (let y = 0; y < view.height; y += 1) {
@@ -76,6 +78,7 @@ function buildCells(view: PartyView): SceneCell[] {
         kind: isWall ? 'wall' : 'floor',
         variant: ((x * 7 + y * 13) % 3) as 0 | 1 | 2,
         fog: isWall ? !touchesSeenFloor(x, y, seen) : !seen.has(cellKey(x, y)),
+        concealed: !isWall && concealed.has(cellKey(x, y)),
         shadowTop: !isWall && walls.has(cellKey(x, y - 1)),
         shadowLeft: !isWall && walls.has(cellKey(x - 1, y))
       });

@@ -51,6 +51,7 @@ export function makeView(overrides: Partial<PartyView> = {}): PartyView {
     width: WIDTH,
     height: HEIGHT,
     walls: [],
+    concealed: [],
     visible_cells: ALL_CELLS,
     party_visible_cells: null,
     creatures: [],

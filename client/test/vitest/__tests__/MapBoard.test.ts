@@ -54,6 +54,7 @@ function makeView(width: number): PartyView {
     width,
     height: 2,
     walls: [],
+    concealed: [],
     visible_cells: [],
     party_visible_cells: null,
     creatures: [],
