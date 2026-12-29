@@ -195,6 +195,24 @@ def test_save_then_load(client: TestClient) -> None:
     assert loaded_log == original_log
 
 
+OLD_SAVE = (
+    '{"type": "load", "save": {"engine_version": "0.7.0", "content_version": "old", "encounter": "wolf_ambush", '
+    '"seed": 1, "choices": [{"type": "attack", "attack": "greataxe", "target": "wolf", "bonus": false, '
+    '"reckless": false}]}}'
+)
+
+
+def test_a_save_from_another_engine_version_is_incompatible_even_when_it_does_not_parse(client: TestClient) -> None:
+    with client.websocket_connect("/ws") as socket:
+        socket.send_text(OLD_SAVE)
+        message = receive(socket)
+        assert isinstance(message, Error)
+        assert message.code == "incompatible_save"
+        assert "0.7.0" in message.message
+        socket.send_text(f'{{"type": "new_game", "seed": {SEED}}}')
+        assert isinstance(receive(socket), Joined)
+
+
 def test_set_view_message(client: TestClient) -> None:
     with client.websocket_connect("/ws") as socket:
         socket.send_text(f'{{"type": "new_game", "seed": {SEED}}}')

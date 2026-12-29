@@ -7,7 +7,7 @@ from dnd.agents.candidates import candidate_cells
 from dnd.agents.llm import SYSTEM_PROMPT_PATH
 from dnd.content import ContentDB
 from dnd.engine import apply, party_view
-from dnd.engine.choices import AttackOption, CastChoice, CastOption, PendingChoice
+from dnd.engine.choices import AttackOption, CastChoice, CastOption, PendingChoice, UseOption
 from dnd.engine.events import Event
 from dnd.engine.state import ConditionEndPoint, GameState, Sighting
 from dnd.engine.view import ConditionEnd
@@ -185,6 +185,17 @@ def _cast_option(**fields: object) -> CastOption:
 )
 def test_cast_line_for_cleric_spells(option: CastOption, expected: str) -> None:
     assert expected in _cast_line(option)
+
+
+def test_brief_shows_the_cost_of_a_use_option_unless_it_is_an_action(arena: Arena) -> None:
+    members = [("a", "torva", "character", "torva", (2, 2)), ("b", "wolf", "monster", "wolf", (3, 2))]
+    state, _ = arena(ROWS, members, forced_rolls=[20, 1])
+    reckless = UseOption(label="Reckless Attack", cost="free", action="reckless_attack", targets=["torva"])
+    potion = UseOption(label="Potion", cost="action", action="potion", targets=["torva"])
+    state.pending = PendingChoice(actor="torva", kind="turn", options=[reckless, potion])
+    lines = _brief(state).splitlines()
+    assert "- use reckless_attack (Reckless Attack, free) on: torva" in lines
+    assert "- use potion (Potion) on: torva" in lines
 
 
 def test_brief_marks_the_bonus_attack(arena: Arena) -> None:

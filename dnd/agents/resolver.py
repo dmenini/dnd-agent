@@ -327,9 +327,16 @@ def _mentioned(view: PartyView, text: str) -> list[CreatureView]:
     return [creature for creature in living if _contains_phrase(lowered, _base_name(creature.name))]
 
 
+MIN_STEM_LENGTH: Final = 5  # "recklessly" names "Reckless"; shorter words must match exactly
+
+
+def _word_in(keyword: str, tokens: set[str]) -> bool:
+    return keyword in tokens or (len(keyword) >= MIN_STEM_LENGTH and any(token.startswith(keyword) for token in tokens))
+
+
 def _named_in(option: UseOption, tokens: set[str]) -> bool:
     keywords = _words(option.label) - _STOP_WORDS
-    return bool(keywords) and keywords <= tokens
+    return bool(keywords) and all(_word_in(keyword, tokens) for keyword in keywords)
 
 
 def _nearest_cell(view: PartyView, pending: PendingChoice, option: MoveOption, target: CreatureView) -> Cell | None:

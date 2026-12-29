@@ -470,7 +470,7 @@ RECKLESS_TURN = PendingChoice(
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("text", ["reckless attack", "reckless attack on the wolf"])
+@pytest.mark.parametrize("text", ["reckless attack", "reckless attack on the wolf", "recklessly attack the wolf"])
 async def test_keyword_resolver_prefers_a_named_ability_over_the_attack_verb(arena: Arena, text: str) -> None:
     view, _ = _setup(arena, DUEL)
     result = await KeywordTextResolver().resolve(view, RECKLESS_TURN, text)

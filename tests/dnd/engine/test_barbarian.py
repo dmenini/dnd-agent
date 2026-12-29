@@ -326,6 +326,21 @@ def test_reckless_is_not_offered_twice(game: GameState) -> None:
     assert not _reckless_offered(_go_reckless(game))
 
 
+def test_reckless_gives_no_advantage_to_a_finesse_attack_rolled_with_dexterity(
+    arena_content: Callable[..., ContentDB],
+) -> None:
+    base = arena_content(ROWS, MEMBERS)
+    abilities = {"str": 8, "dex": 18, "con": 16, "int": 8, "wis": 12, "cha": 10}
+    torva: CharacterDef = base.characters["torva"].model_copy(
+        update={"weapons": ["shortsword"], "abilities": abilities}
+    )
+    state, _ = new_game(base.extend(characters={"torva": torva}), "arena", 1, forced_rolls=TORVA_FIRST)
+    state = _go_reckless(state)
+    state.dice.forced.extend([HIT, 3])
+    _, events = apply(state, AttackChoice(attack="shortsword", target="wolf"))
+    assert _modes(events) == ["normal"]
+
+
 def test_reckless_gives_no_advantage_to_a_dexterity_attack(arena_content: Callable[..., ContentDB]) -> None:
     members = [("a", "torva", "character", "torva", (1, 1)), ("b", "wolf", "monster", "wolf", (6, 1))]
     base = arena_content(ROWS, members)

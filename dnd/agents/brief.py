@@ -119,7 +119,8 @@ def _options_section(pending: PendingChoice) -> list[str]:
         if isinstance(option, AttackOption):
             lines.append(_attack_option_line(option))
         elif isinstance(option, UseOption):
-            lines.append(f"- use {option.action} ({option.label}) on: {', '.join(option.targets) or 'nobody'}")
+            cost = "" if option.cost == "action" else f", {option.cost.replace('_', ' ')}"
+            lines.append(f"- use {option.action} ({option.label}{cost}) on: {', '.join(option.targets) or 'nobody'}")
         elif isinstance(option, CastOption):
             lines.append(_cast_line(option))
         elif isinstance(option, SimpleOption):

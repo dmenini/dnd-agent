@@ -1,5 +1,6 @@
 """FastAPI app: one WebSocket endpoint that drives games from `GameRegistry`."""
 
+import json
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -10,6 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 from starlette.websockets import WebSocketState
 
+from dnd.engine.saves import ENGINE_VERSION
 from dnd.server.games import Game, GameError, GameRegistry
 from dnd.server.protocol import (
     Choose,
@@ -82,6 +84,19 @@ async def _handle(
     return target
 
 
+def _invalid_frame_error(raw: str | None, error: ValidationError) -> Error:
+    """A `load` frame whose save is from another engine version is incompatible, not just invalid."""
+    try:
+        frame = json.loads(raw or "")
+    except ValueError:
+        frame = None
+    save = frame.get("save") if isinstance(frame, dict) and frame.get("type") == "load" else None
+    version = save.get("engine_version") if isinstance(save, dict) else None
+    if isinstance(version, str) and version != ENGINE_VERSION:
+        return Error(code="incompatible_save", message=f"save is for engine {version}, running engine {ENGINE_VERSION}")
+    return Error(code="bad_message", message=f"invalid message: {error.error_count()} errors")
+
+
 async def _handle_frame(
     raw: str | None, registry: GameRegistry, connection: WebSocketConnection, game: Game | None
 ) -> Game | None:
@@ -92,7 +107,7 @@ async def _handle_frame(
             raise GameError("bad_message", msg)  # noqa: TRY301
         return await _handle(parse_client_message(raw), registry, connection, game)
     except ValidationError as error:
-        await connection.send(Error(code="bad_message", message=f"invalid message: {error.error_count()} errors"))
+        await connection.send(_invalid_frame_error(raw, error))
     except GameError as error:
         await connection.send(Error(code=error.code, message=error.message))
     return game
