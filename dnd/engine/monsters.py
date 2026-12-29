@@ -1,10 +1,23 @@
 """Build a creature from a monster stat block."""
 
 from dnd.content import MemberDef, MonsterDef
+from dnd.content.schema.creatures import BonusSimpleType
+from dnd.engine.abilities import ability_mod
+from dnd.engine.expressions import evaluate
 from dnd.engine.state import Creature, SourcedRule, SourcedTrigger
 
 
 def build_monster(definition: MonsterDef, member: MemberDef, party_id: str) -> Creature:
+    variables = {"level": 0, "proficiency_bonus": definition.proficiency_bonus, "spell_level": 0, "damage": 0}
+    variables.update({f"{ability}_mod": ability_mod(score) for ability, score in definition.abilities.items()})
+    resources = {
+        resource.id: evaluate(resource.max, variables).total
+        for trait in definition.traits
+        for resource in trait.resources
+    }
+    bonus_simple_actions: list[BonusSimpleType] = list(
+        dict.fromkeys(action for trait in definition.traits for action in trait.bonus_actions)
+    )
     return Creature(
         id=member.id,
         name=definition.name,
@@ -36,8 +49,10 @@ def build_monster(definition: MonsterDef, member: MemberDef, party_id: str) -> C
             for trait in definition.traits
             for trigger in trait.triggers
         ],
-        actions=[],
-        resources={},
+        actions=[action for trait in definition.traits for action in trait.actions],
+        resources=resources,
+        max_resources=dict(resources),
+        bonus_simple_actions=bonus_simple_actions,
         items={},
         resistances=list(definition.resistances),
         immunities=list(definition.immunities),
