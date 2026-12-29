@@ -13,6 +13,7 @@ from dnd.content import (
     SaveEffect,
     Skill,
 )
+from dnd.content.schema.predicates import AttackAvailable
 from dnd.engine import apply, new_game
 from dnd.engine.checks import roll_check
 from dnd.engine.choices import (
@@ -22,6 +23,7 @@ from dnd.engine.choices import (
     MoveChoice,
     OpportunityAttackChoice,
     SimpleChoice,
+    SimpleType,
     UseChoice,
     UseOption,
 )
@@ -36,7 +38,7 @@ from dnd.engine.events import (
     Event,
     SavingThrowRolled,
 )
-from dnd.engine.predicates import condition_ids
+from dnd.engine.predicates import condition_ids, evaluate_predicate
 from dnd.engine.savingthrows import saving_throw
 from dnd.engine.state import ActiveCondition, GameState
 from dnd.engine.stats import armor_class
@@ -320,6 +322,49 @@ def test_reckless_only_before_the_first_attack(surge_game: GameState) -> None:
     assert not _reckless_offered(state)
     with pytest.raises(IllegalChoice, match="not among the pending options"):
         apply(state, UseChoice(action="reckless_attack", target="torva"))
+
+
+@pytest.mark.parametrize("simple_type", ["dash", "dodge"])
+def test_reckless_is_not_offered_when_no_attack_is_left(game: GameState, simple_type: SimpleType) -> None:
+    game, _ = apply(game, SimpleChoice(type=simple_type))
+    assert not _reckless_offered(game)
+
+
+def test_reckless_is_offered_when_only_the_frenzy_bonus_attack_is_left(game: GameState) -> None:
+    game = _rage(game, "frenzied_rage")
+    game, _ = _swing(game, [MISS])
+    game, _ = _end_turn(game)
+    game, _ = _end_turn(game)
+    game, _ = apply(game, SimpleChoice(type="dash"))
+    assert [option.cost for option in _attack_options(game)] == ["bonus_action"]
+    assert _reckless_offered(game)
+
+
+def _attack_available(state: GameState, creature_id: str) -> bool:
+    creature = state.creatures[creature_id]
+    return evaluate_predicate(state, AttackAvailable(type="attack_available"), creature, None, None)
+
+
+def test_a_frenzied_barbarian_cannot_attack_out_of_turn_with_an_unspent_bonus_action(game: GameState) -> None:
+    game = _rage(game, "frenzied_rage")
+    game, _ = _swing(game, [MISS])
+    game, _ = _end_turn(game)
+    assert game.current_actor.id == "wolf"
+    torva = game.creatures["torva"]
+    torva.budget.actions = 0
+    torva.budget.bonus_actions = 1
+    assert not _attack_available(game, "torva")
+
+
+def test_attack_is_not_available_after_the_action_and_the_bonus_attack(game: GameState) -> None:
+    game = _rage(game, "frenzied_rage")
+    game, _ = _swing(game, [MISS])
+    game, _ = _end_turn(game)
+    game, _ = _end_turn(game)
+    game, _ = apply(game, SimpleChoice(type="dash"))
+    assert _attack_available(game, "torva")
+    game, _ = _swing(game, [MISS], bonus=True)
+    assert not _attack_available(game, "torva")
 
 
 def test_reckless_is_not_offered_twice(game: GameState) -> None:

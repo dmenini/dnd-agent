@@ -14,6 +14,7 @@ import StatusBar from '../components/StatusBar.vue';
 import TurnBanner from '../components/TurnBanner.vue';
 import type { Choice } from '../protocol/protocol';
 import { nextStartAction } from '../screen/autostart';
+import { startParamsFrom } from '../screen/startParams';
 import { isDistinct } from '../screen/intent';
 import { buildBanner } from '../screen/banner';
 import {
@@ -33,6 +34,17 @@ import { useBoardInteraction } from '../screen/useBoardInteraction';
 import { useGameStore } from '../stores/GameStore';
 
 const store = useGameStore();
+// A URL naming an encounter starts it at once, over any stored game. The address is then cleaned,
+// so a reload rejoins the game instead of starting it again.
+const urlParams = startParamsFrom(window.location.search);
+if (urlParams.encounter !== undefined || urlParams.seed !== undefined) {
+  store.forgetGame();
+  window.history.replaceState(
+    window.history.state,
+    '',
+    window.location.pathname
+  );
+}
 const startRequested = ref(false);
 const sheetHeroId = ref<string | null>(null);
 const chatInput = ref<InstanceType<typeof ChatInput> | null>(null);
@@ -154,7 +166,7 @@ watch(
     if (action === 'restart') {
       store.forgetGame();
     }
-    store.newGame();
+    startGame();
   },
   { immediate: true }
 );
@@ -176,9 +188,14 @@ function sendText(text: string): void {
   store.say(text);
 }
 
+/** Starts the encounter named in the URL, or the server default. */
+function startGame(): void {
+  store.newGame(urlParams.encounter, urlParams.seed);
+}
+
 function startNewFight(): void {
   store.forgetGame();
-  store.newGame();
+  startGame();
 }
 
 function isTyping(target: EventTarget | null): boolean {
