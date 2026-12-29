@@ -15,7 +15,7 @@ from starlette.websockets import WebSocketState
 from dnd.agents.dm.brain import DmBrain
 from dnd.engine.creation import IllegalAnswer
 from dnd.engine.saves import ENGINE_VERSION
-from dnd.server.campaigns import CampaignError, CampaignRegistry
+from dnd.server.campaigns import MAX_PARTY, CampaignError, CampaignRegistry
 from dnd.server.creation import CreationSession
 from dnd.server.games import Game, GameError, GameRegistry
 from dnd.server.protocol import (
@@ -117,8 +117,8 @@ async def _create(message: ClientMessage, services: _Services, connection: WebSo
     """Handle a creation or campaign message."""
     match message:
         case CreationStart(campaign_id=campaign_id):
-            if campaign_id is not None:
-                services.campaigns.get(campaign_id)
+            if campaign_id is not None and len(services.campaigns.get(campaign_id).heroes) >= MAX_PARTY:
+                raise CampaignError("party_full", f"a party has at most {MAX_PARTY} heroes")
             if slots.creation is not None:
                 slots.creation.close()
             slots.creation = CreationSession(
@@ -137,8 +137,8 @@ async def _create(message: ClientMessage, services: _Services, connection: WebSo
             session = _open_creation(slots)
             _, reply_text = await session.say(text)
             await connection.send(CreationReply(text=reply_text))
-            await _send_state(connection, session)
             await _send_added(connection, session)
+            await _send_state(connection, session)
         case CreationConfirm():
             session = _open_creation(slots)
             session.confirm()
@@ -230,7 +230,7 @@ async def _handle_frame(raw: str | None, services: _Services, connection: WebSoc
         await connection.send(_invalid_frame_error(raw, error))
     except GameError as error:
         await connection.send(Error(code=error.code, message=error.message))
-    except CampaignError as error:  # before IllegalAnswer: it is a subclass
+    except CampaignError as error:
         await connection.send(Error(code=error.code, message=error.message))
     except IllegalAnswer as error:
         await connection.send(Error(code="illegal_answer", message=str(error)))

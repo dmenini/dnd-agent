@@ -2,7 +2,7 @@ import pytest
 from fastapi.testclient import TestClient
 from starlette.testclient import WebSocketTestSession
 
-from dnd.agents.dm.creation_tools import CreationPort, answer_step
+from dnd.agents.dm.brain import DmBrain
 from dnd.agents.resolver import KeywordTextResolver
 from dnd.content import default_content
 from dnd.engine.creation import Answer
@@ -30,27 +30,15 @@ from dnd.server.protocol import (
     TryFight,
 )
 from tests.dnd.engine.creation_helpers import first_legal_answer
+from tests.dnd.server.brains import BRAIN_REPLY, AnsweringBrain, ConfirmingBrain
 from tests.dnd.server.hero_helpers import make_hero
 from tests.dnd.server.test_app import receive, receive_until
 
 CONTENT = default_content()
-BRAIN_REPLY = "Let us begin."
 SEED = 4
 
 
-class AnsweringBrain:
-    def __init__(self) -> None:
-        self.forgotten: list[CreationPort] = []
-
-    async def say(self, skill: str, port: CreationPort, text: str) -> str:
-        answer_step(port, picks=[1])
-        return BRAIN_REPLY
-
-    def forget(self, port: CreationPort) -> None:
-        self.forgotten.append(port)
-
-
-def make_client(*, allow_dm_view: bool = True, brain: AnsweringBrain | None = None) -> TestClient:
+def make_client(*, allow_dm_view: bool = True, brain: DmBrain | None = None) -> TestClient:
     registry = GameRegistry(CONTENT, basic_npcs, resolver=KeywordTextResolver(), allow_dm_view=allow_dm_view)
     return TestClient(create_app(registry, campaigns=CampaignRegistry(CONTENT), brain=brain))
 
@@ -73,6 +61,46 @@ def build_hero(socket: WebSocketTestSession, state: CreationState) -> HeroAdded:
         state = receive_until(socket, CreationState)
     send(socket, CreationConfirm())
     return receive_until(socket, HeroAdded)
+
+
+def walk_to_review(socket: WebSocketTestSession, state: CreationState) -> None:
+    send(socket, CreationAnswerMessage(answer=Answer(kind="class", picks=("fighter",))))
+    state = receive_until(socket, CreationState)
+    while not state.view.complete:
+        send(socket, CreationAnswerMessage(answer=first_legal_answer(CONTENT, state.view.draft)))
+        state = receive_until(socket, CreationState)
+
+
+def test_review_step_refuses_a_review_answer() -> None:
+    with make_client() as client, client.websocket_connect("/ws") as socket:
+        walk_to_review(socket, start(socket))
+        send(socket, CreationAnswerMessage(answer=Answer(kind="review")))
+        assert receive_until(socket, Error).code == "illegal_answer"
+        send(socket, CreationBack())
+        assert receive_until(socket, CreationState).view.complete is False
+
+
+def test_start_on_a_full_party_is_refused() -> None:
+    with make_client() as client, client.websocket_connect("/ws") as socket:
+        campaign_id = _load_party(socket, MAX_PARTY)
+        send(socket, CreationStart(campaign_id=campaign_id))
+        assert receive_until(socket, Error).code == "party_full"
+
+
+def test_confirm_sends_the_hero_before_the_new_state() -> None:
+    with make_client() as client, client.websocket_connect("/ws") as socket:
+        walk_to_review(socket, start(socket))
+        send(socket, CreationConfirm())
+        assert [type(receive(socket)) for _ in range(2)] == [HeroAdded, CreationState]
+
+
+def test_say_that_confirms_sends_the_hero_before_the_new_state() -> None:
+    with make_client(brain=ConfirmingBrain()) as client, client.websocket_connect("/ws") as socket:
+        walk_to_review(socket, start(socket))
+        send(socket, CreationSay(text="yes, add them"))
+        frames = [receive(socket) for _ in range(3)]
+        assert frames[0] == CreationReply(text=BRAIN_REPLY)
+        assert [type(frame) for frame in frames] == [CreationReply, HeroAdded, CreationState]
 
 
 def test_creation_flow_to_hero_added() -> None:
@@ -118,7 +146,6 @@ def _bad_campaign_load() -> ClientMessage:
         ([], CreationConfirm(), "no_creation"),
         ([], CampaignSave(), "no_creation"),
         ([CreationStart()], CreationAnswerMessage(answer=Answer(kind="class", picks=("nope",))), "illegal_answer"),
-        ([CreationStart()], CreationAnswerMessage(answer=Answer(kind="review")), "illegal_answer"),
         ([CreationStart()], CreationConfirm(), "illegal_answer"),
         ([CreationStart()], CampaignSave(), "no_campaign"),
         ([], CreationStart(campaign_id="nope"), "no_campaign"),

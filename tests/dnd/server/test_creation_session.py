@@ -1,42 +1,21 @@
-import asyncio
-
 import pytest
 
-from dnd.agents.dm.brain import DmError
-from dnd.agents.dm.creation_tools import CreationPort, answer_step, confirm_hero
+from dnd.agents.dm.brain import DmBrain
+from dnd.agents.dm.creation_tools import confirm_hero
 from dnd.agents.dm.fallback import fallback_say
 from dnd.content import default_content
 from dnd.engine.creation import Answer, IllegalAnswer
 from dnd.server.campaigns import CampaignError, CampaignRegistry
 from dnd.server.creation import CreationSession
 from tests.dnd.engine.creation_helpers import first_legal_answer
+from tests.dnd.server.brains import BRAIN_REPLY, AnsweringBrain, FailingBrain
 
 CONTENT = default_content()
-BRAIN_REPLY = "The DM speaks."
 
 
-class ToolBrain:
-    """A brain that answers the first option of the current step through the tool functions."""
-
-    def __init__(self) -> None:
-        self.forgotten: list[CreationPort] = []
-
-    async def say(self, skill: str, port: CreationPort, text: str) -> str:
-        answer_step(port, picks=[1])
-        return BRAIN_REPLY
-
-    def forget(self, port: CreationPort) -> None:
-        self.forgotten.append(port)
-
-
-class FailingBrain:
-    async def say(self, skill: str, port: CreationPort, text: str) -> str:
-        raise DmError("down")
-
-
-def make_session(brain: object | None = None, campaign_id: str | None = None) -> CreationSession:
+def make_session(brain: DmBrain | None = None, campaign_id: str | None = None) -> CreationSession:
     campaigns = CampaignRegistry(CONTENT)
-    return CreationSession(CONTENT, campaigns, brain, campaign_id)  # type: ignore[arg-type]
+    return CreationSession(CONTENT, campaigns, brain, campaign_id)
 
 
 def walk_to_review(session: CreationSession) -> None:
@@ -53,9 +32,10 @@ def test_view_starts_on_class_step() -> None:
 
 def test_choose_advances_and_back_returns() -> None:
     session = make_session()
-    view = session.choose(Answer(kind="class", picks=("fighter",)))
-    assert view.step.kind == "abilities"
-    assert session.back().step.kind == "class"
+    session.choose(Answer(kind="class", picks=("fighter",)))
+    assert session.view().step.kind == "abilities"
+    session.back()
+    assert session.view().step.kind == "class"
 
 
 def test_choose_refuses_a_review_answer() -> None:
@@ -68,7 +48,7 @@ def test_choose_refuses_a_review_answer() -> None:
 
 @pytest.mark.asyncio
 async def test_say_runs_the_brain_and_returns_the_new_view() -> None:
-    session = make_session(ToolBrain())
+    session = make_session(AnsweringBrain())
     view, reply = await session.say("a sturdy soldier")
     assert reply == BRAIN_REPLY
     assert view.step.kind == "abilities"
@@ -90,31 +70,8 @@ async def test_say_survives_dm_error() -> None:
 
 
 @pytest.mark.asyncio
-async def test_messages_run_one_at_a_time() -> None:
-    started: list[str] = []
-    gate = asyncio.Event()
-
-    class SlowBrain:
-        async def say(self, skill: str, port: CreationPort, text: str) -> str:
-            started.append(text)
-            if text == "first":
-                await gate.wait()
-            return BRAIN_REPLY
-
-    session = make_session(SlowBrain())
-    first = asyncio.create_task(session.say("first"))
-    second = asyncio.create_task(session.say("second"))
-    for _ in range(5):
-        await asyncio.sleep(0)
-    assert started == ["first"]
-    gate.set()
-    await asyncio.gather(first, second)
-    assert started == ["first", "second"]
-
-
-@pytest.mark.asyncio
 async def test_events_are_logged_in_order() -> None:
-    session = make_session(ToolBrain())
+    session = make_session(AnsweringBrain())
     await session.say("a soldier")
     kinds = [event.kind for event in session.events.events()]
     assert kinds == ["player", "answer", "dm"]
@@ -170,14 +127,29 @@ async def test_tool_confirm_is_reported_once() -> None:
 
 def test_abilities_step_offers_recommended() -> None:
     session = make_session()
-    view = session.choose(Answer(kind="class", picks=("fighter",)))
-    assert view.recommended is not None
-    assert sorted(view.recommended.values()) == [8, 10, 12, 13, 14, 15]
-    assert session.choose(Answer(kind="abilities", abilities=view.recommended)).recommended is None
+    session.choose(Answer(kind="class", picks=("fighter",)))
+    recommended = session.view().recommended
+    assert recommended is not None
+    assert sorted(recommended.values()) == [8, 10, 12, 13, 14, 15]
+    session.choose(Answer(kind="abilities", abilities=recommended))
+    assert session.view().recommended is None
 
 
 def test_close_forgets_the_agent() -> None:
-    brain = ToolBrain()
+    brain = AnsweringBrain()
     session = make_session(brain)
     session.close()
     assert brain.forgotten == [session]
+
+
+def test_back_on_the_first_step_logs_nothing() -> None:
+    session = make_session()
+    session.back()
+    assert len(session.events) == 0
+
+
+def test_back_logs_a_note() -> None:
+    session = make_session()
+    session.choose(Answer(kind="class", picks=("fighter",)))
+    session.back()
+    assert [event.kind for event in session.events.events()] == ["answer", "note"]

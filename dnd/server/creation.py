@@ -1,6 +1,5 @@
 """A hero creation session: the step machine, the event log and the DM brain behind one socket."""
 
-import asyncio
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict
@@ -80,7 +79,6 @@ class CreationSession:
         self.campaign_id = campaign_id
         self.draft = CreationDraft()
         self.events = EventLog()
-        self._lock = asyncio.Lock()
         self._added: list[tuple[str, Hero]] = []
 
     # Port methods.
@@ -109,32 +107,32 @@ class CreationSession:
             party_size=party_size,
         )
 
-    def choose(self, creation_answer: Answer) -> CreationView:
+    def choose(self, creation_answer: Answer) -> None:
         if creation_answer.kind == "review":
             raise IllegalAnswer("confirm the hero instead of answering the review step")
         self.draft = answer(self._content, self.draft, creation_answer)
         self.events.append("answer", _describe(creation_answer))
-        return self.view()
 
-    def back(self) -> CreationView:
+    def back(self) -> None:
+        if not self.draft.trail:
+            return
         self.draft = back(self.draft)
         self.events.append("note", "the player went back one step")
-        return self.view()
 
     async def say(self, text: str) -> tuple[CreationView, str]:
-        """Run one player message through the brain. Messages run one after another."""
-        async with self._lock:
-            self.events.append("player", text)
-            reply: str | None = None
-            if self._brain is not None:
-                try:
-                    reply = await self._brain.say(_SKILL, self, text)
-                except DmError:
-                    reply = None
-            if reply is None:
-                reply = fallback_say(self.step())
-            self.events.append("dm", reply)
-            return self.view(), reply
+        """Run one player message through the brain."""
+        # A session belongs to one socket, and the socket loop handles one frame at a time.
+        self.events.append("player", text)
+        reply: str | None = None
+        if self._brain is not None:
+            try:
+                reply = await self._brain.say(_SKILL, self, text)
+            except DmError:
+                reply = None
+        if reply is None:
+            reply = fallback_say(self.step())
+        self.events.append("dm", reply)
+        return self.view(), reply
 
     def confirm(self) -> tuple[str, Hero]:
         """Finish the draft, add the hero to the campaign and start the next draft."""
@@ -154,6 +152,5 @@ class CreationSession:
         return added
 
     def close(self) -> None:
-        forget = getattr(self._brain, "forget", None)
-        if forget is not None:
-            forget(self)
+        if self._brain is not None:
+            self._brain.forget(self)

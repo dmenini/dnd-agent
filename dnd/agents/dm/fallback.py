@@ -4,7 +4,7 @@ from dnd.engine.creation import Step
 
 _PROMPTS = {
     "class": "Which class will your hero be?",
-    "abilities": "Assign the scores 15, 14, 13, 12, 10 and 8 to your abilities. The recommended array is a good start.",
+    "abilities": "Assign the scores {values} to your abilities. The recommended array is a good start.",
     "skills": "Pick your skills.",
     "expertise": "Pick the skills you are an expert in.",
     "equipment": "Choose your starting equipment.",
@@ -18,7 +18,7 @@ _PROMPTS = {
 
 
 def fallback_say(step: Step) -> str:
-    text = _PROMPTS[step.kind]
+    text = _PROMPTS[step.kind].format(values=", ".join(str(value) for value in step.values))
     if step.kind in ("abilities", "profile", "review") or not step.options:
         return text
     pick = f" (pick {step.count})" if step.count > 1 else ""
