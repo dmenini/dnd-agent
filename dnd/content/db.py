@@ -130,12 +130,18 @@ class ContentDB(ContentModel):
 
     def _character_problems(self) -> Iterator[str]:
         for character in self.characters.values():
-            yield from self.character_problems(character)
+            yield from self._character_problem_iter(character, strict=False)
 
     def character_problems(self, character: CharacterDef) -> list[str]:
-        return list(self._character_problem_iter(character))
+        """All problems of a character, including the strict ones: the subclass against the level and spells outside
+        the class's creation list.
 
-    def _character_problem_iter(self, character: CharacterDef) -> Iterator[str]:
+        Load-time validation of premade characters skips the strict checks, so a test or an encounter may give a
+        premade character any level, subclass or spell. Creation runs this method on every hero it builds.
+        """
+        return list(self._character_problem_iter(character, strict=True))
+
+    def _character_problem_iter(self, character: CharacterDef, *, strict: bool) -> Iterator[str]:
         prefix = f"characters.{character.id}"
         class_def = self.classes.get(character.class_id)
         if class_def is None:
@@ -153,9 +159,30 @@ class ContentDB(ContentModel):
         for item_id in character.items:
             if item_id not in self.consumables:
                 yield f"{prefix}: items.{item_id}: unknown consumable '{item_id}'"
+        yield from self._subclass_choice_problems(character, class_def, subclass, strict=strict)
         yield from self._expertise_problems(character, class_def)
         yield from self._choice_problems(character, class_def, subclass)
-        yield from self._spell_problems(character, class_def)
+        yield from self._spell_problems(character, class_def, strict=strict)
+
+    def _subclass_choice_problems(
+        self, character: CharacterDef, class_def: ClassDef | None, subclass: SubclassDef | None, *, strict: bool
+    ) -> Iterator[str]:
+        prefix = f"characters.{character.id}"
+        if class_def is None:
+            return
+        if subclass is not None and subclass.class_id != class_def.id:
+            yield f"{prefix}: subclass_id: subclass of another class '{subclass.id}'"
+        if strict and subclass is not None and character.level < class_def.subclass_level:
+            yield f"{prefix}: subclass_id: subclass below subclass level {class_def.subclass_level}"
+        has_subclasses = any(candidate.class_id == class_def.id for candidate in self.subclasses.values())
+        if (
+            strict
+            and subclass is None
+            and not character.subclass_id
+            and has_subclasses
+            and character.level >= class_def.subclass_level
+        ):
+            yield f"{prefix}: subclass_id: missing subclass at level {character.level}"
 
     def _expertise_problems(self, character: CharacterDef, class_def: ClassDef | None) -> Iterator[str]:
         proficient = set(character.skills) | set(class_def.skills if class_def else [])
@@ -163,7 +190,7 @@ class ContentDB(ContentModel):
             if skill not in proficient:
                 yield f"characters.{character.id}: expertise: '{skill}' needs proficiency"
 
-    def _spell_problems(self, character: CharacterDef, class_def: ClassDef | None) -> Iterator[str]:
+    def _spell_problems(self, character: CharacterDef, class_def: ClassDef | None, *, strict: bool) -> Iterator[str]:
         prefix = f"characters.{character.id}"
         known = [
             (index, self.spells[spell_id]) for index, spell_id in enumerate(character.spells) if spell_id in self.spells
@@ -176,6 +203,11 @@ class ContentDB(ContentModel):
         if class_def.spellcasting is None:
             yield f"{prefix}: spells: class '{class_def.id}' has no spellcasting"
             return
+        pick_options = class_def.creation.spells.options if class_def.creation and class_def.creation.spells else None
+        if strict and pick_options is not None:
+            for index, spell_id in enumerate(character.spells):
+                if spell_id in self.spells and spell_id not in pick_options:
+                    yield f"{prefix}: spells.{index}: spell not in class list '{spell_id}'"
         slots = class_def.spellcasting.slots.get(character.level, [])
         highest = max((level for level, count in enumerate(slots, start=1) if count), default=0)
         for index, spell in known:
@@ -189,6 +221,9 @@ class ContentDB(ContentModel):
         prefix = f"characters.{character.id}"
         features = [*(class_def.features if class_def else []), *(subclass.features if subclass else [])]
         options = {feature.id: {option.id for option in feature.options} for feature in features if feature.options}
+        for feature in features:
+            if feature.options and feature.level <= character.level and feature.id not in character.choices:
+                yield f"{prefix}: choices.{feature.id}: missing choice for feature '{feature.id}'"
         for feature_id, option_id in character.choices.items():
             if feature_id not in options:
                 yield f"{prefix}: choices.{feature_id}: unknown feature '{feature_id}'"
