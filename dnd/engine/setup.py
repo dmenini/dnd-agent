@@ -12,6 +12,7 @@ from dnd.content import (
     FeatureDef,
     MemberDef,
     MonsterDef,
+    slot_row,
 )
 from dnd.content.schema.effects import summon_effects
 from dnd.engine.abilities import ability_mod, expression_variables, proficiency_bonus
@@ -207,9 +208,8 @@ def resource_recharge(content: ContentDB, definition: CharacterDef) -> dict[str,
         for _, feature in _character_features(content, definition)
         for resource in feature.resources
     }
-    spellcasting = content.classes[definition.class_id].spellcasting
-    if spellcasting is not None:
-        slots = spellcasting.slots.get(definition.level, [])
+    slots = slot_row(content.classes[definition.class_id], definition.level)
+    if slots:
         recharge.update({f"spell_slot_{level}": "long_rest" for level, count in enumerate(slots, start=1) if count})
     return recharge
 
@@ -263,8 +263,8 @@ def build_character(
         ),
     ]
     resources = dict(grants.resources)
-    if spellcasting is not None:
-        slots = spellcasting.slots.get(definition.level, [])
+    slots = slot_row(class_def, definition.level)
+    if slots:
         resources.update({f"spell_slot_{level}": count for level, count in enumerate(slots, start=1) if count})
     return Creature(
         id=creature_id,

@@ -8,7 +8,7 @@ from dnd.content import ContentDB
 from dnd.engine import IncompatibleSave, SaveFile, apply, load_game, new_game, party_view, replay, save_game
 from dnd.engine.choices import MAX_WAYPOINTS, MoveChoice, SimpleChoice
 from dnd.engine.events import InitiativeRolled
-from dnd.engine.heroes import Hero
+from dnd.engine.heroes import Hero, HeroProfile
 from dnd.engine.state import GameState
 
 SEED = 3
@@ -101,3 +101,21 @@ def test_old_engine_version_is_refused(content: ContentDB) -> None:
     save = save_game(new_game(content, "wolf_ambush", seed=SEED)[0]).model_copy(update={"engine_version": "0.9.0"})
     with pytest.raises(IncompatibleSave, match=r"engine 0\.9\.0"):
         load_game(save, content)
+
+
+def test_save_from_previous_engine_is_refused(content: ContentDB) -> None:
+    save = save_game(new_game(content, "wolf_ambush", seed=SEED)[0]).model_copy(update={"engine_version": "0.10.0"})
+    with pytest.raises(IncompatibleSave, match=r"engine 0\.10\.0"):
+        load_game(save, content)
+
+
+def test_save_with_profile_replays_exactly(content: ContentDB) -> None:
+    profile = HeroProfile(name="Aria Vale", icon="A", backstory="A sellsword.", alignment="neutral good")
+    hero = Hero.fresh(content.characters["aria"], profile)
+    state, _ = new_game(content, "wolf_ambush", seed=SEED, heroes=[hero], hero_party="heroes")
+    for _ in range(3):
+        state, _ = apply(state, SimpleChoice(type="end_turn"))
+    restored = SaveFile.model_validate_json(save_game(state).model_dump_json())
+    assert restored.heroes is not None
+    assert restored.heroes[0].profile == profile
+    assert load_game(restored, content).model_dump() == state.model_dump()

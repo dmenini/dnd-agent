@@ -11,6 +11,19 @@ CAMPAIGN_VERSION = "0.1.0"
 Count = Annotated[int, Field(ge=0)]
 
 
+class HeroProfile(BaseModel):
+    """Who a hero is. Lengths are capped because the profile lands in every fight save."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    name: str = Field(max_length=40)
+    icon: str = Field(default="", max_length=8)
+    backstory: str = Field(default="", max_length=2000)
+    personality: str = Field(default="", max_length=500)
+    alignment: str = Field(default="", max_length=40)
+    summary: str = Field(default="", max_length=300)
+
+
 class Hero(BaseModel):
     """A hero and what a fight did to them. Stored as deltas, so a level-up keeps the damage and grows the pools."""
 
@@ -21,10 +34,11 @@ class Hero(BaseModel):
     spent: dict[str, Count] = Field(default_factory=dict, description="Resource id to amount spent")
     items: dict[str, Count] = Field(description="Consumable id to count; the inventory, not a pool")
     exhaustion: int = Field(default=0, ge=0)
+    profile: HeroProfile | None = None
 
     @classmethod
-    def fresh(cls, definition: CharacterDef) -> Self:
-        return cls(definition=definition, items=dict(definition.items))
+    def fresh(cls, definition: CharacterDef, profile: HeroProfile | None = None) -> Self:
+        return cls(definition=definition, items=dict(definition.items), profile=profile)
 
 
 class Campaign(BaseModel):
