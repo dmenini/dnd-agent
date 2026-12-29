@@ -2291,6 +2291,10 @@
           "title": "Attacks",
           "type": "array"
         },
+        "attacks_per_action": {
+          "title": "Attacks Per Action",
+          "type": "integer"
+        },
         "budget": {
           "$ref": "#/$defs/TurnBudget"
         },
@@ -2359,6 +2363,7 @@
         "items",
         "death_saves",
         "attacks",
+        "attacks_per_action",
         "actions",
         "budget",
         "condition_ends",
@@ -6376,6 +6381,11 @@
           "title": "Actions",
           "type": "integer"
         },
+        "attacks_left": {
+          "default": 0,
+          "title": "Attacks Left",
+          "type": "integer"
+        },
         "attacks_made": {
           "default": 0,
           "title": "Attacks Made",
@@ -6426,6 +6436,7 @@
         "cast_bonus_action_spell",
         "cast_leveled_action_spell",
         "attacks_made",
+        "attacks_left",
         "summon_commanded"
       ],
       "title": "TurnBudget",

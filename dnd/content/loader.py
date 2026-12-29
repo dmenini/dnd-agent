@@ -71,15 +71,14 @@ def _add[T: BaseModel](entries: dict[str, T], entry: T, path: Path) -> None:
     entries[entry_id] = entry
 
 
-def _load_list_file(path: Path, model: type[BaseModel]) -> dict[str, Any]:
+def _load_list_file(path: Path, model: type[BaseModel], entries: dict[str, Any]) -> None:
+    """Add the entries of one list file to `entries`; a duplicate id is an error, also across files."""
     raw = _read_yaml(path) or []
     if not isinstance(raw, list):
         msg = f"{path.name}: expected a list of entries"
         raise ContentError(msg)
-    entries: dict[str, Any] = {}
     for item in raw:
         _add(entries, _build(model, item, path), path)
-    return entries
 
 
 def _load_classes(directory: Path) -> tuple[dict[str, ClassDef], dict[str, SubclassDef]]:
@@ -100,8 +99,11 @@ def load_content(directory: Path) -> ContentDB:
     """Read all YAML files under `directory`. A missing file is an empty collection."""
     collections: dict[str, Any] = {}
     for name, model in FILE_MODELS.items():
-        path = directory / f"{name}.yaml"
-        collections[name] = _load_list_file(path, model) if path.exists() else {}
+        entries: dict[str, Any] = {}
+        for path in [directory / f"{name}.yaml", *sorted(directory.glob(f"{name}_*.yaml"))]:
+            if path.exists():
+                _load_list_file(path, model, entries)
+        collections[name] = entries
     collections["classes"], collections["subclasses"] = _load_classes(directory)
     try:
         content = ContentDB(**collections)

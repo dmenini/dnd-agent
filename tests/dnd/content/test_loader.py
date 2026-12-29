@@ -116,3 +116,16 @@ def test_yaml_on_key_is_a_string_not_a_boolean(tmp_path: Path) -> None:
     )
     (trigger,) = load_content(tmp_path).conditions["glowing"].triggers
     assert trigger.on == "turn_start"
+
+
+def test_files_with_a_name_prefix_extend_the_collection(tmp_path: Path) -> None:
+    (tmp_path / "weapons.yaml").write_text(WEAPON_PREFIX + "  damage_type: fire\n")
+    (tmp_path / "weapons_extra.yaml").write_text(WEAPON_PREFIX.replace("id: x", "id: y") + "  damage_type: fire\n")
+    assert set(load_content(tmp_path).weapons) == {"x", "y"}
+
+
+def test_a_duplicate_id_across_prefixed_files_is_an_error(tmp_path: Path) -> None:
+    (tmp_path / "weapons.yaml").write_text(WEAPON_PREFIX + "  damage_type: fire\n")
+    (tmp_path / "weapons_extra.yaml").write_text(WEAPON_PREFIX + "  damage_type: fire\n")
+    with pytest.raises(ContentError, match="duplicate id 'x'"):
+        load_content(tmp_path)

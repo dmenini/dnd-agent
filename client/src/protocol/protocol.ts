@@ -1282,7 +1282,9 @@ export type Properties = (
  */
 export type VersatileDamage = string | null;
 export type Attacks = AttackProfile[];
+export type AttacksPerAction = number;
 export type Actions1 = number;
+export type AttacksLeft = number;
 export type AttacksMade = number;
 export type BonusActions = number;
 export type CastBonusActionSpell = boolean;
@@ -1919,6 +1921,7 @@ export interface CreatureDetails {
   ac: Ac;
   actions: Actions;
   attacks: Attacks;
+  attacks_per_action: AttacksPerAction;
   budget: TurnBudget;
   concentration: Concentration | null;
   condition_ends: ConditionEnds;
@@ -2156,6 +2159,7 @@ export interface WeaponDef {
 }
 export interface TurnBudget {
   actions: Actions1;
+  attacks_left: AttacksLeft;
   attacks_made: AttacksMade;
   bonus_actions: BonusActions;
   cast_bonus_action_spell: CastBonusActionSpell;

@@ -1,0 +1,949 @@
+- id: eagle
+  name: Eagle
+  creature_type: beast
+  ac: 12
+  hp: 4
+  speed_ft: 10
+  abilities:
+    str: 6
+    dex: 15
+    con: 12
+    int: 2
+    wis: 14
+    cha: 7
+  proficiency_bonus: 2
+  skills:
+  - perception
+  attacks:
+  - id: talons
+    name: Talons
+    kind: melee
+    to_hit: 4
+    damage: 1d4+2
+    damage_type: slashing
+    reach_ft: 5
+  tactics: Dives on a lone target and rakes with its talons; flees from anything that fights back.
+- id: jackal
+  name: Jackal
+  creature_type: beast
+  ac: 12
+  hp: 3
+  speed_ft: 40
+  abilities:
+    str: 8
+    dex: 15
+    con: 11
+    int: 3
+    wis: 12
+    cha: 6
+  proficiency_bonus: 2
+  skills:
+  - perception
+  - stealth
+  attacks:
+  - id: bite
+    name: Bite
+    kind: melee
+    to_hit: 1
+    damage: 1d4-1
+    damage_type: piercing
+    reach_ft: 5
+  tactics: Scavenger. Harries the weakest target in a pack and runs when outnumbered.
+- id: scorpion
+  name: Scorpion
+  creature_type: beast
+  ac: 11
+  hp: 1
+  speed_ft: 10
+  abilities:
+    str: 2
+    dex: 11
+    con: 8
+    int: 1
+    wis: 8
+    cha: 2
+  proficiency_bonus: 2
+  attacks:
+  - id: sting
+    name: Sting
+    kind: melee
+    to_hit: 2
+    damage: 1d6
+    damage_type: poison
+    reach_ft: 5
+  tactics: Ambusher. Stings whoever steps next to it and never retreats.
+- id: giant_weasel
+  name: Giant Weasel
+  creature_type: beast
+  ac: 13
+  hp: 9
+  speed_ft: 40
+  abilities:
+    str: 11
+    dex: 17
+    con: 10
+    int: 4
+    wis: 12
+    cha: 5
+  proficiency_bonus: 2
+  skills:
+  - acrobatics
+  - perception
+  - stealth
+  attacks:
+  - id: bite
+    name: Bite
+    kind: melee
+    to_hit: 5
+    damage: 1d4+3
+    damage_type: piercing
+    reach_ft: 5
+  tactics: Fast and relentless. Darts in on the nearest hero and keeps biting.
+- id: goblin_minion
+  name: Goblin Minion
+  creature_type: fey
+  ac: 12
+  hp: 7
+  speed_ft: 30
+  abilities:
+    str: 8
+    dex: 15
+    con: 10
+    int: 10
+    wis: 8
+    cha: 8
+  proficiency_bonus: 2
+  skills:
+  - stealth
+  attacks:
+  - id: dagger
+    name: Dagger
+    kind: melee
+    to_hit: 4
+    damage: 1d4+2
+    damage_type: piercing
+    reach_ft: 5
+  tactics: Cowardly skirmisher. Strikes from the edge of a fight and breaks when its friends fall.
+- id: guard
+  name: Guard
+  creature_type: humanoid
+  ac: 16
+  hp: 11
+  speed_ft: 30
+  abilities:
+    str: 13
+    dex: 12
+    con: 12
+    int: 10
+    wis: 11
+    cha: 10
+  proficiency_bonus: 2
+  skills:
+  - perception
+  attacks:
+  - id: spear
+    name: Spear
+    kind: melee
+    to_hit: 3
+    damage: 1d6+1
+    damage_type: piercing
+    reach_ft: 5
+  tactics: Disciplined. Holds a line, focuses the hero who attacked first.
+- id: noble
+  name: Noble
+  creature_type: humanoid
+  ac: 15
+  hp: 9
+  speed_ft: 30
+  abilities:
+    str: 11
+    dex: 12
+    con: 11
+    int: 12
+    wis: 14
+    cha: 16
+  proficiency_bonus: 2
+  skills:
+  - deception
+  - insight
+  - persuasion
+  attacks:
+  - id: rapier
+    name: Rapier
+    kind: melee
+    to_hit: 3
+    damage: 1d8+1
+    damage_type: piercing
+    reach_ft: 5
+  tactics: Arrogant duelist. Fights only when cornered and calls for help.
+- id: animated_flying_sword
+  name: Animated Flying Sword
+  creature_type: construct
+  ac: 17
+  hp: 14
+  speed_ft: 5
+  abilities:
+    str: 12
+    dex: 15
+    con: 11
+    int: 1
+    wis: 5
+    cha: 1
+  proficiency_bonus: 2
+  saves:
+  - dex
+  immunities:
+  - poison
+  - psychic
+  attacks:
+  - id: slash
+    name: Slash
+    kind: melee
+    to_hit: 4
+    damage: 1d8+2
+    damage_type: slashing
+    reach_ft: 5
+  tactics: Mindless. Strikes the nearest hero until destroyed.
+- id: axe_beak
+  name: Axe Beak
+  creature_type: monstrosity
+  ac: 11
+  hp: 19
+  speed_ft: 50
+  abilities:
+    str: 14
+    dex: 12
+    con: 12
+    int: 2
+    wis: 10
+    cha: 5
+  proficiency_bonus: 2
+  attacks:
+  - id: beak
+    name: Beak
+    kind: melee
+    to_hit: 4
+    damage: 1d8+2
+    damage_type: slashing
+    reach_ft: 5
+  tactics: Territorial. Charges the closest hero and pecks until it is dead or driven off.
+- id: blink_dog
+  name: Blink Dog
+  creature_type: fey
+  ac: 13
+  hp: 22
+  speed_ft: 40
+  abilities:
+    str: 12
+    dex: 17
+    con: 12
+    int: 10
+    wis: 13
+    cha: 11
+  proficiency_bonus: 2
+  skills:
+  - perception
+  - stealth
+  attacks:
+  - id: bite
+    name: Bite
+    kind: melee
+    to_hit: 5
+    damage: 1d4+3
+    damage_type: piercing
+    reach_ft: 5
+  tactics: Playful but loyal. Harries the nearest foe and defends its pack.
+- id: giant_badger
+  name: Giant Badger
+  creature_type: beast
+  ac: 13
+  hp: 15
+  speed_ft: 30
+  abilities:
+    str: 13
+    dex: 10
+    con: 17
+    int: 2
+    wis: 12
+    cha: 5
+  proficiency_bonus: 2
+  skills:
+  - perception
+  resistances:
+  - poison
+  attacks:
+  - id: bite
+    name: Bite
+    kind: melee
+    to_hit: 3
+    damage: 2d4+1
+    damage_type: piercing
+    reach_ft: 5
+  tactics: Ferocious when cornered. Bites the nearest hero and does not let go.
+- id: giant_bat
+  name: Giant Bat
+  creature_type: beast
+  ac: 13
+  hp: 22
+  speed_ft: 10
+  abilities:
+    str: 15
+    dex: 16
+    con: 11
+    int: 2
+    wis: 12
+    cha: 6
+  proficiency_bonus: 2
+  attacks:
+  - id: bite
+    name: Bite
+    kind: melee
+    to_hit: 5
+    damage: 1d6+3
+    damage_type: piercing
+    reach_ft: 5
+  tactics: Erratic. Swoops at the closest hero and prefers dim light.
+- id: panther
+  name: Panther
+  creature_type: beast
+  ac: 13
+  hp: 13
+  speed_ft: 50
+  abilities:
+    str: 14
+    dex: 16
+    con: 10
+    int: 3
+    wis: 14
+    cha: 7
+  proficiency_bonus: 2
+  skills:
+  - perception
+  - stealth
+  attacks:
+  - id: rend
+    name: Rend
+    kind: melee
+    to_hit: 5
+    damage: 1d6+3
+    damage_type: slashing
+    reach_ft: 5
+  tactics: Ambush predator. Waits unseen, then pounces on a lone or wounded hero.
+- id: skeleton
+  name: Skeleton
+  creature_type: undead
+  ac: 14
+  hp: 13
+  speed_ft: 30
+  abilities:
+    str: 10
+    dex: 16
+    con: 15
+    int: 6
+    wis: 8
+    cha: 5
+  proficiency_bonus: 2
+  immunities:
+  - poison
+  vulnerabilities:
+  - bludgeoning
+  attacks:
+  - id: shortsword
+    name: Shortsword
+    kind: melee
+    to_hit: 5
+    damage: 1d6+3
+    damage_type: piercing
+    reach_ft: 5
+  - id: shortbow
+    name: Shortbow
+    kind: ranged
+    to_hit: 5
+    damage: 1d6+3
+    damage_type: piercing
+    normal_range_ft: 80
+    long_range_ft: 320
+  tactics: Mindless undead. Marches on the nearest hero and never retreats.
+- id: violet_fungus
+  name: Violet Fungus
+  creature_type: plant
+  ac: 5
+  hp: 18
+  speed_ft: 5
+  abilities:
+    str: 3
+    dex: 1
+    con: 10
+    int: 1
+    wis: 3
+    cha: 1
+  proficiency_bonus: 2
+  attacks:
+  - id: rotting_touch
+    name: Rotting Touch
+    kind: melee
+    to_hit: 2
+    damage: 1d8
+    damage_type: necrotic
+    reach_ft: 10
+  attacks_per_action: 2
+  tactics: Rooted. Lashes at anything that comes within reach.
+- id: ape
+  name: Ape
+  creature_type: beast
+  ac: 12
+  hp: 19
+  speed_ft: 30
+  abilities:
+    str: 16
+    dex: 14
+    con: 14
+    int: 6
+    wis: 12
+    cha: 7
+  proficiency_bonus: 2
+  skills:
+  - athletics
+  - perception
+  attacks:
+  - id: fist
+    name: Fist
+    kind: melee
+    to_hit: 5
+    damage: 1d4+3
+    damage_type: bludgeoning
+    reach_ft: 5
+  - id: rock
+    name: Rock
+    kind: ranged
+    to_hit: 5
+    damage: 2d6+3
+    damage_type: bludgeoning
+    normal_range_ft: 25
+    long_range_ft: 50
+  attacks_per_action: 2
+  tactics: Strong and territorial. Pounds the nearest hero with its fists and hurls rocks at those who keep away.
+- id: black_bear
+  name: Black Bear
+  creature_type: beast
+  ac: 11
+  hp: 19
+  speed_ft: 30
+  abilities:
+    str: 15
+    dex: 12
+    con: 14
+    int: 2
+    wis: 12
+    cha: 7
+  proficiency_bonus: 2
+  skills:
+  - perception
+  attacks:
+  - id: rend
+    name: Rend
+    kind: melee
+    to_hit: 4
+    damage: 1d6+2
+    damage_type: slashing
+    reach_ft: 5
+  attacks_per_action: 2
+  tactics: Defensive. Mauls whoever is closest and fights hardest when hurt.
+- id: gnoll_warrior
+  name: Gnoll Warrior
+  creature_type: fiend
+  ac: 15
+  hp: 27
+  speed_ft: 30
+  abilities:
+    str: 14
+    dex: 12
+    con: 11
+    int: 6
+    wis: 10
+    cha: 7
+  proficiency_bonus: 2
+  attacks:
+  - id: rend
+    name: Rend
+    kind: melee
+    to_hit: 4
+    damage: 1d6+2
+    damage_type: piercing
+    reach_ft: 5
+  - id: bone_bow
+    name: Bone Bow
+    kind: ranged
+    to_hit: 3
+    damage: 1d10+1
+    damage_type: piercing
+    normal_range_ft: 150
+    long_range_ft: 600
+  tactics: Savage raider. Rushes the weakest-looking hero and fights in a pack.
+- id: animated_armor
+  name: Animated Armor
+  creature_type: construct
+  ac: 18
+  hp: 33
+  speed_ft: 25
+  abilities:
+    str: 14
+    dex: 11
+    con: 13
+    int: 1
+    wis: 3
+    cha: 1
+  proficiency_bonus: 2
+  immunities:
+  - poison
+  - psychic
+  attacks:
+  - id: slam
+    name: Slam
+    kind: melee
+    to_hit: 4
+    damage: 1d6+2
+    damage_type: bludgeoning
+    reach_ft: 5
+  attacks_per_action: 2
+  tactics: Mindless guardian. Strikes the nearest intruder twice a turn.
+- id: giant_hyena
+  name: Giant Hyena
+  creature_type: beast
+  ac: 12
+  hp: 45
+  speed_ft: 50
+  abilities:
+    str: 16
+    dex: 14
+    con: 14
+    int: 2
+    wis: 12
+    cha: 7
+  proficiency_bonus: 2
+  skills:
+  - perception
+  attacks:
+  - id: bite
+    name: Bite
+    kind: melee
+    to_hit: 5
+    damage: 2d6+3
+    damage_type: piercing
+    reach_ft: 5
+  tactics: Opportunist. Targets wounded heroes and presses the attack when a foe falls.
+- id: awakened_tree
+  name: Awakened Tree
+  creature_type: plant
+  ac: 13
+  hp: 59
+  speed_ft: 20
+  abilities:
+    str: 19
+    dex: 6
+    con: 15
+    int: 10
+    wis: 10
+    cha: 7
+  proficiency_bonus: 2
+  resistances:
+  - bludgeoning
+  - piercing
+  vulnerabilities:
+  - fire
+  attacks:
+  - id: slam
+    name: Slam
+    kind: melee
+    to_hit: 6
+    damage: 3d6+4
+    damage_type: bludgeoning
+    reach_ft: 10
+  tactics: Slow guardian. Stays put and smashes anything that enters its reach.
+- id: bandit_captain
+  name: Bandit Captain
+  creature_type: humanoid
+  ac: 15
+  hp: 52
+  speed_ft: 30
+  abilities:
+    str: 15
+    dex: 16
+    con: 14
+    int: 14
+    wis: 11
+    cha: 14
+  proficiency_bonus: 2
+  saves:
+  - str
+  - dex
+  - wis
+  skills:
+  - athletics
+  - deception
+  attacks:
+  - id: scimitar
+    name: Scimitar
+    kind: melee
+    to_hit: 5
+    damage: 1d6+3
+    damage_type: slashing
+    reach_ft: 5
+  - id: pistol
+    name: Pistol
+    kind: ranged
+    to_hit: 5
+    damage: 1d10+3
+    damage_type: piercing
+    normal_range_ft: 30
+    long_range_ft: 90
+  attacks_per_action: 2
+  tactics: Cunning leader. Fights from behind her crew and hits whoever looks weakest, with a blade or a thrown dagger.
+- id: centaur_trooper
+  name: Centaur Trooper
+  creature_type: fey
+  ac: 16
+  hp: 45
+  speed_ft: 50
+  abilities:
+    str: 18
+    dex: 14
+    con: 14
+    int: 9
+    wis: 13
+    cha: 11
+  proficiency_bonus: 2
+  skills:
+  - athletics
+  - perception
+  attacks:
+  - id: pike
+    name: Pike
+    kind: melee
+    to_hit: 6
+    damage: 1d10+4
+    damage_type: piercing
+    reach_ft: 10
+  - id: longbow
+    name: Longbow
+    kind: ranged
+    to_hit: 4
+    damage: 1d8+2
+    damage_type: piercing
+    normal_range_ft: 150
+    long_range_ft: 600
+  attacks_per_action: 2
+  tactics: Mobile archer. Shoots from range, then charges a wounded or isolated hero.
+- id: ogre
+  name: Ogre
+  creature_type: giant
+  ac: 11
+  hp: 68
+  speed_ft: 40
+  abilities:
+    str: 19
+    dex: 8
+    con: 16
+    int: 5
+    wis: 7
+    cha: 7
+  proficiency_bonus: 2
+  attacks:
+  - id: greatclub
+    name: Greatclub
+    kind: melee
+    to_hit: 6
+    damage: 2d8+4
+    damage_type: bludgeoning
+    reach_ft: 5
+  - id: javelin
+    name: Javelin
+    kind: melee
+    to_hit: 6
+    damage: 2d6+4
+    damage_type: piercing
+    reach_ft: 5
+  tactics: Brute. Charges the nearest hero and swings until something stops moving.
+- id: polar_bear
+  name: Polar Bear
+  creature_type: beast
+  ac: 12
+  hp: 42
+  speed_ft: 40
+  abilities:
+    str: 20
+    dex: 14
+    con: 16
+    int: 2
+    wis: 13
+    cha: 7
+  proficiency_bonus: 2
+  skills:
+  - perception
+  - stealth
+  resistances:
+  - cold
+  attacks:
+  - id: rend
+    name: Rend
+    kind: melee
+    to_hit: 7
+    damage: 1d8+5
+    damage_type: slashing
+    reach_ft: 5
+  attacks_per_action: 2
+  tactics: Powerful and aggressive. Mauls the nearest hero and is hard to turn.
+- id: manticore
+  name: Manticore
+  creature_type: monstrosity
+  ac: 14
+  hp: 68
+  speed_ft: 30
+  abilities:
+    str: 17
+    dex: 16
+    con: 17
+    int: 7
+    wis: 12
+    cha: 8
+  proficiency_bonus: 2
+  attacks:
+  - id: rend
+    name: Rend
+    kind: melee
+    to_hit: 5
+    damage: 1d8+3
+    damage_type: slashing
+    reach_ft: 5
+  - id: tail_spike
+    name: Tail Spike
+    kind: ranged
+    to_hit: 5
+    damage: 1d8+3
+    damage_type: piercing
+    normal_range_ft: 100
+    long_range_ft: 200
+  attacks_per_action: 3
+  tactics: Cruel flier. Looses tail spikes from range, then closes in on a wounded hero.
+- id: owlbear
+  name: Owlbear
+  creature_type: monstrosity
+  ac: 13
+  hp: 59
+  speed_ft: 40
+  abilities:
+    str: 20
+    dex: 12
+    con: 17
+    int: 3
+    wis: 12
+    cha: 7
+  proficiency_bonus: 2
+  skills:
+  - perception
+  attacks:
+  - id: rend
+    name: Rend
+    kind: melee
+    to_hit: 7
+    damage: 2d8+5
+    damage_type: slashing
+    reach_ft: 5
+  attacks_per_action: 2
+  tactics: Furious. Tears at the nearest hero and fights until it dies.
+- id: warrior_veteran
+  name: Warrior Veteran
+  creature_type: humanoid
+  ac: 17
+  hp: 65
+  speed_ft: 30
+  abilities:
+    str: 16
+    dex: 13
+    con: 14
+    int: 10
+    wis: 11
+    cha: 10
+  proficiency_bonus: 2
+  skills:
+  - athletics
+  - perception
+  attacks:
+  - id: greatsword
+    name: Greatsword
+    kind: melee
+    to_hit: 5
+    damage: 2d6+3
+    damage_type: slashing
+    reach_ft: 5
+  - id: heavy_crossbow
+    name: Heavy Crossbow
+    kind: ranged
+    to_hit: 3
+    damage: 2d10+1
+    damage_type: piercing
+    normal_range_ft: 100
+    long_range_ft: 400
+  attacks_per_action: 2
+  tactics: Battle-hardened. Targets the strongest hero and keeps pressing.
+- id: guard_captain
+  name: Guard Captain
+  creature_type: humanoid
+  ac: 18
+  hp: 75
+  speed_ft: 30
+  abilities:
+    str: 18
+    dex: 14
+    con: 16
+    int: 12
+    wis: 14
+    cha: 13
+  proficiency_bonus: 2
+  skills:
+  - athletics
+  - perception
+  attacks:
+  - id: javelin
+    name: Javelin
+    kind: melee
+    to_hit: 6
+    damage: 3d6+4
+    damage_type: piercing
+    reach_ft: 5
+  - id: longsword
+    name: Longsword
+    kind: melee
+    to_hit: 6
+    damage: 2d10+4
+    damage_type: slashing
+    reach_ft: 5
+  attacks_per_action: 2
+  tactics: Tactical commander. Focuses the hero who threatens her troops most and holds the line.
+- id: tiger
+  name: Tiger
+  creature_type: beast
+  ac: 13
+  hp: 30
+  speed_ft: 40
+  abilities: {str: 17, dex: 16, con: 14, int: 3, wis: 12, cha: 8}
+  proficiency_bonus: 2
+  skills: [perception, stealth]
+  tactics: Ambush predator. Stalks from cover and bowls over a lone hero before mauling it.
+  attacks:
+    - id: rend
+      name: Rend
+      kind: melee
+      to_hit: 5
+      reach_ft: 5
+      damage: 2d6+3
+      damage_type: slashing
+      on_hit:
+        - {type: apply_condition, condition: prone}
+- id: brown_bear
+  name: Brown Bear
+  creature_type: beast
+  ac: 11
+  hp: 22
+  speed_ft: 40
+  abilities: {str: 17, dex: 12, con: 15, int: 2, wis: 13, cha: 7}
+  proficiency_bonus: 2
+  skills: [perception]
+  attacks_per_action: 2
+  tactics: Fierce when cornered or guarding cubs. Bites and claws the nearest hero.
+  attacks:
+    - {id: bite, name: Bite, kind: melee, to_hit: 5, reach_ft: 5, damage: 1d8+3, damage_type: piercing}
+    - id: claw
+      name: Claw
+      kind: melee
+      to_hit: 5
+      reach_ft: 5
+      damage: 1d4+3
+      damage_type: slashing
+      on_hit:
+        - {type: apply_condition, condition: prone}
+- id: mastiff
+  name: Mastiff
+  creature_type: beast
+  ac: 12
+  hp: 5
+  speed_ft: 40
+  abilities: {str: 13, dex: 14, con: 12, int: 3, wis: 12, cha: 7}
+  proficiency_bonus: 2
+  saves: [wis]
+  skills: [perception]
+  tactics: Loyal guard dog. Bites the nearest intruder and drags it down.
+  attacks:
+    - id: bite
+      name: Bite
+      kind: melee
+      to_hit: 3
+      reach_ft: 5
+      damage: 1d6+1
+      damage_type: piercing
+      on_hit:
+        - {type: apply_condition, condition: prone}
+- id: ettin
+  name: Ettin
+  creature_type: giant
+  ac: 12
+  hp: 85
+  speed_ft: 40
+  abilities: {str: 21, dex: 8, con: 17, int: 6, wis: 10, cha: 8}
+  proficiency_bonus: 2
+  skills: [perception]
+  attacks_per_action: 2
+  tactics: Two-headed brute. Swings both weapons at the nearest hero and knocks it down. Simplified - the morningstar's Disadvantage rider is left out.
+  attacks:
+    - id: battleaxe
+      name: Battleaxe
+      kind: melee
+      to_hit: 7
+      reach_ft: 5
+      damage: 2d8+5
+      damage_type: slashing
+      on_hit:
+        - {type: apply_condition, condition: prone}
+    - {id: morningstar, name: Morningstar, kind: melee, to_hit: 7, reach_ft: 5, damage: 2d8+5, damage_type: piercing}
+- id: hill_giant
+  name: Hill Giant
+  creature_type: giant
+  ac: 13
+  hp: 105
+  speed_ft: 40
+  abilities: {str: 21, dex: 8, con: 19, int: 5, wis: 9, cha: 6}
+  proficiency_bonus: 3
+  skills: [perception]
+  attacks_per_action: 2
+  tactics: Hulking bully. Clubs the nearest hero flat and hurls rubble at those who stay back. Simplified - Trash Lob does not poison.
+  attacks:
+    - id: tree_club
+      name: Tree Club
+      kind: melee
+      to_hit: 8
+      reach_ft: 10
+      damage: 3d8+5
+      damage_type: bludgeoning
+      on_hit:
+        - {type: apply_condition, condition: prone}
+    - {id: trash_lob, name: Trash Lob, kind: ranged, to_hit: 8, normal_range_ft: 60, long_range_ft: 240, damage: 2d10+5, damage_type: bludgeoning}
+- id: giant_spider
+  name: Giant Spider
+  creature_type: beast
+  ac: 14
+  hp: 26
+  speed_ft: 30
+  abilities: {str: 14, dex: 16, con: 12, int: 2, wis: 11, cha: 4}
+  proficiency_bonus: 2
+  skills: [perception, stealth]
+  tactics: Patient web-spinner. Bites a single hero and lets the poison work. Simplified - no Web attack, no climbing.
+  attacks:
+    - id: bite
+      name: Bite
+      kind: melee
+      to_hit: 5
+      reach_ft: 5
+      damage: 1d8+3
+      damage_type: piercing
+      on_hit:
+        - {type: damage, amount: 2d6, damage_type: poison}

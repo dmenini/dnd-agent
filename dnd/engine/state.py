@@ -102,7 +102,12 @@ class TurnBudget(_Model):
     cast_bonus_action_spell: bool = False
     cast_leveled_action_spell: bool = False
     attacks_made: int = 0
+    attacks_left: int = 0  # swings left from an Attack action already spent (Multiattack)
     summon_commanded: bool = False  # the owner has spent its bonus action on commanding a summon this turn
+
+    @property
+    def can_attack(self) -> bool:
+        return self.actions >= 1 or self.attacks_left > 0
 
 
 class DeathSaves(_Model):
@@ -153,6 +158,7 @@ class Creature(_Model):
     weapon_proficiencies: list[str]
     armor_proficiencies: list[str]
     attacks: list[AttackDef]
+    attacks_per_action: int = 1
     rules: list[SourcedRule]
     triggers: list[SourcedTrigger]
     actions: list[ActionDef]

@@ -216,7 +216,7 @@ def evaluate_predicate(  # noqa: C901, PLR0911, PLR0912
         case FirstAttackOfTurn():
             return actor.budget.attacks_made == 0
         case AttackAvailable():
-            return actor.budget.actions >= 1 or has_bonus_attack(state, actor)
+            return actor.budget.can_attack or has_bonus_attack(state, actor)
         case SourceVisible():
             return (
                 source is not None and actor.is_conscious and line_of_sight(state.grid, actor.position, source.position)

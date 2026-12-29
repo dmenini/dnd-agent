@@ -45,6 +45,7 @@ class CreatureDetails(_Model):
     items: dict[str, int]
     death_saves: DeathSaves
     attacks: list[AttackProfile]
+    attacks_per_action: int
     actions: list[ActionDef]
     budget: TurnBudget
     condition_ends: list[ConditionEnd]
@@ -131,6 +132,7 @@ def _details(state: GameState, creature_id: str, party: str, *, debug: bool) -> 
         items=dict(creature.items),
         death_saves=creature.death_saves.model_copy(),
         attacks=attack_profiles(creature),
+        attacks_per_action=creature.attacks_per_action,
         actions=list(creature.actions),
         budget=creature.budget.model_copy(),
         condition_ends=[_condition_end(state, active, party, debug=debug) for active in creature.conditions],

@@ -29,6 +29,7 @@ def build_monster(definition: MonsterDef, member: MemberDef, party_id: str) -> C
         weapon_proficiencies=[],
         armor_proficiencies=[],
         attacks=list(definition.attacks),
+        attacks_per_action=definition.attacks_per_action,
         rules=[SourcedRule(source=trait.id, rule=rule) for trait in definition.traits for rule in trait.rules],
         triggers=[
             SourcedTrigger(source=trait.id, trigger=trigger)
