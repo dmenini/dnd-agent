@@ -2,7 +2,7 @@ import pytest
 from pydantic import ValidationError
 
 from dnd.content import ContentDB
-from dnd.engine.heroes import Campaign, Hero
+from dnd.engine.heroes import Campaign, Hero, HeroProfile
 
 
 def test_campaign_rejects_empty_heroes() -> None:
@@ -35,3 +35,19 @@ def test_replace_returns_new_campaign(content: ContentDB) -> None:
 def test_hero_rejects_negative_damage(content: ContentDB) -> None:
     with pytest.raises(ValidationError):
         Hero(definition=content.characters["aria"], damage_taken=-1, items={})
+
+
+PROFILE_CAPS = {"name": 40, "icon": 8, "backstory": 2000, "personality": 500, "alignment": 40, "summary": 300}
+
+
+@pytest.mark.parametrize("field", list(PROFILE_CAPS))
+def test_profile_caps_lengths(field: str) -> None:
+    HeroProfile(**{"name": "Aria", field: "x" * PROFILE_CAPS[field]})
+    with pytest.raises(ValidationError):
+        HeroProfile(**{"name": "Aria", field: "x" * (PROFILE_CAPS[field] + 1)})
+
+
+def test_hero_fresh_keeps_profile(content: ContentDB) -> None:
+    profile = HeroProfile(name="Aria Vale", backstory="A sellsword.")
+    assert Hero.fresh(content.characters["aria"], profile).profile == profile
+    assert Hero.fresh(content.characters["aria"]).profile is None

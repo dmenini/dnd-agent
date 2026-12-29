@@ -332,6 +332,12 @@ export type SubclassId = string | null;
  */
 export type Weapons = string[];
 export type Exhaustion = number;
+export type Alignment = string;
+export type Backstory = string;
+export type Icon = string;
+export type Name1 = string;
+export type Personality = string;
+export type Summary = string;
 export type Seed1 = number;
 export type Type15 = "load";
 export type Debug = boolean;
@@ -385,7 +391,7 @@ export type Cell = [number, number];
 /**
  * Display name of the summon; it stays readable after the summon is gone
  */
-export type Name1 = string;
+export type Name2 = string;
 export type Owner = string;
 export type Spell1 = string;
 export type Summon2 = string;
@@ -393,7 +399,7 @@ export type Type23 = "summon_appeared";
 /**
  * Display name of the summon; a gone summon is not in the view
  */
-export type Name2 = string;
+export type Name3 = string;
 export type Reason = "expired" | "concentration" | "killed";
 export type Summon3 = string;
 export type Type24 = "summon_ended";
@@ -837,7 +843,7 @@ export type Id1 = string;
 /**
  * Display name
  */
-export type Name3 = string;
+export type Name4 = string;
 /**
  * Who can be targeted
  */
@@ -1142,7 +1148,7 @@ export type DamageType2 =
 export type Id2 = string;
 export type Kind1 = "melee" | "ranged";
 export type LongRangeFt = number | null;
-export type Name4 = string;
+export type Name5 = string;
 export type NormalRangeFt = number | null;
 export type OnHit = (
   | DamageEffect
@@ -1356,7 +1362,7 @@ export type LongRangeFt1 = number | null;
 /**
  * Display name
  */
-export type Name5 = string;
+export type Name6 = string;
 /**
  * Normal range in feet
  */
@@ -1398,7 +1404,7 @@ export type SpeedFt1 = number;
 export type Health = "unhurt" | "hurt" | "bloodied" | "near_death" | "down";
 export type Id4 = string;
 export type Kind3 = "character" | "monster";
-export type Name6 = string;
+export type Name7 = string;
 export type Party = string;
 /**
  * @minItems 2
@@ -1415,7 +1421,7 @@ export type Height = number;
  */
 export type Cell1 = [number, number];
 export type Creature = string;
-export type Name7 = string;
+export type Name8 = string;
 export type Round3 = number;
 export type LastSeen = SightingView[];
 export type Result1 = "victory" | "disengaged";
@@ -1468,7 +1474,7 @@ export type Effect = "damage" | "heal" | "buff" | "control" | "cure" | "summon" 
 export type Heal = string | null;
 export type Label4 = string;
 export type Level2 = number;
-export type Name8 = string;
+export type Name9 = string;
 export type RangeFt1 = number;
 export type School1 = string;
 export type Shape = "cone" | "cube" | "sphere" | "line" | null;
@@ -1481,7 +1487,7 @@ export type Targets3 = string[];
 export type Type90 = "cast";
 export type Cost5 = "action" | "bonus_action" | "reaction" | "free" | "movement";
 export type Label5 = string;
-export type Name9 = string;
+export type Name10 = string;
 export type SculptMax = number;
 export type Slot2 = number | null;
 export type Spell6 = string;
@@ -1761,6 +1767,7 @@ export interface Hero {
   definition: CharacterDef;
   exhaustion: Exhaustion;
   items: Items1;
+  profile: HeroProfile | null;
   spent: Spent;
 }
 export interface CharacterDef {
@@ -1803,6 +1810,17 @@ export interface Items {
  */
 export interface Items1 {
   [k: string]: number;
+}
+/**
+ * Who a hero is. Lengths are capped because the profile lands in every fight save.
+ */
+export interface HeroProfile {
+  alignment: Alignment;
+  backstory: Backstory;
+  icon: Icon;
+  name: Name1;
+  personality: Personality;
+  summary: Summary;
 }
 /**
  * Resource id to amount spent
@@ -1863,14 +1881,14 @@ export interface Teleported {
 }
 export interface SummonAppeared {
   cell: Cell;
-  name: Name1;
+  name: Name2;
   owner: Owner;
   spell: Spell1;
   summon: Summon2;
   type: Type23;
 }
 export interface SummonEnded {
-  name: Name2;
+  name: Name3;
   reason: Reason;
   summon: Summon3;
   type: Type24;
@@ -2058,7 +2076,7 @@ export interface CreatureView {
   health: Health;
   id: Id4;
   kind: Kind3;
-  name: Name6;
+  name: Name7;
   party: Party;
   position: Position;
   summon_owner: SummonOwner;
@@ -2087,7 +2105,7 @@ export interface ActionDef {
   description: Description;
   effects: Effects;
   id: Id1;
-  name: Name3;
+  name: Name4;
   target: Target10;
   uses: Uses;
   when: When;
@@ -2265,7 +2283,7 @@ export interface AttackProfile {
   id: Id2;
   kind: Kind1;
   long_range_ft: LongRangeFt;
-  name: Name4;
+  name: Name5;
   normal_range_ft: NormalRangeFt;
   on_hit: OnHit;
   reach_ft: ReachFt;
@@ -2298,7 +2316,7 @@ export interface WeaponDef {
   id: Id3;
   kind: Kind2;
   long_range_ft: LongRangeFt1;
-  name: Name5;
+  name: Name6;
   normal_range_ft: NormalRangeFt1;
   properties: Properties;
   versatile_damage: VersatileDamage;
@@ -2353,7 +2371,7 @@ export interface ResourcesMax {
 export interface SightingView {
   cell: Cell1;
   creature: Creature;
-  name: Name7;
+  name: Name8;
   round: Round3;
 }
 export interface Outcome1 {
@@ -2419,7 +2437,7 @@ export interface CastOption {
   heal: Heal;
   label: Label4;
   level: Level2;
-  name: Name8;
+  name: Name9;
   range_ft: RangeFt1;
   school: School1;
   shape: Shape;
@@ -2445,7 +2463,7 @@ export interface AimOption {
   cells: Cells;
   cost: Cost5;
   label: Label5;
-  name: Name9;
+  name: Name10;
   sculpt_max: SculptMax;
   slot: Slot2;
   spell: Spell6;

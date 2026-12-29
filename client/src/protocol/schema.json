@@ -3506,6 +3506,17 @@
           "title": "Items",
           "type": "object"
         },
+        "profile": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HeroProfile"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "spent": {
           "additionalProperties": {
             "minimum": 0,
@@ -3521,9 +3532,61 @@
         "damage_taken",
         "spent",
         "items",
-        "exhaustion"
+        "exhaustion",
+        "profile"
       ],
       "title": "Hero",
+      "type": "object"
+    },
+    "HeroProfile": {
+      "additionalProperties": false,
+      "description": "Who a hero is. Lengths are capped because the profile lands in every fight save.",
+      "properties": {
+        "alignment": {
+          "default": "",
+          "maxLength": 40,
+          "title": "Alignment",
+          "type": "string"
+        },
+        "backstory": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Backstory",
+          "type": "string"
+        },
+        "icon": {
+          "default": "",
+          "maxLength": 8,
+          "title": "Icon",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 40,
+          "title": "Name",
+          "type": "string"
+        },
+        "personality": {
+          "default": "",
+          "maxLength": 500,
+          "title": "Personality",
+          "type": "string"
+        },
+        "summary": {
+          "default": "",
+          "maxLength": 300,
+          "title": "Summary",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "icon",
+        "backstory",
+        "personality",
+        "alignment",
+        "summary"
+      ],
+      "title": "HeroProfile",
       "type": "object"
     },
     "InitiativeEntry": {
